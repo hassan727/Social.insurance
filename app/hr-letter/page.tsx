@@ -13,6 +13,10 @@ type Preview = {
   quarter: string; sector: string; entity: string;
   months: MonthDetail[]; workedMonths: number; average: number; words: string; amount: number; startIso: string;
   warning?: string;
+  letter: {
+    entity: string; bodyText: string; printDate: string;
+    governorate: string; region: string; department: string; accountName: string;
+  };
 };
 
 const SECTORS = [
@@ -71,6 +75,61 @@ const secondaryBtn = (disabled: boolean): CSSProperties => ({
   cursor: disabled ? 'not-allowed' : 'pointer',
 });
 
+
+// Two-page on-screen preview (front = letter, back = blank + very faint line). Text comes from the same
+// function that builds the Word file, so what shows here is what goes into the file.
+const PAGE_W = 612, PAGE_H = 792;
+const faint: CSSProperties = { color: '#d9d9d9', fontSize: 9, textAlign: 'center', padding: '2px 0' };
+
+function LetterPreview({ letter, assets }: { letter: Preview['letter']; assets: { logo: string; footer: string } | null }) {
+  const page: CSSProperties = {
+    position: 'relative', width: PAGE_W, height: PAGE_H, background: '#fff', color: '#000',
+    boxShadow: '0 2px 12px rgba(0,0,0,0.5)', margin: '0 auto 16px', overflow: 'hidden', direction: 'rtl',
+    fontFamily: 'Arial, sans-serif', boxSizing: 'border-box',
+  };
+  const line: CSSProperties = { fontSize: 14, fontWeight: 700, lineHeight: 1.9, margin: '0 0 6px' };
+  const labels = ['المحافظة', 'المنطقة', 'الإدارة', 'تاريخ الطباعة', 'الأكونت'];
+  const values = [letter.governorate, letter.region, letter.department, letter.printDate, letter.accountName];
+  return (
+    <div id="hr-letter-preview">
+      <style>{`
+        @media print {
+          body * { visibility: hidden !important; }
+          #hr-letter-preview, #hr-letter-preview * { visibility: visible !important; }
+          #hr-letter-preview { position: absolute; left: 0; top: 0; width: ${PAGE_W}px; }
+          #hr-letter-preview .hr-page { box-shadow: none !important; margin: 0 !important; page-break-after: always; break-after: page; }
+          @page { size: letter; margin: 0; }
+        }
+      `}</style>
+      <div style={{ textAlign: 'center', fontSize: 12, color: '#94a3b8', marginBottom: 8 }}>الصفحة الأولى (الوش)</div>
+      <div className="hr-page" style={page}>
+        <div style={{ position: 'absolute', inset: 24, border: '4px double #000', pointerEvents: 'none' }} />
+        {assets && <img alt="" src={assets.logo} style={{ position: 'absolute', top: 45, right: 72, width: 207 }} />}
+        <div style={{ position: 'absolute', top: 124, right: 72, left: 40 }}>
+          <p style={line}>مقدمة من / شركة المؤسسة العربية للتوريدات والمقاولات العمومية</p>
+          <p style={line}>السادة/ {letter.entity}</p>
+          <p style={{ ...line, textAlign: 'center' }}>تحية طيبة وبعد ،،،</p>
+          <p style={line}>{letter.bodyText}</p>
+          <p style={line}>وقد أعطي له هذا الخطاب لتقديمه لسيادتكم وذلك بناء علي طلبه وبدون أدني مسئولية علي الشركة</p>
+          <p style={{ ...line, textAlign: 'center' }}>وتفضلوا بقبول فائق الاحترام والتقدير ،،،</p>
+          <p style={line}>تحريرا في :  {letter.printDate}</p>
+          <p style={line}>مسئول الموارد البشرية</p>
+        </div>
+        {assets && <img alt="" src={assets.footer} style={{ position: 'absolute', bottom: 34, left: 46, width: 520 }} />}
+      </div>
+      <div style={{ textAlign: 'center', fontSize: 12, color: '#94a3b8', marginBottom: 8 }}>الصفحة الثانية (الضهر): أبيض وفيه سطر خفيف جداً تحت</div>
+      <div className="hr-page" style={page}>
+        <div style={{ position: 'absolute', bottom: 40, right: 40, left: 40 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)' }}>
+            {labels.map((l) => <div key={l} style={{ ...faint, fontWeight: 700 }}>{l}</div>)}
+            {values.map((v, i) => <div key={i} style={faint}>{v || '—'}</div>)}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function HrLetterPage() {
   const [nid, setNid] = useState('');
   const [sector, setSector] = useState('bank');
@@ -82,6 +141,7 @@ export default function HrLetterPage() {
   const [error, setError] = useState('');
   const [printed, setPrinted] = useState<PrintedRow[]>([]);
   const [customLists, setCustomLists] = useState<Record<string, string[]>>({});
+  const [assets, setAssets] = useState<{ logo: string; footer: string } | null>(null);
 
   useEffect(() => {
     try {
@@ -89,6 +149,12 @@ export default function HrLetterPage() {
       setCustomLists(JSON.parse(localStorage.getItem('hr-letter-entities') || '{}'));
     } catch { /* ignore */ }
   }, []);
+
+  useEffect(() => {
+    if (preview && !assets) {
+      fetch('/api/hr-letter?assets=1').then((r) => r.json()).then(setAssets).catch(() => { /* preview still works without pictures */ });
+    }
+  }, [preview, assets]);
 
   const entities = useMemo(
     () => [...(DEFAULT_ENTITIES[sector] || []), ...(customLists[sector] || [])],
@@ -123,6 +189,8 @@ export default function HrLetterPage() {
     const url = `/api/hr-letter?nid=${encodeURIComponent(nid.trim())}&sector=${sector}&entity=${encodeURIComponent(effectiveEntity)}&quarter=${quarter}&download=docx`;
     window.location.href = url;
   }
+
+  function printPdf() { window.print(); }
 
   function addToExcel() {
     if (!preview || !effectiveEntity) return;
@@ -286,8 +354,15 @@ export default function HrLetterPage() {
               {preview.warning}
             </div>
           )}
+          <div style={{ marginTop: 14 }}>
+            <LetterPreview letter={preview.letter} assets={assets} />
+          </div>
           <div style={{ marginTop: 14, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            <button onClick={printWord} disabled={!effectiveEntity} style={primaryBtn(!effectiveEntity)}>
+            <button onClick={printPdf} disabled={!effectiveEntity} style={primaryBtn(!effectiveEntity)}>
+              <Printer style={{ width: 14, height: 14 }} />
+              طباعة PDF (ورقتين)
+            </button>
+            <button onClick={printWord} disabled={!effectiveEntity} style={secondaryBtn(!effectiveEntity)}>
               <Printer style={{ width: 14, height: 14 }} />
               طباعة وورد
             </button>
@@ -301,7 +376,7 @@ export default function HrLetterPage() {
             </button>
           </div>
           <p style={{ fontSize: 12, color: '#64748b', margin: '10px 0 0' }}>
-            الطباعة بتنزل ملف وورد: الوش الخطاب، والضهر الأبيض عليه سطر خفيف فيه المحافظة والمنطقة والإدارة وتاريخ الطباعة والأكونت. الإكسل بنفس أعمدة شيت الطلبات.
+            المعاينة فوق هي الورقتين زي ما هيطلعوا. «طباعة PDF» بتفتح الطباعة من المتصفح (اختار Save as PDF)، و«طباعة وورد» بتنزل ملف وورد: الوش الخطاب، والضهر الأبيض عليه سطر خفيف فيه المحافظة والمنطقة والإدارة وتاريخ الطباعة والأكونت. الإكسل بنفس أعمدة شيت الطلبات.
           </p>
         </div>
       )}
@@ -341,3 +416,4 @@ export default function HrLetterPage() {
     </div>
   );
 }
+
