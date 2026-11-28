@@ -265,15 +265,10 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
               <div style={{ color: '#cbd5e1', marginBottom: 3 }}>
                 <strong>المعادلة: </strong>
                 <span className="font-mono-pro" style={{ color: '#fda4af', fontWeight: 800 }}>
-                  {s6?.formula || 'تاريخ النهاية = عدد أيام العمل في آخر شهر'}
+                  {s6?.formula || 'اليوم = أيام الحضور في آخر شهر مشترك بين المرتبات والتأمين'}
                 </span>
               </div>
               <div style={{ color: '#94a3b8' }}>{s6?.message}</div>
-              {s6?.recordedDate && (
-                <div style={{ marginTop: 4, color: '#fde68a', fontSize: 10 }}>
-                  تاريخ الاستقالة المسجل: <strong className="font-mono-pro">{s6.recordedDate}</strong> {s6.resignationType && `(${s6.resignationType})`}
-                </div>
-              )}
             </div>
           </div>
 

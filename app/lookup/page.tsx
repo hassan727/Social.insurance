@@ -575,7 +575,7 @@ export default function LookupPage() {
         'تاريخ نهاية الاشتراك (س6)': s6Date,
         'رقم الهاتف': c.phone_number || '—',
         'جاهزية س1': (s1OverrideFor(c) || c.s1_info?.status === 'calculated' || Boolean(c.s1_info?.recordedDate)) ? `جاهز ✓ (${s1OverrideFor(c)?.date || c.s1_info?.calculatedDate || c.s1_info?.recordedDate || ''})` : 'غير جاهز',
-        'جاهزية س6': c.s6_info?.status === 'calculated' || c.s6_info?.status === 'recorded' ? `جاهز س6 (${c.s6_info?.calculatedDate || ''})` : (c.s6_info?.status === 'active' ? 'مستمر' : '—'),
+        'جاهزية س6': c.s6_info?.status === 'calculated' ? `جاهز س6 (${c.s6_info?.calculatedDate || ''})` : (c.s6_info?.status === 'active' ? 'مستمر' : '—'),
         'حالة التأمين': c.insurance_status || '—',
         'الحالة الوظيفية': c.status || 'Active',
         'موقف الاستقالات (RES)': c.has_resignation ? `مستقيل (${c.resignation_summary || ''})` : 'لا يوجد استقالة',
@@ -1689,7 +1689,7 @@ export default function LookupPage() {
                                       🟢 مستمر
                                     </span>
                                   );
-                                  if (st === 'calculated' || st === 'recorded') return (
+                                  if (st === 'calculated') return (
                                     <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'rgba(253,164,175,0.15)', border: '1px solid rgba(253,164,175,0.4)', color: '#fda4af' }}>
                                       ✅ جاهز ({dt})
                                     </span>
