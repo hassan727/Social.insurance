@@ -23,14 +23,26 @@ function normalizeArabicText(text: string): string {
 
 // Resolve an operator-selected account against company_accounts (id, code, or alias).
 // Returns null when unknown/ambiguous — callers must reject, never default.
-async function resolveAccount(raw: string): Promise<{ id: number; code: string } | null> {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
+type AccountRow = { id: number; account_code: string; aliases: string[] | null };
+let accountsCache: { at: number; rows: AccountRow[] } | null = null;
+// One query for all accounts (cached 30s), never one query per row: a 5,000-row sheet
+// with a company column used to make 5,000 sequential round trips.
+async function loadAccounts(): Promise<AccountRow[] | null> {
+  if (accountsCache && Date.now() - accountsCache.at < 30000) return accountsCache.rows;
   const { data, error } = await supabaseService
     .from('company_accounts')
     .select('id, account_code, aliases')
     .eq('is_active', true);
   if (error || !data) return null;
+  accountsCache = { at: Date.now(), rows: data as AccountRow[] };
+  return accountsCache.rows;
+}
+
+async function resolveAccount(raw: string): Promise<{ id: number; code: string } | null> {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const data = await loadAccounts();
+  if (!data) return null;
   const asNum = Number(trimmed);
   const lowered = trimmed.toLowerCase();
   const match = data.find((a) =>
@@ -46,7 +58,9 @@ async function resolveAccountId(raw: string): Promise<number | null> {
   return resolved ? resolved.id : null;
 }
 
-export async function POST(request: Request) {
+type Progress = (p: { stage: 'read' | 'save' | 'master' | 'finish'; done: number; total: number }) => void;
+
+async function runImport(request: Request, progress: Progress) {
   try {
     const formData = await request.formData();
     const inlineFile = formData.get('file') as File | null;
@@ -131,6 +145,7 @@ export async function POST(request: Request) {
 
     const dataRows = rawData.slice(headerRowIndex + 1);
     const totalRowsRead = dataRows.length;
+    progress({ stage: 'read', done: totalRowsRead, total: totalRowsRead });
 
     // Uploads are updates: the database keeps one row per person per period/request
     // (unique locks) and import_source_records() upserts. Nothing is deleted or replaced.
@@ -338,7 +353,7 @@ export async function POST(request: Request) {
       new: 0, updated: 0, unchanged: 0, skipped_national_id_only: 0, repeats_in_same_file: 0,
       review: {} as Record<string, number>,
     };
-    const RPC_CHUNK = 2000;
+    const RPC_CHUNK = 1000;
     for (let i = 0; i < recordsToInsert.length; i += RPC_CHUNK) {
       const chunk = recordsToInsert.slice(i, i + RPC_CHUNK);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -348,6 +363,7 @@ export async function POST(request: Request) {
       if (rpcErr) {
         throw new Error(`خطأ أثناء حفظ الدفعة (${i + 1} إلى ${i + chunk.length}): ${rpcErr.message}`);
       }
+      progress({ stage: 'save', done: Math.min(i + chunk.length, recordsToInsert.length), total: recordsToInsert.length });
       importCounts.new += res.new || 0;
       importCounts.updated += res.updated || 0;
       importCounts.unchanged += res.unchanged || 0;
@@ -702,6 +718,7 @@ export async function POST(request: Request) {
         const chunk = employeesToInsert.slice(i, i + 150);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         await (supabaseService.from('employees_master') as any).insert(chunk);
+        progress({ stage: 'master', done: Math.min(i + chunk.length, employeesToInsert.length), total: employeesToInsert.length + employeesToUpdate.length });
       }
 
       // Batch update existing employees in chunks of 25
@@ -713,6 +730,7 @@ export async function POST(request: Request) {
             (supabaseService.from('employees_master') as any).update(item.data).eq('id', item.id)
           )
         );
+        progress({ stage: 'master', done: employeesToInsert.length + Math.min(i + chunk.length, employeesToUpdate.length), total: employeesToInsert.length + employeesToUpdate.length });
       }
 
       // Invalidate reports cache so all reports immediately reflect new data
@@ -722,6 +740,7 @@ export async function POST(request: Request) {
     }
 
     // Link rows of people who were just added to the master (identity = national ID)
+    progress({ stage: 'finish', done: 0, total: 0 });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await (supabaseService as any).rpc('link_source_person_ids');
 
@@ -751,4 +770,24 @@ export async function POST(request: Request) {
     const message = err instanceof Error ? err.message : 'حدث خطأ غير متوقع أثناء استيراد البيانات';
     return NextResponse.json({ error: message }, { status: 500 });
   }
+}
+
+// Plain call: one JSON answer. With header x-progress: 1 the answer is streamed as lines of JSON
+// ({"progress":...} while working, then one {"result":...,"status":...}) so the page can show a live bar.
+export async function POST(request: Request) {
+  if (request.headers.get('x-progress') !== '1') return runImport(request, () => {});
+  const enc = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      const send = (o: unknown) => controller.enqueue(enc.encode(JSON.stringify(o) + '\n'));
+      try {
+        const res = await runImport(request, (p) => send({ progress: p }));
+        send({ result: await res.json(), status: res.status });
+      } catch (e) {
+        send({ result: { error: e instanceof Error ? e.message : 'خطأ غير متوقع' }, status: 500 });
+      }
+      controller.close();
+    },
+  });
+  return new Response(stream, { headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' } });
 }
