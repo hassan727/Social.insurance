@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import * as XLSX from 'xlsx';
 import { SourceType } from '@/lib/excelParser';
 import { supabaseService } from '@/lib/supabaseServer';
+import { readUploadedFile } from '@/lib/uploadedFile';
+
+export const maxDuration = 300;
 import { cleanNationalId } from '@/lib/smartImportService';
 import { invalidateReportsCache } from '@/lib/reportsEngine';
 import type { Json } from '@/types/supabase';
@@ -46,7 +49,9 @@ async function resolveAccountId(raw: string): Promise<number | null> {
 export async function POST(request: Request) {
   try {
     const formData = await request.formData();
-    const file = formData.get('file') as File | null;
+    const inlineFile = formData.get('file') as File | null;
+    const hasFile = !!inlineFile || !!formData.get('storage_path');
+    const uploadedName = inlineFile?.name || String(formData.get('file_name') || 'upload.xlsx');
     const sourceType = formData.get('source_type') as SourceType | null;
     const sheetName = formData.get('sheet_name') as string | null;
     const mappingJson = formData.get('column_mapping') as string | null;
@@ -55,7 +60,7 @@ export async function POST(request: Request) {
     const accountRaw = formData.get('company_account') as string | null;
     const previewOnly = formData.get('preview') === 'true';
 
-    if (!file || !sourceType || !mappingJson) {
+    if (!hasFile || !sourceType || !mappingJson) {
       return NextResponse.json({ error: 'البيانات المرسلة غير مكتملة' }, { status: 400 });
     }
 
@@ -89,8 +94,9 @@ export async function POST(request: Request) {
 
     // Check for previous import — scoped to the SAME account + period, so one
     // company's re-import never touches another company's data.
-    const arrayBuffer = await file.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
+    const up = await readUploadedFile(formData);
+    if ('error' in up) return NextResponse.json({ error: up.error }, { status: up.status });
+    const buffer = up.buffer;
     const workbook = XLSX.read(buffer, { type: 'buffer', cellDates: true, cellText: true, raw: false });
 
     const targetSheetName = sheetName && workbook.SheetNames.includes(sheetName)
@@ -137,7 +143,7 @@ export async function POST(request: Request) {
         .from('import_logs')
         .insert({
           source_type: sourceType,
-          file_name: file.name,
+          file_name: uploadedName,
           sheet_name: targetSheetName,
           period_year: periodYear,
           period_month: periodMonth,
