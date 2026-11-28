@@ -1,4 +1,5 @@
 import { supabaseService } from '@/lib/supabaseServer';
+import { canonicalizeRow, baseSheetName, buildEmployeeSheetViews, displayPhone, type EmployeeSheetView } from './sheetFields';
 import { resolveAccountRecord } from '@/lib/accountResolver';
 
 export interface S1CalculationInfo {
@@ -950,6 +951,8 @@ export interface UnifiedEmployeeProfile {
   } | null;
 
   allSheetsRaw?: Record<string, Record<string, unknown>>;
+  /** every sheet the employee appears in, all rows, original headers (profile tab "كل الشيتات") */
+  allSheets?: EmployeeSheetView[];
 }
 
 export interface EmployeeDetailsResult {
@@ -1453,13 +1456,13 @@ export async function getEmployeeFullDetails(params: {
   let allSheetRecords: Array<{
     sheet_id: string;
     row_data: Record<string, unknown>;
-    dynamic_sheets?: { sheet_name: string; display_name: string } | null;
+    dynamic_sheets?: { sheet_name: string; display_name: string; account_id?: number | null } | null;
   }> = [];
 
   if (sheetOrConds.length > 0) {
     const { data: sRows } = await supabaseService
       .from('sheet_data')
-      .select('sheet_id, row_data, dynamic_sheets(sheet_name, display_name)')
+      .select('sheet_id, row_data, dynamic_sheets(sheet_name, display_name, account_id)')
       .or(sheetOrConds.join(','))
       .eq('is_latest', true)
       .order('created_at', { ascending: false });
@@ -1468,22 +1471,24 @@ export async function getEmployeeFullDetails(params: {
     }
   }
 
-  // Fallback search in sheet_data if row_code or row_national_id had shifted columns
-  if (allSheetRecords.length === 0 && (hasValidNid || targetCode)) {
-    // Attempt finding in sheet_data where row_data contains code or nid
-    const { data: fallbackRows } = await supabaseService
+  // Rows whose national ID column is missing or shifted are found by the employee code, but only
+  // inside the employee's OWN account (codes repeat across EG/MG/GASCO/DMC) and only when the row
+  // carries no other valid national ID. No account known = no code match (never a guess).
+  const codeAccountId = (masterEmp?.account_id as number | null | undefined) ?? resolvedAccountId;
+  if (targetCode && codeAccountId !== null && codeAccountId !== undefined) {
+    const { data: codeRows } = await supabaseService
       .from('sheet_data')
-      .select('sheet_id, row_data, dynamic_sheets(sheet_name, display_name)')
-      .limit(200);
-
-    if (fallbackRows) {
-      const filtered = fallbackRows.filter((r) => {
-        const str = JSON.stringify(r.row_data);
-        if (hasValidNid) return str.includes(cleanNid);
-        return targetCode && str.includes(`"${targetCode}"`);
-      });
-      if (filtered.length > 0) {
-        allSheetRecords = filtered as unknown as typeof allSheetRecords;
+      .select('id, sheet_id, row_data, row_national_id, dynamic_sheets!inner(sheet_name, display_name, account_id)')
+      .eq('row_code', targetCode)
+      .eq('is_latest', true)
+      .eq('dynamic_sheets.account_id', codeAccountId);
+    if (codeRows) {
+      const have = new Set(allSheetRecords.map((r) => JSON.stringify(r.row_data)));
+      for (const cr of codeRows as unknown as Array<{ row_data: Record<string, unknown>; row_national_id: string | null; sheet_id: string; dynamic_sheets: { sheet_name: string; display_name: string; account_id: number | null } }>) {
+        const rn = String(cr.row_national_id || '').replace(/\D/g, '');
+        const otherPerson = rn.length === 14 && hasValidNid && rn !== cleanNid;
+        if (otherPerson || have.has(JSON.stringify(cr.row_data))) continue;
+        allSheetRecords.push(cr as unknown as (typeof allSheetRecords)[number]);
       }
     }
   }
@@ -1491,9 +1496,11 @@ export async function getEmployeeFullDetails(params: {
   // Organize by sheet_name
   const sheetsByName: Record<string, Record<string, unknown>[]> = {};
   for (const sr of allSheetRecords) {
-    const sName = sr.dynamic_sheets?.sheet_name || 'unknown';
+    // one sheet, per-account copies share a name ("... (من EGYPT GAS)"); rows get the profile's
+    // field names added next to their original headers
+    const sName = baseSheetName(sr.dynamic_sheets?.sheet_name || 'unknown');
     if (!sheetsByName[sName]) sheetsByName[sName] = [];
-    sheetsByName[sName].push(sr.row_data);
+    sheetsByName[sName].push(canonicalizeRow(sr.row_data));
   }
 
   // 1. Database Sheet
@@ -1508,7 +1515,8 @@ export async function getEmployeeFullDetails(params: {
   const cleanDbDept = isShifted ? String(dbRow.hire_date) : (dbRow.department ? String(dbRow.department) : '');
   const cleanDbHireDate = isShifted ? String(dbRow.address) : (dbRow.hire_date ? String(dbRow.hire_date) : '');
   const cleanDbAddress = isShifted ? String(dbRow.phone_number) : (dbRow.address ? String(dbRow.address) : '');
-  const cleanDbPhone = isShifted ? String(dbRow.status) : (dbRow.phone_number ? String(dbRow.phone_number) : (masterEmp?.phone_number ? String(masterEmp.phone_number) : ''));
+  const masterPhoneOk = !!masterEmp?.phone_number && !['0', '-', '—', ''].includes(String(masterEmp.phone_number).trim());
+  const cleanDbPhone = isShifted ? String(dbRow.status) : (masterPhoneOk ? displayPhone(masterEmp?.phone_number) : (dbRow.phone_number ? displayPhone(dbRow.phone_number) : ''));
   const cleanDbStatus = isShifted ? String(dbRow.note) : (dbRow.status ? String(dbRow.status) : (incomingRecord?.status as string) || 'Active');
 
   // 2. Archives Sheet (اكتمال مسوغات التعيين)
@@ -1609,7 +1617,7 @@ export async function getEmployeeFullDetails(params: {
   }));
 
   // 6. شيت المنقاضات / Discrepancies
-  const discRows = sheetsByName['المنقاضات'] || sheetsByName['شيت المنقاضات'] || [];
+  const discRows = sheetsByName['المنقاضات'] || sheetsByName['شيت المنقاضات'] || sheetsByName['شيت المناقضات'] || [];
   const discrepanciesList = discRows.map((dc) => ({
     note: (dc.note as string) || (dc.NOTE as string) || (dc['ملاحظات'] as string) || 'تنبيه تدقيق',
     actualSite: (dc.actual_site as string) || (dc['الموقع الفعلى'] as string) || '',
@@ -1693,6 +1701,7 @@ export async function getEmployeeFullDetails(params: {
     requests: requestsList,
     workInsurance: workInsuranceData,
     socialInsuranceSheet: socialInsData,
+    allSheets: buildEmployeeSheetViews(allSheetRecords as unknown as Parameters<typeof buildEmployeeSheetViews>[0]),
     allSheetsRaw: Object.fromEntries(
       Object.entries(sheetsByName).map(([k, v]) => [k, v[0] || {}])
     ),
