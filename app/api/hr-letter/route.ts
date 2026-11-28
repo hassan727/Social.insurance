@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import JSZip from 'jszip';
 import { supabaseService } from '@/lib/supabaseServer';
 import {
-  tafqeet, quarterMonths, fillFront, addBackSection, patchRels, patchContentTypes,
+  tafqeet, quarterMonths, BODY, fillFront, addBackSection, patchRels, patchContentTypes,
   governorateFromAddress, accountDisplay,
   type LetterFields, type Quarter, type Sector,
 } from '@/lib/hrLetterEngine';
@@ -30,9 +30,49 @@ function cairoToday(): string {
   return `${get('day')} / ${get('month')} / ${get('year')}`;
 }
 
+
+// Normalize Arabic keys so «صافى التحويل» / «صافي التحويل» / extra spaces all match.
+function normKey(k: string): string {
+  return String(k || '').replace(/[ىي]/g, 'ي').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
+}
+// First non-empty raw_data value whose normalized key equals one of the wanted names.
+function rawPick(raw: Record<string, unknown>, names: string[]): string {
+  const want = names.map(normKey);
+  for (const k of Object.keys(raw || {})) {
+    if (want.includes(normKey(k))) {
+      const v = String(raw[k] ?? '').trim();
+      if (v) return v;
+    }
+  }
+  return '';
+}
+// Dates: ISO, or a JS date string ("Thu Sep 01 2010 ...") taken as written, no timezone shift.
+function parseInsDate(v: unknown): string {
+  const t = String(v || '').trim();
+  if (!t) return '';
+  const iso = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) return iso[0];
+  const js = t.match(/^\w{3}\s+(\w{3})\s+(\d{1,2})\s+(\d{4})/);
+  if (js) {
+    const mm: Record<string, string> = { Jan:'01', Feb:'02', Mar:'03', Apr:'04', May:'05', Jun:'06', Jul:'07', Aug:'08', Sep:'09', Oct:'10', Nov:'11', Dec:'12' };
+    const m = mm[js[1]];
+    if (m) return `${js[3]}-${m}-${js[2].padStart(2, '0')}`;
+  }
+  const eg = t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/);
+  if (eg) return `${eg[3]}-${eg[2].padStart(2, '0')}-${eg[1].padStart(2, '0')}`;
+  return '';
+}
+
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
+
+    // Template pictures (logo + footer banner) for the on-screen two-page preview. No employee data.
+    if (searchParams.get('assets') === '1') {
+      const z = await JSZip.loadAsync(Buffer.from(HR_LETTER_TEMPLATE_B64, 'base64'));
+      const png = async (p: string) => 'data:image/png;base64,' + (await z.file(p)!.async('base64'));
+      return NextResponse.json({ logo: await png('word/media/image1.png'), footer: await png('word/media/image2.png') });
+    }
     const nid = (searchParams.get('nid') || '').trim();
     const quarter = (searchParams.get('quarter') || 'Q3') as Quarter;
     const sector = (searchParams.get('sector') || 'bank') as Sector;
@@ -71,49 +111,52 @@ export async function GET(request: Request) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const incoming = (incomingRows || []).find((r: any) => r?.insurance_job_title) || incomingRows?.[0];
 
-    // Monthly net = صافى التحويل only (Hassan's rule, 2026-11-27)
+    const months = quarterMonths(quarter);
+    // Monthly net = صافى التحويل only (Hassan's rule, 2026-11-27). Key match is spelling-tolerant.
     const netByMonth: Record<number, number> = {};
-    let payrollJob = '', region = master?.current_region || '', department = master?.current_department || '';
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    for (const r of payrollRows || [] as any[]) {
+    const pr = (payrollRows || []) as any[];
+    for (const r of pr) {
       const month = Number(r.period_month);
       const raw = (r.raw_data || {}) as Record<string, unknown>;
-      const net = parseAmount(raw['صافى التحويل']);
+      const net = parseAmount(rawPick(raw, ['صافى التحويل']));
       if (net > 0 || !netByMonth[month]) netByMonth[month] = net;
-      if (!payrollJob) payrollJob = String(r.job_title || raw['الوظيفة نهائي'] || '').trim();
-      if (!region) region = String(r.region || raw['المنطقة نهائي'] || '').trim();
-      if (!department) department = String(r.department || raw['الادارة نهائي'] || '').trim();
     }
+    // Job / region / department: payroll rows of the chosen quarter first (latest month first),
+    // then the other months (latest first). The first non-empty value wins.
+    const ordered = [
+      ...pr.filter((r) => months.includes(Number(r.period_month))).sort((a, b) => Number(b.period_month) - Number(a.period_month)),
+      ...pr.filter((r) => !months.includes(Number(r.period_month))).sort((a, b) => Number(b.period_month) - Number(a.period_month)),
+    ];
+    const pickFromPayroll = (col: string, names: string[]) => {
+      for (const r of ordered) {
+        const v = String(r[col] || '').trim() || rawPick((r.raw_data || {}) as Record<string, unknown>, names);
+        if (v) return v;
+      }
+      return '';
+    };
+    const payrollJob = pickFromPayroll('job_title', ['الوظيفة نهائي', 'الوظيفة']);
+    const region = String(master?.current_region || '').trim() || pickFromPayroll('region', ['المنطقة نهائي', 'المنطقة']);
+    const department = String(master?.current_department || '').trim() || pickFromPayroll('department', ['الادارة نهائي', 'الادارة']);
 
-    const months = quarterMonths(quarter);
     const monthDetails = months.map((m) => ({ month: m, name: MONTH_NAMES[m], net: netByMonth[m] || 0 }));
     const worked = monthDetails.filter((d) => d.net > 0);
     const average = worked.length ? Math.round(worked.reduce((a, d) => a + d.net, 0) / worked.length) : 0;
 
-    const insJob = String(master?.insurance_job_title || incoming?.insurance_job_title || '').trim();
-    const insWage = parseAmount(master?.insurance_salary) ||
-      parseAmount((incoming?.raw_data as Record<string, unknown> | undefined)?.['insurance_salary']);
+    // Insurance data: برنت row first, then the master record.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const isBrint = (r: any) => /برنت/.test(String(r?.form_type || ''));
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const brint = (incomingRows || []).find((r: any) => isBrint(r));
+    const incWage = (row: { raw_data?: unknown } | undefined) =>
+      parseAmount(rawPick((row?.raw_data || {}) as Record<string, unknown>, ['insurance_salary', 'الاجر التاميني', 'الأجر التأميني']));
+    const insJob = String(brint?.insurance_job_title || incoming?.insurance_job_title || master?.insurance_job_title || '').trim();
+    const insWage = incWage(brint) || parseAmount(master?.insurance_salary) || incWage(incoming);
     const isGov = sector === 'gov';
 
     // Period start (Hassan's rules, 2026-11-28):
     //  gov letters  -> insurance subscription start from official insurance data (برنت row preferred)
     //  other letters -> hire date
-    function parseInsDate(v: unknown): string {
-      const t = String(v || '').trim();
-      if (!t) return '';
-      const iso = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
-      if (iso) return iso[0];
-      // JS date string e.g. "Wed May 01 2024 00:00:00 GMT+0100 (...)" — take the calendar date as written, no timezone shift
-      const js = t.match(/^\w{3}\s+(\w{3})\s+(\d{1,2})\s+(\d{4})/);
-      if (js) {
-        const mm: Record<string, string> = { Jan:'01', Feb:'02', Mar:'03', Apr:'04', May:'05', Jun:'06', Jul:'07', Aug:'08', Sep:'09', Oct:'10', Nov:'11', Dec:'12' };
-        const m = mm[js[1]];
-        if (m) return `${js[3]}-${m}-${js[2].padStart(2, '0')}`;
-      }
-      return '';
-    }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const isBrint = (r: any) => /برنت/.test(String(r?.form_type || ''));
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const insStart =
       parseInsDate((incomingRows || []).find((r: any) => isBrint(r) && r?.subscription_start_date)?.subscription_start_date) ||
@@ -121,7 +164,7 @@ export async function GET(request: Request) {
       parseInsDate(master?.insurance_start_date);
     const startIso = isGov
       ? insStart
-      : String(master?.hire_date || master?.insurance_start_date || incoming?.subscription_start_date || '').slice(0, 10);
+      : parseInsDate(master?.hire_date) || parseInsDate(master?.insurance_start_date) || parseInsDate(incoming?.subscription_start_date);
     const startMissing = isGov && !startIso;
     const job = isGov ? (insJob || payrollJob || String(master?.current_job_title || '')) : (payrollJob || String(master?.current_job_title || ''));
     const amount = isGov ? insWage : average;
@@ -168,6 +211,11 @@ export async function GET(request: Request) {
       words: tafqeet(amount),
       amount,
       startIso: fields.startIso,
+      // same text and back-page fields that go into the Word file
+      letter: {
+        entity, bodyText: BODY(fields, tafqeet(amount)), printDate: fields.printDate,
+        governorate: fields.governorate, region, department, accountName: fields.accountName,
+      },
     };
 
     if (!download) return NextResponse.json(preview);
@@ -199,3 +247,4 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'حصل خطأ غير متوقع' }, { status: 500 });
   }
 }
+
