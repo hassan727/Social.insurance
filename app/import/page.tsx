@@ -85,6 +85,7 @@ export default function ImportPage() {
   const [expectedColumns, setExpectedColumns] = useState<ExpectedColumn[]>([]);
   const [existingImport,  setExistingImport]  = useState<{ id: string; file_name: string; created_at: string; rows_accepted: number } | null>(null);
   const [importing,       setImporting]       = useState(false);
+  const [previewStage,    setPreviewStage]    = useState('');
   const [uploadProgress,  setUploadProgress]  = useState(0);
   const [uploadStage,     setUploadStage]     = useState('');
   type ImportCounts = { new: number; updated: number; unchanged: number; skipped_national_id_only: number; repeats_in_same_file: number; review: Record<string, number> };
@@ -202,48 +203,75 @@ export default function ImportPage() {
     fd.append('company_account', selectedAccount);
     return fd;
   };
+  /* Real progress: the server streams lines of JSON while it works; the last line carries the answer. */
+  type ServerProgress = { stage: 'read' | 'save' | 'master' | 'finish'; done: number; total: number };
+  const postWithProgress = async (fd: FormData, onProgress: (p: ServerProgress) => void) => {
+    const res = await fetch('/api/import/execute', { method: 'POST', body: fd, headers: { 'x-progress': '1' } });
+    if (!res.body) { const data = await res.json(); return { ok: res.ok, data }; }
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    let final: { result: Record<string, unknown>; status: number } | null = null;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (value) buf += dec.decode(value, { stream: !done });
+      let nl: number;
+      while ((nl = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, nl).trim(); buf = buf.slice(nl + 1);
+        if (!line) continue;
+        try {
+          const o = JSON.parse(line);
+          if (o.progress) onProgress(o.progress as ServerProgress);
+          if (o.result) final = o;
+        } catch { /* ignore a partial line */ }
+      }
+      if (done) break;
+    }
+    if (!final) throw new Error('انقطع الاتصال بالسيرفر قبل انتهاء العملية. راجع سجل العمليات قبل إعادة المحاولة.');
+    return { ok: final.status >= 200 && final.status < 300, data: final.result as Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  };
+  const progressText = (p: ServerProgress) =>
+    p.stage === 'read' ? `تمت قراءة ${p.total.toLocaleString('en-US')} صف` :
+    p.stage === 'save' ? `حفظ السجلات: ${p.done.toLocaleString('en-US')} من ${p.total.toLocaleString('en-US')}` :
+    p.stage === 'master' ? `تحديث الماستر: ${p.done.toLocaleString('en-US')} من ${p.total.toLocaleString('en-US')}` :
+    'ربط الأشخاص وحفظ سجل التدقيق...';
+  const progressPct = (p: ServerProgress) =>
+    p.stage === 'read' ? 8 :
+    p.stage === 'save' ? 8 + Math.round(60 * p.done / Math.max(p.total, 1)) :
+    p.stage === 'master' ? 68 + Math.round(27 * p.done / Math.max(p.total, 1)) : 97;
+
   const handlePreviewCounts = async () => {
     if (!selectedFile || !selectedSheet) { toast.error('يرجى معاينة الملف أولاً'); return; }
     if (!requireMonthlyContext()) return;
-    setPreviewing(true); setPreviewState(null);
+    setPreviewing(true); setPreviewState(null); setPreviewStage('رفع الملف وقراءته...');
     try {
-      const res = await fetch('/api/import/execute', { method: 'POST', body: await buildImportForm(true) });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'فشل حساب الأرقام');
-      setPreviewState({ key: importKey, counts: data.counts });
+      const { ok, data } = await postWithProgress(await buildImportForm(true), (p) => setPreviewStage(progressText(p)));
+      if (!ok) throw new Error((data.error as string) || 'فشل حساب الأرقام');
+      setPreviewState({ key: importKey, counts: data.counts as never });
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'خطأ أثناء حساب الأرقام');
-    } finally { setPreviewing(false); }
+    } finally { setPreviewing(false); setPreviewStage(''); }
   };
 
   /* ── Execute import ── */
   const handleExecuteImport = async () => {
     if (!selectedFile || !selectedSheet) { toast.error('يرجى معاينة الملف أولاً'); return; }
     if (!requireMonthlyContext()) return;
-    setImporting(true); setUploadProgress(10);
-    setUploadStage('جارٍ تهيئة البيانات والتحقق من المعايير...');
-    const interval = setInterval(() => {
-      setUploadProgress((p) => {
-        if (p < 40)  { setUploadStage('فحص ومطابقة الصفوف والأعمدة...'); return p + 15; }
-        if (p < 80)  { setUploadStage('حقن السجلات في قاعدة البيانات (PostgreSQL)...'); return p + 10; }
-        if (p < 95)  { setUploadStage('حفظ سجل التدقيق وبناء الفهارس...'); return p + 2; }
-        return p;
-      });
-    }, 400);
+    setImporting(true); setUploadProgress(3);
+    setUploadStage('رفع الملف وقراءته...');
     try {
       const fd = await buildImportForm(false);
-      const res  = await fetch('/api/import/execute', { method: 'POST', body: fd });
-      const data = await res.json();
-      clearInterval(interval);
-      if (!res.ok) {
+      setUploadProgress(6);
+      const { ok, data } = await postWithProgress(fd, (p) => { setUploadProgress(progressPct(p)); setUploadStage(progressText(p)); });
+      if (!ok) {
         setUploadProgress(0); setUploadStage('');
-        throw new Error(data.error || 'فشل الاستيراد');
+        throw new Error((data.error as string) || 'فشل الاستيراد');
       }
       setUploadProgress(100); setUploadStage('اكتملت العملية بنجاح!');
       setImportResult({ success: true, message: data.message, totalRowsRead: data.totalRowsRead, rowsAccepted: data.rowsAccepted, rowsRejected: data.rowsRejected, rejectedReasons: data.rejectedReasons });
       toast.success(data.message, { duration: 8000, description: `تم قبول ${data.rowsAccepted} سجل وحفظها.` });
     } catch (err: unknown) {
-      clearInterval(interval); setUploadProgress(0); setUploadStage('');
+      setUploadProgress(0); setUploadStage('');
       toast.error(err instanceof Error ? err.message : 'خطأ أثناء الاستيراد');
     } finally { setImporting(false); }
   };
@@ -581,7 +609,7 @@ export default function ImportPage() {
                   </p>
                   <button type="button" onClick={handlePreviewCounts} disabled={previewing || importing}
                     style={{ padding: '10px 20px', borderRadius: 12, fontWeight: 800, fontSize: 13, cursor: 'pointer', background: 'rgba(99,102,241,0.2)', border: '1px solid rgba(99,102,241,0.4)', color: '#c7d2fe' }}>
-                    {previewing ? 'جارٍ الحساب...' : 'اعرض الأرقام قبل الحفظ'}
+                    {previewing ? (previewStage || 'جارٍ الحساب...') : 'اعرض الأرقام قبل الحفظ'}
                   </button>
                 </div>
                 {previewCounts && (
