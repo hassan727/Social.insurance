@@ -139,8 +139,11 @@ async function runImport(request: Request, progress: Progress) {
 
     const headers = (rawData[headerRowIndex] as unknown[]).map((h) => String(h || '').trim());
     const headerIndexMap: Record<string, number> = {};
+    // A header name can appear in more than one column (e.g. the national ID twice): keep all of them.
+    const headerAllIdx: Record<string, number[]> = {};
     headers.forEach((h, idx) => {
       headerIndexMap[h] = idx;
+      (headerAllIdx[h] = headerAllIdx[h] || []).push(idx);
     });
 
     const dataRows = rawData.slice(headerRowIndex + 1);
@@ -188,10 +191,15 @@ async function runImport(request: Request, progress: Progress) {
     const getVal = (row: unknown[], key: string): string => {
       const colHeader = columnMapping[key];
       if (!colHeader) return '';
-      const idx = headerIndexMap[colHeader];
-      if (idx === undefined || idx < 0 || idx >= row.length) return '';
-      const val = row[idx];
-      return val !== null && val !== undefined ? String(val).trim() : '';
+      const idxs = headerAllIdx[colHeader] || (headerIndexMap[colHeader] !== undefined ? [headerIndexMap[colHeader]] : []);
+      // Same header in several columns: the first column that actually has a value wins.
+      for (const idx of idxs) {
+        if (idx < 0 || idx >= row.length) continue;
+        const val = row[idx];
+        const t = val !== null && val !== undefined ? String(val).trim() : '';
+        if (t !== '') return t;
+      }
+      return '';
     };
 
     // Prepare records
@@ -511,7 +519,7 @@ async function runImport(request: Request, progress: Progress) {
           // Blank cell = no data (skipped); an EXPLICIT 0 is meaningful and recorded.
           const cellNum = (v: unknown): number | null => { if (v === undefined || v === null || String(v).trim() === '') return null; const n = parseFloat(String(v).replace(/[^0-9.-]/g, '')); return isNaN(n) ? null : n; };
           if (sourceType === 'monthly_payroll' && periodMonth) {
-            const salary = cellNum(raw['الراتب'] ?? raw['اجمالي المستحق'] ?? raw['صافى التحويل'] ?? raw['الاجر الشامل']);
+            const salaryHdr = columnMapping['salary']; const salary = salaryHdr && raw[salaryHdr] !== undefined && String(raw[salaryHdr]).trim() !== '' ? cellNum(raw[salaryHdr]) : cellNum(raw['الراتب'] ?? raw['اجمالي المستحق'] ?? raw['صافى التحويل'] ?? raw['الاجر الشامل']);
             const att = cellNum(rec.attendance_days ?? raw['عدد ايام الحضور']);
             if (salary !== null) financialLedger.salaries_by_month[String(periodMonth)] = salary;
             if (att !== null) financialLedger.attendance_by_month[String(periodMonth)] = att;
@@ -676,7 +684,7 @@ async function runImport(request: Request, progress: Progress) {
           // Blank cell = no data (skipped); an EXPLICIT 0 is meaningful and recorded.
           const cellNum = (v: unknown): number | null => { if (v === undefined || v === null || String(v).trim() === '') return null; const n = parseFloat(String(v).replace(/[^0-9.-]/g, '')); return isNaN(n) ? null : n; };
           if (sourceType === 'monthly_payroll' && periodMonth) {
-            const salary = cellNum(raw['الراتب'] ?? raw['اجمالي المستحق'] ?? raw['صافى التحويل'] ?? raw['الاجر الشامل']);
+            const salaryHdr = columnMapping['salary']; const salary = salaryHdr && raw[salaryHdr] !== undefined && String(raw[salaryHdr]).trim() !== '' ? cellNum(raw[salaryHdr]) : cellNum(raw['الراتب'] ?? raw['اجمالي المستحق'] ?? raw['صافى التحويل'] ?? raw['الاجر الشامل']);
             const att = cellNum(rec.attendance_days ?? raw['عدد ايام الحضور']);
             if (salary !== null) financialLedger.salaries_by_month[String(periodMonth)] = salary;
             if (att !== null) financialLedger.attendance_by_month[String(periodMonth)] = att;
