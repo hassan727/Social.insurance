@@ -699,6 +699,40 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
         </div>
       )}
 
+
+      {/* ── 8. Every sheet this employee appears in (live from sheet_data by national ID + code in his own account) ── */}
+      {(u?.allSheets || []).length > 0 && (
+        <div className="glass-card" style={{ borderRadius: 20, padding: '1.5rem', border: '1px solid rgba(255,255,255,0.1)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+            <FileText style={{ width: 18, height: 18, color: '#38bdf8' }} />
+            <h3 style={{ fontSize: 15, fontWeight: 800, color: '#ffffff', margin: 0 }}>
+              كل الشيتات اللي الموظف موجود فيها ({(u?.allSheets || []).length})
+            </h3>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {(u?.allSheets || []).map((sh, i) => (
+              <details key={i} style={{ borderRadius: 12, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)', padding: '8px 12px' }}>
+                <summary style={{ cursor: 'pointer', fontSize: 13, fontWeight: 800, color: '#e2e8f0' }}>
+                  {sh.display_name || sh.sheet_name} <span style={{ color: '#64748b', fontWeight: 600, fontSize: 11 }}>· {sh.rows.length} صف · {sh.headers.length} عمود</span>
+                </summary>
+                <div style={{ overflowX: 'auto', marginTop: 8 }}>
+                  <table style={{ borderCollapse: 'collapse', fontSize: 11, color: '#e2e8f0', minWidth: '100%' }}>
+                    <thead>
+                      <tr>{sh.headers.map((h) => (<th key={h} style={{ textAlign: 'right', padding: '4px 8px', color: '#94a3b8', borderBottom: '1px solid rgba(255,255,255,0.1)', whiteSpace: 'nowrap' }}>{h}</th>))}</tr>
+                    </thead>
+                    <tbody>
+                      {sh.rows.map((r, ri) => (
+                        <tr key={ri}>{sh.headers.map((h) => (<td key={h} style={{ padding: '4px 8px', borderBottom: '1px solid rgba(255,255,255,0.05)', whiteSpace: 'nowrap' }}>{r[h] === null || r[h] === undefined || String(r[h]).trim() === '' ? '—' : String(r[h])}</td>))}</tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            ))}
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
