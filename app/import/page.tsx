@@ -772,16 +772,16 @@ export default function ImportPage() {
 
                   <button
                     type="button"
-                    onClick={handleExecuteImport}
-                    disabled={importing || !previewCounts}
+                    onClick={() => (previewCounts ? handleExecuteImport() : handlePreviewCounts())}
+                    disabled={importing || previewing}
                     style={{
-                      display: 'flex', alignItems: 'center', gap: 10, padding: '13px 28px', borderRadius: 14, fontSize: 14, fontWeight: 800, cursor: (importing || !previewCounts) ? 'not-allowed' : 'pointer',
+                      display: 'flex', alignItems: 'center', gap: 10, padding: '13px 28px', borderRadius: 14, fontSize: 14, fontWeight: 800, cursor: (importing || previewing) ? 'not-allowed' : 'pointer',
                       background: 'linear-gradient(135deg, #059669 0%, #10b981 50%, #34d399 100%)',
                       border: '1px solid rgba(16,185,129,0.4)',
                       color: '#fff',
                       boxShadow: '0 4px 20px rgba(16,185,129,0.3), inset 0 1px 0 rgba(255,255,255,0.1)',
                       transition: 'all 0.25s ease',
-                      opacity: (importing || !previewCounts) ? 0.45 : 1,
+                      opacity: (importing || previewing) ? 0.45 : 1,
                     }}
                     onMouseEnter={(e) => { if (!importing) e.currentTarget.style.boxShadow = '0 8px 32px rgba(16,185,129,0.45)'; }}
                     onMouseLeave={(e) => { e.currentTarget.style.boxShadow = '0 4px 20px rgba(16,185,129,0.3), inset 0 1px 0 rgba(255,255,255,0.1)'; }}
