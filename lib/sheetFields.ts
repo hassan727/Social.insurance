@@ -24,24 +24,24 @@ export function normHeader(s: unknown): string {
 
 /** Profile field name -> header spellings (normalization makes ى/ي, ة/ه, أ/ا, spaces equal). */
 export const HEADER_ALIASES: Record<string, string[]> = {
-  employee_code: ['الكود', 'كود الحساب', 'كود', 'كود الاداء', 'رقم اداء', 'رقم الاداء', 'employee_code', 'code'],
-  employee_name: ['الاسم', 'اسم الموظف', 'اسم المؤمن عليه', 'employee_name', 'name'],
-  national_id: ['القومي', 'الرقم القومي', 'الرقم القومى', 'الرقم القومي ', 'رقم قومي', 'national_id', 'nid'],
-  job_title: ['الوظيفة', 'الوظيفه', 'المهنة', 'job_title'],
-  region: ['المنطقة', 'المنطقه', 'الموقع', 'region'],
-  department: ['الادارة', 'الاداره', 'القسم', 'department'],
-  address: ['العنوان', 'address'],
-  phone_number: ['رقم الهاتف', 'الهاتف', 'التليفون', 'رقم التليفون', 'الموبايل', 'رقم الموبايل', 'phone_number', 'phone'],
-  status: ['الحالة', 'الحاله', 'status'],
-  note: ['NOTE', 'note', 'ملاحظات', 'ملاحضات', 'ملاحظة'],
-  hire_date: ['تاريخ استلام العمل', 'تاريخ التعيين', 'hire_date'],
+  employee_code: ['code', 'emp code', 'employee code', 'emp id', 'emp no', 'emp number', 'employee id', 'employee no', 'employee number', 'staff id', 'staff no', 'performance no', 'performance number', 'performance code', 'perf no', 'perf code', 'الكود', 'كود الحساب', 'كود', 'كود الاداء', 'رقم اداء', 'رقم الاداء', 'employee_code', 'code'],
+  employee_name: ['name', 'full name', 'fullname', 'employee', 'emp name', 'staff name', 'insured name', 'الاسم', 'اسم الموظف', 'اسم المؤمن عليه', 'employee_name', 'name'],
+  national_id: ['national id', 'nationalid', 'national no', 'national number', 'nid', 'nat id', 'id number', 'id no', 'id num', 'identity number', 'identity no', 'civil id', 'القومي', 'الرقم القومي', 'الرقم القومى', 'الرقم القومي ', 'رقم قومي', 'national_id', 'nid'],
+  job_title: ['job', 'job title', 'position', 'title', 'designation', 'occupation', 'role', 'profession', 'الوظيفة', 'الوظيفه', 'المهنة', 'job_title'],
+  region: ['region', 'area', 'zone', 'location', 'site', 'المنطقة', 'المنطقه', 'الموقع', 'region'],
+  department: ['department', 'dept', 'division', 'section', 'الادارة', 'الاداره', 'القسم', 'department'],
+  address: ['address', 'home address', 'العنوان', 'address'],
+  phone_number: ['phone', 'phone no', 'phone number', 'phone num', 'mobile', 'mobile no', 'mobile number', 'mobile num', 'cell', 'cell phone', 'tel', 'tel no', 'telephone', 'telephone number', 'contact number', 'contact no', 'whatsapp', 'رقم الهاتف', 'الهاتف', 'التليفون', 'رقم التليفون', 'الموبايل', 'رقم الموبايل', 'phone_number', 'phone'],
+  status: ['status', 'employee status', 'work status', 'الحالة', 'الحاله', 'status'],
+  note: ['notes', 'remarks', 'remark', 'comment', 'comments', 'NOTE', 'note', 'ملاحظات', 'ملاحضات', 'ملاحظة'],
+  hire_date: ['hire date', 'hiring date', 'join date', 'joining date', 'start date', 'date of hire', 'تاريخ استلام العمل', 'تاريخ التعيين', 'hire_date'],
   actual_site: ['الموقع الفعلى', 'الموقع الفعلي', 'actual_site'],
   // insurance
-  insurance_number: ['الرقم التأميني للمؤمن علية', 'الرقم التأميني للمؤمن عليه', 'الرقم التأميني', 'الرقم التامينى', 'الرقم التاميني', 'رقم التأمين', 'insurance_number'],
-  insurance_status: ['الحالة التأمينية', 'الحاله التامينيه', 'الحاله التامينية', 'insurance_status'],
-  insurance_salary: ['الاجر التأميني', 'الاجر التامينى', 'insurance_salary'],
-  insurance_job_title: ['الوظيفة في التأمينات', 'الوظيفه في التامينات', 'الوظيفه فى التامينات', 'insurance_job_title'],
-  subscription_start_date: ['تاريخ بداية الاشتراك', 'تاريخ بدايه الاشتراك', 'subscription_start_date'],
+  insurance_number: ['insurance no', 'insurance number', 'insurance num', 'insurance id', 'ins no', 'ins number', 'ins num', 'social insurance number', 'social insurance no', 'social insurance id', 'social security number', 'social security no', 'si number', 'si no', 'si num', 'si id', 'ssn', 'الرقم التأميني للمؤمن علية', 'الرقم التأميني للمؤمن عليه', 'الرقم التأميني', 'الرقم التامينى', 'الرقم التاميني', 'رقم التأمين', 'insurance_number'],
+  insurance_status: ['insurance status', 'ins status', 'si status', 'الحالة التأمينية', 'الحاله التامينيه', 'الحاله التامينية', 'insurance_status'],
+  insurance_salary: ['insurance salary', 'insured salary', 'insurance wage', 'ins salary', 'si salary', 'الاجر التأميني', 'الاجر التامينى', 'insurance_salary'],
+  insurance_job_title: ['insurance job', 'insurance job title', 'insurance position', 'insurance profession', 'ins job', 'si job', 'الوظيفة في التأمينات', 'الوظيفه في التامينات', 'الوظيفه فى التامينات', 'insurance_job_title'],
+  subscription_start_date: ['subscription start date', 'insurance start date', 'si start date', 'تاريخ بداية الاشتراك', 'تاريخ بدايه الاشتراك', 'subscription_start_date'],
   supply_method: ['طريقة التوريد', 'طريقه التوريد', 'supply_method'],
   crm_number: ['رقم ال CRM', 'رقم CRM', 'crm_number'],
   // archives
@@ -63,14 +63,14 @@ export const HEADER_ALIASES: Record<string, string[]> = {
   batch: ['الدفعة', 'الدفعه', 'batch'],
   private_medical: ['برايفت ميديكال', 'private_medical'],
   // incoming insurance / resignation / work-insurance / HR letter / bank / misc, from the real headers in use
-  company_account: ['الحساب', 'الشركة', 'الشركه', 'company_account'],
+  company_account: ['account', 'company', 'company account', 'client', 'الحساب', 'الشركة', 'الشركه', 'company_account'],
   form_type: ['نوع الاستمارة', 'نوع الاستماره', 'form_type'],
   subscription_end_date: ['تاريخ نهاية الاشتراك', 'تاريخ نهايه الاشتراك', 'subscription_end_date'],
   termination_reason: ['سبب الانتهاء', 'سبب الانتهاء', 'termination_reason'],
   supply_date: ['تاريخ التوريد', 'supply_date'],
-  resignation_date: ['تاريخ الاستقالة', 'تاريخ الاستقاله', 'resignation_date'],
+  resignation_date: ['resignation date', 'termination date', 'تاريخ الاستقالة', 'تاريخ الاستقاله', 'resignation_date'],
   resignation_type: ['نوع الاستقالة', 'نوع الاستقاله', 'resignation_type'],
-  last_working_day: ['اخر يوم عمل', 'آخر يوم عمل', 'last_working_day'],
+  last_working_day: ['last working day', 'last day', 'lwd', 'اخر يوم عمل', 'آخر يوم عمل', 'last_working_day'],
   work_months: ['عدد اشهر العمل', 'عدد أشهر العمل', 'work_months'],
   gross_salary: ['الاجر الشامل', 'الأجر الشامل', 'gross_salary'],
   last_month_wage: ['اجر اخر شهر', 'أجر آخر شهر', 'last_month_wage'],
@@ -82,8 +82,8 @@ export const HEADER_ALIASES: Record<string, string[]> = {
   renewal_1: ['التجديد الاول', 'التجديد الأول', 'renewal_1'],
   renewal_2: ['التجديد التاني', 'التجديد التانى', 'renewal_2'],
   saib: ['SAIB'], cib: ['CIB'], adib: ['ADIB'], dopay: ['DOPAY'], bank_transfer: ['Bank Transfer'],
-  attendance_days: ['ايام الحضور', 'عدد ايام الحضور', 'عدد أيام الحضور', 'attendance_days'],
-  net_transfer: ['صافى التحويل', 'صافي التحويل', 'net_transfer'],
+  attendance_days: ['attendance days', 'days attended', 'working days', 'ايام الحضور', 'عدد ايام الحضور', 'عدد أيام الحضور', 'attendance_days'],
+  net_transfer: ['net transfer', 'net salary', 'net pay', 'transfer amount', 'صافى التحويل', 'صافي التحويل', 'net_transfer'],
   work_site: ['موقع العمل', 'work_site'],
   // "final" columns of the payroll/insurance files are their own fields, never mixed into the plain ones
   job_title_final: ['الوظيفة نهائي', 'الوظيفه نهائي'],
@@ -115,7 +115,15 @@ const ALIAS_INDEX: Map<string, string> = (() => {
 })();
 
 export function fieldForHeader(header: string): string | null {
-  return ALIAS_INDEX.get(normHeader(header)) ?? null;
+  const direct = ALIAS_INDEX.get(normHeader(header));
+  if (direct) return direct;
+  // Mixed Arabic/English headers such as "رقم الهاتف / Phone" or "Mobile (الموبايل)": try each part;
+  // accepted only when every recognised part points to the SAME field (otherwise it stays unmapped).
+  const parts = String(header ?? '').split(/[\/|()\[\]،,؛;]+|\s[-–—]\s/).map((x) => x.trim()).filter(Boolean);
+  if (parts.length < 2) return null;
+  const fields = new Set<string>();
+  for (const part of parts) { const f = ALIAS_INDEX.get(normHeader(part)); if (f) fields.add(f); }
+  return fields.size === 1 ? [...fields][0] : null;
 }
 
 /**
