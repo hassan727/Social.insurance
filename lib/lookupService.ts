@@ -20,9 +20,7 @@ export interface S6CalculationInfo {
   sourceYear: number | null;
   daysInMonth: number | null;
   workDays: number | null;
-  recordedDate?: string | null;
-  resignationType?: string | null;
-  status: 'active' | 'calculated' | 'recorded' | 'insufficient_data';
+  status: 'active' | 'calculated' | 'insufficient_data';
   message: string;
 }
 
@@ -106,48 +104,56 @@ export function computeS1Date(
   };
 }
 
+export interface LastCommonMonth {
+  year: number;
+  month: number;
+  attendance_days: unknown;
+}
+
+// Last month in which the employee appears in BOTH payroll and monthly insurance
+// (the mirror of the S1 rule, which uses the first such month). Works on any account's rows.
+export function findLastCommonMonth(
+  payrolls: Array<Record<string, unknown>>,
+  insurances: Array<Record<string, unknown>>
+): LastCommonMonth | null {
+  const insMonths = new Set<string>();
+  for (const mi of insurances) {
+    if (mi.period_year && mi.period_month) insMonths.add(`${mi.period_year}-${mi.period_month}`);
+  }
+  let best: { year: number; month: number } | null = null;
+  for (const pr of payrolls) {
+    const y = pr.period_year as number;
+    const m = pr.period_month as number;
+    if (!y || !m || !insMonths.has(`${y}-${m}`)) continue;
+    if (!best || y > best.year || (y === best.year && m > best.month)) best = { year: y, month: m };
+  }
+  if (!best) return null;
+  // The same month can be imported twice: keep the row that carries attendance.
+  const rows = payrolls.filter((pr) => pr.period_year === best!.year && pr.period_month === best!.month);
+  const withAtt = rows.find((pr) => pr.attendance_days !== null && pr.attendance_days !== undefined && String(pr.attendance_days).trim() !== '');
+  return { year: best.year, month: best.month, attendance_days: withAtt ? withAtt.attendance_days : null };
+}
+
 export function computeS6Date(
-  year: number | null | undefined,
-  month: number | null | undefined,
-  rawAttendance: unknown,
+  lastCommon: LastCommonMonth | null,
   isActive: boolean,
-  hasResignation: boolean,
-  recordedEndDate?: string | null,
-  resignationType?: string | null
+  hasResignation: boolean
 ): S6CalculationInfo {
-  // If active and no resignation record, S6 does not apply
+  // An active employee with no resignation has no end date.
   if (isActive && !hasResignation) {
     return {
       calculatedDate: null,
       formula: '',
-      sourceMonth: month || null,
-      sourceYear: year || null,
-      daysInMonth: (year && month) ? getDaysInMonth(year, month) : null,
+      sourceMonth: lastCommon?.month ?? null,
+      sourceYear: lastCommon?.year ?? null,
+      daysInMonth: lastCommon ? getDaysInMonth(lastCommon.year, lastCommon.month) : null,
       workDays: null,
-      recordedDate: null,
-      resignationType: null,
       status: 'active',
       message: 'الموظف مستمر بالخدمة (Active) — لا تنطبق استمارة س6 حالياً',
     };
   }
 
-  // If there is an explicit recorded resignation date / last working day
-  if (recordedEndDate) {
-    return {
-      calculatedDate: recordedEndDate,
-      formula: 'تاريخ مسجل بملف الاستقالات (RES)',
-      sourceMonth: month || null,
-      sourceYear: year || null,
-      daysInMonth: (year && month) ? getDaysInMonth(year, month) : null,
-      workDays: null,
-      recordedDate: recordedEndDate,
-      resignationType: resignationType || null,
-      status: 'recorded',
-      message: `مسجل بملف الاستقالات: ${recordedEndDate} ${resignationType ? `(${resignationType})` : ''}`.trim(),
-    };
-  }
-
-  if (!year || !month) {
+  if (!lastCommon) {
     return {
       calculatedDate: null,
       formula: '',
@@ -155,19 +161,19 @@ export function computeS6Date(
       sourceYear: null,
       daysInMonth: null,
       workDays: null,
-      recordedDate: null,
-      resignationType: resignationType || null,
       status: 'insufficient_data',
-      message: 'لا توجد بيانات لآخر شهر عمل (يحتاج مراجعة يدوية)',
+      message: 'لا يوجد شهر مشترك بين المرتبات والتأمين الشهري للموظف',
     };
   }
 
+  const { year, month } = lastCommon;
   const daysInMonth = getDaysInMonth(year, month);
+  const raw = lastCommon.attendance_days;
   let att: number | null = null;
-  if (typeof rawAttendance === 'number') {
-    att = rawAttendance;
-  } else if (rawAttendance !== null && rawAttendance !== undefined && String(rawAttendance).trim() !== '') {
-    const cleaned = parseFloat(String(rawAttendance).replace(/[^\d.]/g, ''));
+  if (typeof raw === 'number') {
+    att = raw;
+  } else if (raw !== null && raw !== undefined && String(raw).trim() !== '') {
+    const cleaned = parseFloat(String(raw).replace(/[^\d.]/g, ''));
     if (!isNaN(cleaned)) att = cleaned;
   }
 
@@ -178,31 +184,24 @@ export function computeS6Date(
       sourceMonth: month,
       sourceYear: year,
       daysInMonth,
-      workDays: 0,
-      recordedDate: null,
-      resignationType: resignationType || null,
+      workDays: att === null ? null : 0,
       status: 'insufficient_data',
-      message: `أيام العمل في آخر شهر (${month}/${year}) غير مسجلة (يحتاج مراجعة يدوية)`,
+      message: `أيام الحضور في آخر شهر مشترك (${month}/${year}) غير مسجلة أو صفر`,
     };
   }
 
+  const capped = att > daysInMonth;
   const day = Math.min(Math.round(att), daysInMonth);
-  const dayStr = String(day).padStart(2, '0');
-  const monthStr = String(month).padStart(2, '0');
-  const calculatedDate = `${dayStr}/${monthStr}/${year}`;
-  const formula = `تاريخ نهاية العمل = ${day} (${calculatedDate}) وفق فرضية بدء العمل من أول الشهر`;
-
+  const calculatedDate = `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
   return {
     calculatedDate,
-    formula,
+    formula: `اليوم = أيام الحضور (${att}) في آخر شهر مشترك ${month}/${year}${capped ? ` — مقصوص على أيام الشهر (${daysInMonth})` : ''}`,
     sourceMonth: month,
     sourceYear: year,
     daysInMonth,
     workDays: att,
-    recordedDate: null,
-    resignationType: resignationType || null,
     status: 'calculated',
-    message: `محسوب من آخر شهر عمل ${month}/${year} (${att} يوم عمل)`,
+    message: `آخر شهر مشترك في المرتبات والتأمين: ${month}/${year} — حضور ${att} من ${daysInMonth} يوم`,
   };
 }
 
@@ -624,16 +623,9 @@ async function enrichPersonDrafts(
         const recordedS1 = (incomingData?.data?.subscription_start_date as string) || (p.subscription_start_date as string) || null;
         const s1_info = computeS1Date(s1Year, s1Month, s1Att, recordedS1);
 
-        // ── S6 Calculation (نهاية الاشتراك) ──
-        const lastPay = payrolls.length > 0 ? payrolls[payrolls.length - 1] : null;
-        const lastIns = insurances.length > 0 ? insurances[insurances.length - 1] : null;
-        const s6Year = (lastPay?.period_year as number) || (lastIns?.period_year as number) || null;
-        const s6Month = (lastPay?.period_month as number) || (lastIns?.period_month as number) || null;
-        const s6Att = lastPay?.attendance_days;
+        // ── S6 Calculation (نهاية الاشتراك): last month in both payroll and insurance ──
         const isEmpActive = !hasResignation && !/استق|منته|resign/i.test(status || '');
-        const recordedEndDate = (resRec?.last_working_day as string) || (resRec?.resignation_date as string) || (incomingData?.data?.subscription_end_date as string) || (p.subscription_end_date as string) || null;
-        const resType = (resRec?.resignation_type as string) || (incomingData?.data?.termination_reason as string) || null;
-        const s6_info = computeS6Date(s6Year, s6Month, s6Att, isEmpActive, hasResignation, recordedEndDate, resType);
+        const s6_info = computeS6Date(findLastCommonMonth(payrolls, insurances), isEmpActive, hasResignation);
 
         // Fail-closed on unresolved account conflict: withhold every
         // monthly-derived claim (they are computed from rows that are NOT
@@ -642,7 +634,7 @@ async function enrichPersonDrafts(
         const withhold = accountDisplay?.status === 'conflict';
         const withheldS6: S6CalculationInfo = {
           calculatedDate: null, formula: '—', sourceMonth: null, sourceYear: null,
-          daysInMonth: null, workDays: null, recordedDate: recordedEndDate, resignationType: resType,
+          daysInMonth: null, workDays: null,
           status: 'insufficient_data',
           message: 'لا يمكن احتساب س6 — حساب الموظف غير محسوم (تعارض بين الدليل ووارد التأمين) — يحتاج مراجعة',
         };
@@ -1765,17 +1757,10 @@ export async function getEmployeeFullDetails(params: {
   const recordedS1Date = (incomingRecord?.subscription_start_date as string) || (masterEmp?.insurance_start_date as string) || (socialInsData?.subscriptionStartDate as string) || null;
   const s1_calculation = computeS1Date(s1Year, s1Month, s1Attendance, recordedS1Date);
 
-  // ── S6 Calculation (استمارة س6 - نهاية الاشتراك) ──
-  const lastPayroll = payrollRecords.length > 0 ? payrollRecords[payrollRecords.length - 1] : null;
-  const lastInsurance = monthlyInsRecords.length > 0 ? monthlyInsRecords[monthlyInsRecords.length - 1] : null;
-  const s6Year = (lastPayroll?.period_year as number) || (lastInsurance?.period_year as number) || null;
-  const s6Month = (lastPayroll?.period_month as number) || (lastInsurance?.period_month as number) || null;
-  const s6WorkDays = lastPayroll?.attendance_days;
+  // ── S6 Calculation (استمارة س6 - نهاية الاشتراك): last month in both payroll and insurance ──
   const hasResignation = resignationRecords.length > 0;
   const empStatusStr = (masterEmp?.current_status as string) || (incomingRecord?.status as string) || 'Active';
   const isActive = !hasResignation && !/استق|منته|resign/i.test(empStatusStr);
-  const recordedEndDate = (resignationRecords[0]?.last_working_day as string) || (resignationRecords[0]?.resignation_date as string) || (incomingRecord?.subscription_end_date as string) || null;
-  const resignationType = (resignationRecords[0]?.resignation_type as string) || (incomingRecord?.termination_reason as string) || null;
   // When monthly inputs are withheld (unresolved account conflict) there is
   // NO basis for an affirmative employment/termination claim: absence of
   // evidence is not evidence. Report uncomputable, never "مستمر بالخدمة".
@@ -1787,12 +1772,10 @@ export async function getEmployeeFullDetails(params: {
         sourceYear: null,
         daysInMonth: null,
         workDays: null,
-        recordedDate: recordedEndDate,
-        resignationType,
         status: 'insufficient_data' as const,
         message: 'لا يمكن احتساب س6 — السجلات الشهرية محجوبة لحين حسم حساب الموظف. عدم توفر السجل لا يعني استمرار العمل أو انتهاءه — يحتاج مراجعة',
       }
-    : computeS6Date(s6Year, s6Month, s6WorkDays, isActive, hasResignation, recordedEndDate, resignationType);
+    : computeS6Date(findLastCommonMonth(payrollRecords, monthlyInsRecords), isActive, hasResignation);
 
   // Generic cross-source field conflicts recorded by the consolidation
   // merge (same-fact disagreement between independent sources, no automatic
