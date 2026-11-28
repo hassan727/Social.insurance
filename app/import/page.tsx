@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createClient as createBrowserClient } from '@supabase/supabase-js';
 import {
   UploadCloud, FileSpreadsheet, CheckCircle2, AlertTriangle,
   RefreshCw, AlertCircle, Table, Check, Sparkles,
@@ -123,8 +124,8 @@ export default function ImportPage() {
       toast.error('صيغة الملف غير مدعومة. يرجى اختيار .xlsx أو .xls');
       return;
     }
-    if (file.size > 20 * 1024 * 1024) {
-      toast.error('حجم الملف كبير جداً — الحد الأقصى 20 MB');
+    if (file.size > 50 * 1024 * 1024) {
+      toast.error('حجم الملف كبير جداً — الحد الأقصى 50 MB');
       return;
     }
     setSelectedFile(file);
@@ -135,13 +136,31 @@ export default function ImportPage() {
   };
 
   /* ── Preview ── */
+
+  /* ── Big files: upload straight to storage (no 4.5 MB request cap), then send only the path ── */
+  const uploadedRef = useRef<{ key: string; path: string } | null>(null);
+  const ensureUploaded = async (): Promise<string> => {
+    if (!selectedFile) throw new Error('اختر ملف Excel أولاً');
+    const key = `${selectedFile.name}|${selectedFile.size}|${selectedFile.lastModified}`;
+    if (uploadedRef.current?.key === key) return uploadedRef.current.path;
+    const r = await fetch('/api/import/upload-url', { method: 'POST' });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || 'تعذر تجهيز رفع الملف');
+    const sb = createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL as string, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY as string);
+    const { error } = await sb.storage.from('imports').uploadToSignedUrl(j.path, j.token, selectedFile);
+    if (error) throw new Error('فشل رفع الملف: ' + error.message);
+    uploadedRef.current = { key, path: j.path };
+    return j.path as string;
+  };
+
   const handlePreview = async (sheetName?: string) => {
     if (!selectedFile) { toast.warning('اختر ملف Excel أولاً'); return; }
     if (!requireMonthlyContext()) return;
     setLoadingPreview(true); setImportResult(null);
     const tid = toast.loading('جارٍ فحص وقراءة الملف...');
     const fd  = new FormData();
-    fd.append('file', selectedFile);
+    try { fd.append('storage_path', await ensureUploaded()); } catch (e) { toast.error(e instanceof Error ? e.message : 'فشل رفع الملف', { id: tid }); setLoadingPreview(false); return; }
+    fd.append('file_name', selectedFile.name);
     fd.append('source_type', sourceType);
     if (sheetName) fd.append('sheet_name', sheetName);
     if (isMonthly) { fd.append('period_year', String(periodYear)); fd.append('period_month', String(periodMonth)); }
@@ -171,9 +190,10 @@ export default function ImportPage() {
   const previewCounts = previewState && previewState.key === importKey ? previewState.counts : null;
 
   /* ── Preview counts (writes nothing) ── */
-  const buildImportForm = (preview: boolean) => {
+  const buildImportForm = async (preview: boolean) => {
     const fd = new FormData();
-    fd.append('file', selectedFile as File);
+    fd.append('storage_path', await ensureUploaded());
+    fd.append('file_name', (selectedFile as File).name);
     fd.append('source_type', sourceType);
     fd.append('sheet_name', selectedSheet);
     fd.append('column_mapping', JSON.stringify(columnMapping));
@@ -187,7 +207,7 @@ export default function ImportPage() {
     if (!requireMonthlyContext()) return;
     setPreviewing(true); setPreviewState(null);
     try {
-      const res = await fetch('/api/import/execute', { method: 'POST', body: buildImportForm(true) });
+      const res = await fetch('/api/import/execute', { method: 'POST', body: await buildImportForm(true) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'فشل حساب الأرقام');
       setPreviewState({ key: importKey, counts: data.counts });
@@ -210,8 +230,8 @@ export default function ImportPage() {
         return p;
       });
     }, 400);
-    const fd = buildImportForm(false);
     try {
+      const fd = await buildImportForm(false);
       const res  = await fetch('/api/import/execute', { method: 'POST', body: fd });
       const data = await res.json();
       clearInterval(interval);
@@ -511,7 +531,7 @@ export default function ImportPage() {
                     {isDragging ? 'أفلت الملف هنا...' : 'اسحب وأفلت ملف Excel أو اضغط للتصفح'}
                   </p>
                   <p style={{ fontSize: 12, color: '#475569', margin: 0, maxWidth: 380, marginInline: 'auto', lineHeight: 1.6 }}>
-                    يدعم .xlsx و .xls — الحد الأقصى 20 MB
+                    يدعم .xlsx و .xls — الحد الأقصى 50 MB
                   </p>
                   <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginTop: 14 }}>
                     {['.xlsx', '.xls', '.csv'].map((ext) => (

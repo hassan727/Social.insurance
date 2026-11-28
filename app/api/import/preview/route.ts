@@ -2,17 +2,20 @@ import { NextResponse } from 'next/server';
 import * as XLSX from 'xlsx';
 import { autoMapColumns, SOURCE_COLUMNS, SourceType } from '@/lib/excelParser';
 import { supabaseService } from '@/lib/supabaseServer';
+import { readUploadedFile } from '@/lib/uploadedFile';
+
+export const maxDuration = 300;
 
 export async function POST(request: Request) {
   try {
     const formData = await request.formData();
-    const file = formData.get('file') as File | null;
+    const hasFile = !!formData.get('file') || !!formData.get('storage_path');
     const sourceType = formData.get('source_type') as SourceType | null;
     const requestedSheet = formData.get('sheet_name') as string | null;
     const yearStr = formData.get('period_year') as string | null;
     const monthStr = formData.get('period_month') as string | null;
 
-    if (!file || !sourceType) {
+    if (!hasFile || !sourceType) {
       return NextResponse.json({ error: 'الملف ونوع المصدر مطلوبان' }, { status: 400 });
     }
 
@@ -20,13 +23,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'نوع المصدر غير معروف' }, { status: 400 });
     }
 
-    // Check file size (max 20MB)
-    if (file.size > 20 * 1024 * 1024) {
-      return NextResponse.json({ error: 'حجم الملف يتجاوز الحد الأقصى المسموح (20 ميجابايت)' }, { status: 400 });
-    }
-
-    const arrayBuffer = await file.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
+    const up = await readUploadedFile(formData);
+    if ('error' in up) return NextResponse.json({ error: up.error }, { status: up.status });
+    const buffer = up.buffer;
 
     let workbook: XLSX.WorkBook;
     try {
