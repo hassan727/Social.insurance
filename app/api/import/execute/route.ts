@@ -75,24 +75,17 @@ export async function POST(request: Request) {
 
     // Account context is mandatory for monthly imports — explicit operator
     // selection, validated server-side. No default, no filename inference.
+    // The account is chosen by the operator for EVERY upload type. No default, no filename inference,
+    // and a row's own Account cell can never override it.
     let accountId: number | null = null;
-    if (sourceType === 'monthly_payroll' || sourceType === 'monthly_insurance') {
-      if (!accountRaw || !accountRaw.trim()) {
-        return NextResponse.json({ error: 'يجب اختيار الحساب (الشركة) صراحةً قبل استيراد ملف شهري' }, { status: 400 });
-      }
-      accountId = await resolveAccountId(accountRaw);
-      if (accountId === null) {
-        return NextResponse.json({ error: 'الحساب المحدد غير معروف. أضفه أولاً في الحسابات أو راجع الإدخال — لا يوجد افتراض تلقائي.' }, { status: 400 });
-      }
-    } else if (accountRaw && accountRaw.trim()) {
-      // Non-monthly sources (incoming insurance / official print): the
-      // operator-selected account is only the DEFAULT. An explicit row Account
-      // cell always wins for those rows (confirmed mixed-source model).
-      accountId = await resolveAccountId(accountRaw);
-      if (accountId === null) {
-        return NextResponse.json({ error: 'الحساب المحدد غير معروف. أضفه أولاً في الحسابات أو راجع الإدخال — لا يوجد افتراض تلقائي.' }, { status: 400 });
-      }
+    if (!accountRaw || !accountRaw.trim()) {
+      return NextResponse.json({ error: 'يجب اختيار الحساب (الشركة) صراحةً قبل أي رفع' }, { status: 400 });
     }
+    accountId = await resolveAccountId(accountRaw);
+    if (accountId === null) {
+      return NextResponse.json({ error: 'الحساب المحدد غير معروف. أضفه أولاً في الحسابات أو راجع الإدخال — لا يوجد افتراض تلقائي.' }, { status: 400 });
+    }
+    const selectedAccountCode: string | null = (await resolveAccount(accountRaw))?.code ?? null;
 
     // Check for previous import — scoped to the SAME account + period, so one
     // company's re-import never touches another company's data.
@@ -170,9 +163,6 @@ export async function POST(request: Request) {
     // HAS a company column is fail-closed review, never the operator default.
     const recRowAccount = new Map<object, number | null>();
     const unresolvedCompanyRecs = new Set<object>();
-    const hasCompanyColumn = (sourceType === 'incoming_insurance' || (sourceType as string) === 'official_insurance_print')
-      && (headers.includes('الشركة') || headers.includes('الشركه'));
-
     // Helper to get mapped value
     const getVal = (row: unknown[], key: string): string => {
       const colHeader = columnMapping[key];
@@ -221,35 +211,27 @@ export async function POST(request: Request) {
         const insJob = getVal(row, 'insurance_job_title') || rawRowObj['المهنة'] || rawRowObj['المهنه'] || null;
         const formT = isOfficialPrint ? 'برنت تأمينات رسمي (22/09/2026)' : (getVal(row, 'form_type') || null);
 
-        // Row company: explicit cell wins; blank/unknown on a company-column
-        // sheet -> review (never the operator default, never NULL-stamped).
-        let rowAccountId: number | null = accountId;
-        let rowAccountCode: string | null = null;
+        // The row always belongs to the account the operator chose. A row whose own company cell names a
+        // DIFFERENT account is not loaded: it goes to the review list (never silently moved or overridden).
+        const rowAccountId: number | null = accountId;
+        const rowAccountCode: string | null = selectedAccountCode;
         let rowCompanyUnresolved = false;
         const rawAccCell = (rawRowObj['الشركة'] || rawRowObj['الشركه'] || '').trim();
         if (rawAccCell) {
           const ra = await resolveAccount(rawAccCell);
-          if (ra) {
-            rowAccountId = ra.id;
-            rowAccountCode = ra.code;
-          } else {
-            rowCompanyUnresolved = true;
-          }
-        } else if (hasCompanyColumn) {
-          rowCompanyUnresolved = true;
+          if (!ra || ra.id !== accountId) rowCompanyUnresolved = true;
         }
         if (rowCompanyUnresolved) {
-          rowAccountId = null;
           rowsNeedingReview++;
           if (!previewOnly) await supabaseService.from('matching_conflicts').insert({
-            conflict_type: 'unknown_row_company',
+            conflict_type: 'row_company_differs_from_selected',
             conflict_data: {
               source_type: sourceType,
               employee_name: empName || null,
               employee_code: empCode || null,
               national_id: natId || null,
               row_company_raw: rawAccCell || null,
-              action_required: 'شركة الصف غير محددة أو غير معروفة في مصدر مختلط — لم تُنسب لأي حساب؛ تحتاج مراجعة',
+              action_required: 'شركة الصف تختلف عن الحساب الذي اخترته للملف — لم يُحمَّل الصف؛ تحتاج مراجعة',
             },
             resolved: false,
           });
@@ -438,14 +420,32 @@ export async function POST(request: Request) {
         const rowAccountId: number | null = recRowAccount.has(rec) ? (recRowAccount.get(rec) ?? null) : accountId;
         const raw = (rec.raw_data as Record<string, string>) || {};
         const code = (rec.employee_code ? String(rec.employee_code).trim() : '') || raw['الكود'] || '';
-        const nid = (rec.national_id ? String(rec.national_id).trim() : '') || raw['الرقم القومي'] || raw['القومي'] || '';
+        let nid = (rec.national_id ? String(rec.national_id).trim() : '') || raw['الرقم القومي'] || raw['القومي'] || '';
         const name = (rec.employee_name ? String(rec.employee_name).trim() : '') || raw['الاسم'] || '';
         const acc = (rec.company_account ? String(rec.company_account).trim() : '') || raw['الشركة'] || raw['الشركه'] || '';
 
-        const validNid = !!nid && nid.length === 14;
+        let validNid = !!nid && nid.length === 14;
+        let reviewReason: string | null = null;
+        if (!validNid) {
+          // Row without a valid 14-digit ID: find the person inside THIS account by
+          // code + cleaned name, or a unique full name (3+ words). Never code alone,
+          // never a shared name. Skip fully empty " - " rows. Else review with a reason.
+          const { data: resolved } = await supabaseService.rpc('resolve_person_without_nid', {
+            p_account_id: rowAccountId, p_code: code || null, p_name: name || null, p_raw_nid: nid || null,
+          });
+          const r0 = Array.isArray(resolved) ? resolved[0] : null;
+          if (r0 && r0.basis === 'skip_empty_row') continue;
+          if (r0 && r0.national_id) {
+            rec.raw_data = { ...raw, nid_as_written: nid || null, nid_match_basis: r0.basis };
+            nid = String(r0.national_id);
+            validNid = true;
+          } else {
+            reviewReason = (r0 && r0.reason) || null;
+          }
+        }
         let matched: EmpMasterLookup | null = null;
-        // NATIONAL ID ONLY (user rule): no insurance-number, employee-code, or
-        // name fallback. Same code with a different NID must NEVER merge.
+        // Match by national ID. A row without a valid ID is resolved above by code+name
+        // inside the account (or unique full name). Same code with a different NID must NEVER merge.
         if (validNid) {
           matched = byNatIdAccount.get(`${rowAccountId}:${nid}`) || null;
           if (!matched) {
@@ -574,6 +574,7 @@ export async function POST(request: Request) {
                 employee_name: name || null,
                 employee_code: code || null,
                 national_id_raw: nid || null,
+                review_reason: reviewReason,
                 company_account: acc,
                 action_required: 'لا يمكن إنشاء أو مطابقة سجل بدون رقم قومي صحيح من 14 رقمًا — يحتاج مراجعة',
               },

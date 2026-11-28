@@ -1175,6 +1175,15 @@ export type Database = {
         }
         Returns: string
       }
+      resolve_person_without_nid: {
+        Args: {
+          p_account_id: number | null
+          p_code: string | null
+          p_name: string | null
+          p_raw_nid?: string | null
+        }
+        Returns: { national_id: string | null; basis: string; reason: string | null }[]
+      }
       compute_account_employee_uid: {
         Args: {
           p_company_account: string

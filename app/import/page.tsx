@@ -110,11 +110,10 @@ export default function ImportPage() {
     })();
   }, []);
 
-  const monthlyContextMissing = isMonthly && (!selectedAccount || !periodYear || !periodMonth);
+  const monthlyContextMissing = !selectedAccount || (isMonthly && (!periodYear || !periodMonth));
   const requireMonthlyContext = (): boolean => {
-    if (!isMonthly) return true;
     if (!selectedAccount) { toast.warning('اختر الحساب (الشركة) أولاً — لا يوجد حساب افتراضي'); return false; }
-    if (!periodYear || !periodMonth) { toast.warning('حدد سنة وشهر الملف الفعلية — لا يوجد شهر افتراضي'); return false; }
+    if (isMonthly && (!periodYear || !periodMonth)) { toast.warning('حدد سنة وشهر الملف الفعلية — لا يوجد شهر افتراضي'); return false; }
     return true;
   };
 
@@ -145,7 +144,8 @@ export default function ImportPage() {
     fd.append('file', selectedFile);
     fd.append('source_type', sourceType);
     if (sheetName) fd.append('sheet_name', sheetName);
-    if (isMonthly) { fd.append('period_year', String(periodYear)); fd.append('period_month', String(periodMonth)); fd.append('company_account', selectedAccount); }
+    if (isMonthly) { fd.append('period_year', String(periodYear)); fd.append('period_month', String(periodMonth)); }
+    fd.append('company_account', selectedAccount);
     try {
       const res  = await fetch('/api/import/preview', { method: 'POST', body: fd });
       const data = await res.json();
@@ -178,7 +178,8 @@ export default function ImportPage() {
     fd.append('sheet_name', selectedSheet);
     fd.append('column_mapping', JSON.stringify(columnMapping));
     if (preview) fd.append('preview', 'true');
-    if (isMonthly) { fd.append('period_year', String(periodYear)); fd.append('period_month', String(periodMonth)); fd.append('company_account', selectedAccount); }
+    if (isMonthly) { fd.append('period_year', String(periodYear)); fd.append('period_month', String(periodMonth)); }
+    fd.append('company_account', selectedAccount);
     return fd;
   };
   const handlePreviewCounts = async () => {
@@ -408,7 +409,7 @@ export default function ImportPage() {
 
           {/* Period Selector (monthly only) */}
           <AnimatePresence>
-            {isMonthly && (
+            {(
               <motion.div
                 initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
                 style={{ overflow: 'hidden', marginBottom: 20 }}
@@ -417,8 +418,8 @@ export default function ImportPage() {
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <Calendar style={{ width: 18, height: 18, color: '#818cf8' }} />
                     <div>
-                      <p style={{ fontSize: 12, fontWeight: 700, color: '#f1f5f9', margin: 0 }}>حساب وفترة الملف الشهري</p>
-                      <p style={{ fontSize: 11, color: '#64748b', margin: 0 }}>اختر الحساب والسنة والشهر الذين ينتمي لهم هذا الملف — بلا أي افتراض تلقائي</p>
+                      <p style={{ fontSize: 12, fontWeight: 700, color: '#f1f5f9', margin: 0 }}>{isMonthly ? 'حساب وفترة الملف الشهري' : 'حساب الملف'}</p>
+                      <p style={{ fontSize: 11, color: '#64748b', margin: 0 }}>{isMonthly ? 'اختر الحساب والسنة والشهر الذين ينتمي لهم هذا الملف' : 'اختر الحساب الذي ينتمي له هذا الملف'} — بلا أي افتراض تلقائي</p>
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -436,7 +437,7 @@ export default function ImportPage() {
                       </select>
                       {accountsError && <span style={{ fontSize: 10, color: '#fb7185' }}>تعذر تحميل الحسابات</span>}
                     </div>
-                    {[
+                    {isMonthly && [
                       { label: 'الشهر', value: periodMonth, onChange: setPeriodMonth, options: Array.from({ length: 12 }, (_, i) => ({ v: i + 1, l: `${i + 1} · ${new Date(2026, i).toLocaleString('ar-EG', { month: 'long' })}` })) },
                       { label: 'السنة',  value: periodYear,  onChange: setPeriodYear,  options: [2024, 2025, 2026, 2027].map((y) => ({ v: y, l: String(y) })) },
                     ].map((sel) => (
@@ -455,7 +456,7 @@ export default function ImportPage() {
                       </div>
                     ))}
                     {monthlyContextMissing && (
-                      <span style={{ fontSize: 11, color: '#fda4af', alignSelf: 'center' }}>الحساب والشهر والسنة مطلوبون قبل الاستيراد</span>
+                      <span style={{ fontSize: 11, color: '#fda4af', alignSelf: 'center' }}>{isMonthly ? 'الحساب والشهر والسنة مطلوبون قبل الاستيراد' : 'الحساب مطلوب قبل الاستيراد'}</span>
                     )}
                   </div>
                 </div>
