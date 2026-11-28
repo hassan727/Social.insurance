@@ -104,18 +104,19 @@ export function computeS1Date(
   };
 }
 
-export interface LastCommonMonth {
+export interface CommonMonth {
   year: number;
   month: number;
   attendance_days: unknown;
 }
 
-// Last month in which the employee appears in BOTH payroll and monthly insurance
-// (the mirror of the S1 rule, which uses the first such month). Works on any account's rows.
-export function findLastCommonMonth(
+// First (S1) or last (S6) month in which the employee appears in BOTH payroll and
+// monthly insurance. Works on any account's rows.
+export function findCommonMonth(
   payrolls: Array<Record<string, unknown>>,
-  insurances: Array<Record<string, unknown>>
-): LastCommonMonth | null {
+  insurances: Array<Record<string, unknown>>,
+  which: 'first' | 'last'
+): CommonMonth | null {
   const insMonths = new Set<string>();
   for (const mi of insurances) {
     if (mi.period_year && mi.period_month) insMonths.add(`${mi.period_year}-${mi.period_month}`);
@@ -125,7 +126,9 @@ export function findLastCommonMonth(
     const y = pr.period_year as number;
     const m = pr.period_month as number;
     if (!y || !m || !insMonths.has(`${y}-${m}`)) continue;
-    if (!best || y > best.year || (y === best.year && m > best.month)) best = { year: y, month: m };
+    const key = y * 12 + m;
+    const bestKey = best ? best.year * 12 + best.month : null;
+    if (bestKey === null || (which === 'last' ? key > bestKey : key < bestKey)) best = { year: y, month: m };
   }
   if (!best) return null;
   // The same month can be imported twice: keep the row that carries attendance.
@@ -135,7 +138,7 @@ export function findLastCommonMonth(
 }
 
 export function computeS6Date(
-  lastCommon: LastCommonMonth | null,
+  lastCommon: CommonMonth | null,
   isActive: boolean,
   hasResignation: boolean
 ): S6CalculationInfo {
@@ -615,17 +618,13 @@ async function enrichPersonDrafts(
         const s1Months = Array.from(s1MonthsMap.values()).sort((a, b) => a.year - b.year || a.month - b.month);
 
         // ── S1 Calculation (بداية الاشتراك) ──
-        const s1Year = firstBothYear || payrolls[0]?.period_year || (insurances[0]?.period_year as number) || null;
-        const s1Month = firstBothM || payrolls[0]?.period_month || (insurances[0]?.period_month as number) || null;
-        const s1Att = (firstBothYear && firstBothM)
-          ? (payrolls.find(pr => pr.period_year === firstBothYear && pr.period_month === firstBothM)?.attendance_days || attendanceDays)
-          : (payrolls[0]?.attendance_days || attendanceDays);
+        const s1Common = findCommonMonth(payrolls, insurances, 'first');
         const recordedS1 = (incomingData?.data?.subscription_start_date as string) || (p.subscription_start_date as string) || null;
-        const s1_info = computeS1Date(s1Year, s1Month, s1Att, recordedS1);
+        const s1_info = computeS1Date(s1Common?.year, s1Common?.month, s1Common?.attendance_days, recordedS1);
 
         // ── S6 Calculation (نهاية الاشتراك): last month in both payroll and insurance ──
         const isEmpActive = !hasResignation && !/استق|منته|resign/i.test(status || '');
-        const s6_info = computeS6Date(findLastCommonMonth(payrolls, insurances), isEmpActive, hasResignation);
+        const s6_info = computeS6Date(findCommonMonth(payrolls, insurances, 'last'), isEmpActive, hasResignation);
 
         // Fail-closed on unresolved account conflict: withhold every
         // monthly-derived claim (they are computed from rows that are NOT
@@ -1748,14 +1747,9 @@ export async function getEmployeeFullDetails(params: {
   }
 
   // ── S1 Calculation (استمارة س1 - بداية الاشتراك) ──
-  const s1Year = firstBoth?.year || firstPayroll?.year || (monthlyInsRecords[0]?.period_year as number) || null;
-  const s1Month = firstBoth?.month || firstPayroll?.month || (monthlyInsRecords[0]?.period_month as number) || null;
-  const matchFirstPay = (s1Year && s1Month)
-    ? payrollRecords.find(p => p.period_year === s1Year && p.period_month === s1Month)
-    : payrollRecords[0];
-  const s1Attendance = matchFirstPay?.attendance_days || workInsuranceData?.month5;
+  const s1Common = findCommonMonth(payrollRecords, monthlyInsRecords, 'first');
   const recordedS1Date = (incomingRecord?.subscription_start_date as string) || (masterEmp?.insurance_start_date as string) || (socialInsData?.subscriptionStartDate as string) || null;
-  const s1_calculation = computeS1Date(s1Year, s1Month, s1Attendance, recordedS1Date);
+  const s1_calculation = computeS1Date(s1Common?.year, s1Common?.month, s1Common?.attendance_days, recordedS1Date);
 
   // ── S6 Calculation (استمارة س6 - نهاية الاشتراك): last month in both payroll and insurance ──
   const hasResignation = resignationRecords.length > 0;
@@ -1775,7 +1769,7 @@ export async function getEmployeeFullDetails(params: {
         status: 'insufficient_data' as const,
         message: 'لا يمكن احتساب س6 — السجلات الشهرية محجوبة لحين حسم حساب الموظف. عدم توفر السجل لا يعني استمرار العمل أو انتهاءه — يحتاج مراجعة',
       }
-    : computeS6Date(findLastCommonMonth(payrollRecords, monthlyInsRecords), isActive, hasResignation);
+    : computeS6Date(findCommonMonth(payrollRecords, monthlyInsRecords, 'last'), isActive, hasResignation);
 
   // Generic cross-source field conflicts recorded by the consolidation
   // merge (same-fact disagreement between independent sources, no automatic
