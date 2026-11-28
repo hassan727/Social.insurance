@@ -149,7 +149,7 @@ export async function GET(request: Request) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const brint = (incomingRows || []).find((r: any) => isBrint(r));
     const incWage = (row: { raw_data?: unknown } | undefined) =>
-      parseAmount(rawPick((row?.raw_data || {}) as Record<string, unknown>, ['insurance_salary', 'الاجر التاميني', 'الأجر التأميني']));
+      parseAmount(rawPick((row?.raw_data || {}) as Record<string, unknown>, ['insurance_salary', 'قيمة الاجر', 'الاجر التاميني', 'الأجر التأميني']));
     const insJob = String(brint?.insurance_job_title || incoming?.insurance_job_title || master?.insurance_job_title || '').trim();
     const insWage = incWage(brint) || parseAmount(master?.insurance_salary) || incWage(incoming);
     const isGov = sector === 'gov';
