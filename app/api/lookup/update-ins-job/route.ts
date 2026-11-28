@@ -13,16 +13,19 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const nid = String(body?.national_id || '').replace(/\D/g, '');
-    const title = String(body?.insurance_job_title || '').trim();
+    // Same edit path for the three master fields; default stays the insurance profession.
+    const FIELDS = ['insurance_job_title', 'phone_number', 'insurance_number'] as const;
+    const field = (FIELDS as readonly string[]).includes(body?.field) ? (body.field as string) : 'insurance_job_title';
+    const title = String(body?.value ?? body?.insurance_job_title ?? '').trim();
 
     if (nid.length !== 14) {
       return NextResponse.json({ error: 'الرقم القومي لازم يكون 14 رقم' }, { status: 400 });
     }
     if (!title) {
-      return NextResponse.json({ error: 'اكتب مهنة التأمينات الأول' }, { status: 400 });
+      return NextResponse.json({ error: 'اكتب القيمة الأول' }, { status: 400 });
     }
     if (title.length > 120) {
-      return NextResponse.json({ error: 'اسم المهنة طويل جداً' }, { status: 400 });
+      return NextResponse.json({ error: 'القيمة طويلة جداً' }, { status: 400 });
     }
 
     const { data: found, error: findErr } = await supabaseService
@@ -37,8 +40,8 @@ export async function POST(request: NextRequest) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data, error } = await (supabaseService as any).rpc('edit_employee_profile', {
       p_employee_id: found[0].id,
-      p_fields: { insurance_job_title: title },
-      p_by: 'شاشة البحث (مهنة التأمينات)',
+      p_fields: { [field]: title },
+      p_by: 'شاشة البحث (' + field + ')',
       p_reason: 'تعديل يدوي',
     });
     if (error) throw new Error(error.message);
@@ -46,7 +49,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: data?.error || 'فشل الحفظ' }, { status: 400 });
     }
 
-    return NextResponse.json({ success: true, national_id: nid, insurance_job_title: title });
+    return NextResponse.json({ success: true, national_id: nid, field, value: title, insurance_job_title: field === 'insurance_job_title' ? title : undefined });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unknown error';
     console.error('POST /api/lookup/update-ins-job error:', err);

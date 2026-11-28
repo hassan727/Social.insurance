@@ -131,7 +131,7 @@ function FieldCard({ label, children, accent, span, nowrap }: { label: string; c
 
 /* Insurance profession you can edit straight on the employee card (Hassan 2026-11-28).
    Saves to employees_master.insurance_job_title through /api/lookup/update-ins-job. */
-function InsJobEditField({ value, saving, onSave }: { value?: string | null; saving: boolean; onSave: (v: string) => void }) {
+function InsJobEditField({ value, saving, onSave, placeholder, mono }: { value?: string | null; saving: boolean; onSave: (v: string) => void; placeholder?: string; mono?: boolean }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const save = () => {
@@ -162,7 +162,7 @@ function InsJobEditField({ value, saving, onSave }: { value?: string | null; sav
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } if (e.key === 'Escape') setEditing(false); }}
         autoFocus
-        placeholder="اكتب مهنة التأمينات…"
+        placeholder={placeholder || 'اكتب مهنة التأمينات…'}
         className="input-dark"
         style={{ fontSize: 11, padding: '4px 8px', borderRadius: 8, minWidth: 130, flex: 1 }}
       />
@@ -188,6 +188,31 @@ export default function LookupPage() {
   const [insJobEditing, setInsJobEditing] = useState<string | null>(null);
   const [insJobDraft, setInsJobDraft] = useState('');
   const [insJobSaving, setInsJobSaving] = useState(false);
+
+  // Phone / insurance number edited from the card: same route, same history, same rule
+  // (uploads only fill while empty; only this manual edit changes a filled value).
+  const saveMasterField = async (candId: string, nid: string, field: 'phone_number' | 'insurance_number', value: string) => {
+    if (!nid) return;
+    const v = value.trim();
+    if (!v) { toast.warning('اكتب القيمة الأول'); return; }
+    setInsJobSaving(true);
+    try {
+      const res = await fetch('/api/lookup/update-ins-job', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ national_id: nid, field, value: v }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) { toast.error(data.error || 'حصل خطأ أثناء الحفظ'); return; }
+      setCandidates((prev) => prev.map((x) => (x.id === candId ? { ...x, [field]: v } : x)));
+      setSelectedCandidate((prev) => (prev && (prev.id === candId || prev.national_id === nid) ? { ...prev, [field]: v } : prev));
+      toast.success('اتحفظ في ملف الموظف ✓');
+    } catch {
+      toast.error('حصل خطأ أثناء الحفظ');
+    } finally {
+      setInsJobSaving(false);
+    }
+  };
 
   const saveInsJobEdit = async (candId: string, nid: string, value: string) => {
     if (!nid) return;
@@ -1536,10 +1561,10 @@ export default function LookupPage() {
                               <CopyableCellNumber value={c.national_id} label="الرقم القومي" />
                             </FieldCard>
                             <FieldCard label="رقم التأمين">
-                              <CopyableCellNumber value={c.insurance_number} label="الرقم التأميني" />
+                              <InsJobEditField value={c.insurance_number} saving={insJobSaving} placeholder="اكتب رقم التأمين…" onSave={(v) => saveMasterField(c.id, c.national_id || '', 'insurance_number', v)} />
                             </FieldCard>
                             <FieldCard label="رقم الهاتف" accent="#a3e635">
-                              <CopyableCellNumber value={c.phone_number} label="رقم الهاتف" />
+                              <InsJobEditField value={c.phone_number} saving={insJobSaving} placeholder="اكتب رقم الهاتف…" onSave={(v) => saveMasterField(c.id, c.national_id || '', 'phone_number', v)} />
                             </FieldCard>
                             <FieldCard label="الوظيفة">
                               <div style={{ fontSize: 12, fontWeight: 700, color: '#ffffff', overflowWrap: 'anywhere' }}>{c.job_title || '—'}</div>
