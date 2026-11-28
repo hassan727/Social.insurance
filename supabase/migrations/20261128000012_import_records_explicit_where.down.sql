@@ -1,0 +1,1 @@
+-- Rollback: re-run the function definition from migration 20261128000003_source_rows_one_per_person.sql
