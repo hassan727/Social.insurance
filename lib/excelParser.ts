@@ -54,7 +54,7 @@ export const SOURCE_COLUMNS: Record<SourceType, ExpectedColumn[]> = {
     { key: 'supply_date', label: 'تاريخ التوريد', required: false, aliases: ['تاريخ التوريد'] },
   ],
   monthly_payroll: [
-    { key: 'employee_code', label: 'الكود', required: false, aliases: ['الكود', 'كود', 'code'] },
+    { key: 'employee_code', label: 'الكود', required: false, aliases: ['الكود', 'كود', 'code', 'رقم الاداء', 'رقم اداء'] },
     { key: 'national_id', label: 'الرقم القومي', required: false, aliases: ['الرقم القومي', 'القومي', 'national_id'] },
     { key: 'employee_name', label: 'الاسم', required: true, aliases: ['الاسم', 'اسم الموظف', 'name'] },
     { key: 'attendance_days', label: 'عدد أيام الحضور', required: false, aliases: ['عدد ايام الحضور', 'عدد أيام الحضور', 'ايام الحضور'] },
@@ -64,6 +64,8 @@ export const SOURCE_COLUMNS: Record<SourceType, ExpectedColumn[]> = {
     { key: 'sap_code', label: 'كود الساب', required: false, aliases: ['كود الساب', 'ساب'] },
     { key: 'review_status', label: 'مراجعة', required: false, aliases: ['مراجعة', 'مراجعه'] },
     { key: 'note', label: 'ملاحظة', required: false, aliases: ['NOTE', 'note', 'ملاحظات'] },
+    // The month's salary is the net transfer. A "مرتب <month>" column is never mapped (its month name is stale).
+    { key: 'salary', label: 'صافي التحويل', required: false, aliases: ['صافى التحويل', 'صافي التحويل', 'الراتب', 'اجمالي المستحق', 'net transfer'] },
   ],
   monthly_insurance: [
     { key: 'employee_code', label: 'الكود', required: false, aliases: ['الكود', 'كود', 'code'] },
