@@ -94,7 +94,7 @@ const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/mai
 function lightCell(text: string, bold: boolean): string {
   const b = bold ? '<w:b /><w:bCs />' : '';
   const rpr = '<w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial" />' + b +
-    '<w:color w:val="D9D9D9" /><w:sz w:val="18" /><w:szCs w:val="18" /><w:rtl /><w:lang w:bidi="ar-EG" /></w:rPr>';
+    '<w:color w:val="A6A6A6" /><w:sz w:val="18" /><w:szCs w:val="18" /><w:rtl /><w:lang w:bidi="ar-EG" /></w:rPr>';
   return '<w:tc><w:tcPr><w:tcW w:w="2018" w:type="dxa" /></w:tcPr>' +
     '<w:p><w:pPr><w:jc w:val="center" />' + rpr + '</w:pPr><w:r>' + rpr +
     '<w:t xml:space="preserve">' + esc(text) + '</w:t></w:r></w:p></w:tc>';
