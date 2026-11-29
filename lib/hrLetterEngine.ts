@@ -21,7 +21,7 @@ export interface LetterFields {
 const ONES = ['','واحد','اثنان','ثلاثة','أربعة','خمسة','ستة','سبعة','ثمانية','تسعة','عشرة',
   'أحد عشر','اثنا عشر','ثلاثة عشر','أربعة عشر','خمسة عشر','ستة عشر','سبعة عشر','ثمانية عشر','تسعة عشر'];
 const TENS = ['','عشرة','عشرون','ثلاثون','أربعون','خمسون','ستون','سبعون','ثمانون','تسعون'];
-const HUNDREDS = ['','مائه','مائتان','ثلاثمائه','ربعمائه','خمسمائه','ستمائه','سبعمائه','ثمانمائه','تسعمائه'];
+const HUNDREDS = ['','مائه','مائتان','ثلاثمائه','أربعمائه','خمسمائه','ستمائه','سبعمائه','ثمانمائه','تسعمائه'];
 
 function two(n: number): string {
   if (n < 20) return ONES[n];
@@ -72,7 +72,7 @@ function collapsePara(p: string, newText: string): string {
   return openTag + ppr + '<w:r>' + RPR + '<w:t xml:space="preserve">' + esc(newText) + '</w:t></w:r></w:p>';
 }
 
-const BODY = (f: LetterFields, words: string) =>
+export const BODY = (f: LetterFields, words: string) =>
   'بهذا نفيد سيادتكم بأن السيد/ ' + f.name + ' , يعمل لدي شركة/ المؤسسة العربية للتوريدات والمقاولات العمومية ، ' +
   'ويحمل بطاقة رقم قومى/  ' + f.nid + ' بوظيفة/ ' + f.job + ' عن الفترة من ' + egDate(f.startIso) +
   ' حتى الان مع العلم ان صافى الدخل الشهرى الخاص به هو (' + Math.round(f.amount) + ' ) فقط ' + words + ' جنيها مصري لا غير.';
@@ -156,3 +156,4 @@ export function accountDisplay(companyAccount: string): string {
   if (c === 'M.G' || c === 'MG') return 'مودرن جاز';
   return companyAccount || '';
 }
+
