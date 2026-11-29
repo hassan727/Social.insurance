@@ -178,7 +178,10 @@ export function cleanPhoneNumber(val: unknown): string | null {
       } catch { /* noop */ }
     }
   }
-  const digits = str.replace(/\D/g, '').trim();
+  // Two numbers in one cell ("0114... - 0112..."): keep the first number, never
+  // glue the digits of both together.
+  const groups = str.split(/[^0-9]+/).filter(Boolean);
+  const digits = (groups.length > 1 && groups[0].length >= 9 ? groups[0] : str.replace(/\D/g, '')).trim();
   if (!digits) return null;
   if (digits.length === 10 && /^(10|11|12|15)/.test(digits)) {
     return '0' + digits;
@@ -762,8 +765,36 @@ export async function importSheet(
       }
     }
 
-    const rawHeaders = (rawData[headerRowIndex] as unknown[] || []).map((h) => String(h || '').trim());
     const dataRows = rawData.slice(headerRowIndex + 1);
+    // Header names must be unique and every column that holds data must have a
+    // name, otherwise a repeated header (e.g. the insurance wage appearing twice)
+    // or an unnamed column silently loses its data. The second repeat becomes
+    // "<name> (2)"; an unnamed column with data becomes "عمود غير مسمى <n>".
+    // A sheet that is already registered keeps its registered columns: a derived
+    // name is used only when the registered definition already has that key.
+    const registeredKeys = new Set<string>(
+      sheetDef && Array.isArray(sheetDef.column_definitions)
+        ? (sheetDef.column_definitions as unknown as ColumnDefinition[]).map((c) => c.key)
+        : []
+    );
+    const derivedNameOk = (name: string) => !sheetDef || registeredKeys.has(name);
+    const headerSeen = new Map<string, number>();
+    const rawHeaders = (rawData[headerRowIndex] as unknown[] || []).map((h, idx) => {
+      let name = String(h || '').trim();
+      if (!name && idx > 0 && dataRows.some((r) => {
+        const v = (r as unknown[])[idx];
+        return v !== null && v !== undefined && String(v).trim() !== '';
+      })) {
+        const unnamed = `عمود غير مسمى ${idx + 1}`;
+        if (derivedNameOk(unnamed)) name = unnamed;
+      }
+      if (!name) return name;
+      const n = (headerSeen.get(name) || 0) + 1;
+      headerSeen.set(name, n);
+      if (n === 1) return name;
+      const dup = `${name} (${n})`;
+      return derivedNameOk(dup) ? dup : name;
+    });
     // Confirmed mixed-source model: a sheet WITH a company column routes each
     // row by its explicit cell; blank/unknown cells are fail-closed review.
     const sheetHasCompanyColumn = rawHeaders.some((h) => h === 'الشركه' || h === 'الشركة');
@@ -918,6 +949,19 @@ export async function importSheet(
       .from('company_accounts')
       .select('id, account_code, aliases')
       .eq('is_active', true);
+    // The 5% (D05) account is a single-account source by definition: the
+    // sheet's الشركه column names the employer, not the target account, so on
+    // a D05 import every row stays in D05 and the company cell is stored as
+    // plain data (never used to route rows to another account).
+    const fixedAccount = accountId !== null && (rowAccounts || []).some(
+      (a) => a.id === accountId && String(a.account_code).trim().toUpperCase() === 'D05'
+    );
+    // On a D05 import a placeholder ("-", "0", "—") is "no value": it must never
+    // reach the master insurance number or phone.
+    const isPlaceholder = (v: unknown): boolean => {
+      const t = v === null || v === undefined ? '' : String(v).trim();
+      return t === '' || (fixedAccount && ['-', '0', '—'].includes(t));
+    };
     const resolveRowAccount = (txt: unknown): number | null => {
       const t = String(txt || '').trim().toLowerCase();
       if (!t) return null;
@@ -1079,7 +1123,7 @@ export async function importSheet(
         // (company_account), not the raw header text — read both.
         const rowAccCell = String(rowData['company_account'] ?? rowData['الشركه'] ?? rowData['الشركة'] ?? '').trim();
         let rowAccountId: number | null = null;
-        if (rowAccCell) {
+        if (rowAccCell && !fixedAccount) {
           rowAccountId = resolveRowAccount(rowAccCell);
           if (rowAccountId === null) {
             errors.push(`صف ${rowNumber}: شركة الصف غير معروفة (${rowAccCell}) — لم يُستورد؛ يحتاج مراجعة`);
@@ -1087,7 +1131,7 @@ export async function importSheet(
             skippedRows++;
             continue;
           }
-        } else if (sheetHasCompanyColumn) {
+        } else if (sheetHasCompanyColumn && !fixedAccount) {
           errors.push(`صف ${rowNumber}: شركة الصف فارغة في ورقة مختلطة — لم يُستورد؛ يحتاج مراجعة ولا يُنسب تلقائيًا`);
           processingFailures++;
           skippedRows++;
@@ -1290,21 +1334,21 @@ export async function importSheet(
               account_id: effectiveAccountId,
               employee_code: rawCode || matchedEmp.employee_code,
               national_id: rawNatId || matchedEmp.national_id,
-              employee_name: rawName || matchedEmp.employee_name,
+              employee_name: fixedAccount ? matchedEmp.employee_name : (rawName || matchedEmp.employee_name),
               // Insurance fields — only overwrite when new data is non-empty
-              ...(rawInsuranceNumber ? { insurance_number: rawInsuranceNumber } : {}),
-              ...(rawInsuranceStatus ? { insurance_status: rawInsuranceStatus } : {}),
+              ...(!isPlaceholder(rawInsuranceNumber) ? { insurance_number: rawInsuranceNumber } : {}),
+              ...(!fixedAccount && rawInsuranceStatus ? { insurance_status: rawInsuranceStatus } : {}),
               ...(rawInsuranceJobTitle ? { insurance_job_title: rawInsuranceJobTitle } : {}),
-              ...(rawInsuranceSalary ? { insurance_salary: rawInsuranceSalary } : {}),
-              ...(rawInsuranceStartDate ? { insurance_start_date: rawInsuranceStartDate } : {}),
+              ...(!fixedAccount && rawInsuranceSalary ? { insurance_salary: rawInsuranceSalary } : {}),
+              ...(!fixedAccount && rawInsuranceStartDate ? { insurance_start_date: rawInsuranceStartDate } : {}),
               // Employment fields — only overwrite when new data is non-empty
-              ...(rawJobTitle ? { current_job_title: rawJobTitle } : {}),
-              ...(rawRegion ? { current_region: rawRegion } : {}),
-              ...(rawDept ? { current_department: rawDept } : {}),
-              ...(rawHireDate ? { hire_date: rawHireDate } : {}),
-              ...(rawPhone ? { phone_number: rawPhone } : {}),
-              ...(rawAddress ? { address: rawAddress } : {}),
-              ...(rawEmpStatus ? { current_status: rawEmpStatus } : {}),
+              ...(!fixedAccount && rawJobTitle ? { current_job_title: rawJobTitle } : {}),
+              ...(!fixedAccount && rawRegion ? { current_region: rawRegion } : {}),
+              ...(!fixedAccount && rawDept ? { current_department: rawDept } : {}),
+              ...(!fixedAccount && rawHireDate ? { hire_date: rawHireDate } : {}),
+              ...(!isPlaceholder(rawPhone) ? { phone_number: rawPhone } : {}),
+              ...(!fixedAccount && rawAddress ? { address: rawAddress } : {}),
+              ...(!fixedAccount && rawEmpStatus ? { current_status: rawEmpStatus } : {}),
               consolidated_data: toJson(newConsolidated),
               last_updated_at: new Date().toISOString(),
               last_import_id: importLogId,
@@ -1391,6 +1435,10 @@ export async function importSheet(
               last_import_id: importLogId,
             };
 
+            if (fixedAccount) {
+              if (isPlaceholder(newEmpRecord.insurance_number)) newEmpRecord.insurance_number = null;
+              if (isPlaceholder(newEmpRecord.phone_number)) newEmpRecord.phone_number = null;
+            }
             employeesToInsert.push(newEmpRecord);
 
             // Update memory index maps so subsequent rows in this file match immediately
@@ -1541,12 +1589,12 @@ export async function importSheet(
       // in the row loop above).
       payrollBatch.forEach((r) => {
         const rd = (r.raw_data || {}) as Record<string, unknown>;
-        const rowAcc = resolveRowAccount(rd['الشركه'] ?? rd['الشركة']);
+        const rowAcc = fixedAccount ? null : resolveRowAccount(rd['الشركه'] ?? rd['الشركة']);
         r.account_id = rowAcc ?? accountId;
       });
       insuranceBatch.forEach((r) => {
         const rd = (r.raw_data || {}) as Record<string, unknown>;
-        const rowAcc = resolveRowAccount(rd['الشركه'] ?? rd['الشركة']);
+        const rowAcc = fixedAccount ? null : resolveRowAccount(rd['الشركه'] ?? rd['الشركة']);
         r.account_id = rowAcc ?? accountId;
       });
       for (let i = 0; i < incomingBatch.length; i += 150) {
