@@ -79,7 +79,7 @@ const secondaryBtn = (disabled: boolean): CSSProperties => ({
 // Two-page on-screen preview (front = letter, back = blank + very faint line). Text comes from the same
 // function that builds the Word file, so what shows here is what goes into the file.
 const PAGE_W = 612, PAGE_H = 792;
-const faint: CSSProperties = { color: '#d9d9d9', fontSize: 9, textAlign: 'center', padding: '2px 0' };
+const faint: CSSProperties = { color: '#a6a6a6', fontSize: 9, textAlign: 'center', padding: '2px 0' };
 
 function LetterPreview({ letter, assets }: { letter: Preview['letter']; assets: { logo: string; footer: string } | null }) {
   const page: CSSProperties = {
