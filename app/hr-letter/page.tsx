@@ -94,14 +94,18 @@ function LetterPreview({ letter, assets }: { letter: Preview['letter']; assets: 
     <div id="hr-letter-preview">
       <style>{`
         @media print {
+          html, body { background: #fff !important; }
           body * { visibility: hidden !important; }
           #hr-letter-preview, #hr-letter-preview * { visibility: visible !important; }
-          #hr-letter-preview { position: absolute; left: 0; top: 0; width: ${PAGE_W}px; }
+          #hr-letter-preview .hr-cap { display: none !important; }
+          #hr-letter-preview, #hr-letter-preview * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          #hr-letter-preview { position: absolute; left: 0; top: 0; width: ${PAGE_W}px; zoom: 1.3333; }
           #hr-letter-preview .hr-page { box-shadow: none !important; margin: 0 !important; page-break-after: always; break-after: page; }
+          #hr-letter-preview .hr-page:last-of-type { page-break-after: auto; break-after: auto; }
           @page { size: letter; margin: 0; }
         }
       `}</style>
-      <div style={{ textAlign: 'center', fontSize: 12, color: '#94a3b8', marginBottom: 8 }}>الصفحة الأولى (الوش)</div>
+      <div className="hr-cap" style={{ textAlign: 'center', fontSize: 12, color: '#94a3b8', marginBottom: 8 }}>الصفحة الأولى (الوش)</div>
       <div className="hr-page" style={page}>
         <div style={{ position: 'absolute', inset: 24, border: '4px double #000', pointerEvents: 'none' }} />
         {assets && <img alt="" src={assets.logo} style={{ position: 'absolute', top: 45, right: 72, width: 207 }} />}
@@ -117,7 +121,7 @@ function LetterPreview({ letter, assets }: { letter: Preview['letter']; assets: 
         </div>
         {assets && <img alt="" src={assets.footer} style={{ position: 'absolute', bottom: 34, left: 46, width: 520 }} />}
       </div>
-      <div style={{ textAlign: 'center', fontSize: 12, color: '#94a3b8', marginBottom: 8 }}>الصفحة الثانية (الضهر): أبيض وفيه سطر خفيف جداً تحت</div>
+      <div className="hr-cap" style={{ textAlign: 'center', fontSize: 12, color: '#94a3b8', marginBottom: 8 }}>الصفحة الثانية (الضهر): أبيض وفيه سطر خفيف جداً تحت</div>
       <div className="hr-page" style={page}>
         <div style={{ position: 'absolute', bottom: 40, right: 40, left: 40 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)' }}>
