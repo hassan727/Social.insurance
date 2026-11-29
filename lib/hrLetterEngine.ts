@@ -48,11 +48,16 @@ export function tafqeet(n: number): string {
   return parts.filter(Boolean).join(' و ');
 }
 
+// Dates must never break across lines: use non-breaking spaces inside the date.
+export function noBreakDate(s: string): string {
+  return String(s || '').replace(/ /g, '\u00A0');
+}
+
 // yyyy-mm-dd -> «dd / mm / yyyy» (اليوم يمين، الشهر في النص، السنة شمال)
 export function egDate(iso: string): string {
   const m = String(iso || '').trim().match(/(\d{4})-(\d{2})-(\d{2})/);
   if (!m) return iso;
-  return `${m[3]} / ${m[2]} / ${m[1]}`;
+  return noBreakDate(`${m[3]} / ${m[2]} / ${m[1]}`);
 }
 
 export function quarterMonths(q: Quarter): number[] {
@@ -84,7 +89,7 @@ export function fillFront(xml: string, f: LetterFields): { xml: string; words: s
   for (const p of paras) {
     if (p.includes('السادة/')) xml = xml.replace(p, collapsePara(p, 'السادة/ ' + f.entity));
     else if (p.includes('بهذا نفيد')) xml = xml.replace(p, collapsePara(p, BODY(f, words)));
-    else if (p.includes('تحريرا في')) xml = xml.replace(p, collapsePara(p, 'تحريرا في :  ' + f.printDate + ' '));
+    else if (p.includes('تحريرا في')) xml = xml.replace(p, collapsePara(p, 'تحريرا في :  ' + noBreakDate(f.printDate) + ' '));
   }
   return { xml, words };
 }
@@ -94,7 +99,7 @@ const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/mai
 function lightCell(text: string, bold: boolean): string {
   const b = bold ? '<w:b /><w:bCs />' : '';
   const rpr = '<w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial" />' + b +
-    '<w:color w:val="D9D9D9" /><w:sz w:val="18" /><w:szCs w:val="18" /><w:rtl /><w:lang w:bidi="ar-EG" /></w:rPr>';
+    '<w:color w:val="595959" /><w:sz w:val="18" /><w:szCs w:val="18" /><w:rtl /><w:lang w:bidi="ar-EG" /></w:rPr>';
   return '<w:tc><w:tcPr><w:tcW w:w="2018" w:type="dxa" /></w:tcPr>' +
     '<w:p><w:pPr><w:jc w:val="center" />' + rpr + '</w:pPr><w:r>' + rpr +
     '<w:t xml:space="preserve">' + esc(text) + '</w:t></w:r></w:p></w:tc>';
@@ -104,7 +109,7 @@ export function backFooterXml(f: LetterFields): string {
   const nb = ['top','left','bottom','right','insideH','insideV']
     .map(s => `<w:${s} w:val="none" w:sz="0" w:space="0" w:color="auto" />`).join('');
   const labels = ['المحافظة', 'المنطقة', 'الإدارة', 'تاريخ الطباعة', 'الأكونت'];
-  const values = [f.governorate, f.region, f.department, f.printDate, f.accountName];
+  const values = [f.governorate, f.region, f.department, noBreakDate(f.printDate), f.accountName];
   const row1 = '<w:tr>' + labels.map(t => lightCell(t, true)).join('') + '</w:tr>';
   const row2 = '<w:tr>' + values.map(v => lightCell(v, false)).join('') + '</w:tr>';
   const tbl = '<w:tbl><w:tblPr><w:tblW w:w="10092" w:type="dxa" /><w:bidiVisual />' +
