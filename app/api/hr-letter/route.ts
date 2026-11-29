@@ -27,7 +27,7 @@ function cairoToday(): string {
     timeZone: 'Africa/Cairo', day: '2-digit', month: '2-digit', year: 'numeric',
   }).formatToParts(new Date());
   const get = (t: string) => parts.find((p) => p.type === t)?.value || '';
-  return `${get('day')} / ${get('month')} / ${get('year')}`;
+  return `${get('day')}\u00A0/\u00A0${get('month')}\u00A0/\u00A0${get('year')}`;
 }
 
 
