@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import * as XLSX from 'xlsx';
-import { Search, Printer, FileSpreadsheet, Plus, Trash2, Landmark } from 'lucide-react';
+import { Search, Printer, FileSpreadsheet, Plus, Trash2, Landmark, Download } from 'lucide-react';
+import { buildLetterPdf } from '@/lib/hrLetterPdf';
 
 type MonthDetail = { month: number; name: string; net: number };
 type Preview = {
@@ -146,6 +147,7 @@ export default function HrLetterPage() {
   const [printed, setPrinted] = useState<PrintedRow[]>([]);
   const [customLists, setCustomLists] = useState<Record<string, string[]>>({});
   const [assets, setAssets] = useState<{ logo: string; footer: string } | null>(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
 
   useEffect(() => {
     try {
@@ -194,7 +196,21 @@ export default function HrLetterPage() {
     window.location.href = url;
   }
 
-  function printPdf() { window.print(); }
+  // الورقتين بيتعملوا ملف PDF من السيستم نفسه، عشان المتصفح ميطبعش وقت الطباعة واللينك ورقم الصفحة.
+  async function printPdf() {
+    if (!preview || pdfBusy) return;
+    const pages = Array.from(document.querySelectorAll<HTMLElement>('#hr-letter-preview .hr-page'));
+    if (!pages.length) return;
+    setPdfBusy(true);
+    try {
+      const safeName = (preview.employee.name || 'letter').replace(/[\\/:*?"<>|]/g, ' ').trim();
+      await buildLetterPdf(pages, `مفردات مرتب - ${safeName}.pdf`);
+    } catch {
+      setError('تعذر تجهيز ملف الـ PDF، جرب تاني');
+    } finally {
+      setPdfBusy(false);
+    }
+  }
 
   function addToExcel() {
     if (!preview || !effectiveEntity) return;
@@ -362,9 +378,9 @@ export default function HrLetterPage() {
             <LetterPreview letter={preview.letter} assets={assets} />
           </div>
           <div style={{ marginTop: 14, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            <button onClick={printPdf} disabled={!effectiveEntity} style={primaryBtn(!effectiveEntity)}>
-              <Printer style={{ width: 14, height: 14 }} />
-              طباعة PDF (ورقتين)
+            <button onClick={printPdf} disabled={!effectiveEntity || pdfBusy} style={primaryBtn(!effectiveEntity || pdfBusy)}>
+              <Download style={{ width: 14, height: 14 }} />
+              {pdfBusy ? 'جاري تجهيز الملف…' : 'تحميل PDF (ورقتين)'}
             </button>
             <button onClick={printWord} disabled={!effectiveEntity} style={secondaryBtn(!effectiveEntity)}>
               <Printer style={{ width: 14, height: 14 }} />
@@ -380,7 +396,7 @@ export default function HrLetterPage() {
             </button>
           </div>
           <p style={{ fontSize: 12, color: '#64748b', margin: '10px 0 0' }}>
-            المعاينة فوق هي الورقتين زي ما هيطلعوا. «طباعة PDF» بتفتح الطباعة من المتصفح (اختار Save as PDF)، و«طباعة وورد» بتنزل ملف وورد: الوش الخطاب، والضهر الأبيض عليه سطر خفيف فيه المحافظة والمنطقة والإدارة وتاريخ الطباعة والأكونت. الإكسل بنفس أعمدة شيت الطلبات.
+            المعاينة فوق هي الورقتين زي ما هيطلعوا. «تحميل PDF» بينزّل الورقتين ملف جاهز من السيستم نفسه — من غير وقت طباعة ولا لينك ولا رقم صفحة بتوع المتصفح، و«طباعة وورد» بتنزل ملف وورد: الوش الخطاب، والضهر الأبيض عليه سطر خفيف فيه المحافظة والمنطقة والإدارة وتاريخ الطباعة والأكونت. الإكسل بنفس أعمدة شيت الطلبات.
           </p>
         </div>
       )}
@@ -420,4 +436,3 @@ export default function HrLetterPage() {
     </div>
   );
 }
-
