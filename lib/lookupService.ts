@@ -2,6 +2,7 @@ import { getExactRowsForPerson, type ExactPersonRow } from './exactLookup';
 import { supabaseService } from '@/lib/supabaseServer';
 import { canonicalizeRow, baseSheetName, buildEmployeeSheetViews, displayPhone, type EmployeeSheetView } from './sheetFields';
 import { resolveAccountRecord } from '@/lib/accountResolver';
+import { monthLightsUp, accountNeedsBoth } from '@/lib/monthLighting';
 
 export interface S1CalculationInfo {
   calculatedDate: string | null;
@@ -530,6 +531,15 @@ async function enrichPersonDrafts(
           resignationSummary = `مستقيل ${rDate} ${rType}`.trim();
         }
 
+        // Month lighting rule (owner, 2026-12-01): every account except the
+        // "both sources" accounts lights a month on payroll alone.
+        if (!accountNeedsBoth(companyAccount)) {
+          for (const pr of payrolls) {
+            const pKey = `${pr.period_year}-${pr.period_month}`;
+            if (!jointPeriods.includes(pKey)) jointPeriods.push(pKey);
+          }
+        }
+
         // Calculate all joint appearance periods (both payroll and insurance together)
         for (const pr of payrolls) {
           const matchedMi = insurances.find(
@@ -1006,6 +1016,7 @@ export interface EmployeeDetailsResult {
     payrollRecord?: Record<string, unknown> | null;
     insuranceRecord?: Record<string, unknown> | null;
     statusSummary: string;
+    lit: boolean;
   }[];
   selectedMonthStatus?: {
     year: number;
@@ -1331,6 +1342,11 @@ export async function getEmployeeFullDetails(params: {
 
     const inPayroll = Boolean(payRec);
     const inInsurance = Boolean(insRec);
+    const lit = monthLightsUp(
+      resolvedAccountId === null ? null : ((allAccounts || []).find((a) => a.id === resolvedAccountId)?.account_code ?? null),
+      inPayroll,
+      inInsurance
+    );
 
     let statusSummary = '';
     if (!period.hasPayroll && !period.hasInsurance) {
@@ -1361,6 +1377,7 @@ export async function getEmployeeFullDetails(params: {
       payrollRecord: payRec || null,
       insuranceRecord: insRec || null,
       statusSummary,
+      lit,
     };
   });
 
@@ -1883,4 +1900,4 @@ export async function getEmployeeFullDetails(params: {
     s1_calculation,
     s6_calculation,
   };
-        }
+  }
