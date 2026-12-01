@@ -254,6 +254,12 @@ export interface SearchCandidate {
   s1_info?: S1CalculationInfo;
   s6_info?: S6CalculationInfo;
   s1_months?: { year: number; month: number; attendance_days: string | null; inBoth: boolean }[];
+  // Account-scoped search results (lib/accountSearch.ts): one result per employee record inside one account.
+  account_id?: number | null;
+  account_name?: string | null;
+  account_code?: string | null;
+  record_kind?: 'master' | 'unlinked_payroll';
+  operating_no?: string | null;
 }
 
 type PersonDraft = {
@@ -1189,6 +1195,9 @@ export async function getEmployeeFullDetails(params: {
   } else if (masterAccountId !== null || waradAccountId !== null) {
     resolvedAccountId = masterAccountId ?? waradAccountId;
     conflicts.push('نسبة الحساب معتمدة على مصدر واحد فقط — تحتاج تأكيداً من المصدر الآخر');
+  } else if (requestedAccountId !== null) {
+    // The user picked one account-labeled search result: its account scopes every monthly fact.
+    resolvedAccountId = requestedAccountId;
   }
 
   // When neither source resolves an account, the monthly rows' OWN
