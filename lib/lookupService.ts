@@ -1,3 +1,4 @@
+import { getExactRowsForPerson, type ExactPersonRow } from './exactLookup';
 import { supabaseService } from '@/lib/supabaseServer';
 import { canonicalizeRow, baseSheetName, buildEmployeeSheetViews, displayPhone, type EmployeeSheetView } from './sheetFields';
 import { resolveAccountRecord } from '@/lib/accountResolver';
@@ -956,6 +957,8 @@ export interface UnifiedEmployeeProfile {
 }
 
 export interface EmployeeDetailsResult {
+  // Exact sheet rows linked to this person by national ID (exact_sheets link table).
+  exact_rows?: ExactPersonRow[];
   identifiers: {
     national_id: string | null;
     employee_code: string | null;
@@ -1430,7 +1433,7 @@ export async function getEmployeeFullDetails(params: {
   if (!masterEmp) {
     const masterOrConds: string[] = [];
     if (targetNid) masterOrConds.push(`national_id.eq.${targetNid}`);
-    if (targetCode) masterOrConds.push(`employee_code.eq.${targetCode}`);
+    // never by employee code: codes repeat across accounts (national ID only)
 
     if (masterOrConds.length > 0) {
       const { data: mData } = await supabaseService
@@ -1450,7 +1453,6 @@ export async function getEmployeeFullDetails(params: {
     sheetOrConds.push(`row_national_id.eq.${cleanNid}`);
   } else {
     if (targetNid) sheetOrConds.push(`row_national_id.eq.${targetNid}`);
-    if (targetCode) sheetOrConds.push(`row_code.eq.${targetCode}`);
   }
 
   let allSheetRecords: Array<{
@@ -1475,7 +1477,9 @@ export async function getEmployeeFullDetails(params: {
   // inside the employee's OWN account (codes repeat across EG/MG/GASCO/DMC) and only when the row
   // carries no other valid national ID. No account known = no code match (never a guess).
   const codeAccountId = (masterEmp?.account_id as number | null | undefined) ?? resolvedAccountId;
-  if (targetCode && codeAccountId !== null && codeAccountId !== undefined) {
+  // Code matching is disabled: rows are linked by national ID only (spec: never by code or name).
+  const codeMatchEnabled = Boolean(process.env.ALLOW_CODE_MATCH_LEGACY === 'never-set');
+  if (codeMatchEnabled && targetCode && codeAccountId !== null && codeAccountId !== undefined) {
     const { data: codeRows } = await supabaseService
       .from('sheet_data')
       .select('id, sheet_id, row_data, row_national_id, dynamic_sheets!inner(sheet_name, display_name, account_id)')
@@ -1823,7 +1827,10 @@ export async function getEmployeeFullDetails(params: {
     conflicts.push(`تعارض ${label}: ${parts} — لم تُختر قيمة تلقائيًا ويحتاج مراجعة`);
   }
 
+  const exactRows = masterEmp?.person_uid ? await getExactRowsForPerson(String(masterEmp.person_uid)) : [];
+
   return {
+    exact_rows: exactRows,
     field_conflicts: fieldConflicts,
     identifiers: {
       national_id: national_id || (incomingRecord?.national_id as string) || cleanDbNid || null,
@@ -1876,4 +1883,4 @@ export async function getEmployeeFullDetails(params: {
     s1_calculation,
     s6_calculation,
   };
-}
+        }
