@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { searchEmployees } from '@/lib/lookupService';
+import { searchRecords } from '@/lib/accountSearch';
 import { supabaseService } from '@/lib/supabaseServer';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -20,22 +21,27 @@ export async function GET(request: Request) {
     const targetYear = yearParam ? parseInt(yearParam, 10) : undefined;
     const targetMonth = monthParam ? parseInt(monthParam, 10) : undefined;
 
+    const accountScope = searchParams.get('account') || 'all';
+
     // Validate that the query contains valid 14-digit national ID(s)
     const digitsOnly = query.replace(/\D/g, '');
     const tokens = query.split(/[\r\n,]+/).map(t => t.replace(/\D/g, '')).filter(t => t.length === 14);
     const isValidNatIdQuery = digitsOnly.length === 14 || tokens.length > 0;
 
-    // Strict rule: Search is ONLY by 14-digit National ID
+    // Not a national ID: search by performance code, name, operating no, SAP code or internal id.
+    // Each result is one employee record inside its own account. Read-only: nothing is logged or changed.
     if (!isValidNatIdQuery) {
-      return NextResponse.json({
-        success: true,
-        results: [],
-        message: 'البحث متاح بالرقم القومي فقط (14 رقماً)'
-      });
+      const records = await searchRecords(query, accountScope);
+      return NextResponse.json({ success: true, results: records, mode: 'account_records' });
     }
 
     // Perform the search
-    const results = await searchEmployees(query, targetYear, targetMonth);
+    let results = await searchEmployees(query, targetYear, targetMonth);
+    if (accountScope && accountScope.toLowerCase() !== 'all') {
+      const want = accountScope.trim().toLowerCase();
+      results = results.filter((r) => String(r.company_account || '').trim().toLowerCase() === want ||
+        String(r.account_display?.code || '').trim().toLowerCase() === want);
+    }
 
     // ── Log search to search_history with DEDUPLICATION ──────────────────
     // Rule: one record per 14-digit national_id per calendar day.
