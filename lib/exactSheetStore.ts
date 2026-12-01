@@ -7,6 +7,8 @@ export interface ExactStoreResult {
   rows_stored: number;
   columns_stored: number;
   warning?: string;
+  // Per-tab import report: rows stored/linked/in review by reason, columns, dash cells kept.
+  report?: Record<string, unknown>;
 }
 
 /**
@@ -61,7 +63,18 @@ export async function storeExactTab(
     });
     if (error) return { ...empty, warning: `النسخة الحرفية ما اتحفظتش: ${error.message}` };
     const r = (Array.isArray(data) ? data[0] : data) as unknown as { rows_read: number; rows_stored: number; columns_stored: number } | null;
-    return { stored: true, rows_read: r?.rows_read ?? 0, rows_stored: r?.rows_stored ?? 0, columns_stored: r?.columns_stored ?? 0 };
+    // Link by national ID (rebuilds the link layer only), then read the per-tab report back.
+    const link = await looseRpc('exact_relink', {});
+    const rep = await looseRpc('exact_tab_report', { p_drive_id: `app:${accountKey}:${workbookKey}`, p_tab: tabName });
+    const report = rep.error ? undefined : ((rep.data as Record<string, unknown>) ?? undefined);
+    return {
+      stored: true,
+      rows_read: r?.rows_read ?? 0,
+      rows_stored: r?.rows_stored ?? 0,
+      columns_stored: r?.columns_stored ?? 0,
+      report,
+      warning: link.error ? `الربط بالرقم القومي ما اتعملش: ${link.error.message}` : undefined,
+    };
   } catch (e) {
     return { ...empty, warning: `النسخة الحرفية ما اتحفظتش: ${e instanceof Error ? e.message : 'خطأ غير معروف'}` };
   }
