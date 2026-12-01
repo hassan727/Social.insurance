@@ -348,6 +348,16 @@ export default function LookupPage() {
     return url;
   };
 
+  // A card picked from a name / code / partial-ID list is written to the search history with the current
+  // purpose, exactly like a full national-ID search is (one row per national ID per day).
+  // Cards with no national ID (unlinked payroll) cannot be logged: the history is keyed by national ID.
+  const logPickedToHistory = (c: SearchCandidate) => {
+    if (c.record_kind !== 'master') return;
+    const nid = (c.national_id || '').replace(/\D/g, '');
+    if (nid.length !== 14) return;
+    fetch(buildSearchUrl(nid, 'auto')).catch(() => { /* history logging must never block opening the card */ });
+  };
+
   const handleQueryChange = (val: string, periodVal: string = searchTargetPeriod) => {
     setQuery(val);
     if (timerRef.current) clearTimeout(timerRef.current);
@@ -422,6 +432,7 @@ export default function LookupPage() {
           toast.info('لم يتم العثور على أي نتيجة');
         } else if (!noAutoOpen && results.length === 1) {
           // Exactly 1 match found - open profile immediately
+          logPickedToHistory(results[0]);
           loadEmployeeDetails(results[0]);
           setDropdownOpen(false);
         } else if (!noAutoOpen) {
@@ -1292,7 +1303,7 @@ export default function LookupPage() {
                             return (
                               <div
                                 key={`drop_${c.id}_${idx}`}
-                                onClick={() => loadEmployeeDetails(c)}
+                                onClick={() => { logPickedToHistory(c); loadEmployeeDetails(c); }}
                                 className="glass-card-hover"
                                 style={{
                                   display: 'flex',
@@ -1519,7 +1530,7 @@ export default function LookupPage() {
                       return (
                         <div
                           key={`res_${c.id}_${idx}`}
-                          onClick={() => loadEmployeeDetails(c)}
+                          onClick={() => { logPickedToHistory(c); loadEmployeeDetails(c); }}
                           className="glass-card-hover"
                           style={{
                             background: isRowSelected ? 'rgba(99,102,241,0.22)' : 'rgba(255, 255, 255, 0.03)',
