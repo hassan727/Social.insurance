@@ -23,6 +23,13 @@ export async function GET(request: Request) {
 
     const accountScope = searchParams.get('account') || 'all';
 
+    // List of every account for the search-scope dropdown (read-only).
+    if (searchParams.get('list') === 'accounts') {
+      const { data: accs } = await supabaseService
+        .from('company_accounts').select('id, account_code, account_name, is_active').order('id');
+      return NextResponse.json({ success: true, accounts: accs || [] });
+    }
+
     // Validate that the query contains valid 14-digit national ID(s)
     const digitsOnly = query.replace(/\D/g, '');
     const tokens = query.split(/[\r\n,]+/).map(t => t.replace(/\D/g, '')).filter(t => t.length === 14);
