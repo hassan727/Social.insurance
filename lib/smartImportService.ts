@@ -77,6 +77,8 @@ export interface MatchResult {
 
 export interface ImportResult {
   success: boolean;
+  // Exact-copy report for this tab: rows stored, linked, in review by reason, columns, dash cells kept.
+  exact_report?: Record<string, unknown>;
   total_rows: number;
   new_employees: number;
   updated_employees: number;
@@ -766,9 +768,11 @@ export async function importSheet(
     const rawHeaders = (rawData[headerRowIndex] as unknown[] || []).map((h) => String(h || '').trim());
     // Exact copy of the tab (every row, column and cell as shown). Non-blocking: a failure
     // becomes a warning and the normal import continues unchanged.
+    let exactReport: Record<string, unknown> | undefined;
     {
       const exact = await storeExactTab(String(accountId ?? companyAccount), companyAccount, sheetName, worksheet, rawData[headerRowIndex] as unknown[] || []);
       if (exact.warning) warnings.push(exact.warning);
+      exactReport = exact.report;
     }
     const dataRows = rawData.slice(headerRowIndex + 1);
     // Confirmed mixed-source model: a sheet WITH a company column routes each
@@ -1675,6 +1679,7 @@ export async function importSheet(
         warnings: warnings.length ? warnings : undefined,
         import_id: importLogId,
         cross_account_conflicts: crossAccountConflicts.length ? crossAccountConflicts : undefined,
+        exact_report: exactReport,
       };
     } catch (error) {
       return {
@@ -1753,4 +1758,4 @@ export async function importMultiSheetExcel(
     });
 
     return results;
-        }
+  }
