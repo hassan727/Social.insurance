@@ -255,7 +255,14 @@ export default function LookupPage() {
   const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth() + 1);
   const [, startTransition] = useTransition();
   const [exportingHistory, setExportingHistory] = useState(false);
-  const [searchAccount, setSearchAccount] = useState<'all' | 'EG' | 'MG'>('all');
+  const [searchAccount, setSearchAccount] = useState<string>('all');
+  const [accountOptions, setAccountOptions] = useState<{ account_code: string; account_name: string }[]>([]);
+  useEffect(() => {
+    fetch('/api/lookup/search?list=accounts')
+      .then((r) => r.json())
+      .then((d) => { if (d?.success) setAccountOptions(d.accounts || []); })
+      .catch(() => { /* dropdown keeps "all" */ });
+  }, []);
   const [searchPurpose, setSearchPurpose] = useState<'general' | 's1' | 's6' | 'details' | 'discrepancy' | 'supplied' | 'archives'>('general');
   const [viewMode, setViewMode] = useState<'lookup' | 'operations_log'>('lookup');
   const [todayOpsCount, setTodayOpsCount] = useState<number>(0);
@@ -1142,7 +1149,7 @@ export default function LookupPage() {
                       aria-label="نطاق البحث: الحساب"
                       value={searchAccount}
                       onChange={(e) => {
-                        const v = e.target.value as 'all' | 'EG' | 'MG';
+                        const v = e.target.value;
                         setSearchAccount(v);
                         setCandidates([]);
                         setDropdownOpen(false);
@@ -1150,8 +1157,9 @@ export default function LookupPage() {
                       style={{ marginInlineStart: 8, padding: '10px 12px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.2)', fontSize: 14, fontWeight: 700 }}
                     >
                       <option value="all">كل الحسابات</option>
-                      <option value="EG">جاس مصر</option>
-                      <option value="MG">مودرن جاس</option>
+                      {accountOptions.map((a) => (
+                        <option key={a.account_code} value={a.account_code}>{a.account_name}</option>
+                      ))}
                     </select>
                     <input
                       type="text"
