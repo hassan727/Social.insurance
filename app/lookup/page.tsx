@@ -679,7 +679,7 @@ export default function LookupPage() {
     }
     if (details?.allMonthsHistory) {
       return details.allMonthsHistory.some(
-        (m) => m.year === year && m.month === month && m.inPayroll && m.inInsurance
+        (m) => m.year === year && m.month === month && m.lit
       );
     }
     return false;
@@ -699,7 +699,7 @@ export default function LookupPage() {
       );
     }
     if (details?.allMonthsHistory) {
-      return details.allMonthsHistory.some((m) => m.inPayroll && m.inInsurance);
+      return details.allMonthsHistory.some((m) => m.lit);
     }
     return false;
   };
@@ -2121,7 +2121,7 @@ export default function LookupPage() {
                                   const hist = details.allMonthsHistory.find((h) => h.year === p.year && h.month === p.month);
                                   const hasPayroll = hist?.payrollRecord != null;
                                   const hasInsurance = hist?.insuranceRecord != null;
-                                  const both = hasPayroll && hasInsurance;
+                                  const both = hist?.lit ?? (hasPayroll && hasInsurance);
 
                                   let dotColor = '#64748b';
                                   if (both) dotColor = '#34d399';
@@ -2628,5 +2628,4 @@ export default function LookupPage() {
     </div>
   );
 }
-
 
