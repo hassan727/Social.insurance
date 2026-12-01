@@ -4,6 +4,7 @@
  */
 
 import { supabaseService } from './supabaseServer';
+import { storeExactTab } from './exactSheetStore';
 import { fetchAllRows } from './pagedSelect';
 import * as XLSX from 'xlsx';
 import { invalidateReportsCache } from './reportsEngine';
@@ -763,6 +764,12 @@ export async function importSheet(
     }
 
     const rawHeaders = (rawData[headerRowIndex] as unknown[] || []).map((h) => String(h || '').trim());
+    // Exact copy of the tab (every row, column and cell as shown). Non-blocking: a failure
+    // becomes a warning and the normal import continues unchanged.
+    {
+      const exact = await storeExactTab(String(accountId ?? companyAccount), companyAccount, sheetName, worksheet, rawData[headerRowIndex] as unknown[] || []);
+      if (exact.warning) warnings.push(exact.warning);
+    }
     const dataRows = rawData.slice(headerRowIndex + 1);
     // Confirmed mixed-source model: a sheet WITH a company column routes each
     // row by its explicit cell; blank/unknown cells are fail-closed review.
@@ -1746,4 +1753,4 @@ export async function importMultiSheetExcel(
     });
 
     return results;
-                                                                       }
+        }
