@@ -1900,4 +1900,4 @@ export async function getEmployeeFullDetails(params: {
     s1_calculation,
     s6_calculation,
   };
-  }
+}
