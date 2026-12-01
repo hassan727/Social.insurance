@@ -813,7 +813,7 @@ export default function LookupPage() {
                       استدعاء وفحص ملف الموظف
                     </h1>
                     <p style={{ fontSize: 13, color: '#94a3b8', margin: 0, maxWidth: 640 }}>
-                      البحث مخصص بالرقم القومي فقط (14 رقماً) — دقة تامة في تدقيق السجلات ومطابقة المرتبات والتأمينات ومنع تكرار السجلات
+                      البحث بالكود أو الاسم أو الرقم القومي — دقة تامة في تدقيق السجلات ومطابقة المرتبات والتأمينات ومنع تكرار السجلات
                     </p>
                   </div>
 
@@ -1048,10 +1048,10 @@ export default function LookupPage() {
                       gap: 6,
                     }}>
                       <ShieldCheck style={{ width: 14, height: 14, color: '#38bdf8' }} />
-                      <span>البحث مخصص بالرقم القومي فقط (14 رقماً)</span>
+                      <span>البحث بكود الأداء أو الاسم أو الرقم القومي أو أي رقم داخلي</span>
                     </span>
                     <span style={{ fontSize: 11, color: '#94a3b8' }}>
-                      (حصر الاستعلام لمنع تضخم السجلات والأخطاء الناتجة عن تشابه الأكواد)
+                      (الكود قد يتكرر بين الحسابات: تظهر كل النتائج، كل واحدة باسم حسابها)
                     </span>
                   </div>
 
@@ -1125,6 +1125,25 @@ export default function LookupPage() {
                     </div>
                   )}
 
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, fontSize: 13, fontWeight: 800, color: '#e2e8f0' }}>
+                  <span>نطاق البحث (الحساب):</span>
+                    <select
+                    aria-label="نطاق البحث: الحساب"
+                    value={searchAccount}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setSearchAccount(v);
+                      setCandidates([]);
+                      setDropdownOpen(false);
+                    }}
+                    style={{ padding: '10px 12px', minWidth: 200, borderRadius: 10, background: 'rgba(255,255,255,0.06)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.2)', fontSize: 14, fontWeight: 700 }}
+                  >
+                    <option value="all">كل الحسابات</option>
+                    {accountOptions.map((a) => (
+                      <option key={a.account_code} value={a.account_code}>{a.account_name}</option>
+                    ))}
+                  </select>
+                </label>
                 {/* Search Input Container */}
                 <div
                   ref={searchContainerRef}
@@ -1145,22 +1164,6 @@ export default function LookupPage() {
                         zIndex: 2,
                       }}
                     />
-                    <select
-                      aria-label="نطاق البحث: الحساب"
-                      value={searchAccount}
-                      onChange={(e) => {
-                        const v = e.target.value;
-                        setSearchAccount(v);
-                        setCandidates([]);
-                        setDropdownOpen(false);
-                      }}
-                      style={{ marginInlineStart: 8, padding: '10px 12px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.2)', fontSize: 14, fontWeight: 700 }}
-                    >
-                      <option value="all">كل الحسابات</option>
-                      {accountOptions.map((a) => (
-                        <option key={a.account_code} value={a.account_code}>{a.account_name}</option>
-                      ))}
-                    </select>
                     <input
                       type="text"
                       value={query}
@@ -1177,7 +1180,7 @@ export default function LookupPage() {
                       placeholder={
                         searchTargetPeriod === 'auto'
                           ? "اكتب كود الأداء أو الاسم أو الرقم القومي ثم اضغط بحث أو Enter..."
-                          : `فحص شهر ${searchTargetPeriod.split('-')[1]}/${searchTargetPeriod.split('-')[0]}: اكتب الرقم القومي فقط (14 رقماً)...`
+                          : `فحص شهر ${searchTargetPeriod.split('-')[1]}/${searchTargetPeriod.split('-')[0]}: اكتب الكود أو الاسم أو الرقم القومي...`
                       }
                       className="input-dark font-mono-pro"
                       style={{
