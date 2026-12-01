@@ -255,6 +255,7 @@ export default function LookupPage() {
   const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth() + 1);
   const [, startTransition] = useTransition();
   const [exportingHistory, setExportingHistory] = useState(false);
+  const [searchAccount, setSearchAccount] = useState<'all' | 'EG' | 'MG'>('all');
   const [searchPurpose, setSearchPurpose] = useState<'general' | 's1' | 's6' | 'details' | 'discrepancy' | 'supplied' | 'archives'>('general');
   const [viewMode, setViewMode] = useState<'lookup' | 'operations_log'>('lookup');
   const [todayOpsCount, setTodayOpsCount] = useState<number>(0);
@@ -336,6 +337,7 @@ export default function LookupPage() {
       const [y, m] = periodVal.split('-');
       if (y && m) url += `&year=${y}&month=${m}`;
     }
+    url += `&account=${searchAccount}`;
     return url;
   };
 
@@ -361,7 +363,8 @@ export default function LookupPage() {
 
     // Do NOT trigger search while typing incomplete national ID (< 14 digits)
     // This prevents premature queries that return multiple rows and pollute the search log!
-    if (digits.length !== 14 && tokens.length === 0) {
+    // Text, code or name search needs at least 3 characters. A national ID is NOT required.
+    if (digits.length !== 14 && tokens.length === 0 && val.trim().length < 3) {
       setCandidates([]);
       setSearching(false);
       setDropdownOpen(false);
@@ -394,14 +397,8 @@ export default function LookupPage() {
     const digits = val.replace(/\D/g, '');
     const tokens = val.split(/[\r\n,]+/).map(t => t.replace(/\D/g, '')).filter(t => t.length === 14);
 
-    if (digits.length !== 14 && tokens.length === 0) {
-      if (digits.length > 0 && digits.length < 14) {
-        toast.warning(`الرقم القومي غير مكتمل (${digits.length}/14 رقماً). يرجى كتابة الـ 14 رقماً كاملة.`);
-      } else if (digits.length > 14) {
-        toast.warning(`الرقم القومي يتجاوز 14 رقماً (${digits.length} رقماً). يرجى التأكد من كتابة الرقم القومي الصحيح.`);
-      } else {
-        toast.info('البحث مخصص بالرقم القومي فقط (14 رقماً). يرجى إدخال الرقم القومي ثم البحث.');
-      }
+    if (val.length < 2 && digits.length !== 14) {
+      toast.info('اكتب حرفين على الأقل: كود الأداء أو الاسم أو الرقم القومي.');
       return;
     }
 
@@ -415,7 +412,7 @@ export default function LookupPage() {
         setCandidates(results);
         refreshTodayOpsCount();
         if (results.length === 0) {
-          toast.info('لم يتم العثور على أي موظف بهذا الرقم القومي');
+          toast.info('لم يتم العثور على أي نتيجة');
         } else if (!noAutoOpen && results.length === 1) {
           // Exactly 1 match found - open profile immediately
           loadEmployeeDetails(results[0]);
@@ -1141,11 +1138,26 @@ export default function LookupPage() {
                         zIndex: 2,
                       }}
                     />
+                    <select
+                      aria-label="نطاق البحث: الحساب"
+                      value={searchAccount}
+                      onChange={(e) => {
+                        const v = e.target.value as 'all' | 'EG' | 'MG';
+                        setSearchAccount(v);
+                        setCandidates([]);
+                        setDropdownOpen(false);
+                      }}
+                      style={{ marginInlineStart: 8, padding: '10px 12px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.2)', fontSize: 14, fontWeight: 700 }}
+                    >
+                      <option value="all">كل الحسابات</option>
+                      <option value="EG">جاس مصر</option>
+                      <option value="MG">مودرن جاس</option>
+                    </select>
                     <input
                       type="text"
                       value={query}
                       onChange={(e) => handleQueryChange(e.target.value)}
-                      onFocus={() => { if (query.replace(/\D/g, '').length === 14) setDropdownOpen(true); }}
+                      onFocus={() => { if (query.trim().length >= 3) setDropdownOpen(true); }}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') {
                           e.preventDefault();
@@ -1156,7 +1168,7 @@ export default function LookupPage() {
                       }}
                       placeholder={
                         searchTargetPeriod === 'auto'
-                          ? "اكتب الرقم القومي فقط (14 رقماً) ثم اضغط بحث أو Enter..."
+                          ? "اكتب كود الأداء أو الاسم أو الرقم القومي ثم اضغط بحث أو Enter..."
                           : `فحص شهر ${searchTargetPeriod.split('-')[1]}/${searchTargetPeriod.split('-')[0]}: اكتب الرقم القومي فقط (14 رقماً)...`
                       }
                       className="input-dark font-mono-pro"
@@ -1486,8 +1498,10 @@ export default function LookupPage() {
                       const s6Date = c.s6_info?.calculatedDate || (c.s6_info?.status === 'active' ? 'مستمر' : null);
                       const isRowSelected = selectedCandidate && (
                         selectedCandidate.id === c.id ||
-                        (selectedCandidate.national_id && selectedCandidate.national_id === c.national_id) ||
-                        (selectedCandidate.employee_code && selectedCandidate.employee_code === c.employee_code)
+                        ((selectedCandidate.account_id ?? null) === (c.account_id ?? null) && (
+                          (selectedCandidate.national_id && selectedCandidate.national_id === c.national_id) ||
+                          (selectedCandidate.employee_code && selectedCandidate.employee_code === c.employee_code)
+                        ))
                       );
                       const isEmpPicked = s1EmpSel === c.id || (!s1EmpSel && candidates.length === 1);
 
@@ -1546,10 +1560,15 @@ export default function LookupPage() {
                                 غير محسوم: {c.account_display.masterCode || '—'} / {c.account_display.waradCode || '—'}
                               </span>
                             ) : c.company_account && c.company_account !== '—' ? (
-                              <span className="badge-emerald font-mono-pro" style={{ fontSize: 11, padding: '3px 8px', borderRadius: 6, fontWeight: 800, whiteSpace: 'nowrap' }}>
-                                {c.company_account}
+                              <span className="badge-emerald" style={{ fontSize: 12, padding: '3px 8px', borderRadius: 6, fontWeight: 800, whiteSpace: 'nowrap' }}>
+                                الحساب: {c.account_name || c.company_account}
                               </span>
                             ) : null}
+                            {c.record_kind === 'unlinked_payroll' && (
+                              <span style={{ fontSize: 11, padding: '3px 8px', borderRadius: 6, fontWeight: 800, background: 'rgba(251,191,36,0.15)', border: '1px solid rgba(251,191,36,0.5)', color: '#fbbf24' }}>
+                                غير مربوط بالرقم القومي
+                              </span>
+                            )}
                           </div>
 
                           {/* Fields grid: every label+value is its own card; wraps responsively, never scrolls sideways */}
