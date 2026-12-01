@@ -128,11 +128,11 @@ export async function searchRecords(term: string, scope?: string | null): Promis
     const sel = 'account_id, person_id, national_id, period_year, period_month';
     for (let i = 0; i < pids.length; i += 150) {
       const { data } = await supabaseService.from(table).select(sel).in('person_id', pids.slice(i, i + 150)).limit(5000);
-      rows.push(...((data || []) as typeof rows));
+      rows.push(...((data || []) as unknown as typeof rows));
     }
     for (let i = 0; i < nids.length; i += 150) {
       const { data } = await supabaseService.from(table).select(sel).in('national_id', nids.slice(i, i + 150)).limit(5000);
-      rows.push(...((data || []) as typeof rows));
+      rows.push(...((data || []) as unknown as typeof rows));
     }
     return rows;
   };
