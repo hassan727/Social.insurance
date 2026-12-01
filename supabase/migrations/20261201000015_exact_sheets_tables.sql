@@ -43,7 +43,7 @@ create table exact_sheets.src_row (
   unique (tab_id, row_number)
 );
 
--- Link is separate, optional, and made ONLY by exact 14-digit NID (or nid_history alias) found in the NID column.
+-- Link is separate, optional, and made ONLY by exact 14-digit NID (or an old NID of the same person kept in person_identifiers) found in the NID column.
 create table exact_sheets.row_link (
   row_id bigint primary key references exact_sheets.src_row(id),
   person_uid text not null,
@@ -60,16 +60,7 @@ create table exact_sheets.review_queue (
   created_at timestamptz not null default now()
 );
 
--- Key stays tied to person_uid, so a master NID edit never breaks links.
-create table exact_sheets.nid_history (
-  id bigserial primary key,
-  person_uid text not null,
-  nid text not null,
-  valid_from timestamptz,
-  valid_to timestamptz,
-  source text not null,                 -- 'master_edit' | 'seed'
-  unique (nid)
-);
+-- Old national IDs are kept by the master itself (public.person_identifiers, is_current = false); no second copy here.
 
 -- Rebuild the link layer from scratch (idempotent). Reads master, writes only exact_sheets.
 -- NID column position per tab comes from src_column where header_exact normalizes to the NID header.
@@ -90,11 +81,12 @@ begin
   where r.nid_txt ~ '^[0-9]{14}$';
 
   insert into exact_sheets.row_link(row_id, person_uid, basis, nid_seen)
-  select r.id, h.person_uid, 'nid_history', r.nid_txt
+  select r.id, m.person_uid, 'nid_history', r.nid_txt
   from (select s.id, regexp_replace(coalesce(s.cells[n.pos],''),'\.0$','') nid_txt
         from exact_sheets.src_row s join (select tab_id, min(col_pos) pos from exact_sheets.src_column
           where translate(btrim(header_exact),'يى','ىى')='الرقم القومى' group by tab_id) n on n.tab_id=s.tab_id) r
-  join exact_sheets.nid_history h on h.nid = r.nid_txt
+  join public.person_identifiers pi on pi.kind = 'national_id' and not pi.is_current and pi.value = r.nid_txt
+  join public.employees_master m on m.person_id = pi.person_id
   where not exists (select 1 from exact_sheets.row_link l where l.row_id=r.id);
 
   insert into exact_sheets.review_queue(row_id, reason, detail)
