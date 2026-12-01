@@ -53,6 +53,11 @@ export async function GET(request: Request) {
     // ── Log search to search_history with DEDUPLICATION ──────────────────
     // Rule: one record per 14-digit national_id per calendar day.
     // Only logged for valid National ID searches to prevent clutter and duplicate mass entries.
+    // The Vercel preview reads the production database and must stay read-only: no history rows from it.
+    const previewReadOnly = process.env.VERCEL_ENV === 'preview' || process.env.PREVIEW_READ_ONLY === '1';
+    if (previewReadOnly) {
+      return NextResponse.json({ success: true, results, history_logged: false });
+    }
     if (results.length > 0) {
       try {
         const userIp = request.headers.get('x-forwarded-for') ||
