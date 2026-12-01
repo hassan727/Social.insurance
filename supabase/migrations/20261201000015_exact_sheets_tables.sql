@@ -143,10 +143,10 @@ begin
   select v_tab, ord::int,
     array(select coalesce(r ->> (k-1), '') from generate_series(1, v_nc) k)
   from jsonb_array_elements(p_rows) with ordinality as t(r, ord)
-  where ord > p_header_row
+  where ord <> p_header_row and ord is distinct from p_group_row
     and not (ord = jsonb_array_length(p_rows) and false);
   get diagnostics n = row_count;
-  return query select jsonb_array_length(p_rows) - p_header_row, n, v_nc;
+  return query select jsonb_array_length(p_rows) - 1 - (case when p_group_row is null then 0 else 1 end), n, v_nc;
 end $f$;
 
 -- Entry points the app calls through its normal API (public schema). Server (service role) only.
