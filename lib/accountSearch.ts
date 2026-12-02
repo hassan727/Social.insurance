@@ -67,15 +67,12 @@ export async function searchRecords(term: string, scope?: string | null): Promis
   if (scopeId === -1) return [];
 
   const codeLike = /^[0-9A-Za-z\-]{3,24}$/.test(safe);
-  // Partial national ID: any run of 3-13 digits matches inside the ID (the user picks from the list).
-  const partialNid = /^[0-9]{3,13}$/.test(safe);
   const isUuid = UUID_RE.test(safe);
 
   // 1) Master records
   const mConds: string[] = [`employee_name.ilike.${namePattern(safe)}`];
   if (codeLike) { mConds.push(`employee_code.eq.${safe}`, `operating_no.ilike.${safe}%`); }
   if (isUuid) { mConds.push(`person_uid.eq.${safe}`, `person_id.eq.${safe}`, `id.eq.${safe}`); }
-  if (partialNid) mConds.push(`national_id.like.%${safe}%`);
   const mSel = 'id, account_id, employee_code, national_id, employee_name, operating_no, person_id, person_uid, current_status, insurance_status, current_job_title, insurance_number, hire_date, phone_number';
   let mq = supabaseService.from('employees_master').select(mSel).or(mConds.join(',')).limit(200);
   if (scopeId !== null) mq = mq.eq('account_id', scopeId);
@@ -83,7 +80,6 @@ export async function searchRecords(term: string, scope?: string | null): Promis
   // 2) Payroll rows that match directly (this is how people with no master record / no valid NID are found)
   const pConds: string[] = [`employee_name.ilike.${namePattern(safe)}`];
   if (codeLike) { pConds.push(`employee_code.eq.${safe}`, `sap_code.eq.${safe}`); }
-  if (partialNid) pConds.push(`national_id.like.%${safe}%`);
   const pSel = 'account_id, employee_code, employee_name, national_id, person_id, period_year, period_month, sap_code, review_status, note';
   let pq = supabaseService.from('monthly_payroll_records').select(pSel).or(pConds.join(',')).limit(1500);
   if (scopeId !== null) pq = pq.eq('account_id', scopeId);
