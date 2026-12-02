@@ -260,6 +260,8 @@ export interface SearchCandidate {
   account_code?: string | null;
   record_kind?: 'master' | 'unlinked_payroll';
   operating_no?: string | null;
+  /** Plain Arabic facts for why this record needs review from the source. Empty or missing when there is no problem. */
+  review_flags?: string[];
 }
 
 type PersonDraft = {
