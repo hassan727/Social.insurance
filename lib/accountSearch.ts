@@ -1,0 +1,237 @@
+// Search by performance code, name, operating no, SAP code or internal id.
+// Every result is ONE employee record inside ONE account. Nothing is merged
+// across accounts and nothing is merged by code, name or NID. A code that
+// exists in several accounts returns one labeled result per account.
+// Month lighting is computed per record inside its own account using the
+// account's own rule (lib/monthLighting.ts), never per code.
+
+import { supabaseService } from '@/lib/supabaseServer';
+import { monthLightsUp } from '@/lib/monthLighting';
+import type { SearchCandidate } from '@/lib/lookupService';
+
+type AccountRow = { id: number; account_code: string; account_name: string; aliases: string[] | null };
+type MasterRow = {
+  id: string; account_id: number | null; employee_code: string | null; national_id: string | null;
+  employee_name: string | null; operating_no: string | null; person_id: string | null; person_uid: string | null;
+  current_status: string | null; insurance_status: string | null; current_job_title: string | null;
+  insurance_number: string | null; hire_date: string | null; phone_number: string | null;
+};
+type PayRow = {
+  account_id: number; employee_code: string | null; employee_name: string | null; national_id: string | null;
+  person_id: string | null; period_year: number; period_month: number; sap_code: string | null;
+};
+
+const MAX_CARDS = 60;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NID_RE = /^[0-9]{14}$/;
+
+export function normName(s: string | null | undefined): string {
+  return String(s || '')
+    .replace(/[\u064B-\u0652\u0640]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+// Spelling-tolerant ilike pattern: alef/hamza, yaa/alef-maqsura and taa-marbuta/haa variants match each other.
+function namePattern(safe: string): string {
+  return '%' + safe
+    .replace(/[أإآا]/g, '_')
+    .replace(/[ىي]/g, '_')
+    .replace(/[ةه]/g, '_')
+    .replace(/\s+/g, '%') + '%';
+}
+
+export function resolveScope(accounts: AccountRow[], scope: string | null | undefined): number | null {
+  const s = String(scope || '').trim().toLowerCase();
+  if (!s || s === 'all') return null;
+  const m = accounts.find((a) =>
+    String(a.id) === s || a.account_code.toLowerCase() === s ||
+    (Array.isArray(a.aliases) && a.aliases.some((x) => x.trim().toLowerCase() === s)));
+  return m ? m.id : -1; // -1 = unknown scope, matches nothing
+}
+
+export async function searchRecords(term: string, scope?: string | null): Promise<SearchCandidate[]> {
+  const safe = String(term || '').replace(/[%_,()"'\\*]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (safe.length < 2) return [];
+
+  const { data: accRaw } = await supabaseService.from('company_accounts').select('id, account_code, account_name, aliases');
+  const accounts = (accRaw || []) as AccountRow[];
+  const accById = new Map(accounts.map((a) => [a.id, a]));
+  const scopeId = resolveScope(accounts, scope);
+  if (scopeId === -1) return [];
+
+  const codeLike = /^[0-9A-Za-z\-]{3,24}$/.test(safe);
+  // Partial national ID: any run of 3-13 digits matches inside the ID (the user picks from the list).
+  const partialNid = /^[0-9]{3,13}$/.test(safe);
+  const isUuid = UUID_RE.test(safe);
+
+  // 1) Master records
+  const mConds: string[] = [`employee_name.ilike.${namePattern(safe)}`];
+  if (codeLike) { mConds.push(`employee_code.eq.${safe}`, `operating_no.ilike.${safe}%`); }
+  if (isUuid) { mConds.push(`person_uid.eq.${safe}`, `person_id.eq.${safe}`, `id.eq.${safe}`); }
+  if (partialNid) mConds.push(`national_id.like.%${safe}%`);
+  const mSel = 'id, account_id, employee_code, national_id, employee_name, operating_no, person_id, person_uid, current_status, insurance_status, current_job_title, insurance_number, hire_date, phone_number';
+  let mq = supabaseService.from('employees_master').select(mSel).or(mConds.join(',')).limit(200);
+  if (scopeId !== null) mq = mq.eq('account_id', scopeId);
+
+  // 2) Payroll rows that match directly (this is how people with no master record / no valid NID are found)
+  const pConds: string[] = [`employee_name.ilike.${namePattern(safe)}`];
+  if (codeLike) { pConds.push(`employee_code.eq.${safe}`, `sap_code.eq.${safe}`); }
+  if (partialNid) pConds.push(`national_id.like.%${safe}%`);
+  const pSel = 'account_id, employee_code, employee_name, national_id, person_id, period_year, period_month, sap_code';
+  let pq = supabaseService.from('monthly_payroll_records').select(pSel).or(pConds.join(',')).limit(1500);
+  if (scopeId !== null) pq = pq.eq('account_id', scopeId);
+
+  const [mRes, pRes] = await Promise.all([mq, pq]);
+  const masters = new Map<string, MasterRow>();
+  for (const m of (mRes.data || []) as unknown as MasterRow[]) masters.set(m.id, m);
+  const payHits = (pRes.data || []) as unknown as PayRow[];
+
+  // 3) Payroll hits that belong to a master record we have not loaded yet (linked by person_id or exact NID in same account)
+  const needPids = new Set<string>(); const needNids = new Set<string>();
+  const haveP = new Set([...masters.values()].map((m) => m.person_id).filter(Boolean) as string[]);
+  for (const r of payHits) {
+    if (r.person_id && !haveP.has(r.person_id)) needPids.add(r.person_id);
+    else if (!r.person_id && r.national_id && NID_RE.test(r.national_id)) needNids.add(r.national_id);
+  }
+  const extraConds: string[] = [];
+  if (needPids.size) extraConds.push(`person_id.in.(${[...needPids].join(',')})`);
+  if (needNids.size) extraConds.push(`national_id.in.(${[...needNids].join(',')})`);
+  if (extraConds.length) {
+    const { data } = await supabaseService.from('employees_master').select(mSel).or(extraConds.join(',')).limit(500);
+    for (const m of (data || []) as unknown as MasterRow[]) {
+      if (scopeId === null || m.account_id === scopeId) masters.set(m.id, m);
+    }
+  }
+
+  // 4) Unlinked payroll cards: rows whose person is not tied to any loaded master record of THEIR account
+  const masterByPid = new Map<string, MasterRow>(); const masterByNid = new Map<string, MasterRow>();
+  for (const m of masters.values()) {
+    if (m.person_id) masterByPid.set(`${m.account_id}|${m.person_id}`, m);
+    if (m.national_id && NID_RE.test(m.national_id)) masterByNid.set(`${m.account_id}|${m.national_id}`, m);
+  }
+  const unlinked = new Map<string, { account_id: number; code: string | null; name: string | null; sap: string | null }>();
+  for (const r of payHits) {
+    const tied = (r.person_id && masterByPid.has(`${r.account_id}|${r.person_id}`)) ||
+      (r.national_id && masterByNid.has(`${r.account_id}|${r.national_id}`));
+    if (tied) continue;
+    const key = `${r.account_id}|${r.employee_code || ''}|${normName(r.employee_name)}`;
+    if (!unlinked.has(key)) unlinked.set(key, { account_id: r.account_id, code: r.employee_code, name: r.employee_name, sap: r.sap_code });
+  }
+
+  const masterList = [...masters.values()];
+  // 5) Months per record, scoped to the record's own account
+  const pids = masterList.map((m) => m.person_id).filter(Boolean) as string[];
+  const nids = masterList.map((m) => m.national_id).filter((n): n is string => !!n && NID_RE.test(n));
+  const monthsOf = async (table: 'monthly_payroll_records' | 'monthly_insurance_records') => {
+    const rows: Array<{ account_id: number; person_id: string | null; national_id: string | null; period_year: number; period_month: number }> = [];
+    const sel = 'account_id, person_id, national_id, period_year, period_month';
+    for (let i = 0; i < pids.length; i += 150) {
+      const { data } = await supabaseService.from(table).select(sel).in('person_id', pids.slice(i, i + 150)).limit(5000);
+      rows.push(...((data || []) as unknown as typeof rows));
+    }
+    for (let i = 0; i < nids.length; i += 150) {
+      const { data } = await supabaseService.from(table).select(sel).in('national_id', nids.slice(i, i + 150)).limit(5000);
+      rows.push(...((data || []) as unknown as typeof rows));
+    }
+    return rows;
+  };
+  const unlinkedCodes = new Map<number, Set<string>>();
+  for (const u of unlinked.values()) {
+    if (!u.code) continue;
+    if (!unlinkedCodes.has(u.account_id)) unlinkedCodes.set(u.account_id, new Set());
+    unlinkedCodes.get(u.account_id)!.add(u.code);
+  }
+  const [payRows, insRows, unlinkedRows] = await Promise.all([
+    masterList.length ? monthsOf('monthly_payroll_records') : Promise.resolve([]),
+    masterList.length ? monthsOf('monthly_insurance_records') : Promise.resolve([]),
+    Promise.all([...unlinkedCodes.entries()].map(async ([acct, codes]) => {
+      const { data } = await supabaseService.from('monthly_payroll_records')
+        .select('account_id, employee_code, employee_name, period_year, period_month')
+        .eq('account_id', acct).is('person_id', null).in('employee_code', [...codes]).limit(5000);
+      return (data || []) as Array<{ account_id: number; employee_code: string; employee_name: string | null; period_year: number; period_month: number }>;
+    })).then((x) => x.flat()),
+  ]);
+
+  const out: SearchCandidate[] = [];
+  const monthKey = (y: number, m: number) => `${y}-${m}`;
+  const latest = (keys: string[]) => keys
+    .map((k) => k.split('-').map(Number) as [number, number])
+    .sort((a, b) => (b[0] - a[0]) || (b[1] - a[1]))[0] || null;
+
+  for (const m of masterList) {
+    const acc = m.account_id !== null ? accById.get(m.account_id) : undefined;
+    const mine = (r: { account_id: number; person_id: string | null; national_id: string | null }) =>
+      r.account_id === m.account_id &&
+      ((m.person_id && r.person_id === m.person_id) || (m.national_id && NID_RE.test(m.national_id) && r.national_id === m.national_id));
+    const pSet = new Set(payRows.filter(mine).map((r) => monthKey(r.period_year, r.period_month)));
+    const iSet = new Set(insRows.filter(mine).map((r) => monthKey(r.period_year, r.period_month)));
+    const lit = [...new Set([...pSet, ...iSet])].filter((k) => monthLightsUp(acc?.account_code, pSet.has(k), iSet.has(k)));
+    const lat = latest(lit);
+    out.push({
+      id: m.id,
+      national_id: m.national_id && NID_RE.test(m.national_id) ? m.national_id : null,
+      employee_code: m.employee_code,
+      employee_name: m.employee_name,
+      source: 'consolidated',
+      source_label: 'سجل الموظفين Master',
+      company_account: acc?.account_code ?? null,
+      account_id: m.account_id,
+      account_name: acc?.account_name ?? null,
+      account_code: acc?.account_code ?? null,
+      record_kind: 'master',
+      operating_no: m.operating_no,
+      status: m.current_status,
+      insurance_status: m.insurance_status,
+      insurance_number: m.insurance_number,
+      job_title: m.current_job_title,
+      hire_date: m.hire_date,
+      phone_number: m.phone_number,
+      account_display: { status: 'resolved', code: acc?.account_code ?? null, masterCode: acc?.account_code ?? null, waradCode: null },
+      joint_periods: lit,
+      first_both_year: lat ? lat[0] : null,
+      first_both_m: lat ? lat[1] : null,
+    } as SearchCandidate);
+  }
+
+  for (const [key, u] of unlinked) {
+    const acc = accById.get(u.account_id);
+    const months = new Set(unlinkedRows
+      .filter((r) => r.account_id === u.account_id && r.employee_code === u.code && normName(r.employee_name) === normName(u.name))
+      .map((r) => monthKey(r.period_year, r.period_month)));
+    const lit = [...months].filter((k) => monthLightsUp(acc?.account_code, true, false));
+    const lat = latest(lit);
+    out.push({
+      id: `unlinked:${key}`,
+      national_id: null,
+      employee_code: u.code,
+      employee_name: u.name,
+      source: 'consolidated',
+      source_label: 'مرتبات غير مربوطة بالرقم القومي',
+      company_account: acc?.account_code ?? null,
+      account_id: u.account_id,
+      account_name: acc?.account_name ?? null,
+      account_code: acc?.account_code ?? null,
+      record_kind: 'unlinked_payroll',
+      account_display: { status: 'resolved', code: acc?.account_code ?? null, masterCode: null, waradCode: null },
+      joint_periods: lit,
+      first_both_year: lat ? lat[0] : null,
+      first_both_m: lat ? lat[1] : null,
+    } as SearchCandidate);
+  }
+
+  const q = normName(safe);
+  const rank = (c: SearchCandidate) => {
+    if (c.employee_code && c.employee_code === safe) return 0;
+    const n = normName(c.employee_name);
+    if (n === q) return 1;
+    if (n.startsWith(q)) return 2;
+    return 3;
+  };
+  out.sort((a, b) => rank(a) - rank(b) || ((a as { account_id?: number }).account_id ?? 0) - ((b as { account_id?: number }).account_id ?? 0) || String(a.employee_name).localeCompare(String(b.employee_name), 'ar'));
+  return out.slice(0, MAX_CARDS);
+}

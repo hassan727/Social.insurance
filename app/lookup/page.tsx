@@ -255,6 +255,14 @@ export default function LookupPage() {
   const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth() + 1);
   const [, startTransition] = useTransition();
   const [exportingHistory, setExportingHistory] = useState(false);
+  const [searchAccount, setSearchAccount] = useState<string>('all');
+  const [accountOptions, setAccountOptions] = useState<{ account_code: string; account_name: string }[]>([]);
+  useEffect(() => {
+    fetch('/api/lookup/search?list=accounts')
+      .then((r) => r.json())
+      .then((d) => { if (d?.success) setAccountOptions(d.accounts || []); })
+      .catch(() => { /* dropdown keeps "all" */ });
+  }, []);
   const [searchPurpose, setSearchPurpose] = useState<'general' | 's1' | 's6' | 'details' | 'discrepancy' | 'supplied' | 'archives'>('general');
   const [viewMode, setViewMode] = useState<'lookup' | 'operations_log'>('lookup');
   const [todayOpsCount, setTodayOpsCount] = useState<number>(0);
@@ -336,7 +344,18 @@ export default function LookupPage() {
       const [y, m] = periodVal.split('-');
       if (y && m) url += `&year=${y}&month=${m}`;
     }
+    url += `&account=${searchAccount}`;
     return url;
+  };
+
+  // A card picked from a name / code / partial-ID list is written to the search history with the current
+  // purpose, exactly like a full national-ID search is (one row per national ID per day).
+  // Cards with no national ID (unlinked payroll) cannot be logged: the history is keyed by national ID.
+  const logPickedToHistory = (c: SearchCandidate) => {
+    if (c.record_kind !== 'master') return;
+    const nid = (c.national_id || '').replace(/\D/g, '');
+    if (nid.length !== 14) return;
+    fetch(buildSearchUrl(nid, 'auto')).catch(() => { /* history logging must never block opening the card */ });
   };
 
   const handleQueryChange = (val: string, periodVal: string = searchTargetPeriod) => {
@@ -361,7 +380,8 @@ export default function LookupPage() {
 
     // Do NOT trigger search while typing incomplete national ID (< 14 digits)
     // This prevents premature queries that return multiple rows and pollute the search log!
-    if (digits.length !== 14 && tokens.length === 0) {
+    // Text, code or name search needs at least 3 characters. A national ID is NOT required.
+    if (digits.length !== 14 && tokens.length === 0 && val.trim().length < 3) {
       setCandidates([]);
       setSearching(false);
       setDropdownOpen(false);
@@ -394,14 +414,8 @@ export default function LookupPage() {
     const digits = val.replace(/\D/g, '');
     const tokens = val.split(/[\r\n,]+/).map(t => t.replace(/\D/g, '')).filter(t => t.length === 14);
 
-    if (digits.length !== 14 && tokens.length === 0) {
-      if (digits.length > 0 && digits.length < 14) {
-        toast.warning(`الرقم القومي غير مكتمل (${digits.length}/14 رقماً). يرجى كتابة الـ 14 رقماً كاملة.`);
-      } else if (digits.length > 14) {
-        toast.warning(`الرقم القومي يتجاوز 14 رقماً (${digits.length} رقماً). يرجى التأكد من كتابة الرقم القومي الصحيح.`);
-      } else {
-        toast.info('البحث مخصص بالرقم القومي فقط (14 رقماً). يرجى إدخال الرقم القومي ثم البحث.');
-      }
+    if (val.length < 2 && digits.length !== 14) {
+      toast.info('اكتب حرفين على الأقل: كود الأداء أو الاسم أو الرقم القومي.');
       return;
     }
 
@@ -415,9 +429,10 @@ export default function LookupPage() {
         setCandidates(results);
         refreshTodayOpsCount();
         if (results.length === 0) {
-          toast.info('لم يتم العثور على أي موظف بهذا الرقم القومي');
+          toast.info('لم يتم العثور على أي نتيجة');
         } else if (!noAutoOpen && results.length === 1) {
           // Exactly 1 match found - open profile immediately
+          logPickedToHistory(results[0]);
           loadEmployeeDetails(results[0]);
           setDropdownOpen(false);
         } else if (!noAutoOpen) {
@@ -679,7 +694,7 @@ export default function LookupPage() {
     }
     if (details?.allMonthsHistory) {
       return details.allMonthsHistory.some(
-        (m) => m.year === year && m.month === month && m.inPayroll && m.inInsurance
+        (m) => m.year === year && m.month === month && m.lit
       );
     }
     return false;
@@ -699,7 +714,7 @@ export default function LookupPage() {
       );
     }
     if (details?.allMonthsHistory) {
-      return details.allMonthsHistory.some((m) => m.inPayroll && m.inInsurance);
+      return details.allMonthsHistory.some((m) => m.lit);
     }
     return false;
   };
@@ -809,7 +824,7 @@ export default function LookupPage() {
                       استدعاء وفحص ملف الموظف
                     </h1>
                     <p style={{ fontSize: 13, color: '#94a3b8', margin: 0, maxWidth: 640 }}>
-                      البحث مخصص بالرقم القومي فقط (14 رقماً) — دقة تامة في تدقيق السجلات ومطابقة المرتبات والتأمينات ومنع تكرار السجلات
+                      البحث بالكود أو الاسم أو الرقم القومي — دقة تامة في تدقيق السجلات ومطابقة المرتبات والتأمينات ومنع تكرار السجلات
                     </p>
                   </div>
 
@@ -1044,10 +1059,10 @@ export default function LookupPage() {
                       gap: 6,
                     }}>
                       <ShieldCheck style={{ width: 14, height: 14, color: '#38bdf8' }} />
-                      <span>البحث مخصص بالرقم القومي فقط (14 رقماً)</span>
+                      <span>البحث بكود الأداء أو الاسم أو الرقم القومي أو أي رقم داخلي</span>
                     </span>
                     <span style={{ fontSize: 11, color: '#94a3b8' }}>
-                      (حصر الاستعلام لمنع تضخم السجلات والأخطاء الناتجة عن تشابه الأكواد)
+                      (الكود قد يتكرر بين الحسابات: تظهر كل النتائج، كل واحدة باسم حسابها)
                     </span>
                   </div>
 
@@ -1121,6 +1136,25 @@ export default function LookupPage() {
                     </div>
                   )}
 
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, fontSize: 13, fontWeight: 800, color: '#e2e8f0' }}>
+                  <span>نطاق البحث (الحساب):</span>
+                    <select
+                    aria-label="نطاق البحث: الحساب"
+                    value={searchAccount}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setSearchAccount(v);
+                      setCandidates([]);
+                      setDropdownOpen(false);
+                    }}
+                    style={{ padding: '10px 12px', minWidth: 200, borderRadius: 10, background: 'rgba(255,255,255,0.06)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.2)', fontSize: 14, fontWeight: 700 }}
+                  >
+                    <option value="all">كل الحسابات</option>
+                    {accountOptions.map((a) => (
+                      <option key={a.account_code} value={a.account_code}>{a.account_name}</option>
+                    ))}
+                  </select>
+                </label>
                 {/* Search Input Container */}
                 <div
                   ref={searchContainerRef}
@@ -1145,7 +1179,7 @@ export default function LookupPage() {
                       type="text"
                       value={query}
                       onChange={(e) => handleQueryChange(e.target.value)}
-                      onFocus={() => { if (query.replace(/\D/g, '').length === 14) setDropdownOpen(true); }}
+                      onFocus={() => { if (query.trim().length >= 3) setDropdownOpen(true); }}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') {
                           e.preventDefault();
@@ -1156,8 +1190,8 @@ export default function LookupPage() {
                       }}
                       placeholder={
                         searchTargetPeriod === 'auto'
-                          ? "اكتب الرقم القومي فقط (14 رقماً) ثم اضغط بحث أو Enter..."
-                          : `فحص شهر ${searchTargetPeriod.split('-')[1]}/${searchTargetPeriod.split('-')[0]}: اكتب الرقم القومي فقط (14 رقماً)...`
+                          ? "اكتب كود الأداء أو الاسم أو الرقم القومي ثم اضغط بحث أو Enter..."
+                          : `فحص شهر ${searchTargetPeriod.split('-')[1]}/${searchTargetPeriod.split('-')[0]}: اكتب الكود أو الاسم أو الرقم القومي...`
                       }
                       className="input-dark font-mono-pro"
                       style={{
@@ -1269,7 +1303,7 @@ export default function LookupPage() {
                             return (
                               <div
                                 key={`drop_${c.id}_${idx}`}
-                                onClick={() => loadEmployeeDetails(c)}
+                                onClick={() => { logPickedToHistory(c); loadEmployeeDetails(c); }}
                                 className="glass-card-hover"
                                 style={{
                                   display: 'flex',
@@ -1486,15 +1520,17 @@ export default function LookupPage() {
                       const s6Date = c.s6_info?.calculatedDate || (c.s6_info?.status === 'active' ? 'مستمر' : null);
                       const isRowSelected = selectedCandidate && (
                         selectedCandidate.id === c.id ||
-                        (selectedCandidate.national_id && selectedCandidate.national_id === c.national_id) ||
-                        (selectedCandidate.employee_code && selectedCandidate.employee_code === c.employee_code)
+                        ((selectedCandidate.account_id ?? null) === (c.account_id ?? null) && (
+                          (selectedCandidate.national_id && selectedCandidate.national_id === c.national_id) ||
+                          (selectedCandidate.employee_code && selectedCandidate.employee_code === c.employee_code)
+                        ))
                       );
                       const isEmpPicked = s1EmpSel === c.id || (!s1EmpSel && candidates.length === 1);
 
                       return (
                         <div
                           key={`res_${c.id}_${idx}`}
-                          onClick={() => loadEmployeeDetails(c)}
+                          onClick={() => { logPickedToHistory(c); loadEmployeeDetails(c); }}
                           className="glass-card-hover"
                           style={{
                             background: isRowSelected ? 'rgba(99,102,241,0.22)' : 'rgba(255, 255, 255, 0.03)',
@@ -1546,10 +1582,15 @@ export default function LookupPage() {
                                 غير محسوم: {c.account_display.masterCode || '—'} / {c.account_display.waradCode || '—'}
                               </span>
                             ) : c.company_account && c.company_account !== '—' ? (
-                              <span className="badge-emerald font-mono-pro" style={{ fontSize: 11, padding: '3px 8px', borderRadius: 6, fontWeight: 800, whiteSpace: 'nowrap' }}>
-                                {c.company_account}
+                              <span className="badge-emerald" style={{ fontSize: 12, padding: '3px 8px', borderRadius: 6, fontWeight: 800, whiteSpace: 'nowrap' }}>
+                                الحساب: {c.account_name || c.company_account}
                               </span>
                             ) : null}
+                            {c.record_kind === 'unlinked_payroll' && (
+                              <span style={{ fontSize: 11, padding: '3px 8px', borderRadius: 6, fontWeight: 800, background: 'rgba(251,191,36,0.15)', border: '1px solid rgba(251,191,36,0.5)', color: '#fbbf24' }}>
+                                غير مربوط بالرقم القومي
+                              </span>
+                            )}
                           </div>
 
                           {/* Fields grid: every label+value is its own card; wraps responsively, never scrolls sideways */}
@@ -2121,7 +2162,7 @@ export default function LookupPage() {
                                   const hist = details.allMonthsHistory.find((h) => h.year === p.year && h.month === p.month);
                                   const hasPayroll = hist?.payrollRecord != null;
                                   const hasInsurance = hist?.insuranceRecord != null;
-                                  const both = hasPayroll && hasInsurance;
+                                  const both = hist?.lit ?? (hasPayroll && hasInsurance);
 
                                   let dotColor = '#64748b';
                                   if (both) dotColor = '#34d399';
@@ -2628,5 +2669,4 @@ export default function LookupPage() {
     </div>
   );
 }
-
 

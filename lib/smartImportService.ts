@@ -4,6 +4,7 @@
  */
 
 import { supabaseService } from './supabaseServer';
+import { storeExactTab } from './exactSheetStore';
 import { fetchAllRows } from './pagedSelect';
 import * as XLSX from 'xlsx';
 import { invalidateReportsCache } from './reportsEngine';
@@ -76,6 +77,8 @@ export interface MatchResult {
 
 export interface ImportResult {
   success: boolean;
+  // Exact-copy report for this tab: rows stored, linked, in review by reason, columns, dash cells kept.
+  exact_report?: Record<string, unknown>;
   total_rows: number;
   new_employees: number;
   updated_employees: number;
@@ -763,6 +766,14 @@ export async function importSheet(
     }
 
     const rawHeaders = (rawData[headerRowIndex] as unknown[] || []).map((h) => String(h || '').trim());
+    // Exact copy of the tab (every row, column and cell as shown). Non-blocking: a failure
+    // becomes a warning and the normal import continues unchanged.
+    let exactReport: Record<string, unknown> | undefined;
+    {
+      const exact = await storeExactTab(String(accountId ?? companyAccount), companyAccount, sheetName, worksheet, rawData[headerRowIndex] as unknown[] || []);
+      if (exact.warning) warnings.push(exact.warning);
+      exactReport = exact.report;
+    }
     const dataRows = rawData.slice(headerRowIndex + 1);
     // Confirmed mixed-source model: a sheet WITH a company column routes each
     // row by its explicit cell; blank/unknown cells are fail-closed review.
@@ -1211,8 +1222,8 @@ export async function importSheet(
               continue;
             }
             if (!matchedEmp) {
-              matchedEmp = byNo; // same person, national ID corrected (recorded in identity history)
-              warnings.push(`صف ${rowNumber}: تصحيح رقم قومي لنفس الشخص ${rowPersonNo} (${byNo.employee_name}): ${byNo.national_id || '—'} ← ${rawNatId}. اتسجل في سجل الهوية.`);
+              matchedEmp = byNo; // linked by the permanent number; the master national ID is NOT changed by an upload
+              warnings.push(`صف ${rowNumber}: الرقم القومي في الشيت (${rawNatId || '—'}) مختلف عن الماستر (${byNo.national_id || '—'}) للرقم الموحد ${rowPersonNo} (${byNo.employee_name}). اتربط الصف بالرقم الموحد، والماستر ما اتغيرش. تغيير الرقم القومي بيتم من الماستر بس.`);
             }
           }
         }
@@ -1279,32 +1290,14 @@ export async function importSheet(
           const rawAddress = (rowData.address as string) || (rowData['\u0627\u0644\u0639\u0646\u0648\u0627\u0646'] as string) || null;
           const rawEmpStatus = (rowData.status as string) || (rowData['\u0627\u0644\u062d\u0627\u0644\u0647'] as string) || null;
 
+          // MASTER PROTECTION: an upload never changes identity or any master field
+          // (name, national ID, code, phone, insurance number, jobs, status, account).
+          // Master edits are made only by hand in the master. The sheet row itself is
+          // stored exactly as read (sheetDataToInsert below); only the import bookkeeping
+          // and the blended consolidated_data are touched here.
           employeesToUpdate.push({
             id: matchedEmp.id,
             data: {
-              // Row account wins (confirmed mixed-source model): stamp the
-              // RESOLVED row account, never the operator-selected text — the
-              // company_account trigger derives account_id from this text, so
-              // operator text here silently restamps the master cross-account.
-              company_account: effectiveAccText,
-              account_id: effectiveAccountId,
-              employee_code: rawCode || matchedEmp.employee_code,
-              national_id: rawNatId || matchedEmp.national_id,
-              employee_name: rawName || matchedEmp.employee_name,
-              // Insurance fields — only overwrite when new data is non-empty
-              ...(rawInsuranceNumber ? { insurance_number: rawInsuranceNumber } : {}),
-              ...(rawInsuranceStatus ? { insurance_status: rawInsuranceStatus } : {}),
-              ...(rawInsuranceJobTitle ? { insurance_job_title: rawInsuranceJobTitle } : {}),
-              ...(rawInsuranceSalary ? { insurance_salary: rawInsuranceSalary } : {}),
-              ...(rawInsuranceStartDate ? { insurance_start_date: rawInsuranceStartDate } : {}),
-              // Employment fields — only overwrite when new data is non-empty
-              ...(rawJobTitle ? { current_job_title: rawJobTitle } : {}),
-              ...(rawRegion ? { current_region: rawRegion } : {}),
-              ...(rawDept ? { current_department: rawDept } : {}),
-              ...(rawHireDate ? { hire_date: rawHireDate } : {}),
-              ...(rawPhone ? { phone_number: rawPhone } : {}),
-              ...(rawAddress ? { address: rawAddress } : {}),
-              ...(rawEmpStatus ? { current_status: rawEmpStatus } : {}),
               consolidated_data: toJson(newConsolidated),
               last_updated_at: new Date().toISOString(),
               last_import_id: importLogId,
@@ -1686,6 +1679,7 @@ export async function importSheet(
         warnings: warnings.length ? warnings : undefined,
         import_id: importLogId,
         cross_account_conflicts: crossAccountConflicts.length ? crossAccountConflicts : undefined,
+        exact_report: exactReport,
       };
     } catch (error) {
       return {

@@ -1,6 +1,8 @@
+import { getExactRowsForPerson, type ExactPersonRow } from './exactLookup';
 import { supabaseService } from '@/lib/supabaseServer';
 import { canonicalizeRow, baseSheetName, buildEmployeeSheetViews, displayPhone, type EmployeeSheetView } from './sheetFields';
 import { resolveAccountRecord } from '@/lib/accountResolver';
+import { monthLightsUp, accountNeedsBoth } from '@/lib/monthLighting';
 
 export interface S1CalculationInfo {
   calculatedDate: string | null;
@@ -252,6 +254,12 @@ export interface SearchCandidate {
   s1_info?: S1CalculationInfo;
   s6_info?: S6CalculationInfo;
   s1_months?: { year: number; month: number; attendance_days: string | null; inBoth: boolean }[];
+  // Account-scoped search results (lib/accountSearch.ts): one result per employee record inside one account.
+  account_id?: number | null;
+  account_name?: string | null;
+  account_code?: string | null;
+  record_kind?: 'master' | 'unlinked_payroll';
+  operating_no?: string | null;
 }
 
 type PersonDraft = {
@@ -527,6 +535,15 @@ async function enrichPersonDrafts(
           const rDate = resRec.resignation_date ? `بتاريخ ${resRec.resignation_date}` : '';
           const rType = resRec.resignation_type ? `(${resRec.resignation_type})` : '';
           resignationSummary = `مستقيل ${rDate} ${rType}`.trim();
+        }
+
+        // Month lighting rule (owner, 2026-12-01): every account except the
+        // "both sources" accounts lights a month on payroll alone.
+        if (!accountNeedsBoth(companyAccount)) {
+          for (const pr of payrolls) {
+            const pKey = `${pr.period_year}-${pr.period_month}`;
+            if (!jointPeriods.includes(pKey)) jointPeriods.push(pKey);
+          }
         }
 
         // Calculate all joint appearance periods (both payroll and insurance together)
@@ -956,6 +973,8 @@ export interface UnifiedEmployeeProfile {
 }
 
 export interface EmployeeDetailsResult {
+  // Exact sheet rows linked to this person by national ID (exact_sheets link table).
+  exact_rows?: ExactPersonRow[];
   identifiers: {
     national_id: string | null;
     employee_code: string | null;
@@ -1003,6 +1022,7 @@ export interface EmployeeDetailsResult {
     payrollRecord?: Record<string, unknown> | null;
     insuranceRecord?: Record<string, unknown> | null;
     statusSummary: string;
+    lit: boolean;
   }[];
   selectedMonthStatus?: {
     year: number;
@@ -1175,6 +1195,9 @@ export async function getEmployeeFullDetails(params: {
   } else if (masterAccountId !== null || waradAccountId !== null) {
     resolvedAccountId = masterAccountId ?? waradAccountId;
     conflicts.push('نسبة الحساب معتمدة على مصدر واحد فقط — تحتاج تأكيداً من المصدر الآخر');
+  } else if (requestedAccountId !== null) {
+    // The user picked one account-labeled search result: its account scopes every monthly fact.
+    resolvedAccountId = requestedAccountId;
   }
 
   // When neither source resolves an account, the monthly rows' OWN
@@ -1328,6 +1351,11 @@ export async function getEmployeeFullDetails(params: {
 
     const inPayroll = Boolean(payRec);
     const inInsurance = Boolean(insRec);
+    const lit = monthLightsUp(
+      resolvedAccountId === null ? null : ((allAccounts || []).find((a) => a.id === resolvedAccountId)?.account_code ?? null),
+      inPayroll,
+      inInsurance
+    );
 
     let statusSummary = '';
     if (!period.hasPayroll && !period.hasInsurance) {
@@ -1358,6 +1386,7 @@ export async function getEmployeeFullDetails(params: {
       payrollRecord: payRec || null,
       insuranceRecord: insRec || null,
       statusSummary,
+      lit,
     };
   });
 
@@ -1430,7 +1459,7 @@ export async function getEmployeeFullDetails(params: {
   if (!masterEmp) {
     const masterOrConds: string[] = [];
     if (targetNid) masterOrConds.push(`national_id.eq.${targetNid}`);
-    if (targetCode) masterOrConds.push(`employee_code.eq.${targetCode}`);
+    // never by employee code: codes repeat across accounts (national ID only)
 
     if (masterOrConds.length > 0) {
       const { data: mData } = await supabaseService
@@ -1450,7 +1479,6 @@ export async function getEmployeeFullDetails(params: {
     sheetOrConds.push(`row_national_id.eq.${cleanNid}`);
   } else {
     if (targetNid) sheetOrConds.push(`row_national_id.eq.${targetNid}`);
-    if (targetCode) sheetOrConds.push(`row_code.eq.${targetCode}`);
   }
 
   let allSheetRecords: Array<{
@@ -1475,7 +1503,9 @@ export async function getEmployeeFullDetails(params: {
   // inside the employee's OWN account (codes repeat across EG/MG/GASCO/DMC) and only when the row
   // carries no other valid national ID. No account known = no code match (never a guess).
   const codeAccountId = (masterEmp?.account_id as number | null | undefined) ?? resolvedAccountId;
-  if (targetCode && codeAccountId !== null && codeAccountId !== undefined) {
+  // Code matching is disabled: rows are linked by national ID only (spec: never by code or name).
+  const codeMatchEnabled = Boolean(process.env.ALLOW_CODE_MATCH_LEGACY === 'never-set');
+  if (codeMatchEnabled && targetCode && codeAccountId !== null && codeAccountId !== undefined) {
     const { data: codeRows } = await supabaseService
       .from('sheet_data')
       .select('id, sheet_id, row_data, row_national_id, dynamic_sheets!inner(sheet_name, display_name, account_id)')
@@ -1823,7 +1853,10 @@ export async function getEmployeeFullDetails(params: {
     conflicts.push(`تعارض ${label}: ${parts} — لم تُختر قيمة تلقائيًا ويحتاج مراجعة`);
   }
 
+  const exactRows = masterEmp?.person_uid ? await getExactRowsForPerson(String(masterEmp.person_uid)) : [];
+
   return {
+    exact_rows: exactRows,
     field_conflicts: fieldConflicts,
     identifiers: {
       national_id: national_id || (incomingRecord?.national_id as string) || cleanDbNid || null,

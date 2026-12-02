@@ -7,8 +7,38 @@ import type { NextRequest } from 'next/server';
 // closed at the database (migration 20261125000007); every read/write still
 // flows through the server-only service credential.
 
+// Preview safety: preview builds share the live database, so every request
+// that is not a plain read is refused server-side. Only a short list of
+// read-only POST endpoints (report queries) is let through.
+const PREVIEW_READ_ONLY_POSTS = [
+  '/api/reports/query',
+  '/api/dynamic-reports/query',
+];
+
+function isPreviewEnvironment() {
+  return (
+    process.env.VERCEL_ENV === 'preview' ||
+    process.env.PREVIEW_READ_ONLY === '1'
+  );
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  if (isPreviewEnvironment()) {
+    const method = request.method.toUpperCase();
+    const isRead = method === 'GET' || method === 'HEAD' || method === 'OPTIONS';
+    if (!isRead && !PREVIEW_READ_ONLY_POSTS.includes(pathname)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            'نسخة التجربة للقراءة فقط. الرفع والتعديل والحذف ممنوع هنا.',
+          code: 'PREVIEW_READ_ONLY',
+        },
+        { status: 403 }
+      );
+    }
+  }
   if (pathname === '/' || pathname === '/login') {
     return NextResponse.redirect(new URL('/lookup', request.url));
   }
