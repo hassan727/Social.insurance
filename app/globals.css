@@ -674,6 +674,8 @@ div.font-mono-pro {
   /* Panel layouts (mixed fr/px columns, not a plain repeat of equal items) stack in one column on phones. */
   main [style*="grid-template-columns"]:not([style*="repeat("]) { grid-template-columns: minmax(0, 1fr) !important; }
   main [style*="width:"][style*="px"] { max-width: 100% !important; }
+  /* A sticky bar taller than a fraction of a phone screen hides the results under it: let it scroll away. */
+  main [style*="position: sticky"], main [style*="position:sticky"] { position: static !important; }
 
   /* Tables → cards */
   main table[data-rt="cards"], main table[data-rt="cards"] tbody, main table[data-rt="cards"] tfoot { display: block; width: 100% !important; min-width: 0 !important; }
