@@ -667,6 +667,8 @@ div.font-mono-pro {
   main [style*="display:inline-flex"], main [style*="display: inline-flex"] {
     flex-wrap: wrap;
   }
+  /* A column list never wraps into side-by-side columns (it would run off the screen). */
+  main [style*="flex-direction: column"], main [style*="flex-direction:column"], main [style*="flexDirection"] { flex-wrap: nowrap; }
   main [style*="min-width"], main [style*="minWidth"] { min-width: 0 !important; }
   main [style*="white-space:nowrap"], main [style*="white-space: nowrap"] { white-space: normal !important; }
   main select, main input:not([type="checkbox"]):not([type="radio"]), main textarea { max-width: 100%; }
