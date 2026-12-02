@@ -1592,6 +1592,11 @@ export default function LookupPage() {
                               </span>
                             )}
                           </div>
+                          {c.review_flags && c.review_flags.length > 0 && (
+                            <div role="alert" style={{ padding: '8px 12px', borderRadius: 10, background: 'rgba(239,68,68,0.14)', border: '1px solid rgba(239,68,68,0.6)', color: '#fecaca', fontSize: 13, fontWeight: 800, lineHeight: 1.6, overflowWrap: 'anywhere' }}>
+                              يحتاج مراجعة من المصدر: {c.review_flags.join('، ')}
+                            </div>
+                          )}
 
                           {/* Fields grid: every label+value is its own card; wraps responsively, never scrolls sideways */}
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
@@ -2669,4 +2674,3 @@ export default function LookupPage() {
     </div>
   );
 }
-
