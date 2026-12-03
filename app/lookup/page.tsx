@@ -57,6 +57,9 @@ function DataRow({ label, value, mono = false, accent }: {
         {strVal && (
           <button
             className="copy-btn"
+            type="button"
+            aria-label={`نسخ ${label}`}
+            title={`نسخ ${label}`}
             onClick={() => { navigator.clipboard.writeText(strVal); setCopied(true); setTimeout(() => setCopied(false), 1800); }}
             style={{ flexShrink: 0, opacity: 0, transition: 'opacity 0.2s', background: copied ? 'rgba(16,185,129,0.15)' : 'rgba(255,255,255,0.06)', border: 'none', borderRadius: 8, padding: 6, cursor: 'pointer', color: copied ? '#34d399' : '#64748b', display: 'flex' }}
           >
@@ -82,6 +85,7 @@ function CopyableCellNumber({ value, label }: { value?: string | number | null; 
       </span>
       <button
         type="button"
+        aria-label={`نسخ ${label || 'الرقم'}`}
         onClick={(e) => {
           e.stopPropagation();
           navigator.clipboard.writeText(str);
@@ -131,12 +135,12 @@ function FieldCard({ label, children, accent, span, nowrap }: { label: string; c
 
 /* Insurance profession you can edit straight on the employee card (Hassan 2026-11-28).
    Saves to employees_master.insurance_job_title through /api/lookup/update-ins-job. */
-function InsJobEditField({ value, saving, onSave, placeholder, mono }: { value?: string | null; saving: boolean; onSave: (v: string) => void; placeholder?: string; mono?: boolean }) {
+function InsJobEditField({ value, saving, onSave, placeholder, mono, label = 'مهنة التأمينات' }: { value?: string | null; saving: boolean; onSave: (v: string) => void; placeholder?: string; mono?: boolean; label?: string }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const save = () => {
     const v = draft.trim();
-    if (!v) { toast.warning('اكتب مهنة التأمينات الأول'); return; }
+    if (!v) { toast.warning(`اكتب ${label} الأول`); return; }
     onSave(v);
     setEditing(false);
   };
@@ -147,7 +151,8 @@ function InsJobEditField({ value, saving, onSave, placeholder, mono }: { value?:
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); setDraft(value || ''); setEditing(true); }}
-          title="تعديل مهنة التأمينات — بتتحفظ في الماستر (ملف الموظف)"
+          title={`تعديل ${label} — بتتحفظ في الماستر (ملف الموظف)`}
+          aria-label={`تعديل ${label}`}
           style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px', borderRadius: 8, fontSize: 10, fontWeight: 800, background: 'rgba(251,191,36,0.15)', border: '1px solid rgba(251,191,36,0.5)', color: '#fbbf24', cursor: 'pointer', flexShrink: 0 }}
         >
           ✏️ تعديل
@@ -162,12 +167,13 @@ function InsJobEditField({ value, saving, onSave, placeholder, mono }: { value?:
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } if (e.key === 'Escape') setEditing(false); }}
         autoFocus
-        placeholder={placeholder || 'اكتب مهنة التأمينات…'}
+        placeholder={placeholder || `اكتب ${label}…`}
+        aria-label={`قيمة ${label}`}
         className="input-dark"
         style={{ fontSize: 11, padding: '4px 8px', borderRadius: 8, minWidth: 130, flex: 1 }}
       />
-      <button type="button" disabled={saving} onClick={save} style={{ padding: '4px 10px', borderRadius: 8, fontSize: 10, fontWeight: 800, background: '#10b981', color: '#fff', border: 'none', cursor: 'pointer', flexShrink: 0 }}>{saving ? '…' : 'حفظ'}</button>
-      <button type="button" onClick={() => setEditing(false)} style={{ padding: '4px 8px', borderRadius: 8, fontSize: 10, fontWeight: 800, background: 'rgba(255,255,255,0.08)', color: '#cbd5e1', border: '1px solid rgba(255,255,255,0.15)', cursor: 'pointer', flexShrink: 0 }}>إلغاء</button>
+      <button type="button" disabled={saving} onClick={save} aria-label={`حفظ ${label}`} style={{ padding: '4px 10px', borderRadius: 8, fontSize: 10, fontWeight: 800, background: '#10b981', color: '#fff', border: 'none', cursor: 'pointer', flexShrink: 0 }}>{saving ? '…' : 'حفظ'}</button>
+      <button type="button" onClick={() => setEditing(false)} aria-label="إلغاء التعديل" style={{ padding: '4px 8px', borderRadius: 8, fontSize: 10, fontWeight: 800, background: 'rgba(255,255,255,0.08)', color: '#cbd5e1', border: '1px solid rgba(255,255,255,0.15)', cursor: 'pointer', flexShrink: 0 }}>إلغاء</button>
     </div>
   );
 }
@@ -900,6 +906,7 @@ export default function LookupPage() {
                     <button
                       type="button"
                       onClick={() => handleTargetPeriodChange('auto')}
+                      aria-pressed={effS1Ov ? false : searchTargetPeriod === 'auto'}
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
@@ -938,6 +945,7 @@ export default function LookupPage() {
                           key={`hero_target_${val}`}
                           type="button"
                           onClick={() => handleTargetPeriodChange(val)}
+                          aria-pressed={isActive}
                           style={{
                             display: 'inline-flex',
                             alignItems: 'center',
@@ -1002,6 +1010,7 @@ export default function LookupPage() {
                       key={p.key}
                       type="button"
                       onClick={() => setSearchPurpose(p.key)}
+                      aria-pressed={searchPurpose === p.key}
                       style={{
                         display: 'inline-flex', alignItems: 'center', gap: 6,
                         padding: '6px 14px', borderRadius: 10, fontSize: 12,
@@ -1068,7 +1077,8 @@ export default function LookupPage() {
                     </span>
                   </div>
 
-                  {/* Real-time 14-digit Counter Badge */}
+                  {/* Real-time 14-digit Counter Badge (announced to screen readers) */}
+                  <div role="status" aria-live="polite" aria-atomic="true" style={{ display: 'contents' }}>
                   {searchMode === 'nid' && query.trim().length > 0 && (() => {
                     const count = query.replace(/\D/g, '').length;
                     if (count === 14) {
@@ -1127,6 +1137,7 @@ export default function LookupPage() {
                       </span>
                     );
                   })()}
+                  </div>
                 </div>
 
                 {/* --- Toolbar row: search box + compact month / purpose / log controls --- */}
@@ -1196,6 +1207,7 @@ export default function LookupPage() {
                     />
                     <input
                       type="text"
+                      aria-label={searchMode === 'code' ? 'صندوق البحث بكود الموظف' : searchMode === 'name' ? 'صندوق البحث باسم الموظف' : 'صندوق البحث بالرقم القومي'}
                       value={query}
                       onChange={(e) => handleQueryChange(e.target.value)}
                       onFocus={() => { if (query.trim().length >= 3) setDropdownOpen(true); }}
@@ -1435,6 +1447,10 @@ export default function LookupPage() {
                         <div
                           key={`res_${c.id}_${idx}`}
                           onClick={() => { logPickedToHistory(c); loadEmployeeDetails(c); }}
+                          role="button"
+                          tabIndex={0}
+                          aria-label={`فتح الملف الكامل للموظف ${c.employee_name || 'بدون اسم'}، الحساب: ${c.account_name || c.company_account || 'غير محدد'}`}
+                          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); logPickedToHistory(c); loadEmployeeDetails(c); } }}
                           className="glass-card-hover"
                           style={{
                             background: isRowSelected ? 'rgba(99,102,241,0.22)' : 'rgba(255, 255, 255, 0.03)',
@@ -1456,6 +1472,7 @@ export default function LookupPage() {
                               <button
                                 type="button"
                                 onClick={(e) => { e.stopPropagation(); setS1EmpSel(s1EmpSel === c.id ? null : c.id); }}
+                                aria-label={`تحديد الموظف ${c.employee_name || ''} لحساب شهر س1`}
                                 title={isEmpPicked ? 'الموظف محدد — الشهر اللي تضغطه من الشهور بالأعلى هيتحسب له' : 'اضغط لتحديد الموظف لاختيار شهر س1 من الشهور بالأعلى'}
                                 style={{
                                   width: 20,
@@ -1511,10 +1528,10 @@ export default function LookupPage() {
                               <CopyableCellNumber value={c.national_id} label="الرقم القومي" />
                             </FieldCard>
                             <FieldCard label="رقم التأمين">
-                              <InsJobEditField value={c.insurance_number} saving={insJobSaving} placeholder="اكتب رقم التأمين…" onSave={(v) => saveMasterField(c.id, c.national_id || '', 'insurance_number', v)} />
+                              <InsJobEditField value={c.insurance_number} label="رقم التأمين" saving={insJobSaving} placeholder="اكتب رقم التأمين…" onSave={(v) => saveMasterField(c.id, c.national_id || '', 'insurance_number', v)} />
                             </FieldCard>
                             <FieldCard label="رقم الهاتف" accent="#a3e635">
-                              <InsJobEditField value={c.phone_number} saving={insJobSaving} placeholder="اكتب رقم الهاتف…" onSave={(v) => saveMasterField(c.id, c.national_id || '', 'phone_number', v)} />
+                              <InsJobEditField value={c.phone_number} label="رقم الهاتف" saving={insJobSaving} placeholder="اكتب رقم الهاتف…" onSave={(v) => saveMasterField(c.id, c.national_id || '', 'phone_number', v)} />
                             </FieldCard>
                             <FieldCard label="الوظيفة">
                               <div style={{ fontSize: 12, fontWeight: 700, color: '#ffffff', overflowWrap: 'anywhere' }}>{c.job_title || '—'}</div>
@@ -1540,13 +1557,14 @@ export default function LookupPage() {
                                         autoFocus
                                         disabled={insJobSaving}
                                         placeholder="اكتب مهنة التأمينات…"
+                                        aria-label="مهنة التأمينات"
                                         style={{ flex: 1, minWidth: 0, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(251,191,36,0.45)', borderRadius: 8, padding: '5px 8px', fontSize: 12, color: '#ffffff', outline: 'none' }}
                                       />
                                       <button
                                         onClick={(e) => { e.stopPropagation(); commitEdit(); }}
                                         disabled={insJobSaving}
                                         style={{ background: 'rgba(52,211,153,0.2)', border: '1px solid rgba(52,211,153,0.5)', color: '#34d399', borderRadius: 8, padding: '4px 10px', fontSize: 11, fontWeight: 800, cursor: insJobSaving ? 'wait' : 'pointer', whiteSpace: 'nowrap', opacity: insJobSaving ? 0.6 : 1 }}
-                                      >{insJobSaving ? 'بيحفظ…' : 'حفظ'}</button>
+                                       aria-label="حفظ مهنة التأمينات">{insJobSaving ? 'بيحفظ…' : 'حفظ'}</button>
                                       <button
                                         onClick={(e) => { e.stopPropagation(); setInsJobEditing(null); }}
                                         style={{ background: 'none', border: '1px solid rgba(255,255,255,0.15)', color: '#94a3b8', borderRadius: 8, padding: '4px 8px', fontSize: 11, cursor: 'pointer' }}
@@ -1563,6 +1581,7 @@ export default function LookupPage() {
                                       <button
                                         onClick={(e) => { e.stopPropagation(); setInsJobEditing(nid0); setInsJobDraft(c.insurance_job_title || ''); }}
                                         title="تعديل مهنة التأمينات للموظف ده — بتتحفظ في ملف الموظف الأساسي"
+                                        aria-label="تعديل مهنة التأمينات"
                                         style={{ background: 'none', border: '1px solid rgba(251,191,36,0.35)', borderRadius: 8, cursor: 'pointer', fontSize: 11, padding: '3px 7px', color: '#fbbf24', flexShrink: 0 }}
                                       >✏️ تعديل</button>
                                     )}
@@ -1929,6 +1948,7 @@ export default function LookupPage() {
                           <div style={{ minWidth: 0, flex: 1 }}>
                             <div style={{ fontSize: 9, color: '#fbbf24', fontWeight: 700, marginBottom: 1 }}>مهنة التأمينات (تعديل مباشر)</div>
                             <InsJobEditField
+                              label="مهنة التأمينات"
                               value={selectedCandidate?.insurance_job_title || (details.incomingInsurance.record?.insurance_job_title as string | null | undefined) || (details.incomingInsurance.record?.job_title as string | null | undefined)}
                               saving={insJobSaving}
                               onSave={(v) => saveInsJobEdit(selectedCandidate?.id || '', selectedCandidate?.national_id || details.identifiers.national_id || '', v)}
@@ -1937,6 +1957,13 @@ export default function LookupPage() {
                         </div>
                       </div>
                     </div>
+
+                    {/* Review flags stay visible and announced while the file is open (the results card collapses) */}
+                    {selectedCandidate?.review_flags && selectedCandidate.review_flags.length > 0 && (
+                      <div role="alert" style={{ padding: '10px 14px', borderRadius: 12, background: 'rgba(239,68,68,0.14)', border: '1px solid rgba(239,68,68,0.6)', color: '#fecaca', fontSize: 13, fontWeight: 800, lineHeight: 1.6, overflowWrap: 'anywhere' }}>
+                        يحتاج مراجعة من المصدر: {selectedCandidate.review_flags.join('، ')}
+                      </div>
+                    )}
 
                     {/* Conflict alert */}
                     {details.conflicts.length > 0 && (
@@ -2083,6 +2110,7 @@ export default function LookupPage() {
                                       key={`quick_pill_${p.year}_${p.month}`}
                                       type="button"
                                       onClick={() => handlePeriodChange(p.year, p.month)}
+                                      aria-pressed={isCurrent}
                                       style={{
                                         display: 'inline-flex',
                                         alignItems: 'center',
@@ -2483,6 +2511,11 @@ export default function LookupPage() {
                                   return (
                                     <div
                                       key={`hist_card_${i}`}
+                                      role="button"
+                                      tabIndex={0}
+                                      aria-pressed={isSelected}
+                                      aria-label={`عرض بيانات شهر ${h.month}/${h.year}`}
+                                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handlePeriodChange(h.year, h.month); } }}
                                       onClick={() => handlePeriodChange(h.year, h.month)}
                                       style={{
                                         background: isSelected ? 'rgba(99,102,241,0.1)' : 'rgba(255,255,255,0.02)',
@@ -2577,4 +2610,4 @@ export default function LookupPage() {
       </main>
     </div>
   );
-}
+    }
