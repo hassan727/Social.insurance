@@ -61,7 +61,7 @@ function DataRow({ label, value, mono = false, accent }: {
             aria-label={`نسخ ${label}`}
             title={`نسخ ${label}`}
             onClick={() => { navigator.clipboard.writeText(strVal); setCopied(true); setTimeout(() => setCopied(false), 1800); }}
-            style={{ flexShrink: 0, opacity: 0, transition: 'opacity 0.2s', background: copied ? 'rgba(16,185,129,0.15)' : 'rgba(15,23,42,0.05)', border: 'none', borderRadius: 8, padding: 6, cursor: 'pointer', color: copied ? 'var(--success)' : 'var(--ink-3)', display: 'flex' }}
+            style={{ flexShrink: 0, opacity: 0, transition: 'opacity 0.2s', background: copied ? 'rgba(5,150,105,0.08)' : 'rgba(15,23,42,0.05)', border: 'none', borderRadius: 8, padding: 6, cursor: 'pointer', color: copied ? 'var(--success)' : 'var(--ink-3)', display: 'flex' }}
           >
             {copied ? <CheckCircle2 style={{ width: 14, height: 14 }} /> : <Copy style={{ width: 14, height: 14 }} />}
           </button>
@@ -736,17 +736,12 @@ export default function LookupPage() {
 
         {/* ═══ VIEW MODE SELECTOR: 360° Lookup vs Operations Log (CRUD & Export) ═══ */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>
-          <div style={{ display: 'inline-flex', flexWrap: 'wrap', padding: 4, borderRadius: 16, background: 'rgba(15,23,42,0.03)', border: '1px solid rgba(15,23,42,0.08)' }}>
+          <div className="seg">
             <button
               type="button"
               onClick={() => setViewMode('lookup')}
-              style={{
-                display: 'inline-flex', alignItems: 'center', gap: 8,
-                padding: '10px 20px', borderRadius: 12, fontSize: 13, fontWeight: 800,
-                background: viewMode === 'lookup' ? 'var(--primary)' : 'transparent',
-                color: viewMode === 'lookup' ? 'var(--ink-0)' : 'var(--ink-4)',
-                border: 'none', cursor: 'pointer', transition: 'all 0.15s ease',
-              }}
+              className={`seg-btn${viewMode === 'lookup' ? ' is-active' : ''}`}
+              aria-pressed={viewMode === 'lookup'}
             >
               <Search style={{ width: 16, height: 16 }} />
               <span>استدعاء وفحص الموظف 360°</span>
@@ -754,24 +749,13 @@ export default function LookupPage() {
             <button
               type="button"
               onClick={() => setViewMode('operations_log')}
-              style={{
-                display: 'inline-flex', alignItems: 'center', gap: 8,
-                padding: '10px 20px', borderRadius: 12, fontSize: 13, fontWeight: 800,
-                background: viewMode === 'operations_log' ? 'var(--info)' : 'transparent',
-                color: viewMode === 'operations_log' ? 'var(--surface)' : 'var(--ink-4)',
-                border: 'none', cursor: 'pointer', transition: 'all 0.15s ease',
-              }}
+              className={`seg-btn${viewMode === 'operations_log' ? ' is-active' : ''}`}
+              aria-pressed={viewMode === 'operations_log'}
             >
               <History style={{ width: 16, height: 16 }} />
               <span>سجل العمليات والبحث اليومي (CRUD & Export)</span>
               {todayOpsCount > 0 && (
-                <span
-                  style={{
-                    fontSize: 11, fontWeight: 900, padding: '2px 8px', borderRadius: 999,
-                    background: viewMode === 'operations_log' ? 'var(--surface)' : 'var(--info)',
-                    color: viewMode === 'operations_log' ? 'var(--info)' : 'var(--surface)',
-                  }}
-                >
+                <span className="seg-count">
                   {todayOpsCount} اليوم
                 </span>
               )}
@@ -783,11 +767,11 @@ export default function LookupPage() {
               <button
                 type="button"
                 onClick={() => setViewMode('operations_log')}
+                className="btn-ghost"
                 style={{
                   display: 'inline-flex', alignItems: 'center', gap: 6,
                   padding: '8px 14px', borderRadius: 10, fontSize: 12, fontWeight: 700,
-                  background: 'rgba(56,189,248,0.1)', border: '1px solid rgba(56,189,248,0.3)',
-                  color: 'var(--info)', cursor: 'pointer',
+                  cursor: 'pointer',
                 }}
               >
                 <History style={{ width: 14, height: 14 }} />
@@ -817,7 +801,7 @@ export default function LookupPage() {
             >
               {/* corner glow contained */}
               <div style={{ position: 'absolute', inset: 0, borderRadius: 24, overflow: 'hidden', pointerEvents: 'none' }}>
-                <div style={{ position: 'absolute', top: 0, right: 0, width: 250, height: 250, borderRadius: '50%', background: 'radial-gradient(circle at top right, rgba(99,102,241,0.1) 0%, transparent 70%)' }} />
+                <div style={{ position: 'absolute', top: 0, right: 0, width: 250, height: 250, borderRadius: '50%', background: 'radial-gradient(circle at top right, rgba(79,70,229,0.05) 0%, transparent 70%)' }} />
               </div>
 
               <div style={{ position: 'relative', zIndex: 1 }}>
@@ -841,6 +825,7 @@ export default function LookupPage() {
                     <button
                       type="button"
                       onClick={() => setViewMode('operations_log')}
+                      className="btn-ghost"
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
@@ -849,9 +834,6 @@ export default function LookupPage() {
                         borderRadius: 12,
                         fontSize: 12,
                         fontWeight: 700,
-                        background: 'rgba(56,189,248,0.12)',
-                        border: '1px solid rgba(56,189,248,0.3)',
-                        color: 'var(--info)',
                         cursor: 'pointer',
                         whiteSpace: 'nowrap',
                       }}
@@ -870,7 +852,7 @@ export default function LookupPage() {
                         toast.info('افتح جدول سجل العمليات لتصدير السجل الكامل أو المحدد منه');
                       }}
                       disabled={exportingHistory}
-                      className="btn-success"
+                      className="btn-primary"
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
@@ -883,13 +865,13 @@ export default function LookupPage() {
                         opacity: exportingHistory ? 0.6 : 1,
                         border: 'none',
                         whiteSpace: 'nowrap',
-                        background: 'linear-gradient(135deg, var(--info), var(--info))', color: '#ffffff',
+                        background: 'var(--primary)', color: '#ffffff',
                       }}
                       title="فتح جدول سجل العمليات الكامل — ومنه يمكنك التصدير المحدد أو الحذف"
                     >
                       <History style={{ width: 16, height: 16 }} />
                       <span>سجل العمليات الكامل ({todayOpsCount})</span>
-                      <span className="badge-slate" style={{ fontSize: 10, padding: '2px 6px', borderRadius: 4 }}>
+                      <span style={{ fontSize: 10, padding: '2px 6px', borderRadius: 4, background: 'rgba(255,255,255,0.2)', color: '#ffffff' }}>
                         CRUD
                       </span>
                     </button>
@@ -915,7 +897,7 @@ export default function LookupPage() {
                         borderRadius: 10,
                         fontSize: 11,
                         fontWeight: (effS1Ov ? false : searchTargetPeriod === 'auto') ? 800 : 600,
-                        background: (effS1Ov ? false : searchTargetPeriod === 'auto') ? 'rgba(99,102,241,0.25)' : 'rgba(15,23,42,0.03)',
+                        background: (effS1Ov ? false : searchTargetPeriod === 'auto') ? 'rgba(79,70,229,0.08)' : 'rgba(15,23,42,0.03)',
                         border: (effS1Ov ? false : searchTargetPeriod === 'auto') ? '1.5px solid var(--primary)' : '1px solid rgba(15,23,42,0.06)',
                         color: (effS1Ov ? false : searchTargetPeriod === 'auto') ? 'var(--ink-0)' : 'var(--ink-4)',
                         cursor: 'pointer',
@@ -955,7 +937,7 @@ export default function LookupPage() {
                             fontSize: 11,
                             fontWeight: isActive ? 800 : 600,
                             background: isActive
-                              ? 'rgba(99,102,241,0.25)'
+                              ? 'rgba(79,70,229,0.08)'
                               : isBoth
                                 ? 'rgba(16, 185, 129, 0.08)'
                                 : 'rgba(15,23,42,0.03)',
@@ -1015,7 +997,7 @@ export default function LookupPage() {
                         display: 'inline-flex', alignItems: 'center', gap: 6,
                         padding: '6px 14px', borderRadius: 10, fontSize: 12,
                         fontWeight: searchPurpose === p.key ? 800 : 600,
-                        background: searchPurpose === p.key ? 'rgba(99,102,241,0.2)' : 'rgba(15,23,42,0.03)',
+                        background: searchPurpose === p.key ? 'rgba(79,70,229,0.07)' : 'rgba(15,23,42,0.03)',
                         border: searchPurpose === p.key ? `1.5px solid ${p.border}` : '1px solid rgba(15,23,42,0.06)',
                         color: searchPurpose === p.key ? 'var(--ink-0)' : 'var(--ink-4)',
                         cursor: 'pointer', transition: 'all 0.15s ease',
@@ -1028,7 +1010,7 @@ export default function LookupPage() {
                     </button>
                   ))}
                   {searchPurpose === 's1' && (
-                    <span style={{ fontSize: 11, color: 'var(--info)', background: 'rgba(56,189,248,0.1)', border: '1px solid rgba(56,189,248,0.3)', borderRadius: 8, padding: '3px 10px', marginRight: 'auto' }}>
+                    <span style={{ fontSize: 11, color: 'var(--info)', background: 'rgba(2,132,199,0.06)', border: '1px solid rgba(2,132,199,0.22)', borderRadius: 8, padding: '3px 10px', marginRight: 'auto' }}>
                       📌 سيظهر مؤشر جاهزية س1 في النتائج والتقرير
                     </span>
                   )}
@@ -1061,8 +1043,8 @@ export default function LookupPage() {
                       fontSize: 12,
                       fontWeight: 800,
                       color: 'var(--info)',
-                      background: 'rgba(56,189,248,0.12)',
-                      border: '1px solid rgba(56,189,248,0.3)',
+                      background: 'rgba(2,132,199,0.06)',
+                      border: '1px solid rgba(2,132,199,0.22)',
                       borderRadius: 10,
                       padding: '4px 12px',
                       display: 'inline-flex',
@@ -1302,7 +1284,8 @@ export default function LookupPage() {
                         type="button"
                         onClick={() => setViewMode('operations_log')}
                         title="سجل العمليات والبحث اليومي"
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '9px 12px', borderRadius: 12, fontSize: 12, fontWeight: 700, background: 'rgba(56,189,248,0.12)', border: '1px solid rgba(56,189,248,0.3)', color: 'var(--info)', cursor: 'pointer', flexShrink: 0, whiteSpace: 'nowrap' }}
+                        className="btn-ghost"
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '9px 12px', borderRadius: 12, fontSize: 12, fontWeight: 700, cursor: 'pointer', flexShrink: 0, whiteSpace: 'nowrap' }}
                       >
                         <History style={{ width: 15, height: 15 }} />
                         <span>السجل</span>
@@ -1324,9 +1307,9 @@ export default function LookupPage() {
                   style={{ borderRadius: 24, padding: '5rem 2rem', textAlign: 'center', marginBottom: 20 }}
                 >
                   <div style={{ position: 'relative', width: 60, height: 60, margin: '0 auto 20px' }}>
-                    <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', border: '2.5px solid rgba(99,102,241,0.2)', borderTop: '2.5px solid var(--primary)', animation: 'spin-dual 0.9s linear infinite' }} />
-                    <div style={{ position: 'absolute', inset: 10, borderRadius: '50%', border: '2px solid rgba(139,92,246,0.2)', borderBottom: '2px solid var(--violet)', animation: 'spin-dual 0.6s linear infinite reverse' }} />
-                    <div style={{ position: 'absolute', inset: 20, borderRadius: '50%', background: 'rgba(99,102,241,0.15)', animation: 'orb-pulse 2s ease-in-out infinite' }} />
+                    <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', border: '2.5px solid rgba(79,70,229,0.07)', borderTop: '2.5px solid var(--primary)', animation: 'spin-dual 0.9s linear infinite' }} />
+                    <div style={{ position: 'absolute', inset: 10, borderRadius: '50%', border: '2px solid rgba(124,58,237,0.07)', borderBottom: '2px solid var(--violet)', animation: 'spin-dual 0.6s linear infinite reverse' }} />
+                    <div style={{ position: 'absolute', inset: 20, borderRadius: '50%', background: 'rgba(79,70,229,0.06)', animation: 'orb-pulse 2s ease-in-out infinite' }} />
                   </div>
                   <h3 style={{ fontSize: 15, fontWeight: 700, color: 'var(--ink-0)', marginBottom: 8 }}>جارٍ استدعاء وتدقيق بيانات الموظف...</h3>
                   <p style={{ fontSize: 12, color: 'var(--ink-3)' }}>فحص أرقام وارد التأمين · ملف RES · ملفات المرتبات والتأمينات</p>
@@ -1342,11 +1325,11 @@ export default function LookupPage() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0 }}
                   className="glass-card"
-                  style={{ borderRadius: 24, overflow: 'hidden', marginBottom: 20, border: '1px solid rgba(99,102,241,0.3)' }}
+                  style={{ borderRadius: 24, overflow: 'hidden', marginBottom: 20, border: '1px solid rgba(79,70,229,0.22)' }}
                 >
-                  <div style={{ padding: '1.25rem 1.75rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderBottom: '1px solid rgba(15,23,42,0.08)', background: 'linear-gradient(90deg, rgba(79,70,229,0.1), rgba(255,255,255,0.85))' }}>
+                  <div style={{ padding: '1.25rem 1.75rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderBottom: '1px solid rgba(15,23,42,0.08)', background: 'var(--surface-2)' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                      <div style={{ width: 40, height: 40, borderRadius: 12, background: 'rgba(99,102,241,0.25)', border: '1px solid rgba(99,102,241,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <div style={{ width: 40, height: 40, borderRadius: 12, background: 'rgba(79,70,229,0.08)', border: '1px solid rgba(79,70,229,0.28)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                         <Search style={{ width: 20, height: 20, color: 'var(--primary)' }} />
                       </div>
                       <div>
@@ -1383,10 +1366,10 @@ export default function LookupPage() {
                           fontWeight: 800,
                           padding: '7px 16px',
                           borderRadius: 10,
-                          background: 'linear-gradient(135deg, var(--success), var(--success))',
+                          background: 'var(--primary)',
                           color: '#ffffff',
-                          border: '1px solid rgba(16,185,129,0.5)',
-                          boxShadow: '0 4px 14px rgba(16,185,129,0.3)',
+                          border: '1px solid var(--primary)',
+                          boxShadow: '0 1px 2px rgba(15,23,42,0.08)',
                           cursor: 'pointer',
                         }}
                         title="تصدير نتائج البحث الحالية المعروضة فقط إلى ملف Excel"
@@ -1453,7 +1436,7 @@ export default function LookupPage() {
                           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); logPickedToHistory(c); loadEmployeeDetails(c); } }}
                           className="glass-card-hover"
                           style={{
-                            background: isRowSelected ? 'rgba(99,102,241,0.22)' : 'rgba(255, 255, 255, 0.03)',
+                            background: isRowSelected ? 'rgba(79,70,229,0.06)' : 'rgba(255, 255, 255, 0.03)',
                             border: isEmpPicked ? '1.5px solid rgba(129,140,248,0.7)' : '1px solid rgba(255, 255, 255, 0.12)',
                             borderRadius: 16,
                             padding: '14px 16px',
@@ -1679,7 +1662,7 @@ export default function LookupPage() {
                                   const st = c.s6_info?.status;
                                   const dt = c.s6_info?.calculatedDate;
                                   if (st === 'active') return (
-                                    <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'rgba(16,185,129,0.15)', border: '1px solid rgba(16,185,129,0.4)', color: 'var(--success)' }}>
+                                    <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'rgba(5,150,105,0.08)', border: '1px solid rgba(16,185,129,0.4)', color: 'var(--success)' }}>
                                       🟢 مستمر
                                     </span>
                                   );
@@ -1742,7 +1725,7 @@ export default function LookupPage() {
                                   <span style={{
                                     fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700,
                                     color: 'var(--ink-0)',
-                                    background: isInactive ? 'rgba(244,63,94,0.15)' : isActive ? 'rgba(16,185,129,0.15)' : 'rgba(15,23,42,0.05)',
+                                    background: isInactive ? 'rgba(244,63,94,0.15)' : isActive ? 'rgba(5,150,105,0.08)' : 'rgba(15,23,42,0.05)',
                                     border: `1px solid ${isInactive ? 'rgba(244,63,94,0.35)' : isActive ? 'rgba(16,185,129,0.35)' : 'rgba(15,23,42,0.08)'}`,
                                   }}>{st}</span>
                                 );
@@ -1790,7 +1773,7 @@ export default function LookupPage() {
                       borderRadius: 18,
                       overflow: 'hidden',
                       background: 'linear-gradient(135deg, var(--ink-0), #f8fafc)',
-                      border: `2px solid ${details.resignation.found ? 'rgba(244,63,94,0.55)' : 'rgba(99,102,241,0.45)'}`,
+                      border: `2px solid ${details.resignation.found ? 'rgba(244,63,94,0.55)' : 'rgba(79,70,229,0.30)'}`,
                       backdropFilter: 'blur(20px)',
                       boxShadow: '0 8px 32px rgba(0,0,0,0.45)',
                     }}>
@@ -1805,7 +1788,7 @@ export default function LookupPage() {
                         borderBottom: '1px solid rgba(15,23,42,0.05)',
                       }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                          <div style={{ width: 42, height: 42, borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(99,102,241,0.2)', border: '1px solid rgba(99,102,241,0.4)', flexShrink: 0 }}>
+                          <div style={{ width: 42, height: 42, borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(79,70,229,0.07)', border: '1px solid rgba(79,70,229,0.28)', flexShrink: 0 }}>
                             <User style={{ width: 22, height: 22, color: 'var(--primary)' }} />
                           </div>
                           <div>
@@ -2009,7 +1992,7 @@ export default function LookupPage() {
                             ? 'linear-gradient(135deg, var(--primary-2) 0%, var(--primary) 100%)'
                             : 'transparent',
                           color: activeProfileTab === 'unified' ? 'var(--ink-0)' : 'var(--ink-4)',
-                          boxShadow: activeProfileTab === 'unified' ? '0 4px 20px rgba(99,102,241,0.45)' : 'none',
+                          boxShadow: activeProfileTab === 'unified' ? '0 4px 20px rgba(79,70,229,0.30)' : 'none',
                         }}
                       >
                         <Sparkles style={{ width: 18, height: 18, color: activeProfileTab === 'unified' ? 'var(--warn)' : 'var(--primary)' }} />
@@ -2120,13 +2103,13 @@ export default function LookupPage() {
                                         fontSize: 12,
                                         fontWeight: isCurrent ? 800 : 600,
                                         background: isCurrent
-                                          ? 'linear-gradient(135deg, rgba(99,102,241,0.35), rgba(79,70,229,0.35))'
+                                          ? 'linear-gradient(135deg, rgba(79,70,229,0.24), rgba(79,70,229,0.35))'
                                           : 'rgba(15,23,42,0.04)',
                                         border: isCurrent ? '1.5px solid var(--primary)' : '1px solid rgba(15,23,42,0.06)',
                                         color: isCurrent ? 'var(--ink-0)' : 'var(--ink-2)',
                                         cursor: 'pointer',
                                         transition: 'all 0.15s ease',
-                                        boxShadow: isCurrent ? '0 0 12px rgba(99,102,241,0.3)' : 'none',
+                                        boxShadow: isCurrent ? '0 0 12px rgba(79,70,229,0.22)' : 'none',
                                       }}
                                     >
                                       <span style={{ width: 8, height: 8, borderRadius: '50%', background: dotColor }} />
@@ -2246,9 +2229,9 @@ export default function LookupPage() {
                         {/* Employee Profile */}
                         <div className="glass-card" style={{ borderRadius: 24, overflow: 'hidden' }}>
                           {/* Header */}
-                          <div style={{ padding: '1.5rem 2rem', background: 'linear-gradient(135deg, #eef2ff, #e0e7ff)', borderBottom: '1px solid rgba(99,102,241,0.2)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+                          <div style={{ padding: '1.5rem 2rem', background: 'linear-gradient(135deg, #eef2ff, #e0e7ff)', borderBottom: '1px solid rgba(79,70,229,0.07)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-                              <div style={{ width: 56, height: 56, borderRadius: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(99,102,241,0.25)', border: '1px solid rgba(99,102,241,0.4)' }}>
+                              <div style={{ width: 56, height: 56, borderRadius: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(79,70,229,0.08)', border: '1px solid rgba(79,70,229,0.28)' }}>
                                 <User style={{ width: 28, height: 28, color: 'var(--primary)' }} />
                               </div>
                               <div>
@@ -2341,7 +2324,7 @@ export default function LookupPage() {
                           {/* First Appearance */}
                           <div className="glass-card" style={{ borderRadius: 24, padding: '1.5rem' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20, paddingBottom: 16, borderBottom: '1px solid rgba(148,163,184,0.08)' }}>
-                              <div style={{ width: 40, height: 40, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(99,102,241,0.12)', border: '1px solid rgba(99,102,241,0.25)' }}>
+                              <div style={{ width: 40, height: 40, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(79,70,229,0.06)', border: '1px solid rgba(79,70,229,0.08)' }}>
                                 <Clock style={{ width: 18, height: 18, color: 'var(--primary)' }} />
                               </div>
                               <div>
@@ -2351,9 +2334,9 @@ export default function LookupPage() {
                             </div>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                               {[
-                                { label: 'في المرتبات', data: details.firstAppearances.payroll, color: 'var(--primary)', bg: 'rgba(99,102,241,0.08)', border: 'rgba(99,102,241,0.2)' },
+                                { label: 'في المرتبات', data: details.firstAppearances.payroll, color: 'var(--primary)', bg: 'rgba(79,70,229,0.05)', border: 'rgba(79,70,229,0.07)' },
                                 { label: 'في التأمينات', data: details.firstAppearances.insurance, color: 'var(--success)', bg: 'rgba(16,185,129,0.08)', border: 'rgba(16,185,129,0.2)' },
-                                { label: 'في المصدرين معاً', data: details.firstAppearances.both, color: 'var(--violet)', bg: 'rgba(139,92,246,0.08)', border: 'rgba(139,92,246,0.2)' },
+                                { label: 'في المصدرين معاً', data: details.firstAppearances.both, color: 'var(--violet)', bg: 'rgba(139,92,246,0.08)', border: 'rgba(124,58,237,0.07)' },
                               ].map(({ label, data, color, bg, border }) => (
                                 <div key={label} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', borderRadius: 14, background: bg, border: `1px solid ${border}` }}>
                                   <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-4)' }}>{label}:</span>
@@ -2418,7 +2401,7 @@ export default function LookupPage() {
                         {/* Historical Table */}
                         <div className="glass-card" style={{ borderRadius: 24, overflow: 'hidden' }}>
                           <div style={{ padding: '1rem 1.5rem', display: 'flex', alignItems: 'center', gap: 12, borderBottom: '1px solid rgba(148,163,184,0.08)', background: 'rgba(15,23,42,0.02)' }}>
-                            <div style={{ width: 36, height: 36, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(99,102,241,0.12)', border: '1px solid rgba(99,102,241,0.25)' }}>
+                            <div style={{ width: 36, height: 36, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(79,70,229,0.06)', border: '1px solid rgba(79,70,229,0.08)' }}>
                               <History style={{ width: 17, height: 17, color: 'var(--primary)' }} />
                             </div>
                             <div>
@@ -2459,7 +2442,7 @@ export default function LookupPage() {
                                           onClick={() => handlePeriodChange(h.year, h.month)}
                                           style={{
                                             cursor: 'pointer',
-                                            background: isSelected ? 'rgba(99,102,241,0.12)' : undefined,
+                                            background: isSelected ? 'rgba(79,70,229,0.06)' : undefined,
                                             transition: 'background 0.15s ease',
                                           }}
                                           title="اضغط لتدقيق ومقارنة بيانات هذا الشهر"
@@ -2518,8 +2501,8 @@ export default function LookupPage() {
                                       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handlePeriodChange(h.year, h.month); } }}
                                       onClick={() => handlePeriodChange(h.year, h.month)}
                                       style={{
-                                        background: isSelected ? 'rgba(99,102,241,0.1)' : 'rgba(15,23,42,0.02)',
-                                        border: `1px solid ${isSelected ? 'rgba(99,102,241,0.35)' : 'rgba(15,23,42,0.05)'}`,
+                                        background: isSelected ? 'rgba(79,70,229,0.05)' : 'rgba(15,23,42,0.02)',
+                                        border: `1px solid ${isSelected ? 'rgba(79,70,229,0.24)' : 'rgba(15,23,42,0.05)'}`,
                                         borderRadius: 14,
                                         padding: 14,
                                         display: 'flex',
@@ -2580,8 +2563,8 @@ export default function LookupPage() {
                   style={{ borderRadius: 28, padding: '5rem 2rem', textAlign: 'center' }}
                 >
                   <div style={{ position: 'relative', width: 80, height: 80, margin: '0 auto 24px' }}>
-                    <div style={{ position: 'absolute', inset: -10, borderRadius: '50%', background: 'radial-gradient(circle, rgba(99,102,241,0.2) 0%, transparent 70%)', animation: 'orb-pulse 3s ease-in-out infinite' }} />
-                    <div style={{ position: 'relative', width: 80, height: 80, borderRadius: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg, rgba(99,102,241,0.18), rgba(139,92,246,0.12))', border: '1px solid rgba(99,102,241,0.3)' }}>
+                    <div style={{ position: 'absolute', inset: -10, borderRadius: '50%', background: 'radial-gradient(circle, rgba(79,70,229,0.07) 0%, transparent 70%)', animation: 'orb-pulse 3s ease-in-out infinite' }} />
+                    <div style={{ position: 'relative', width: 80, height: 80, borderRadius: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg, rgba(79,70,229,0.06), rgba(139,92,246,0.12))', border: '1px solid rgba(79,70,229,0.22)' }}>
                       <Layers style={{ width: 40, height: 40, color: 'var(--primary)' }} />
                     </div>
                   </div>

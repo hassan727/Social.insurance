@@ -90,7 +90,7 @@ const INSURANCE_OPTIONS: { value: InsuranceStatusOption; label: string; color: s
     value: 'جاري التأمين',
     label: '🔄 جاري التأمين',
     color: 'var(--info)',
-    bg: 'rgba(56,189,248,0.1)',
+    bg: 'rgba(2,132,199,0.06)',
     border: 'rgba(56,189,248,0.4)',
     desc: 'الاستمارة اتبعتت وشغالة',
   },
@@ -782,7 +782,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
               style={{
                 display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px',
                 borderRadius: 12, cursor: 'pointer',
-                background: state.add_to_new_sheet ? 'rgba(56,189,248,0.12)' : 'rgba(15,23,42,0.03)',
+                background: state.add_to_new_sheet ? 'rgba(2,132,199,0.06)' : 'rgba(15,23,42,0.03)',
                 border: `1.5px solid ${state.add_to_new_sheet ? 'rgba(56,189,248,0.5)' : 'rgba(15,23,42,0.08)'}`,
                 transition: 'all 0.15s ease',
               }}
@@ -1035,7 +1035,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
           background: saved
             ? 'linear-gradient(135deg, var(--success), #047857)'
             : saving
-              ? 'rgba(99,102,241,0.3)'
+              ? 'rgba(79,70,229,0.22)'
               : 'linear-gradient(135deg, var(--primary-2), var(--violet))',
           border: `2px solid ${saved ? 'var(--success)' : saving ? 'rgba(99,102,241,0.5)' : 'var(--primary)'}`,
           color: saved ? '#ffffff' : saving ? 'var(--primary-2)' : '#ffffff',
@@ -1043,7 +1043,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
           fontWeight: 900,
           cursor: saving ? 'not-allowed' : 'pointer',
           transition: 'all 0.2s ease',
-          boxShadow: saved ? '0 0 20px rgba(52,211,153,0.3)' : saving ? 'none' : '0 0 20px rgba(99,102,241,0.3)',
+          boxShadow: saved ? '0 0 20px rgba(52,211,153,0.3)' : saving ? 'none' : '0 0 20px rgba(79,70,229,0.22)',
         }}
       >
         {saving ? (

@@ -806,14 +806,15 @@ body:has(.theme-pro) {
   box-shadow: none !important;
 }
 .theme-pro .btn-success {
-  background: var(--success) !important;
-  border: 1px solid var(--success) !important;
+  background: var(--primary) !important;
+  border: 1px solid var(--primary) !important;
   box-shadow: 0 1px 2px rgba(15,23,42,0.08) !important;
+  color: #ffffff !important;
 }
 .theme-pro .btn-success::after { display: none !important; }
 .theme-pro .btn-success:hover {
-  background: #047857 !important;
-  box-shadow: 0 4px 12px rgba(5,150,105,0.25) !important;
+  background: var(--primary-2) !important;
+  box-shadow: 0 4px 12px rgba(79,70,229,0.22) !important;
   transform: none !important;
 }
 
@@ -860,3 +861,89 @@ body:has(.theme-pro) {
 }
 .theme-pro main table[data-rt="cards"] td { border-bottom-color: var(--border) !important; }
 .theme-pro main table[data-rt="cards"] td::before { color: var(--ink-3) !important; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   PRO LIGHT THEME — app shell + shared controls
+   The page shell (page background, header/navbar) and the view switcher are
+   themed here so a page never mixes a dark frame with light cards.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Page shell */
+body:has(.theme-pro) .app-layout {
+  background: var(--bg) !important;
+  color: var(--ink-1) !important;
+}
+
+/* Header / navbar: white bar, dark ink, no glass blur */
+body:has(.theme-pro) .app-header .glass-panel,
+body:has(.theme-pro) .app-header nav {
+  background: #ffffff !important;
+  border-bottom: 1px solid var(--border) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: 0 1px 2px rgba(15,23,42,0.05) !important;
+}
+body:has(.theme-pro) .app-header .glass-panel * { color: var(--ink-2) !important; }
+body:has(.theme-pro) .app-header .glass-panel svg { color: var(--ink-3) !important; }
+body:has(.theme-pro) .app-header .glass-panel svg[style*="rgb(255, 255, 255)"] { color: #ffffff !important; }
+/* mobile menu sheet (the dim overlay keeps its own colour) */
+body:has(.theme-pro) .app-header [style*="position: fixed"]:not([style*="rgba(0, 0, 0, 0.65)"]) {
+  background: #ffffff !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: 0 12px 40px rgba(15,23,42,0.16) !important;
+}
+
+/* Typography: comfortable line spacing for screen readers and low vision */
+.theme-pro { line-height: 1.7; }
+.theme-pro p { line-height: 1.75; }
+
+/* View switcher (segmented control) */
+.theme-pro .seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  max-width: 100%;
+}
+.theme-pro .seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.25;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+  text-align: start;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.theme-pro .seg-btn:hover { background: rgba(15,23,42,0.05); color: var(--ink-1); }
+.theme-pro .seg-btn.is-active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+.theme-pro .seg-btn.is-active:hover { background: var(--primary-2); border-color: var(--primary-2); color: #ffffff; }
+.theme-pro .seg-btn svg { flex: 0 0 auto; }
+.theme-pro .seg-count {
+  font-size: 11px;
+  font-weight: 900;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(15,23,42,0.07);
+  color: var(--ink-2);
+}
+.theme-pro .seg-btn.is-active .seg-count { background: rgba(255,255,255,0.22); color: #ffffff; }
+
+@media (max-width: 640px) {
+  .theme-pro .seg { display: flex; width: 100%; }
+  .theme-pro .seg-btn { flex: 1 1 100%; }
+}

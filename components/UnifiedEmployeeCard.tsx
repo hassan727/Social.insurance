@@ -121,7 +121,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             </div>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
-            <span style={{ fontSize: 11, fontWeight: 800, padding: '4px 10px', borderRadius: 8, background: 'rgba(56,189,248,0.15)', color: 'var(--info)', border: '1px solid rgba(56,189,248,0.3)' }}>
+            <span style={{ fontSize: 11, fontWeight: 800, padding: '4px 10px', borderRadius: 8, background: 'rgba(56,189,248,0.15)', color: 'var(--info)', border: '1px solid rgba(2,132,199,0.22)' }}>
               استمارة س1 (التحاق)
             </span>
             <span style={{ fontSize: 11, fontWeight: 800, padding: '4px 10px', borderRadius: 8, background: 'rgba(244,63,94,0.15)', color: 'var(--danger)', border: '1px solid rgba(244,63,94,0.3)' }}>
@@ -137,7 +137,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
           <div style={{
             borderRadius: 16,
             padding: '16px 18px',
-            background: 'linear-gradient(135deg, rgba(56,189,248,0.08) 0%, rgba(99,102,241,0.08) 100%)',
+            background: 'linear-gradient(135deg, rgba(56,189,248,0.08) 0%, rgba(79,70,229,0.05) 100%)',
             border: '1.5px solid rgba(56,189,248,0.35)',
             display: 'flex',
             flexDirection: 'column',
@@ -168,7 +168,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                   }}
                   style={{
                     background: 'rgba(56,189,248,0.15)',
-                    border: '1px solid rgba(56,189,248,0.3)',
+                    border: '1px solid rgba(2,132,199,0.22)',
                     borderRadius: 8,
                     padding: '6px 10px',
                     cursor: 'pointer',
@@ -305,10 +305,10 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
       </div>
 
       {/* ── 1. Core Employment Card (Database & New) ── */}
-      <div className="glass-card" style={{ borderRadius: 20, padding: '1.5rem', border: '1px solid rgba(99,102,241,0.25)' }}>
+      <div className="glass-card" style={{ borderRadius: 20, padding: '1.5rem', border: '1px solid rgba(79,70,229,0.08)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, borderBottom: '1px solid rgba(15,23,42,0.06)', paddingBottom: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{ width: 38, height: 38, borderRadius: 10, background: 'rgba(99,102,241,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: 38, height: 38, borderRadius: 10, background: 'rgba(79,70,229,0.07)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <Briefcase style={{ width: 20, height: 20, color: 'var(--primary)' }} />
             </div>
             <div>
@@ -480,7 +480,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
       {/* ── 4. Bank Account & Legal Deductions ── */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 20 }}>
         {/* Bank Account */}
-        <div className="glass-card" style={{ borderRadius: 20, padding: '1.5rem', border: '1px solid rgba(56,189,248,0.25)' }}>
+        <div className="glass-card" style={{ borderRadius: 20, padding: '1.5rem', border: '1px solid rgba(2,132,199,0.08)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16, borderBottom: '1px solid rgba(15,23,42,0.06)', paddingBottom: 12 }}>
             <div style={{ width: 38, height: 38, borderRadius: 10, background: 'rgba(56,189,248,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <Landmark style={{ width: 20, height: 20, color: 'var(--info)' }} />
@@ -497,7 +497,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
 
           {bank ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div style={{ padding: '12px 14px', borderRadius: 12, background: 'rgba(56,189,248,0.1)', border: '1px solid rgba(56,189,248,0.3)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ padding: '12px 14px', borderRadius: 12, background: 'rgba(2,132,199,0.06)', border: '1px solid rgba(2,132,199,0.22)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
                   <div style={{ fontSize: 10, color: 'var(--ink-4)', fontWeight: 700 }}>البنك المعتمد للتحويل</div>
                   <div style={{ fontSize: 16, fontWeight: 900, color: 'var(--info)' }}>{bank.primaryBank}</div>
@@ -552,7 +552,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             </div>
             <span style={{
               fontSize: 11, padding: '3px 8px', borderRadius: 6, fontWeight: 800,
-              background: deds.length > 0 ? 'rgba(244,63,94,0.2)' : 'rgba(16,185,129,0.15)',
+              background: deds.length > 0 ? 'rgba(244,63,94,0.2)' : 'rgba(5,150,105,0.08)',
               color: deds.length > 0 ? 'var(--danger)' : 'var(--success)',
             }}>
               {deds.length > 0 ? `${deds.length} استقطاع مسجل ⚠️` : 'لا توجد نفقات ✓'}
@@ -577,7 +577,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
               ))}
             </div>
           ) : (
-            <div style={{ padding: '24px 16px', textAlign: 'center', background: 'rgba(16,185,129,0.05)', borderRadius: 12, border: '1px solid rgba(16,185,129,0.15)' }}>
+            <div style={{ padding: '24px 16px', textAlign: 'center', background: 'rgba(16,185,129,0.05)', borderRadius: 12, border: '1px solid rgba(5,150,105,0.08)' }}>
               <CheckCircle2 style={{ width: 28, height: 28, color: 'var(--success)', margin: '0 auto 8px' }} />
               <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--success)' }}>لا توجد استقطاعات أو أحكام مسجلة للموظف</div>
               <div style={{ fontSize: 11, color: 'var(--ink-4)', marginTop: 2 }}>لم يرد اسم الموظف في شيت الاستقطاعات والنفقات.</div>
@@ -604,7 +604,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
           </div>
           <span style={{
             fontSize: 12, padding: '4px 12px', borderRadius: 8, fontWeight: 800,
-            background: discs.length > 0 ? 'rgba(245,158,11,0.2)' : 'rgba(16,185,129,0.15)',
+            background: discs.length > 0 ? 'rgba(245,158,11,0.2)' : 'rgba(5,150,105,0.08)',
             color: discs.length > 0 ? 'var(--warn)' : 'var(--success)',
           }}>
             {discs.length > 0 ? `${discs.length} تنبيه مسجل ⚠️` : 'سجل سليم تماماً ✓'}
@@ -630,7 +630,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             ))}
           </div>
         ) : (
-          <div style={{ padding: '20px 16px', textAlign: 'center', background: 'rgba(16,185,129,0.05)', borderRadius: 12, border: '1px solid rgba(16,185,129,0.15)' }}>
+          <div style={{ padding: '20px 16px', textAlign: 'center', background: 'rgba(16,185,129,0.05)', borderRadius: 12, border: '1px solid rgba(5,150,105,0.08)' }}>
             <CheckCircle2 style={{ width: 28, height: 28, color: 'var(--success)', margin: '0 auto 8px' }} />
             <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--success)' }}>تم فحص شيت المناقضات — لا توجد أي تعارضات أو ملاحظات رقابية نشطة</div>
             <div style={{ fontSize: 11, color: 'var(--ink-4)', marginTop: 2 }}>كارت النقابة والرخص والتأمين سليم ولا يحتاج لتسويات.</div>
@@ -639,10 +639,10 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
       </div>
 
       {/* ── 6. Social Insurance & Work Attendance ── */}
-      <div className="glass-card" style={{ borderRadius: 20, padding: '1.5rem', border: '1px solid rgba(139,92,246,0.25)' }}>
+      <div className="glass-card" style={{ borderRadius: 20, padding: '1.5rem', border: '1px solid rgba(124,58,237,0.08)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, borderBottom: '1px solid rgba(15,23,42,0.06)', paddingBottom: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{ width: 38, height: 38, borderRadius: 10, background: 'rgba(139,92,246,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: 38, height: 38, borderRadius: 10, background: 'rgba(124,58,237,0.07)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <ShieldCheck style={{ width: 20, height: 20, color: 'var(--violet)' }} />
             </div>
             <div>
