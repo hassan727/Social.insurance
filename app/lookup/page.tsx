@@ -1991,13 +1991,13 @@ export default function LookupPage() {
                           background: activeProfileTab === 'unified'
                             ? 'linear-gradient(135deg, var(--primary-2) 0%, var(--primary) 100%)'
                             : 'transparent',
-                          color: activeProfileTab === 'unified' ? 'var(--ink-0)' : 'var(--ink-4)',
-                          boxShadow: activeProfileTab === 'unified' ? '0 4px 20px rgba(79,70,229,0.30)' : 'none',
+                          color: activeProfileTab === 'unified' ? '#ffffff' : 'var(--ink-3)',
+                          boxShadow: 'none',
                         }}
                       >
-                        <Sparkles style={{ width: 18, height: 18, color: activeProfileTab === 'unified' ? 'var(--warn)' : 'var(--primary)' }} />
+                        <Sparkles style={{ width: 18, height: 18, color: activeProfileTab === 'unified' ? '#ffffff' : 'var(--primary)' }} />
                         <span>الملف الموحد الشامل (360° Profile)</span>
-                        <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 9999, background: activeProfileTab === 'unified' ? 'rgba(15,23,42,0.18)' : 'rgba(15,23,42,0.05)', fontWeight: 800 }}>
+                        <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 9999, background: activeProfileTab === 'unified' ? 'rgba(255,255,255,0.22)' : 'rgba(15,23,42,0.05)', fontWeight: 800 }}>
                           بيانات الـ 13 ورقة
                         </span>
                       </button>
@@ -2022,13 +2022,13 @@ export default function LookupPage() {
                           background: activeProfileTab === 'timeline'
                             ? 'linear-gradient(135deg, var(--info) 0%, var(--info) 100%)'
                             : 'transparent',
-                          color: activeProfileTab === 'timeline' ? '#ffffff' : 'var(--ink-4)',
-                          boxShadow: activeProfileTab === 'timeline' ? '0 4px 20px rgba(14,165,233,0.45)' : 'none',
+                          color: activeProfileTab === 'timeline' ? '#ffffff' : 'var(--ink-3)',
+                          boxShadow: 'none',
                         }}
                       >
-                        <Clock style={{ width: 18, height: 18, color: activeProfileTab === 'timeline' ? 'var(--ink-0)' : 'var(--info)' }} />
+                        <Clock style={{ width: 18, height: 18, color: activeProfileTab === 'timeline' ? '#ffffff' : 'var(--info)' }} />
                         <span>فحص الشهور والجدول الزمني (Timeline)</span>
-                        <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 9999, background: activeProfileTab === 'timeline' ? 'rgba(15,23,42,0.18)' : 'rgba(15,23,42,0.05)', fontWeight: 800 }}>
+                        <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 9999, background: activeProfileTab === 'timeline' ? 'rgba(255,255,255,0.22)' : 'rgba(15,23,42,0.05)', fontWeight: 800 }}>
                           المرتبات والتأمينات
                         </span>
                       </button>
