@@ -68,39 +68,95 @@ export async function GET(
     const employee = masterResult.data;
 
     // Build per-sheet data map: sheet_name → row_data
+    type LinkMethod = 'nid_exact' | 'code_and_name' | 'name_only' | 'unknown';
     const sheetDataMap: Record<string, {
       display_name: string;
       description: string | null;
       row_data: Record<string, unknown>;
       last_updated: string;
+      link_method: LinkMethod;
+      link_note: string | null;
     }> = {};
+
+    const masterNid = String(employee.national_id ?? '').replace(/\D/g, '');
+
+    /**
+     * How was this sheet row tied to the employee record?
+     * Recorded basis wins; otherwise a matching 14-digit NID means the exact NID.
+     */
+    const classifyLink = (row: {
+      row_national_id: string | null;
+      row_data: Record<string, unknown> | null;
+    }): { method: LinkMethod; note: string | null } => {
+      const rd = (row.row_data ?? {}) as Record<string, unknown>;
+      const basis = String(rd.nid_match_basis ?? '').trim().toLowerCase();
+      const written = String(rd.nid_as_written ?? '').trim();
+      const note = written && written !== '0' ? `الرقم القومي كما هو مكتوب في الشيت: ${written}` : null;
+      if (basis === 'code_and_name') return { method: 'code_and_name', note };
+      if (basis === 'unique_name' || basis === 'name') return { method: 'name_only', note };
+      if (basis === 'nid' || basis === 'national_id') return { method: 'nid_exact', note };
+      const rowNid = String(row.row_national_id ?? '').replace(/\D/g, '');
+      if (masterNid.length === 14 && rowNid === masterNid) return { method: 'nid_exact', note };
+      return { method: 'unknown', note };
+    };
 
     for (const row of sheetDataResult.data || []) {
       const sheetName = (row.dynamic_sheets as { sheet_name: string; display_name: string; description: string | null } | null)?.sheet_name;
       if (!sheetName) continue;
       if (!sheetDataMap[sheetName]) {
+        const link = classifyLink({
+          row_national_id: (row as { row_national_id: string | null }).row_national_id,
+          row_data: row.row_data as Record<string, unknown>,
+        });
         sheetDataMap[sheetName] = {
           display_name: (row.dynamic_sheets as { display_name: string })?.display_name ?? sheetName,
           description: (row.dynamic_sheets as { description: string | null })?.description ?? null,
           row_data: row.row_data as Record<string, unknown>,
           last_updated: row.updated_at,
+          link_method: link.method,
+          link_note: link.note,
         };
       }
     }
 
-    // Compute data completeness score
-    const coreFields = [
-      employee.national_id,
-      employee.employee_code,
-      employee.current_job_title,
-      employee.current_region,
-      employee.current_department,
-      employee.phone_number,
-      employee.hire_date,
-      employee.insurance_number,
+    // Compute data completeness score.
+    // A field counts when the master record has it OR when a linked sheet row
+    // actually carries it — an empty master column no longer drags the score down
+    // while the value sits in the employee's sheets.
+    const sheetRows = (sheetDataResult.data || []).map(
+      (r) => (r.row_data ?? {}) as Record<string, unknown>
+    );
+    const usable = (v: unknown): string | null => {
+      if (v === null || v === undefined) return null;
+      const s = String(v).trim();
+      if (!s || s === '0' || s === '-' || s === '—' || s === 'null') return null;
+      return s;
+    };
+    const fromSheets = (keys: string[]): string | null => {
+      for (const row of sheetRows) {
+        for (const k of keys) {
+          const v = usable(row[k]);
+          if (v) return v;
+        }
+      }
+      return null;
+    };
+
+    const completenessFields: { label: string; master: unknown; sheet: string | null }[] = [
+      { label: 'الرقم القومي', master: employee.national_id, sheet: fromSheets(['الرقم القومى', 'الرقم القومي']) },
+      { label: 'كود الموظف', master: employee.employee_code, sheet: fromSheets(['الكود']) },
+      { label: 'الوظيفة', master: employee.current_job_title, sheet: fromSheets(['الوظيفه', 'الوظيفة', 'الوظيفه في التامينات', 'الوظيفة في التأمينات']) },
+      { label: 'المنطقة', master: employee.current_region, sheet: fromSheets(['الموقع', 'الموقع الفعلى', 'المنطقه', 'المنطقة']) },
+      { label: 'تاريخ التعيين', master: employee.hire_date, sheet: fromSheets(['تاريخ استلام العمل', 'تاريخ بدايه الاشتراك', 'تاريخ بداية الاشتراك']) },
+      { label: 'الرقم التأميني', master: employee.insurance_number, sheet: fromSheets(['الرقم التامينى', 'الرقم التاميني', 'الرقم التأميني']) },
+      { label: 'الإدارة', master: employee.current_department, sheet: null },
+      { label: 'رقم الهاتف', master: employee.phone_number, sheet: null },
     ];
-    const filledFields = coreFields.filter(Boolean).length;
-    const completenessScore = Math.round((filledFields / coreFields.length) * 100);
+    const filledFields = completenessFields.filter((f) => !!usable(f.master) || !!f.sheet).length;
+    const completenessScore = Math.round((filledFields / completenessFields.length) * 100);
+    const completenessFromSheets = completenessFields
+      .filter((f) => !usable(f.master) && !!f.sheet)
+      .map((f) => f.label);
 
     // Compute sources found
     const sourcesFound = Object.keys(sheetDataMap);
@@ -119,6 +175,12 @@ export async function GET(
         total_sheets_with_data: sourcesFound.length,
         total_history_entries: (historyResult.data || []).length,
         total_open_discrepancies: discrepanciesResult.length,
+        completeness_fields_total: completenessFields.length,
+        completeness_fields_filled: filledFields,
+        completeness_from_sheets: completenessFromSheets,
+        link_methods: Object.fromEntries(
+          Object.entries(sheetDataMap).map(([name, v]) => [name, v.link_method])
+        ),
       },
     };
 

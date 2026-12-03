@@ -42,11 +42,15 @@ interface EmployeeMaster {
   completeness_score: number;
 }
 
+type LinkMethod = 'nid_exact' | 'code_and_name' | 'name_only' | 'unknown';
+
 interface SheetEntry {
   display_name: string;
   description: string | null;
   row_data: Record<string, unknown>;
   last_updated: string;
+  link_method?: LinkMethod;
+  link_note?: string | null;
 }
 
 interface HistoryEntry {
@@ -189,6 +193,9 @@ interface EmployeeProfileData {
     total_sheets_with_data: number;
     total_history_entries: number;
     total_open_discrepancies: number;
+    completeness_fields_total?: number;
+    completeness_fields_filled?: number;
+    completeness_from_sheets?: string[];
   };
 }
 
@@ -284,6 +291,44 @@ const SEVERITY_COLORS: Record<string, string> = {
   info: 'var(--ink-3)',
 };
 
+/* Sheet names in the database differ from the labels we show: dots, spacing,
+   hamza/ya spelling and trailing "(من ...)" notes. Compare them normalised. */
+const normSheet = (s: string) =>
+  (s || '')
+    .toLowerCase()
+    .replace(/[\u064B-\u0652\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/[.،,\-_/\\]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const SHEET_GROUPS: { label: string; aliases: string[] }[] = [
+  { label: 'Database', aliases: ['database', 'داتا بيس'] },
+  { label: 'Archives', aliases: ['archives', 'archive', 'ارشيف'] },
+  { label: 'Social Insurance', aliases: ['social insurance', 'socialinsurance', 'تامينات اجتماعيه'] },
+  { label: 'Incoming Insurance', aliases: ['incoming insurance'] },
+  { label: 'Medical', aliases: ['medical'] },
+  { label: 'Bank ACC', aliases: ['bank acc', 'bank'] },
+  { label: 'RES', aliases: ['res'] },
+  { label: 'New', aliases: ['new'] },
+  { label: 'HR Letter', aliases: ['hr letter', 'hr'] },
+  { label: 'Deductions', aliases: ['deductions'] },
+  { label: 'Requests', aliases: ['requests'] },
+  { label: 'شغل تأمينات', aliases: ['شغل تامينات'] },
+  { label: 'أرقام وارد التأمين', aliases: ['ارقام وارد التامين', 'وارد التامين'] },
+];
+
+/* How each linked sheet row was tied to the employee record. */
+const LINK_META: Record<string, { label: string; color: string; bg: string; border: string }> = {
+  nid_exact: { label: 'مطابقة بالرقم القومي', color: 'var(--success)', bg: 'rgba(5,150,105,0.08)', border: 'rgba(5,150,105,0.25)' },
+  code_and_name: { label: 'مطابقة بالكود والاسم', color: 'var(--warn)', bg: 'rgba(180,83,9,0.08)', border: 'rgba(180,83,9,0.25)' },
+  name_only: { label: 'مطابقة بالاسم فقط', color: 'var(--danger)', bg: 'rgba(220,38,38,0.07)', border: 'rgba(220,38,38,0.25)' },
+  unknown: { label: 'طريقة الربط غير مسجلة', color: 'var(--ink-3)', bg: 'rgba(15,23,42,0.05)', border: 'rgba(15,23,42,0.1)' },
+};
+
 const SHEET_ICONS: Record<string, React.ReactNode> = {
   Database: <Database style={{ width: 13, height: 13 }} />,
   Archives: <Archive style={{ width: 13, height: 13 }} />,
@@ -318,7 +363,18 @@ function SheetDataPanel({ sheetName, entry }: { sheetName: string; entry: SheetE
           <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-1)' }}>{entry.display_name}</div>
           <div style={{ fontSize: 10, color: 'var(--ink-3)' }}>{sheetName} · {Object.keys(entry.row_data).length} حقل</div>
         </div>
-        <div style={{ color: '#22c55e', fontSize: 10, fontWeight: 700 }}>✅ بيانات موجودة</div>
+        <div
+          title={entry.link_note ?? undefined}
+          style={{
+            fontSize: 10, fontWeight: 800, padding: '2px 8px', borderRadius: 999,
+            color: LINK_META[entry.link_method ?? 'unknown'].color,
+            background: LINK_META[entry.link_method ?? 'unknown'].bg,
+            border: `1px solid ${LINK_META[entry.link_method ?? 'unknown'].border}`,
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {LINK_META[entry.link_method ?? 'unknown'].label}
+        </div>
         {expanded ? <ChevronUp style={{ width: 14, height: 14 }} /> : <ChevronDown style={{ width: 14, height: 14 }} />}
       </button>
 
@@ -433,7 +489,25 @@ export default function EmployeeProfilePage({
     conflictFieldSet.has(field) ? 'var(--warn)' : accent;
   const criticalCount = open_discrepancies.filter((d) => d.severity === 'critical').length;
 
-  const ALL_SHEETS = ['Database', 'Archives', 'Social Insurance', 'Incoming Insurance', 'Medical', 'Bank ACC', 'RES', 'New', 'HR Letter', 'Deductions', 'Requests', 'شغل تأمينات', 'أرقام وارد التأمين'];
+  // Pills are lit by the real sheet names in the database, not by a hand list.
+  const matchedReal = new Set<string>();
+  const sheetPills = SHEET_GROUPS.map((group) => {
+    const hits = sources_found.filter((real) => {
+      const n = normSheet(real);
+      return group.aliases.some((alias) => {
+        const a = normSheet(alias);
+        return !!a && (n === a || n.startsWith(a) || a.startsWith(n));
+      });
+    });
+    hits.forEach((h) => matchedReal.add(h));
+    return { label: group.label, found: hits.length > 0 };
+  });
+  // A real sheet no group covers still shows, so nothing is hidden.
+  const extraPills = sources_found
+    .filter((real) => !matchedReal.has(real))
+    .map((real) => ({ label: real, found: true }));
+  const sheetPillList = [...sheetPills, ...extraPills];
+  const EXPECTED_SHEETS = SHEET_GROUPS.length;
 
   const TABS = [
     { id: 'overview', label: 'نظرة عامة', icon: <User style={{ width: 13, height: 13 }} /> },
@@ -517,7 +591,9 @@ export default function EmployeeProfilePage({
             {/* Completeness + actions */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 180 }}>
               <div>
-                <div style={{ fontSize: 10, color: 'var(--ink-4)', fontWeight: 700, marginBottom: 4 }}>اكتمال البيانات</div>
+                <div style={{ fontSize: 10, color: 'var(--ink-4)', fontWeight: 700, marginBottom: 4 }} title="يُحسب من بيانات الماستر ومن صفوف الشيتات المربوطة">
+                  اكتمال البيانات (ماستر + شيتات)
+                </div>
                 <CompletenessBar score={emp.completeness_score} />
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
@@ -543,8 +619,7 @@ export default function EmployeeProfilePage({
 
           {/* Source pills */}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 16 }}>
-            {ALL_SHEETS.map((sheet) => {
-              const found = sources_found.includes(sheet);
+            {sheetPillList.map(({ label: sheet, found }) => {
               return (
                 <span key={sheet} style={{
                   fontSize: 10, fontWeight: 700, padding: '3px 10px', borderRadius: 999,
@@ -682,7 +757,7 @@ export default function EmployeeProfilePage({
         {activeTab === 'sheets' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ fontSize: 12, color: 'var(--ink-3)', marginBottom: 4 }}>
-              تم العثور على بيانات في {meta.total_sheets_with_data} مصدر من أصل {ALL_SHEETS.length} مصدر متوقع
+              تم العثور على بيانات في {meta.total_sheets_with_data} مصدر من أصل {EXPECTED_SHEETS} مصدر متوقع
             </div>
             {Object.entries(sheet_data).map(([sheetName, entry]) => (
               <SheetDataPanel key={sheetName} sheetName={sheetName} entry={entry} />
