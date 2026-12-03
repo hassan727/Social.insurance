@@ -256,6 +256,7 @@ export default function LookupPage() {
   const [, startTransition] = useTransition();
   const [exportingHistory, setExportingHistory] = useState(false);
   const [searchAccount, setSearchAccount] = useState<string>('all');
+  const [searchMode, setSearchMode] = useState<'nid' | 'code' | 'name'>('nid');
   const [accountOptions, setAccountOptions] = useState<{ account_code: string; account_name: string }[]>([]);
   useEffect(() => {
     fetch('/api/lookup/search?list=accounts')
@@ -345,6 +346,7 @@ export default function LookupPage() {
       if (y && m) url += `&year=${y}&month=${m}`;
     }
     url += `&account=${searchAccount}`;
+    url += `&smode=${searchMode}`;
     return url;
   };
 
@@ -1067,7 +1069,7 @@ export default function LookupPage() {
                   </div>
 
                   {/* Real-time 14-digit Counter Badge */}
-                  {query.trim().length > 0 && (() => {
+                  {searchMode === 'nid' && query.trim().length > 0 && (() => {
                     const count = query.replace(/\D/g, '').length;
                     if (count === 14) {
                       return (
@@ -1137,6 +1139,23 @@ export default function LookupPage() {
                   )}
 
                 <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, fontSize: 13, fontWeight: 800, color: '#e2e8f0' }}>
+                  <span>طريقة البحث:</span>
+                    <select
+                    aria-label="طريقة البحث"
+                    value={searchMode}
+                    onChange={(e) => {
+                      setSearchMode(e.target.value as 'nid' | 'code' | 'name');
+                      setCandidates([]);
+                      setDropdownOpen(false);
+                    }}
+                    style={{ padding: '10px 12px', minWidth: 140, borderRadius: 10, background: 'rgba(255,255,255,0.06)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.2)', fontSize: 14, fontWeight: 700 }}
+                  >
+                    <option value="nid">الرقم القومي</option>
+                    <option value="code">كود الموظف</option>
+                    <option value="name">الاسم</option>
+                  </select>
+                </label>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, fontSize: 13, fontWeight: 800, color: '#e2e8f0' }}>
                   <span>نطاق البحث (الحساب):</span>
                     <select
                     aria-label="نطاق البحث: الحساب"
@@ -1189,9 +1208,13 @@ export default function LookupPage() {
                         }
                       }}
                       placeholder={
-                        searchTargetPeriod === 'auto'
-                          ? "اكتب كود الأداء أو الاسم أو الرقم القومي ثم اضغط بحث أو Enter..."
-                          : `فحص شهر ${searchTargetPeriod.split('-')[1]}/${searchTargetPeriod.split('-')[0]}: اكتب الكود أو الاسم أو الرقم القومي...`
+                        searchMode === 'code'
+                          ? "اكتب كود الأداء ثم اضغط بحث أو Enter..."
+                          : searchMode === 'name'
+                            ? "اكتب اسم الموظف ثم اضغط بحث أو Enter..."
+                            : searchTargetPeriod === 'auto'
+                              ? "اكتب الرقم القومي (14 رقماً) ثم اضغط بحث أو Enter..."
+                              : `فحص شهر ${searchTargetPeriod.split('-')[1]}/${searchTargetPeriod.split('-')[0]}: اكتب الرقم القومي...`
                       }
                       className="input-dark font-mono-pro"
                       style={{
