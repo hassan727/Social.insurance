@@ -672,9 +672,10 @@ div.font-mono-pro {
   main [style*="min-width"], main [style*="minWidth"] { min-width: 0 !important; }
   main [style*="white-space:nowrap"], main [style*="white-space: nowrap"] { white-space: normal !important; }
   main select, main input:not([type="checkbox"]):not([type="radio"]), main textarea { max-width: 100%; }
-  main [style*="grid-template-columns"] { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)) !important; }
-  /* Panel layouts (mixed fr/px columns, not a plain repeat of equal items) stack in one column on phones. */
-  main [style*="grid-template-columns"]:not([style*="repeat("]) { grid-template-columns: minmax(0, 1fr) !important; }
+  /* Every grid stacks in one wide column on phones: cards sit under each other, easy on the eye. */
+  main [style*="grid-template-columns"] { grid-template-columns: minmax(0, 1fr) !important; }
+  /* A card that asked to span two desktop columns would create an off-screen column here. */
+  main [style*="grid-column: span"], main [style*="grid-column:span"] { grid-column: auto !important; }
   main [style*="width:"][style*="px"] { max-width: 100% !important; }
   /* A sticky bar taller than a fraction of a phone screen hides the results under it: let it scroll away. */
   main [style*="position: sticky"], main [style*="position:sticky"] { position: static !important; }
