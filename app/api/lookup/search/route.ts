@@ -23,6 +23,9 @@ export async function GET(request: Request) {
     const targetMonth = monthParam ? parseInt(monthParam, 10) : undefined;
 
     const accountScope = searchParams.get('account') || 'all';
+    // Search method picked by the user: national ID (default), code only, or name only.
+    const smodeRaw = searchParams.get('smode') || 'nid';
+    const smode = (smodeRaw === 'code' || smodeRaw === 'name') ? smodeRaw : 'nid';
 
     // List of every account for the search-scope dropdown (read-only).
     if (searchParams.get('list') === 'accounts') {
@@ -36,10 +39,10 @@ export async function GET(request: Request) {
     const tokens = query.split(/[\r\n,]+/).map(t => t.replace(/\D/g, '')).filter(t => t.length === 14);
     const isValidNatIdQuery = digitsOnly.length === 14 || tokens.length > 0;
 
-    // Not a national ID: search by performance code, name, operating no, SAP code or internal id.
-    // Each result is one employee record inside its own account. Read-only: nothing is logged or changed.
-    if (!isValidNatIdQuery) {
-      const records = await searchRecords(query, accountScope);
+    // Code / name modes, or national-ID mode without a complete 14-digit ID:
+    // search only the picked field. Read-only: nothing is logged or changed.
+    if (!(smode === 'nid' && isValidNatIdQuery)) {
+      const records = await searchRecords(query, accountScope, smode);
       return NextResponse.json({ success: true, results: records, mode: 'account_records' });
     }
 
