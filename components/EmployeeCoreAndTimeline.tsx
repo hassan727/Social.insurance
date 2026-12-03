@@ -72,7 +72,7 @@ export function EmployeeCoreEditor({ id, employee, onSaved }: { id: string; empl
         <label style={{ fontSize: 12 }}>السبب (اختياري)<input style={inp} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
       </div>
       <div style={{ marginTop: 10, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        <button onClick={save} disabled={busy || !by.trim()} style={{ padding: '8px 18px', borderRadius: 8, border: 'none', background: '#6366f1', color: '#fff', fontWeight: 700, opacity: busy || !by.trim() ? 0.5 : 1 }}>
+        <button onClick={save} disabled={busy || !by.trim()} style={{ padding: '8px 18px', borderRadius: 8, border: 'none', background: 'var(--primary)', color: '#fff', fontWeight: 700, opacity: busy || !by.trim() ? 0.5 : 1 }}>
           {busy ? 'جاري الحفظ...' : 'حفظ التعديل'}
         </button>
         {msg && <span style={{ color: msg.ok ? 'var(--success)' : 'var(--danger)', fontSize: 13 }}>{msg.text}</span>}

@@ -234,7 +234,7 @@ function InfoRow({ label, value, mono = false, accent, icon }: {
   );
 }
 
-function SectionCard({ title, icon, children, color = '#6366f1', badge }: {
+function SectionCard({ title, icon, children, color = 'var(--primary)', badge }: {
   title: string; icon: React.ReactNode; children: React.ReactNode; color?: string; badge?: string | number;
 }) {
   return (
@@ -371,7 +371,7 @@ export default function EmployeeProfilePage({
   if (loading) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 16, padding: '80px 20px' }}>
-        <div style={{ width: 48, height: 48, border: '3px solid rgba(79,70,229,0.22)', borderTop: '3px solid #6366f1', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+        <div style={{ width: 48, height: 48, border: '3px solid rgba(79,70,229,0.22)', borderTop: '3px solid var(--primary)', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
         <div style={{ color: 'var(--ink-3)', fontSize: 14, fontWeight: 600 }}>جاري تحميل ملف الموظف...</div>
       </div>
     );
@@ -382,7 +382,7 @@ export default function EmployeeProfilePage({
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 12, padding: '80px 20px' }}>
         <XCircle style={{ width: 48, height: 48, color: 'var(--danger)' }} />
         <div style={{ color: 'var(--danger)', fontSize: 16, fontWeight: 700 }}>{error ?? 'الموظف غير موجود'}</div>
-        <Link href="/employees" style={{ color: '#6366f1', fontSize: 13, textDecoration: 'underline' }}>← العودة لقائمة الموظفين</Link>
+        <Link href="/employees" style={{ color: 'var(--primary)', fontSize: 13, textDecoration: 'underline' }}>← العودة لقائمة الموظفين</Link>
       </div>
     );
   }
@@ -472,7 +472,7 @@ export default function EmployeeProfilePage({
             {/* Avatar */}
             <div style={{
               width: 64, height: 64, borderRadius: 18,
-              background: 'linear-gradient(135deg, #4338ca, #6366f1, #7c3aed)',
+              background: 'linear-gradient(135deg, var(--primary-2), var(--primary), var(--violet))',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               fontSize: 24, fontWeight: 900, color: '#fff', flexShrink: 0,
               boxShadow: '0 8px 32px rgba(99,102,241,0.4)',
@@ -585,7 +585,7 @@ export default function EmployeeProfilePage({
                 {(tab as { badge?: number; badgeColor?: string }).badge != null && (tab as { badge?: number }).badge !== 0 && (
                   <span style={{
                     fontSize: 10, fontWeight: 700, padding: '1px 6px', borderRadius: 999,
-                    background: `${(tab as { badgeColor?: string }).badgeColor ?? '#6366f1'}20`,
+                    background: `${(tab as { badgeColor?: string }).badgeColor ?? 'var(--primary)'}20`,
                     color: (tab as { badgeColor?: string }).badgeColor ?? 'var(--primary)',
                   }}>
                     {(tab as { badge?: number }).badge}
@@ -629,7 +629,7 @@ export default function EmployeeProfilePage({
             </div>
 
             {/* Identity */}
-            <SectionCard title="بيانات الهوية" icon={<User style={{ width: 14, height: 14 }} />} color="#6366f1">
+            <SectionCard title="بيانات الهوية" icon={<User style={{ width: 14, height: 14 }} />} color="var(--primary)">
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 <InfoRow label="الرقم القومي" value={cv('national_id', emp.national_id)} mono icon={<Hash style={{ width: 9, height: 9 }} />} accent={ca('national_id', 'var(--primary)')} />
                 <InfoRow label="كود الموظف" value={cv('employee_code', emp.employee_code)} mono accent={ca('employee_code', 'var(--primary)')} />
