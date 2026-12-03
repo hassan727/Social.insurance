@@ -726,8 +726,8 @@ div.font-mono-pro {
   --ink-0: #0f172a;
   --ink-1: #1e293b;
   --ink-2: #334155;
-  --ink-3: #64748b;
-  --ink-4: #94a3b8;
+  --ink-3: #475569;
+  --ink-4: #64748b;
   --primary: #4f46e5;
   --primary-2: #4338ca;
   --violet: #7c3aed;
@@ -883,9 +883,9 @@ body:has(.theme-pro) .app-header nav {
   -webkit-backdrop-filter: none !important;
   box-shadow: 0 1px 2px rgba(15,23,42,0.05) !important;
 }
-body:has(.theme-pro) .app-header .glass-panel * { color: var(--ink-2) !important; }
-body:has(.theme-pro) .app-header .glass-panel svg { color: var(--ink-3) !important; }
-body:has(.theme-pro) .app-header .glass-panel svg[style*="rgb(255, 255, 255)"] { color: #ffffff !important; }
+body:has(.theme-pro) .app-header * { color: var(--ink-2) !important; }
+body:has(.theme-pro) .app-header svg { color: var(--ink-3) !important; }
+body:has(.theme-pro) .app-header svg[style*="rgb(255, 255, 255)"] { color: #ffffff !important; }
 /* mobile menu sheet (the dim overlay keeps its own colour) */
 body:has(.theme-pro) .app-header [style*="position: fixed"]:not([style*="rgba(0, 0, 0, 0.65)"]) {
   background: #ffffff !important;
