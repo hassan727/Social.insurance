@@ -256,6 +256,7 @@ export default function LookupPage() {
   const [, startTransition] = useTransition();
   const [exportingHistory, setExportingHistory] = useState(false);
   const [searchAccount, setSearchAccount] = useState<string>('all');
+  const [searchMode, setSearchMode] = useState<'nid' | 'code' | 'name'>('nid');
   const [accountOptions, setAccountOptions] = useState<{ account_code: string; account_name: string }[]>([]);
   useEffect(() => {
     fetch('/api/lookup/search?list=accounts')
@@ -345,6 +346,7 @@ export default function LookupPage() {
       if (y && m) url += `&year=${y}&month=${m}`;
     }
     url += `&account=${searchAccount}`;
+    url += `&smode=${searchMode}`;
     return url;
   };
 
@@ -1067,7 +1069,7 @@ export default function LookupPage() {
                   </div>
 
                   {/* Real-time 14-digit Counter Badge */}
-                  {query.trim().length > 0 && (() => {
+                  {searchMode === 'nid' && query.trim().length > 0 && (() => {
                     const count = query.replace(/\D/g, '').length;
                     if (count === 14) {
                       return (
@@ -1137,6 +1139,23 @@ export default function LookupPage() {
                   )}
 
                 <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, fontSize: 13, fontWeight: 800, color: '#e2e8f0' }}>
+                  <span>طريقة البحث:</span>
+                    <select
+                    aria-label="طريقة البحث"
+                    value={searchMode}
+                    onChange={(e) => {
+                      setSearchMode(e.target.value as 'nid' | 'code' | 'name');
+                      setCandidates([]);
+                      setDropdownOpen(false);
+                    }}
+                    style={{ padding: '10px 12px', minWidth: 140, borderRadius: 10, background: 'rgba(255,255,255,0.06)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.2)', fontSize: 14, fontWeight: 700 }}
+                  >
+                    <option value="nid">الرقم القومي</option>
+                    <option value="code">كود الموظف</option>
+                    <option value="name">الاسم</option>
+                  </select>
+                </label>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, fontSize: 13, fontWeight: 800, color: '#e2e8f0' }}>
                   <span>نطاق البحث (الحساب):</span>
                     <select
                     aria-label="نطاق البحث: الحساب"
@@ -1189,9 +1208,13 @@ export default function LookupPage() {
                         }
                       }}
                       placeholder={
-                        searchTargetPeriod === 'auto'
-                          ? "اكتب كود الأداء أو الاسم أو الرقم القومي ثم اضغط بحث أو Enter..."
-                          : `فحص شهر ${searchTargetPeriod.split('-')[1]}/${searchTargetPeriod.split('-')[0]}: اكتب الكود أو الاسم أو الرقم القومي...`
+                        searchMode === 'code'
+                          ? "اكتب كود الأداء ثم اضغط بحث أو Enter..."
+                          : searchMode === 'name'
+                            ? "اكتب اسم الموظف ثم اضغط بحث أو Enter..."
+                            : searchTargetPeriod === 'auto'
+                              ? "اكتب الرقم القومي (14 رقماً) ثم اضغط بحث أو Enter..."
+                              : `فحص شهر ${searchTargetPeriod.split('-')[1]}/${searchTargetPeriod.split('-')[0]}: اكتب الرقم القومي...`
                       }
                       className="input-dark font-mono-pro"
                       style={{
@@ -1259,125 +1282,6 @@ export default function LookupPage() {
                     </div>
                   </div>
 
-                  {/* ─── LIVE AUTOCOMPLETE DROPDOWN (Only when matches actually exist) ─── */}
-                  <AnimatePresence>
-                    {dropdownOpen && query.trim().length >= 2 && candidates.length > 0 && (
-                      <motion.div
-                        initial={{ opacity: 0, y: 8, scale: 0.98 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: 8, scale: 0.98 }}
-                        transition={{ duration: 0.15 }}
-                        style={{
-                          position: 'absolute',
-                          top: 'calc(100% + 8px)',
-                          left: 0,
-                          right: 0,
-                          borderRadius: 18,
-                          background: 'linear-gradient(135deg, rgba(15,23,42,0.98) 0%, rgba(8,13,26,0.99) 100%)',
-                          backdropFilter: 'blur(24px)',
-                          border: '1px solid rgba(99,102,241,0.35)',
-                          boxShadow: '0 24px 60px rgba(0,0,0,0.85), 0 0 30px rgba(99,102,241,0.15)',
-                          zIndex: 100,
-                          maxHeight: 420,
-                          overflowY: 'auto',
-                          padding: '10px',
-                        }}
-                      >
-                        {/* Dropdown Header */}
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <Sparkles style={{ width: 14, height: 14, color: '#818cf8' }} />
-                            <span style={{ fontSize: 12, fontWeight: 800, color: '#f1f5f9' }}>
-                              نتائج البحث الفوري ({candidates.length} موظف)
-                            </span>
-                          </div>
-                          <span style={{ fontSize: 11, color: '#94a3b8' }}>
-                            اضغط على أي موظف لاستدعاء ملفه فوراً
-                          </span>
-                        </div>
-
-                        {/* Candidate items */}
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 8 }}>
-                          {candidates.map((c, idx) => {
-                            const hasJoint = c.first_both_month && !c.first_both_month.includes('لم يظهر') && !c.first_both_month.includes('غير متوفر');
-                            return (
-                              <div
-                                key={`drop_${c.id}_${idx}`}
-                                onClick={() => { logPickedToHistory(c); loadEmployeeDetails(c); }}
-                                className="glass-card-hover"
-                                style={{
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'space-between',
-                                  gap: 12,
-                                  padding: '10px 14px',
-                                  borderRadius: 12,
-                                  background: 'rgba(255,255,255,0.03)',
-                                  border: '1px solid rgba(255,255,255,0.06)',
-                                  cursor: 'pointer',
-                                }}
-                              >
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
-                                  <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(99,102,241,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                    <User style={{ width: 18, height: 18, color: '#818cf8' }} />
-                                  </div>
-                                  <div style={{ minWidth: 0, flex: 1 }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                                      <span style={{ fontSize: 14, fontWeight: 800, color: '#ffffff' }}>
-                                        {c.employee_name || 'بدون اسم'}
-                                      </span>
-{c.account_display?.status === 'conflict' ? (
-                                        <span style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, fontWeight: 700, background: 'rgba(251,191,36,0.15)', border: '1px solid rgba(251,191,36,0.5)', color: '#fbbf24' }}>
-                                          غير محسوم: {c.account_display.masterCode || '—'} / {c.account_display.waradCode || '—'}
-                                        </span>
-                                      ) : c.company_account && c.company_account !== '—' ? (
-                                        <span className="badge-emerald font-mono-pro" style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, fontWeight: 700 }}>
-                                          {c.company_account}
-                                        </span>
-                                      ) : null}
-                                    </div>
-                                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 4, fontSize: 11, color: '#ffffff' }}>
-                                      <span className="font-mono-pro">كود: <CopyableCellNumber value={c.employee_code} label="كود الموظف" /></span>
-                                      <span className="font-mono-pro">ق.ق: <CopyableCellNumber value={c.national_id} label="الرقم القومي" /></span>
-                                      {c.insurance_number && <span className="font-mono-pro">تأميني: <CopyableCellNumber value={c.insurance_number} label="الرقم التأميني" /></span>}
-                                      {c.phone_number && <span className="font-mono-pro">هاتف: <CopyableCellNumber value={c.phone_number} label="رقم الهاتف" /></span>}
-                                      {c.target_month_status ? (
-                                        <span
-                                          className={
-                                            c.target_month_status.inBoth
-                                              ? 'badge-emerald font-mono-pro'
-                                              : c.target_month_status.inPayroll
-                                                ? 'badge-brand font-mono-pro'
-                                                : c.target_month_status.inInsurance
-                                                  ? 'badge-violet font-mono-pro'
-                                                  : 'badge-rose font-mono-pro'
-                                          }
-                                          style={{ fontSize: 10, padding: '2px 8px', borderRadius: 6, fontWeight: 700 }}
-                                        >
-                                          شهر {c.target_month_status.month}/{c.target_month_status.year}: {c.target_month_status.statusLabel}
-                                          {c.target_month_status.attendance_days ? ` (${c.target_month_status.attendance_days} يوم)` : ''}
-                                        </span>
-                                      ) : hasJoint ? (
-                                        <span style={{ color: '#818cf8' }}>
-                                          أول ظهور: شهر {c.first_both_month}
-                                        </span>
-                                      ) : null}
-                                    </div>
-                                  </div>
-                                </div>
-
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-                                  <span className="btn-ghost" style={{ padding: '6px 12px', borderRadius: 8, fontSize: 11, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                                    استدعاء الملف <ChevronLeft style={{ width: 14, height: 14 }} />
-                                  </span>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
                 </div>
 
                   {compactSearch && (
@@ -1592,6 +1496,11 @@ export default function LookupPage() {
                               </span>
                             )}
                           </div>
+                          {c.review_flags && c.review_flags.length > 0 && (
+                            <div role="alert" style={{ padding: '8px 12px', borderRadius: 10, background: 'rgba(239,68,68,0.14)', border: '1px solid rgba(239,68,68,0.6)', color: '#fecaca', fontSize: 13, fontWeight: 800, lineHeight: 1.6, overflowWrap: 'anywhere' }}>
+                              يحتاج مراجعة من المصدر: {c.review_flags.join('، ')}
+                            </div>
+                          )}
 
                           {/* Fields grid: every label+value is its own card; wraps responsively, never scrolls sideways */}
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
@@ -2669,4 +2578,3 @@ export default function LookupPage() {
     </div>
   );
 }
-

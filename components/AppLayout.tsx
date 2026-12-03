@@ -3,6 +3,7 @@
 import { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import Navbar from './Navbar';
+import ResponsiveTables from './ResponsiveTables';
 
 interface AppLayoutProps {
   children: ReactNode;
@@ -49,6 +50,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
       >
         {children}
       </main>
+      <ResponsiveTables />
     </div>
   );
 }

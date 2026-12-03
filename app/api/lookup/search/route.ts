@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { searchEmployees } from '@/lib/lookupService';
 import { searchRecords } from '@/lib/accountSearch';
 import { supabaseService } from '@/lib/supabaseServer';
+import { nidProblem, holdReason } from '@/lib/reviewFlags';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type JsonValue = any;
@@ -22,6 +23,9 @@ export async function GET(request: Request) {
     const targetMonth = monthParam ? parseInt(monthParam, 10) : undefined;
 
     const accountScope = searchParams.get('account') || 'all';
+    // Search method picked by the user: national ID (default), code only, or name only.
+    const smodeRaw = searchParams.get('smode') || 'nid';
+    const smode = (smodeRaw === 'code' || smodeRaw === 'name') ? smodeRaw : 'nid';
 
     // List of every account for the search-scope dropdown (read-only).
     if (searchParams.get('list') === 'accounts') {
@@ -35,10 +39,10 @@ export async function GET(request: Request) {
     const tokens = query.split(/[\r\n,]+/).map(t => t.replace(/\D/g, '')).filter(t => t.length === 14);
     const isValidNatIdQuery = digitsOnly.length === 14 || tokens.length > 0;
 
-    // Not a national ID: search by performance code, name, operating no, SAP code or internal id.
-    // Each result is one employee record inside its own account. Read-only: nothing is logged or changed.
-    if (!isValidNatIdQuery) {
-      const records = await searchRecords(query, accountScope);
+    // Code / name modes, or national-ID mode without a complete 14-digit ID:
+    // search only the picked field. Read-only: nothing is logged or changed.
+    if (!(smode === 'nid' && isValidNatIdQuery)) {
+      const records = await searchRecords(query, accountScope, smode);
       return NextResponse.json({ success: true, results: records, mode: 'account_records' });
     }
 
@@ -48,6 +52,31 @@ export async function GET(request: Request) {
       const want = accountScope.trim().toLowerCase();
       results = results.filter((r) => String(r.company_account || '').trim().toLowerCase() === want ||
         String(r.account_display?.code || '').trim().toLowerCase() === want);
+    }
+
+    // Review flags (facts from live data, nothing is linked or changed): invalid stored NID, or payroll rows on hold for this NID.
+    try {
+      const nids = [...new Set(results.map((r) => r.national_id).filter((n): n is string => !!n))];
+      const held = new Map<string, Set<string>>();
+      if (nids.length) {
+        const { data: heldRows } = await supabaseService
+          .from('monthly_payroll_records').select('national_id, note')
+          .eq('review_status', 'review').in('national_id', nids).limit(2000);
+        for (const h of (heldRows || []) as Array<{ national_id: string | null; note: string | null }>) {
+          if (!h.national_id) continue;
+          if (!held.has(h.national_id)) held.set(h.national_id, new Set());
+          held.get(h.national_id)!.add(holdReason(h.note));
+        }
+      }
+      for (const r of results) {
+        const flags: string[] = [];
+        const bad = nidProblem(r.national_id);
+        if (bad) flags.push(bad);
+        if (r.national_id && held.has(r.national_id)) flags.push(...held.get(r.national_id)!);
+        if (flags.length) r.review_flags = flags;
+      }
+    } catch (flagError) {
+      console.error('review flags failed:', flagError);
     }
 
     // ── Log search to search_history with DEDUPLICATION ──────────────────

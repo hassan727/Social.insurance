@@ -8,6 +8,7 @@
 import { supabaseService } from '@/lib/supabaseServer';
 import { monthLightsUp } from '@/lib/monthLighting';
 import type { SearchCandidate } from '@/lib/lookupService';
+import { nidProblem, holdReason } from '@/lib/reviewFlags';
 
 type AccountRow = { id: number; account_code: string; account_name: string; aliases: string[] | null };
 type MasterRow = {
@@ -19,6 +20,7 @@ type MasterRow = {
 type PayRow = {
   account_id: number; employee_code: string | null; employee_name: string | null; national_id: string | null;
   person_id: string | null; period_year: number; period_month: number; sap_code: string | null;
+  review_status?: string | null; note?: string | null;
 };
 
 const MAX_CARDS = 60;
@@ -54,7 +56,7 @@ export function resolveScope(accounts: AccountRow[], scope: string | null | unde
   return m ? m.id : -1; // -1 = unknown scope, matches nothing
 }
 
-export async function searchRecords(term: string, scope?: string | null): Promise<SearchCandidate[]> {
+export async function searchRecords(term: string, scope?: string | null, mode?: 'nid' | 'code' | 'name'): Promise<SearchCandidate[]> {
   const safe = String(term || '').replace(/[%_,()"'\\*]/g, ' ').replace(/\s+/g, ' ').trim();
   if (safe.length < 2) return [];
 
@@ -65,24 +67,32 @@ export async function searchRecords(term: string, scope?: string | null): Promis
   if (scopeId === -1) return [];
 
   const codeLike = /^[0-9A-Za-z\-]{3,24}$/.test(safe);
-  // Partial national ID: any run of 3-13 digits matches inside the ID (the user picks from the list).
-  const partialNid = /^[0-9]{3,13}$/.test(safe);
   const isUuid = UUID_RE.test(safe);
 
+  // Search mode (user picks from a small dropdown): nid (default) matches national IDs only,
+  // code matches codes only, name matches names only. No mode (legacy caller) = name + code.
+  const digitsRun = safe.replace(/\D/g, '');
+  const wantName = !mode || mode === 'name';
+  const wantCode = !mode || mode === 'code';
+  const wantNid = mode === 'nid';
+
   // 1) Master records
-  const mConds: string[] = [`employee_name.ilike.${namePattern(safe)}`];
-  if (codeLike) { mConds.push(`employee_code.eq.${safe}`, `operating_no.ilike.${safe}%`); }
-  if (isUuid) { mConds.push(`person_uid.eq.${safe}`, `person_id.eq.${safe}`, `id.eq.${safe}`); }
-  if (partialNid) mConds.push(`national_id.like.%${safe}%`);
+  const mConds: string[] = [];
+  if (wantName) mConds.push(`employee_name.ilike.${namePattern(safe)}`);
+  if (wantCode && codeLike) { mConds.push(`employee_code.eq.${safe}`, `operating_no.ilike.${safe}%`); }
+  if (wantNid && /^[0-9]{3,13}$/.test(digitsRun)) mConds.push(`national_id.like.%${digitsRun}%`);
+  if (!mode && isUuid) { mConds.push(`person_uid.eq.${safe}`, `person_id.eq.${safe}`, `id.eq.${safe}`); }
   const mSel = 'id, account_id, employee_code, national_id, employee_name, operating_no, person_id, person_uid, current_status, insurance_status, current_job_title, insurance_number, hire_date, phone_number';
   let mq = supabaseService.from('employees_master').select(mSel).or(mConds.join(',')).limit(200);
   if (scopeId !== null) mq = mq.eq('account_id', scopeId);
 
   // 2) Payroll rows that match directly (this is how people with no master record / no valid NID are found)
-  const pConds: string[] = [`employee_name.ilike.${namePattern(safe)}`];
-  if (codeLike) { pConds.push(`employee_code.eq.${safe}`, `sap_code.eq.${safe}`); }
-  if (partialNid) pConds.push(`national_id.like.%${safe}%`);
-  const pSel = 'account_id, employee_code, employee_name, national_id, person_id, period_year, period_month, sap_code';
+  const pConds: string[] = [];
+  if (wantName) pConds.push(`employee_name.ilike.${namePattern(safe)}`);
+  if (wantCode && codeLike) { pConds.push(`employee_code.eq.${safe}`, `sap_code.eq.${safe}`); }
+  if (wantNid && /^[0-9]{3,13}$/.test(digitsRun)) pConds.push(`national_id.like.%${digitsRun}%`);
+  if (mConds.length === 0 && pConds.length === 0) return [];
+  const pSel = 'account_id, employee_code, employee_name, national_id, person_id, period_year, period_month, sap_code, review_status, note';
   let pq = supabaseService.from('monthly_payroll_records').select(pSel).or(pConds.join(',')).limit(1500);
   if (scopeId !== null) pq = pq.eq('account_id', scopeId);
 
@@ -114,13 +124,14 @@ export async function searchRecords(term: string, scope?: string | null): Promis
     if (m.person_id) masterByPid.set(`${m.account_id}|${m.person_id}`, m);
     if (m.national_id && NID_RE.test(m.national_id)) masterByNid.set(`${m.account_id}|${m.national_id}`, m);
   }
-  const unlinked = new Map<string, { account_id: number; code: string | null; name: string | null; sap: string | null }>();
+  const unlinked = new Map<string, { account_id: number; code: string | null; name: string | null; sap: string | null; reasons: Set<string> }>();
   for (const r of payHits) {
     const tied = (r.person_id && masterByPid.has(`${r.account_id}|${r.person_id}`)) ||
       (r.national_id && masterByNid.has(`${r.account_id}|${r.national_id}`));
     if (tied) continue;
     const key = `${r.account_id}|${r.employee_code || ''}|${normName(r.employee_name)}`;
-    if (!unlinked.has(key)) unlinked.set(key, { account_id: r.account_id, code: r.employee_code, name: r.employee_name, sap: r.sap_code });
+    if (!unlinked.has(key)) unlinked.set(key, { account_id: r.account_id, code: r.employee_code, name: r.employee_name, sap: r.sap_code, reasons: new Set<string>() });
+    if (r.review_status === 'review') unlinked.get(key)!.reasons.add(holdReason(r.note));
   }
 
   const masterList = [...masters.values()];
@@ -172,8 +183,10 @@ export async function searchRecords(term: string, scope?: string | null): Promis
     const iSet = new Set(insRows.filter(mine).map((r) => monthKey(r.period_year, r.period_month)));
     const lit = [...new Set([...pSet, ...iSet])].filter((k) => monthLightsUp(acc?.account_code, pSet.has(k), iSet.has(k)));
     const lat = latest(lit);
+    const mFlag = nidProblem(m.national_id);
     out.push({
       id: m.id,
+      review_flags: mFlag ? [mFlag] : [],
       national_id: m.national_id && NID_RE.test(m.national_id) ? m.national_id : null,
       employee_code: m.employee_code,
       employee_name: m.employee_name,
@@ -207,6 +220,7 @@ export async function searchRecords(term: string, scope?: string | null): Promis
     const lat = latest(lit);
     out.push({
       id: `unlinked:${key}`,
+      review_flags: u.reasons.size ? [...u.reasons] : ['غير مربوط برقم قومي صالح'],
       national_id: null,
       employee_code: u.code,
       employee_name: u.name,
