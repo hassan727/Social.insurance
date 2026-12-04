@@ -27,11 +27,19 @@ export interface DatedRec { account_id: number | null; year: number; month: numb
 export interface UndatedRec { account_id: number | null; code: string | null; name: string | null; source: 'incoming' | 'master'; note?: string | null; insured?: boolean }
 export interface InputRow { nid: string; code: string; name: string }
 
-/** Same person if the names are equal, or one name is the start of the other (3-part vs 4-part name). */
+/**
+ * Same person if the names are equal ignoring spaces inside words ("عبدالحميد" = "عبد الحميد"),
+ * or one name is the beginning of the other at a word boundary (3-part vs 4-part name).
+ */
 export function sameName(a: unknown, b: unknown): boolean {
   const x = norm(a), y = norm(b);
   if (!x || !y) return true;
-  return x === y || x.startsWith(y + ' ') || y.startsWith(x + ' ');
+  const [short, long] = x.length <= y.length ? [x, y] : [y, x];
+  const sShort = short.replace(/ /g, '');
+  const words = long.split(' ');
+  let acc = '';
+  for (const w of words) { acc += w; if (acc === sShort) return true; if (acc.length > sShort.length) return false; }
+  return false;
 }
 
 export const norm = (t: unknown) => String(t ?? '').trim().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').toLowerCase();
