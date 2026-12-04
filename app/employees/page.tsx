@@ -489,7 +489,7 @@ export default function EmployeesListPage() {
                     {/* Code & Account */}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-start' }}>
                       <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 13, fontWeight: 900, color: 'var(--primary)' }}>
-                        <CopyValue value={emp.employee_code} label={`كود ${emp.employee_name}`} />
+                        <CopyValue value={emp.employee_code} label={`كود ${emp.employee_name}`} stack />
                       </span>
                       <span style={{ padding: '2px 7px', borderRadius: 6, fontSize: 11, fontWeight: 800, background: 'rgba(15,23,42,0.05)', color: 'var(--ink-2)', border: '1px solid rgba(15,23,42,0.08)' }}>
                         {emp.company_account}
@@ -709,7 +709,7 @@ export default function EmployeesListPage() {
                     </Link>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4 }}>
                       <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 12, fontWeight: 800, color: 'var(--primary)' }}>
-                        كود: <CopyValue value={emp.employee_code} label={`كود ${emp.employee_name}`} />
+                        كود: <CopyValue value={emp.employee_code} label={`كود ${emp.employee_name}`} stack />
                       </span>
                       <span style={{ padding: '1px 6px', borderRadius: 4, fontSize: 10, fontWeight: 800, background: 'rgba(15,23,42,0.05)', color: 'var(--ink-2)' }}>
                         {emp.company_account}
