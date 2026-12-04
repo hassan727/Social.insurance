@@ -683,7 +683,7 @@ export default function ReportsPage() {
                 <span style={{
                   fontSize: 11, fontWeight: 900, padding: '3px 8px', borderRadius: 6,
                   background: activeReportsView === 'official_print_audit' ? '#e11d48' : 'rgba(244, 63, 94, 0.25)',
-                  color: '#ffffff',
+                  color: activeReportsView === 'official_print_audit' ? '#ffffff' : '#9f1239',
                   border: '1px solid rgba(255, 255, 255, 0.2)',
                 }}>
                   {activeReportsView === 'official_print_audit' ? 'نشط الآن ✓' : '22/09/2026'}
@@ -1356,7 +1356,7 @@ export default function ReportsPage() {
                 }}
                 style={{
                   width: '100%', padding: '9px 38px 9px 12px', borderRadius: 10,
-                  background: 'rgba(30, 41, 59, 0.8)', border: '1px solid rgba(148, 163, 184, 0.2)',
+                  background: '#1e293b', border: '1px solid rgba(148, 163, 184, 0.2)',
                   color: '#fff', fontSize: '0.88rem', outline: 'none',
                 }}
               />
@@ -1508,7 +1508,7 @@ export default function ReportsPage() {
             <div style={{
               margin: '1.5rem',
               padding: '1.5rem',
-              background: 'rgba(15, 23, 42, 0.95)',
+              background: '#0f172a',
               borderRadius: 16,
               border: '1px solid rgba(56, 189, 248, 0.25)',
               boxShadow: '0 8px 30px rgba(0,0,0,0.3)',
@@ -1561,7 +1561,7 @@ export default function ReportsPage() {
               <div style={{ overflowX: 'auto', borderRadius: 12, border: '1px solid rgba(148, 163, 184, 0.15)' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'right', fontSize: '0.84rem' }}>
                   <thead>
-                    <tr style={{ background: 'rgba(30, 41, 59, 0.8)', borderBottom: '1px solid rgba(148, 163, 184, 0.2)' }}>
+                    <tr style={{ background: '#1e293b', borderBottom: '1px solid rgba(148, 163, 184, 0.2)' }}>
                       <th style={{ padding: '10px 14px', color: 'var(--ink-3)', fontWeight: 700 }}>بيان المقارنة الفنية والمالية</th>
                       <th style={{ padding: '10px 14px', color: 'var(--ink-2)', fontWeight: 700 }}>الشهر السابق ({data.monthComparison.previousMonthName})</th>
                       <th style={{ padding: '10px 14px', color: 'var(--info)', fontWeight: 700 }}>الشهر الحالي ({data.monthComparison.currentMonthName})</th>

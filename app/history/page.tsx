@@ -538,7 +538,7 @@ export default function HistoryPage() {
                         {log.file_name}
                       </td>
                       <td style={{ padding: '16px 20px' }}>
-                        <span style={{ fontSize: 11, fontWeight: 800, padding: '3px 10px', borderRadius: 6, background: 'rgba(79,70,229,0.08)', color: '#a5b4fc' }}>
+                        <span style={{ fontSize: 11, fontWeight: 800, padding: '3px 10px', borderRadius: 6, background: 'rgba(79,70,229,0.08)', color: 'var(--primary-2)' }}>
                           {SOURCE_CFG[log.source_type]?.label || log.source_type}
                         </span>
                       </td>

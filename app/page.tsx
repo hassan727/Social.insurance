@@ -97,7 +97,7 @@ export default function HomePage() {
             <span style={{
               display: 'inline-flex', alignItems: 'center', gap: 6,
               background: 'rgba(99,102,241,0.15)', border: '1px solid rgba(99,102,241,0.3)',
-              color: '#a5b4fc', padding: '4px 12px', borderRadius: 9999, fontSize: 12, fontWeight: 800,
+              color: 'var(--primary-2)', padding: '4px 12px', borderRadius: 9999, fontSize: 12, fontWeight: 800,
             }}>
               <Sparkles style={{ width: 13, height: 13 }} />
               منظومة إيجيبت جاس المتكاملة لإدارة وتدقيق الموارد البشرية والتأمينات

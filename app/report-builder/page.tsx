@@ -281,7 +281,7 @@ export default function ReportBuilderPage() {
                 borderRadius: 10,
                 background: 'rgba(79,70,229,0.08)',
                 border: '1px solid rgba(79,70,229,0.22)',
-                color: '#a5b4fc',
+                color: 'var(--primary-2)',
                 cursor: saving ? 'not-allowed' : 'pointer',
                 fontSize: 13,
                 fontWeight: 700,

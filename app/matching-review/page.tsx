@@ -215,7 +215,7 @@ export default function MatchingReviewPage() {
                 >
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, borderBottom: '1px solid rgba(15,23,42,0.05)', paddingBottom: 12 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <span style={{ fontSize: 11, fontWeight: 800, background: 'rgba(79,70,229,0.07)', color: '#a5b4fc', padding: '3px 10px', borderRadius: 6 }}>
+                      <span style={{ fontSize: 11, fontWeight: 800, background: 'rgba(79,70,229,0.07)', color: 'var(--primary-2)', padding: '3px 10px', borderRadius: 6 }}>
                         ورقة: {c.sheet_name}
                       </span>
                       {c.row_number && (
@@ -274,7 +274,7 @@ export default function MatchingReviewPage() {
 
                     {/* Candidate Master Employee */}
                     <div style={{ background: 'var(--surface-2)', border: '1px solid rgba(79,70,229,0.07)', borderRadius: 14, padding: 16 }}>
-                      <div style={{ fontSize: 12, fontWeight: 800, color: '#a5b4fc', marginBottom: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--primary-2)', marginBottom: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                           <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--primary)' }} />
                           الموظف المرشح بقاعدة البيانات

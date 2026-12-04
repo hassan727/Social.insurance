@@ -229,7 +229,7 @@ export default function CrossSheetReportsView() {
       {/* ── Top Innovative Banner ── */}
       <div
         style={{
-          background: 'rgba(30, 41, 59, 0.8)',
+          background: '#1e293b',
           border: '1px solid rgba(56, 189, 248, 0.25)',
           borderRadius: 20,
           padding: '1.5rem 1.75rem',
@@ -319,7 +319,7 @@ export default function CrossSheetReportsView() {
                     style={{
                       padding: 8,
                       borderRadius: 10,
-                      background: isSelected ? 'rgba(56, 189, 248, 0.2)' : 'rgba(30, 41, 59, 0.8)',
+                      background: isSelected ? 'rgba(56, 189, 248, 0.2)' : '#1e293b',
                     }}
                   >
                     {icon}
@@ -375,7 +375,7 @@ export default function CrossSheetReportsView() {
               style={{
                 padding: '8px 12px',
                 borderRadius: 10,
-                background: 'rgba(30, 41, 59, 0.8)',
+                background: '#1e293b',
                 border: '1px solid rgba(148, 163, 184, 0.25)',
                 color: '#fff',
                 fontSize: '0.85rem',
@@ -415,7 +415,7 @@ export default function CrossSheetReportsView() {
                 width: '100%',
                 padding: '8px 38px 8px 12px',
                 borderRadius: 10,
-                background: 'rgba(30, 41, 59, 0.8)',
+                background: '#1e293b',
                 border: '1px solid rgba(148, 163, 184, 0.25)',
                 color: '#fff',
                 fontSize: '0.85rem',
@@ -697,7 +697,7 @@ export default function CrossSheetReportsView() {
             alignItems: 'center',
             justifyContent: 'space-between',
             padding: '12px 18px',
-            background: 'rgba(30, 41, 59, 0.8)',
+            background: '#1e293b',
             borderTop: '1px solid rgba(148, 163, 184, 0.15)',
             flexWrap: 'wrap',
             gap: '0.75rem',

@@ -655,7 +655,7 @@ export default function SmartImportPage() {
         >
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '6px 16px', borderRadius: 9999, background: 'rgba(79,70,229,0.08)', border: '1px solid rgba(79,70,229,0.22)', marginBottom: 16 }}>
             <Sparkles style={{ width: 14, height: 14, color: 'var(--primary)' }} />
-            <span style={{ fontSize: 12, fontWeight: 800, color: '#a5b4fc' }}>استيراد ذكي متعدد الورقات</span>
+            <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--primary-2)' }}>استيراد ذكي متعدد الورقات</span>
           </div>
 
           <h1 style={{ fontSize: 32, fontWeight: 900, color: 'var(--ink-0)', margin: '0 0 12px', letterSpacing: '-0.02em' }}>

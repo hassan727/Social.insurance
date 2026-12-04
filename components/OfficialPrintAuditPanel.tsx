@@ -334,7 +334,7 @@ export default function OfficialPrintAuditPanel() {
               {exportMenuOpen && (
                 <div style={{
                   position: 'absolute', top: '115%', left: 0, zIndex: 100,
-                  minWidth: 280, background: 'rgba(15,23,42,0.95)', backdropFilter: 'blur(16px)',
+                  minWidth: 280, background: '#0f172a', backdropFilter: 'blur(16px)',
                   border: '1px solid rgba(148,163,184,0.25)', borderRadius: 12, padding: '6px',
                   boxShadow: '0 12px 32px rgba(0,0,0,0.5)', display: 'flex', flexDirection: 'column', gap: 4,
                 }}>

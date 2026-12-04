@@ -546,7 +546,7 @@ export default function ImportPage() {
                       </div>
                     ))}
                     {monthlyContextMissing && (
-                      <span style={{ fontSize: 11, color: '#fda4af', alignSelf: 'center' }}>{isMonthly ? 'الحساب والشهر والسنة مطلوبون قبل الاستيراد' : 'الحساب مطلوب قبل الاستيراد'}</span>
+                      <span style={{ fontSize: 11, color: 'var(--danger)', alignSelf: 'center' }}>{isMonthly ? 'الحساب والشهر والسنة مطلوبون قبل الاستيراد' : 'الحساب مطلوب قبل الاستيراد'}</span>
                     )}
                   </div>
                 </div>
