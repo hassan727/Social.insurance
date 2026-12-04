@@ -1,0 +1,143 @@
+'use client';
+
+import type { ReactNode } from 'react';
+
+/**
+ * Shared report blocks for the import pages: summary cards, a per-sheet table
+ * (cards on narrow screens) and a titled note list. Real table semantics
+ * (caption, column headers, row headers) so a screen reader announces each
+ * number with its sheet and category. Every state is written in words, never
+ * by color alone.
+ */
+
+export type Tone = 'success' | 'primary' | 'warn' | 'danger' | 'muted';
+const TONE_COLOR: Record<Tone, string> = {
+  success: 'var(--success)', primary: 'var(--primary)', warn: 'var(--warn)', danger: 'var(--danger)', muted: 'var(--ink-2)',
+};
+
+export const IMPORT_REPORT_CSS = `
+.ir-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;list-style:none;margin:0 0 28px;padding:0}
+.ir-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px 18px;border-inline-start-width:5px}
+.ir-card-value{display:block;font-size:30px;font-weight:900;line-height:1.1;margin-bottom:6px;letter-spacing:-.02em}
+.ir-card-label{display:block;font-size:14px;font-weight:700;color:var(--ink-1)}
+.ir-card-hint{display:block;font-size:12px;color:var(--ink-3);margin-top:4px;line-height:1.5}
+.ir-h{font-size:17px;font-weight:800;color:var(--ink-0);margin:0 0 12px}
+.ir-table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+.ir-table{width:100%;border-collapse:collapse;font-size:14px;min-width:760px}
+.ir-table caption{text-align:start;font-size:13px;color:var(--ink-3);padding:10px 14px}
+.ir-table th,.ir-table td{padding:12px 14px;text-align:center;border-bottom:1px solid var(--border);white-space:nowrap;color:var(--ink-1)}
+.ir-table thead th{background:#f1f5f9;font-weight:800;color:var(--ink-0);font-size:13px;white-space:normal;vertical-align:bottom}
+.ir-table tbody th{text-align:start;font-weight:800;color:var(--ink-0);white-space:normal}
+.ir-table tbody tr:nth-child(even){background:#f8fafc}
+.ir-table tfoot th,.ir-table tfoot td{background:#eef2ff;font-weight:900;border-bottom:none;color:var(--ink-0)}
+.ir-table tfoot th{text-align:start}
+.ir-num-zero{color:var(--ink-4)!important;font-weight:500}
+.ir-sheet-cards{display:none;list-style:none;margin:0;padding:0;gap:12px}
+.ir-sheet-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 16px}
+.ir-sheet-card h4{margin:0 0 10px;font-size:15px;font-weight:800;color:var(--ink-0)}
+.ir-sheet-card dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:8px 14px}
+.ir-sheet-card dt{font-size:13px;color:var(--ink-2)}
+.ir-sheet-card dd{margin:0;font-weight:800;font-size:14px;color:var(--ink-0);text-align:end}
+.ir-notes{margin-top:24px;border-radius:14px;padding:14px 18px;background:var(--surface);border:1px solid var(--border);border-inline-start-width:5px}
+.ir-notes ul{margin:8px 0 0;padding:0 18px;line-height:1.9;font-size:13px;color:var(--ink-1)}
+@media (max-width:760px){
+  .ir-table-wrap{display:none}
+  .ir-sheet-cards{display:grid}
+  .ir-cards{grid-template-columns:repeat(2,1fr);gap:10px}
+  .ir-card-value{font-size:26px}
+}
+`;
+
+export interface CardItem { label: string; value: number | string; tone: Tone; hint?: string }
+
+export function StatCards({ label, items }: { label: string; items: CardItem[] }) {
+  return (
+    <>
+      <style>{IMPORT_REPORT_CSS}</style>
+      <ul className="ir-cards" aria-label={label}>
+        {items.map((c) => (
+          <li key={c.label} className="ir-card" style={{ borderInlineStartColor: TONE_COLOR[c.tone] }}>
+            <span className="ir-card-value" style={{ color: TONE_COLOR[c.tone] }}>{typeof c.value === 'number' ? c.value.toLocaleString('en-US') : c.value}</span>
+            <span className="ir-card-label">{c.label}</span>
+            {c.hint && <span className="ir-card-hint">{c.hint}</span>}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+export interface Column { key: string; label: string }
+export interface SheetRow { name: string; values: Record<string, number | string>; note?: string }
+
+const fmt = (v: number | string | undefined) => (typeof v === 'number' ? v.toLocaleString('en-US') : v ?? '');
+
+export function SheetTable({ title, caption, nameHeader, columns, rows, totals }: {
+  title: string; caption: string; nameHeader: string; columns: Column[]; rows: SheetRow[]; totals?: Record<string, number | string>;
+}) {
+  return (
+    <section aria-label={title}>
+      <style>{IMPORT_REPORT_CSS}</style>
+      <h3 className="ir-h">{title}</h3>
+      <div className="ir-table-wrap">
+        <table className="ir-table">
+          <caption>{caption}</caption>
+          <thead>
+            <tr>
+              <th scope="col" style={{ textAlign: 'start' }}>{nameHeader}</th>
+              {columns.map((c) => <th key={c.key} scope="col">{c.label}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.name}>
+                <th scope="row">{r.name}{r.note ? <span style={{ display: 'block', fontSize: 12, fontWeight: 500, color: 'var(--ink-3)' }}>{r.note}</span> : null}</th>
+                {columns.map((c) => {
+                  const v = r.values[c.key];
+                  return <td key={c.key} className={v === 0 ? 'ir-num-zero' : undefined}>{fmt(v)}</td>;
+                })}
+              </tr>
+            ))}
+          </tbody>
+          {totals && (
+            <tfoot>
+              <tr>
+                <th scope="row">الإجمالي</th>
+                {columns.map((c) => <td key={c.key}>{fmt(totals[c.key])}</td>)}
+              </tr>
+            </tfoot>
+          )}
+        </table>
+      </div>
+      <ul className="ir-sheet-cards" aria-label={title}>
+        {rows.map((r) => (
+          <li key={r.name} className="ir-sheet-card">
+            <h4>{r.name}</h4>
+            {r.note && <p style={{ fontSize: 12, color: 'var(--ink-3)', margin: '0 0 8px' }}>{r.note}</p>}
+            <dl>
+              {columns.map((c) => (
+                <div key={c.key} style={{ display: 'contents' }}>
+                  <dt>{c.label}</dt>
+                  <dd>{fmt(r.values[c.key])}</dd>
+                </div>
+              ))}
+            </dl>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function NoteList({ title, tone, items }: { title: string; tone: Tone; items: ReactNode[] }) {
+  if (items.length === 0) return null;
+  return (
+    <section className="ir-notes" aria-label={title} style={{ borderInlineStartColor: TONE_COLOR[tone] }}>
+      <style>{IMPORT_REPORT_CSS}</style>
+      <h3 className="ir-h" style={{ color: TONE_COLOR[tone], margin: 0 }}>{title} ({items.length})</h3>
+      <ul>
+        {items.map((it, i) => <li key={i}>{it}</li>)}
+      </ul>
+    </section>
+  );
+}

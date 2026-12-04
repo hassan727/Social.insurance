@@ -1,5 +1,6 @@
 'use client';
 
+import { StatCards, NoteList } from '@/components/ImportReport';
 import { useEffect, useRef, useState } from 'react';
 import { createClient as createBrowserClient } from '@supabase/supabase-js';
 import {
@@ -330,6 +331,47 @@ export default function ImportPage() {
                   transition={{ ease: 'easeOut', duration: 0.35 }}
                 />
               </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* ── Import Result Card ── */}
+        <AnimatePresence>
+          {importResult && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}
+              className="status-success"
+              style={{ borderRadius: 20, padding: '1.5rem', marginBottom: 20 }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                  <div style={{ width: 48, height: 48, borderRadius: 14, background: 'rgba(16,185,129,0.2)', border: '1px solid rgba(16,185,129,0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <CheckCircle2 style={{ width: 26, height: 26, color: 'var(--success)' }} />
+                  </div>
+                  <div>
+                    <h3 style={{ fontSize: 15, fontWeight: 800, color: 'var(--success)', margin: '0 0 3px' }}>{importResult.message}</h3>
+                    <p style={{ fontSize: 13, color: 'var(--success)', margin: 0 }}>تم تسجيل العملية في سجل التدقيق.</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setImportResult(null)}
+                  style={{ background: 'rgba(15,23,42,0.05)', border: 'none', borderRadius: 10, padding: 8, cursor: 'pointer', color: 'var(--ink-4)', display: 'flex' }}
+                >
+                  <X style={{ width: 16, height: 16 }} />
+                </button>
+              </div>
+
+              <StatCards label="ملخص نتيجة الاستيراد" items={[
+                { label: 'إجمالي الصفوف', value: importResult.totalRowsRead ?? 0, tone: 'muted' },
+                { label: 'سجلات مقبولة', value: importResult.rowsAccepted ?? 0, tone: 'success' },
+                { label: 'سجلات مرفوضة', value: importResult.rowsRejected ?? 0, tone: 'danger' },
+              ]} />
+
+              <NoteList
+                title="أسباب رفض بعض السجلات"
+                tone="danger"
+                items={(importResult.rejectedReasons || []).map((r, i) => <span key={i}>{r}</span>)}
+              />
             </motion.div>
           )}
         </AnimatePresence>
