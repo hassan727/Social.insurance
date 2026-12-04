@@ -9,6 +9,7 @@ import {
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
 import { StatCards, SheetTable, NoteList } from '@/components/ImportReport';
+import ReviewCard from '@/components/ReviewCard';
 import ImportRowsPanel, { type DetailRow } from '@/components/ImportRowsPanel';
 
 interface SheetInfo {
@@ -813,6 +814,7 @@ export default function SmartImportPage() {
                           { header: 'مصدر كل دليل', render: (r: DetailRow) => r.resolution && r.resolution.sources.length ? <ul style={{ margin: 0, paddingInlineStart: 16, lineHeight: 1.7 }}>{r.resolution.sources.map((x, i) => <li key={i}>{x.source}: حساب {x.account_text || '-'}. الملف: {x.file_name || 'غير معروف'}. الورقة: {x.sheet_name || 'غير محددة'}. {x.months ? `الأشهر: ${x.months}. ` : ''}{x.detail ? `الحالة: ${x.detail}. ` : ''}{x.imported_at ? `استُورد في ${x.imported_at}. ` : ''}{x.row_text ? `رقم الصف في الورقة: ${x.row_text}.` : 'رقم الصف: غير متوفر لهذا النوع من السجلات.'}</li>)}</ul> : '-' },
                           { header: 'الدليل', render: (r: DetailRow) => r.resolution ? <ul style={{ margin: 0, paddingInlineStart: 16, lineHeight: 1.7 }}>{r.resolution.evidence.map((e, i) => <li key={i}>{e}</li>)}</ul> : '-' },
                         ] : undefined}
+                        renderCard={openCategory === 'held_company_cell' ? (r, act) => <ReviewCard r={r} statusWord={r.resolution ? (STATUS_WORD[r.resolution.status] || r.resolution.status) : '-'} action={act} /> : undefined}
                         toolbar={openCategory === 'held_company_cell' ? ApprovalToolbar() : undefined}
                         emptyActionText={openCategory === 'new' ? 'لا يوجد إجراء. سيُنشأ عند تنفيذ الاستيراد.' : 'لا يوجد إجراء داخل البرنامج. صحّح الخلية في ملف Excel الأصلي ثم أعد الرفع.'}
                         fetchRows={async (sheet, offset, status) => {

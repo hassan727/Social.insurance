@@ -13,7 +13,7 @@ export interface DetailRow {
  * The rows behind one preview card. Read-only list: nothing here writes.
  * Row actions are supplied by the page (links and the existing confirm flows).
  */
-export default function ImportRowsPanel({ title, categoryKey, fetchRows, renderAction, emptyActionText, extraColumns, toolbar, statusOptions }: {
+export default function ImportRowsPanel({ title, categoryKey, fetchRows, renderAction, emptyActionText, extraColumns, toolbar, statusOptions, renderCard }: {
   title: string;
   categoryKey: string;
   fetchRows: (sheet: string | null, offset: number, status: string | null) => Promise<{ rows: DetailRow[]; total: number; sheets: Record<string, number> }>;
@@ -22,6 +22,8 @@ export default function ImportRowsPanel({ title, categoryKey, fetchRows, renderA
   extraColumns?: { header: string; render: (r: DetailRow) => ReactNode }[];
   toolbar?: ReactNode;
   statusOptions?: { value: string; label: string }[];
+  /** When given, rows are shown as cards (one per person) instead of the table. */
+  renderCard?: (row: DetailRow, action: ReactNode) => ReactNode;
 }) {
   const [sheet, setSheet] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -94,7 +96,12 @@ export default function ImportRowsPanel({ title, categoryKey, fetchRows, renderA
       </div>
       {err && <p role="alert" style={{ color: 'var(--danger)', fontWeight: 700 }}>{err}</p>}
 
-      {rows.length > 0 && (
+      {rows.length > 0 && renderCard && (
+        <ul aria-label={`بطاقات ${title}`} style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 12 }}>
+          {rows.map((r) => <li key={`${r.sheet}-${r.row_number}`}>{renderCard(r, action(r))}</li>)}
+        </ul>
+      )}
+      {rows.length > 0 && !renderCard && (
         <>
           <div className="ir-table-wrap">
             <table className="ir-table" style={{ minWidth: 1100 }}>
