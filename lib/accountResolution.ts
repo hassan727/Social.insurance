@@ -25,7 +25,7 @@ export async function resolveUnknownCompany(inputs: InputRow[], accountLabel: (i
     await paged('monthly_insurance_records', 'id, account_id, national_id, employee_code, employee_name, period_year, period_month', chunk, (r) =>
       push(dated, String(r.national_id), { account_id: r.account_id as number | null, year: Number(r.period_year), month: Number(r.period_month), code: r.employee_code as string | null, name: r.employee_name as string | null, source: 'insurance' }));
     await paged('incoming_insurance_records', 'id, national_id, employee_code, employee_name, company_account, insurance_status, termination_reason', chunk, (r) =>
-      push(undated, String(r.national_id), { account_id: accountFromText(r.company_account as string | null), code: r.employee_code as string | null, name: r.employee_name as string | null, source: 'incoming', note: [r.insurance_status, r.termination_reason].filter(Boolean).join('، ') || null }));
+      push(undated, String(r.national_id), { account_id: accountFromText(r.company_account as string | null), code: r.employee_code as string | null, name: r.employee_name as string | null, source: 'incoming', insured: String(r.insurance_status ?? '').trim() === 'مؤمن عليه', note: [r.insurance_status, r.termination_reason].filter(Boolean).join('، ') || null }));
     await paged('employees_master', 'id, account_id, national_id, employee_code, employee_name', chunk, (r) =>
       push(undated, String(r.national_id), { account_id: r.account_id as number | null, code: r.employee_code as string | null, name: r.employee_name as string | null, source: 'master' }));
   }
