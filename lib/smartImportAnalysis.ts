@@ -43,7 +43,7 @@ export interface AnalysisRow {
   employee_id: string | null;  // master row, when a match exists
   existing_account: string | null;  // master company_account text (other-account rows)
   import_account: string | null;    // canonical account text this row would import under
-  resolution?: (Resolution & { suggested_account_text: string | null }) | null;  // only for held_company_cell rows
+  resolution?: (Resolution & { suggested_account_text: string | null; candidate_texts: Record<string, string>; master_company_text: string | null }) | null;  // only for held_company_cell rows
 }
 
 interface Master { id: string; national_id: string | null; account_id: number | null; company_account: string | null }
@@ -198,7 +198,13 @@ export async function attachResolutions(rows: AnalysisRow[], accountId: number):
     if (r.category !== 'held_company_cell') continue;
     const nid = cleanNationalId(r.nid_raw) || '';
     const x = res.get(nid);
-    r.resolution = x ? { ...x, suggested_account_text: ctx.label(x.suggested_account_id) } : null;
+    r.resolution = x ? {
+      ...x,
+      suggested_account_text: ctx.label(x.suggested_account_id),
+      // Canonical stored text per candidate account (what the transfer route and the sheet expect).
+      candidate_texts: Object.fromEntries(x.candidate_accounts.map((a) => [String(a), ctx.accText(a) || ctx.label(a)])),
+      master_company_text: x.master_employee_id ? (ctx.byNid.get(nid)?.find((m) => m.id === x.master_employee_id)?.company_account ?? null) : null,
+    } : null;
   }
 }
 
@@ -216,14 +222,17 @@ export async function summarizeResolutions(workbook: XLSX.WorkBook, accountId: n
   return c;
 }
 
+export interface VerifiedDecision { national_id: string; account_id: number; manual: boolean; name: string; code: string; status: ResolutionStatus; evidence: string[] }
+
 /**
- * Server-side check of the approvals sent with an import. An approval is kept only if the
- * program's own rule still finds evidence for exactly that account (the user approves the
- * program's suggestion; he cannot point a person at an account the evidence does not support).
+ * Server-side check of the approvals sent with an import or saved as review decisions.
+ * - Normal approval: kept only if the program's own rule still suggests exactly that account.
+ * - Manual choice: allowed only for a CONFLICT row, and only among the accounts the evidence
+ *   itself mentions. The user cannot point a person at an account with no evidence at all.
  */
-export async function validateOverrides(workbook: XLSX.WorkBook, accountId: number, wanted: { national_id: string; account_id: number }[]): Promise<{ ok: Map<string, number>; rejected: { national_id: string; reason: string }[] }> {
+export async function validateOverrides(workbook: XLSX.WorkBook, accountId: number, wanted: { national_id: string; account_id: number; manual?: boolean }[]): Promise<{ ok: Map<string, number>; rejected: { national_id: string; reason: string }[]; verified: VerifiedDecision[] }> {
   const ctx = await loadCtx(accountId);
-  const want = new Map(wanted.map((w) => [w.national_id, w.account_id]));
+  const want = new Map(wanted.map((w) => [w.national_id, w]));
   const inputs = new Map<string, { nid: string; code: string; name: string }>();
   for (const ev of walk(workbook, ctx)) {
     const r = ev.row;
@@ -233,12 +242,16 @@ export async function validateOverrides(workbook: XLSX.WorkBook, accountId: numb
   }
   const res = await resolveUnknownCompany([...inputs.values()], ctx.label);
   const ok = new Map<string, number>();
+  const verified: VerifiedDecision[] = [];
   const rejected: { national_id: string; reason: string }[] = [];
-  for (const [nid, acc] of want) {
-    const x = res.get(nid);
-    if (!x) rejected.push({ national_id: nid, reason: 'الرقم القومي ليس في صفوف الشركة غير المعروفة في هذا الملف' });
-    else if (!x.approvable || x.suggested_account_id !== acc) rejected.push({ national_id: nid, reason: 'الدليل لا يدعم هذا الحساب' });
-    else ok.set(nid, acc);
+  for (const [nid, w] of want) {
+    const x = res.get(nid); const inp = inputs.get(nid);
+    if (!x || !inp) { rejected.push({ national_id: nid, reason: 'الرقم القومي ليس في صفوف الشركة غير المعروفة في هذا الملف' }); continue; }
+    const normalOk = x.approvable && x.suggested_account_id === w.account_id;
+    const manualOk = !!w.manual && x.status === 'conflict' && x.candidate_accounts.includes(w.account_id);
+    if (!normalOk && !manualOk) { rejected.push({ national_id: nid, reason: 'الدليل لا يدعم هذا الحساب' }); continue; }
+    ok.set(nid, w.account_id);
+    verified.push({ national_id: nid, account_id: w.account_id, manual: manualOk && !normalOk, name: inp.name, code: inp.code, status: x.status, evidence: x.evidence });
   }
-  return { ok, rejected };
+  return { ok, rejected, verified };
 }
