@@ -9,6 +9,7 @@ import {
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
 import { StatCards, SheetTable, NoteList } from '@/components/ImportReport';
+import ReviewCard from '@/components/ReviewCard';
 import ImportRowsPanel, { type DetailRow } from '@/components/ImportRowsPanel';
 
 interface SheetInfo {
@@ -190,6 +191,12 @@ export default function SmartImportPage() {
   // Held in this page only. Nothing is written until the import is executed.
   const [approvals, setApprovals] = useState<Map<string, number>>(new Map());
   const [approvalNames, setApprovalNames] = useState<Map<string, string>>(new Map());
+  // People whose account was chosen BY HAND on a conflict row (not the program's suggestion).
+  const [manualNids, setManualNids] = useState<Set<string>>(new Set());
+  const [reviewer, setReviewer] = useState('');
+  const [masterFix, setMasterFix] = useState<Record<string, { open: boolean; kind: string; date: string; who: string; why: string; busy: boolean; done: string | null }>>({});
+  const [decisionNote, setDecisionNote] = useState('');
+  const [savedNote, setSavedNote] = useState<string | null>(null);
   const [importProgress, setImportProgress] = useState({
     currentSheet: '',
     currentSheetIndex: 0,
@@ -227,6 +234,8 @@ export default function SmartImportPage() {
     setOpenCategory(null);
     setApprovals(new Map());
     setApprovalNames(new Map());
+    setManualNids(new Set());
+    setSavedNote(null);
     toast.success(`تم اختيار: ${file.name}`);
   };
 
@@ -319,7 +328,7 @@ export default function SmartImportPage() {
         formData.append('file_name', selectedFile.name);
         formData.append('company_account', companyAccount);
         formData.append('selected_sheets', JSON.stringify([sheetName]));
-        if (approvals.size > 0) formData.append('account_overrides', JSON.stringify([...approvals].map(([national_id, account_id]) => ({ national_id, account_id }))));
+        if (approvals.size > 0) formData.append('account_overrides', JSON.stringify([...approvals].map(([national_id, account_id]) => ({ national_id, account_id, manual: manualNids.has(national_id) }))));
 
         const res = await fetch('/api/smart-import/execute', {
           method: 'POST',
@@ -417,31 +426,136 @@ export default function SmartImportPage() {
 
   const STATUS_WORD: Record<string, string> = { certain: 'مؤكد', probable: 'محتمل', review: 'يحتاج مراجعة', conflict: 'تعارض', none: 'بدون دليل' };
 
-  const approveOne = (r: DetailRow) => {
-    if (!r.nid || !r.resolution?.approvable || !r.resolution.suggested_account_id) return;
-    setApprovals((m) => new Map(m).set(r.nid as string, r.resolution!.suggested_account_id as number));
-    setApprovalNames((m) => new Map(m).set(r.nid as string, `${r.name || r.nid} (${r.resolution!.suggested_account_text})`));
+  const approveOne = (r: DetailRow, manualAccount?: { id: number; text: string }) => {
+    if (!r.nid || !r.resolution) return;
+    const id = manualAccount ? manualAccount.id : r.resolution.approvable ? r.resolution.suggested_account_id : null;
+    const text = manualAccount ? manualAccount.text : r.resolution.suggested_account_text;
+    if (!id) return;
+    setApprovals((m) => new Map(m).set(r.nid as string, id));
+    setApprovalNames((m) => new Map(m).set(r.nid as string, `${r.name || r.nid} (${text})`));
+    setManualNids((m) => { const n = new Set(m); if (manualAccount) n.add(r.nid as string); else n.delete(r.nid as string); return n; });
   };
   const unapproveOne = (nid: string) => {
     setApprovals((m) => { const n = new Map(m); n.delete(nid); return n; });
     setApprovalNames((m) => { const n = new Map(m); n.delete(nid); return n; });
+    setManualNids((m) => { const n = new Set(m); n.delete(nid); return n; });
   };
+  const clearApprovals = () => { setApprovals(new Map()); setApprovalNames(new Map()); setManualNids(new Set()); };
 
   function ApproveButton({ r }: { r: DetailRow }) {
-    if (!r.resolution?.approvable || !r.nid) {
-      return <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>لا يمكن الاعتماد: {r.resolution?.status === 'conflict' ? 'يوجد تعارض في الدليل' : 'لا يوجد دليل'}. صحّح الشركة في الملف أو راجع الحالة.</span>;
-    }
-    const on = approvals.get(r.nid) === r.resolution.suggested_account_id;
-    return on ? (
-      <button type="button" onClick={() => unapproveOne(r.nid as string)} aria-label={`إلغاء اعتماد حساب ${r.name || r.nid}`} style={{ fontSize: 12, padding: '6px 12px', borderRadius: 8, border: '1px solid var(--success)', background: 'rgba(5,150,105,0.1)', color: 'var(--success)', fontWeight: 800, cursor: 'pointer' }}>
-        تم الاعتماد ({r.resolution.suggested_account_text}). إلغاء
-      </button>
-    ) : (
-      <button type="button" className="btn-primary" onClick={() => approveOne(r)} aria-label={`اعتماد حساب ${r.resolution.suggested_account_text} للموظف ${r.name || r.nid}`} style={{ fontSize: 12, padding: '6px 12px', borderRadius: 8, fontWeight: 800, cursor: 'pointer' }}>
-        اعتماد الحساب {r.resolution.suggested_account_text}
+    const res = r.resolution;
+    if (!res || !r.nid) return null;
+    const nid = r.nid;
+    const chosen = approvals.get(nid);
+    const chosenText = chosen !== undefined ? (res.candidate_texts[String(chosen)] || res.suggested_account_text) : null;
+    const undo = (
+      <button type="button" onClick={() => unapproveOne(nid)} aria-label={`إلغاء اختيار حساب ${r.name || nid}`} style={{ fontSize: 12, padding: '6px 12px', borderRadius: 8, border: '1px solid var(--success)', background: 'rgba(5,150,105,0.1)', color: 'var(--success)', fontWeight: 800, cursor: 'pointer' }}>
+        تم {manualNids.has(nid) ? 'الاختيار اليدوي' : 'الاعتماد'} ({chosenText}). إلغاء
       </button>
     );
+    let main: React.ReactNode;
+    if (chosen !== undefined) main = undo;
+    else if (res.approvable) {
+      main = (
+        <button type="button" className="btn-primary" onClick={() => approveOne(r)} aria-label={`اعتماد حساب ${res.suggested_account_text} للموظف ${r.name || nid}`} style={{ fontSize: 12, padding: '6px 12px', borderRadius: 8, fontWeight: 800, cursor: 'pointer' }}>
+          اعتماد الحساب {res.suggested_account_text}
+        </button>
+      );
+    } else if (res.status === 'conflict' && res.candidate_accounts.length > 0) {
+      main = (
+        <div role="group" aria-label={`اختيار يدوي لحساب ${r.name || nid}`} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <span style={{ fontSize: 12, color: 'var(--ink-2)' }}>تعارض. راجع المصادر ثم اختر بنفسك:</span>
+          {res.candidate_accounts.map((a) => (
+            <button key={a} type="button" onClick={() => approveOne(r, { id: a, text: res.candidate_texts[String(a)] || String(a) })} aria-label={`اختيار يدوي: حساب ${res.candidate_texts[String(a)]} للموظف ${r.name || nid}`} style={{ fontSize: 12, padding: '6px 12px', borderRadius: 8, border: '1px solid var(--primary)', background: 'var(--surface)', color: 'var(--ink-1)', fontWeight: 800, cursor: 'pointer' }}>
+              اختيار {res.candidate_texts[String(a)]}
+            </button>
+          ))}
+        </div>
+      );
+    } else {
+      main = <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>لا يمكن الاعتماد: لا يوجد دليل. صحّح الشركة في الملف.</span>;
+    }
+    const needsMaster = chosen !== undefined && res.master_employee_id && res.master_account_id !== null && res.master_account_id !== chosen;
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {main}
+        {needsMaster && chosenText ? <MasterFix r={r} toText={chosenText} /> : null}
+      </div>
+    );
   }
+
+  function MasterFix({ r, toText }: { r: DetailRow; toText: string }) {
+    const res = r.resolution!;
+    const id = r.nid as string;
+    const st = masterFix[id] || { open: false, kind: 'stamp_correction', date: new Date().toISOString().slice(0, 10), who: reviewer, why: '', busy: false, done: null as string | null };
+    const set = (patch: Partial<typeof st>) => setMasterFix((m) => ({ ...m, [id]: { ...st, ...patch } }));
+    const run = async () => {
+      if (!st.who.trim()) { toast.error('اكتب اسم من يؤكد التعديل'); return; }
+      if (st.kind === 'account_transfer' && !st.date) { toast.error('حدد تاريخ النقل الفعلي'); return; }
+      if (!window.confirm(`سيتم تغيير حساب ${r.name || id} في الماستر من ${res.master_company_text} إلى ${toText}، مع تسجيل القيمة القديمة والجديدة. تأكيد؟`)) return;
+      set({ busy: true });
+      try {
+        const resp = await fetch(`/api/employee/${res.master_employee_id}/transfer`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ to_company_account: toText, effective_date: st.kind === 'account_transfer' ? st.date : null, change_type: st.kind, change_reason: st.why.trim() || `تعديل الحساب في الماستر بعد مراجعة تعارض مصادر (استيراد ${selectedFile?.name || ''})`, confirmed_by: st.who.trim(), expected_current_company: res.master_company_text ?? null }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (resp.ok && data.success) { set({ busy: false, done: `تم. حساب الماستر الآن: ${data.current_company}. القيمة القديمة (${res.master_company_text}) محفوظة في سجل التاريخ.` }); toast.success('تم تعديل الماستر وتسجيل القديم والجديد'); }
+        else { set({ busy: false }); toast.error(resp.status === 401 ? 'يجب تسجيل الدخول أولًا' : (data.message || data.error || 'فشل تعديل الماستر')); }
+      } catch { set({ busy: false }); toast.error('فشل الاتصال بالخادم'); }
+    };
+    if (st.done) return <span role="status" style={{ fontSize: 12, color: 'var(--success)', fontWeight: 700 }}>{st.done}</span>;
+    if (!st.open) {
+      return (
+        <button type="button" onClick={() => set({ open: true })} aria-label={`تعديل حساب ${r.name || id} في الماستر من ${res.master_company_text} إلى ${toText}`} style={{ fontSize: 12, padding: '6px 12px', borderRadius: 8, border: '1px dashed var(--warning, #b45309)', background: 'var(--surface)', color: 'var(--ink-1)', fontWeight: 800, cursor: 'pointer' }}>
+          الماستر يقول {res.master_company_text}. تعديل الماستر إلى {toText}
+        </button>
+      );
+    }
+    const inp = { fontSize: 12, padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border-2)', background: 'var(--surface)', color: 'var(--ink-1)', width: '100%' } as const;
+    return (
+      <div role="group" aria-label="تعديل الماستر" style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 8, border: '1px solid var(--border)', borderRadius: 8 }}>
+        <span style={{ fontSize: 12, color: 'var(--ink-1)' }}>تعديل الماستر منفصل عن الاستيراد. القديم: {res.master_company_text}. الجديد: {toText}.</span>
+        <label style={{ fontSize: 12 }}>نوع التعديل
+          <select value={st.kind} onChange={(e) => set({ kind: e.target.value })} style={inp}>
+            <option value="stamp_correction">تصحيح خطأ تسجيل سابق</option>
+            <option value="account_transfer">نقل فعلي (يحتاج تاريخ)</option>
+          </select>
+        </label>
+        {st.kind === 'account_transfer' && <label style={{ fontSize: 12 }}>تاريخ النقل الفعلي<input type="date" value={st.date} onChange={(e) => set({ date: e.target.value })} style={inp} /></label>}
+        <label style={{ fontSize: 12 }}>اسم من يؤكد<input value={st.who} onChange={(e) => set({ who: e.target.value })} style={inp} /></label>
+        <label style={{ fontSize: 12 }}>السبب (اختياري)<input value={st.why} onChange={(e) => set({ why: e.target.value })} style={inp} /></label>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button type="button" className="btn-primary" disabled={st.busy} onClick={run} style={{ fontSize: 12, padding: '6px 12px', borderRadius: 8, fontWeight: 800 }}>{st.busy ? 'جاري التنفيذ...' : 'تأكيد تعديل الماستر'}</button>
+          <button type="button" disabled={st.busy} onClick={() => set({ open: false })} style={{ fontSize: 12, padding: '6px 12px', borderRadius: 8, border: '1px solid var(--border-2)', background: 'var(--surface)', color: 'var(--ink-1)', fontWeight: 800 }}>إغلاق</button>
+        </div>
+      </div>
+    );
+  }
+
+  const saveDecisions = async () => {
+    if (approvals.size === 0) return;
+    if (!reviewer.trim()) { toast.error('اكتب اسم من يؤكد القرارات'); return; }
+    if (!window.confirm(`سيتم حفظ ${approvals.size} قرار في جدول قرارات المراجعة فقط. الماستر وملف الاستيراد لا يتغيران. تأكيد؟`)) return;
+    try {
+      const fd = new FormData();
+      fd.append('action', 'save');
+      fd.append('storage_path', await ensureUploaded());
+      fd.append('company_account', companyAccount);
+      fd.append('file_name', selectedFile?.name || '');
+      fd.append('decided_by', reviewer.trim());
+      fd.append('note', decisionNote.trim());
+      fd.append('decisions', JSON.stringify([...approvals].map(([national_id, account_id]) => ({ national_id, account_id, manual: manualNids.has(national_id) }))));
+      const res = await fetch('/api/smart-import/decisions', { method: 'POST', body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'تعذر حفظ القرارات');
+      const rej = (data.rejected || []).length;
+      setSavedNote(`تم حفظ ${data.saved} قرار في جدول قرارات المراجعة${rej ? `. تم رفض ${rej} لأن الدليل لا يدعمها` : ''}. الماستر لم يتغير.`);
+      toast.success('تم حفظ القرارات');
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'تعذر حفظ القرارات');
+    }
+  };
 
   const approveGroup = async (status: 'certain' | 'probable') => {
     const count = previewData?.company_resolution?.[status] || 0;
@@ -476,11 +590,47 @@ export default function SmartImportPage() {
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button type="button" className="btn-primary" disabled={c.certain === 0} onClick={() => approveGroup('certain')} style={{ padding: '8px 16px', borderRadius: 10, fontWeight: 800, fontSize: 13 }}>اعتماد كل المؤكد ({c.certain})</button>
           <button type="button" className="btn-primary" disabled={c.probable === 0} onClick={() => approveGroup('probable')} style={{ padding: '8px 16px', borderRadius: 10, fontWeight: 800, fontSize: 13 }}>اعتماد كل المحتمل ({c.probable})</button>
-          <button type="button" disabled={approvals.size === 0} onClick={() => { setApprovals(new Map()); setApprovalNames(new Map()); }} style={{ padding: '8px 16px', borderRadius: 10, fontWeight: 800, fontSize: 13, border: '1px solid var(--border-2)', background: 'var(--surface)', color: 'var(--ink-1)' }}>إلغاء كل الاعتمادات</button>
+          <button type="button" disabled={approvals.size === 0} onClick={clearApprovals} style={{ padding: '8px 16px', borderRadius: 10, fontWeight: 800, fontSize: 13, border: '1px solid var(--border-2)', background: 'var(--surface)', color: 'var(--ink-1)' }}>إلغاء كل الاعتمادات</button>
+        </div>
+        <div role="group" aria-label="حفظ القرارات" style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <p style={{ margin: 0, fontSize: 13, lineHeight: 1.8, color: 'var(--ink-1)' }}>
+            حفظ القرارات يكتب في جدول قرارات المراجعة فقط (من قرر، أي حساب، والدليل وقتها). لا يغيّر الماستر ولا الملف. {manualNids.size > 0 ? `منها ${manualNids.size} اختيار يدوي.` : ''}
+          </p>
+          <label style={{ fontSize: 13, fontWeight: 700 }}>اسم من يؤكد
+            <input value={reviewer} onChange={(e) => setReviewer(e.target.value)} style={{ display: 'block', marginTop: 4, padding: '8px 10px', borderRadius: 10, border: '1px solid var(--border-2)', background: 'var(--surface)', color: 'var(--ink-1)', width: '100%', maxWidth: 360 }} />
+          </label>
+          <label style={{ fontSize: 13, fontWeight: 700 }}>ملاحظة (اختياري)
+            <input value={decisionNote} onChange={(e) => setDecisionNote(e.target.value)} style={{ display: 'block', marginTop: 4, padding: '8px 10px', borderRadius: 10, border: '1px solid var(--border-2)', background: 'var(--surface)', color: 'var(--ink-1)', width: '100%', maxWidth: 360 }} />
+          </label>
+          <div><button type="button" className="btn-primary" disabled={approvals.size === 0} onClick={saveDecisions} style={{ padding: '8px 16px', borderRadius: 10, fontWeight: 800, fontSize: 13 }}>حفظ القرارات ({approvals.size})</button></div>
+          {savedNote && <p role="status" style={{ margin: 0, fontSize: 13, color: 'var(--success)', fontWeight: 700 }}>{savedNote}</p>}
         </div>
       </div>
     );
   }
+
+  // Bring back decisions saved earlier for the people in this file (read-only; silent if the table is not created yet).
+  const loadedFor = useRef<string | null>(null);
+  useEffect(() => {
+    const total = previewData?.company_resolution ? Object.values(previewData.company_resolution).reduce((x, y) => x + y, 0) : 0;
+    if (!previewData || total === 0 || loadedFor.current === previewData.file_name) return;
+    loadedFor.current = previewData.file_name;
+    (async () => {
+      try {
+        const fd = new FormData();
+        fd.append('action', 'load');
+        fd.append('storage_path', await ensureUploaded());
+        fd.append('company_account', companyAccount);
+        const res = await fetch('/api/smart-import/decisions', { method: 'POST', body: fd });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data?.decisions?.length) return;
+        setApprovals((m) => { const n = new Map(m); for (const d of data.decisions) if (!n.has(d.national_id)) n.set(d.national_id, d.account_id); return n; });
+        setManualNids((m) => { const n = new Set(m); for (const d of data.decisions) if (d.manual_choice) n.add(d.national_id); return n; });
+        setSavedNote(`تم استرجاع ${data.decisions.length} قرار محفوظ سابقًا لهذا الملف.`);
+      } catch { /* silent */ }
+    })();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [previewData]);
 
   const toggleSheet = (sheetName: string) => {
     setSelectedSheets((prev) =>
@@ -661,8 +811,10 @@ export default function SmartImportPage() {
                         statusOptions={openCategory === 'held_company_cell' ? [{ value: 'certain', label: 'مؤكد' }, { value: 'probable', label: 'محتمل' }, { value: 'review', label: 'يحتاج مراجعة' }, { value: 'conflict', label: 'تعارض' }, { value: 'none', label: 'بدون دليل' }] : undefined}
                         extraColumns={openCategory === 'held_company_cell' ? [
                           { header: 'الحساب المقترح', render: (r: DetailRow) => r.resolution ? <strong>{r.resolution.suggested_account_text && r.resolution.suggested_account_id ? r.resolution.suggested_account_text : 'لا يوجد اقتراح'} ({STATUS_WORD[r.resolution.status] || r.resolution.status})</strong> : '-' },
+                          { header: 'مصدر كل دليل', render: (r: DetailRow) => r.resolution && r.resolution.sources.length ? <ul style={{ margin: 0, paddingInlineStart: 16, lineHeight: 1.7 }}>{r.resolution.sources.map((x, i) => <li key={i}>{x.source}: حساب {x.account_text || '-'}. الملف: {x.file_name || 'غير معروف'}. الورقة: {x.sheet_name || 'غير محددة'}. {x.months ? `الأشهر: ${x.months}. ` : ''}{x.detail ? `الحالة: ${x.detail}. ` : ''}{x.imported_at ? `استُورد في ${x.imported_at}. ` : ''}{x.row_text ? `رقم الصف في الورقة: ${x.row_text}.` : 'رقم الصف: غير متوفر لهذا النوع من السجلات.'}</li>)}</ul> : '-' },
                           { header: 'الدليل', render: (r: DetailRow) => r.resolution ? <ul style={{ margin: 0, paddingInlineStart: 16, lineHeight: 1.7 }}>{r.resolution.evidence.map((e, i) => <li key={i}>{e}</li>)}</ul> : '-' },
                         ] : undefined}
+                        renderCard={openCategory === 'held_company_cell' ? (r, act) => <ReviewCard r={r} statusWord={r.resolution ? (STATUS_WORD[r.resolution.status] || r.resolution.status) : '-'} action={act} /> : undefined}
                         toolbar={openCategory === 'held_company_cell' ? ApprovalToolbar() : undefined}
                         emptyActionText={openCategory === 'new' ? 'لا يوجد إجراء. سيُنشأ عند تنفيذ الاستيراد.' : 'لا يوجد إجراء داخل البرنامج. صحّح الخلية في ملف Excel الأصلي ثم أعد الرفع.'}
                         fetchRows={async (sheet, offset, status) => {

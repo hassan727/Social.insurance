@@ -78,7 +78,7 @@ export async function POST(request: Request) {
     const rejectedApprovals: { national_id: string; reason: string }[] = [];
     const rawOverrides = formData.get('account_overrides');
     if (rawOverrides) {
-      let wanted: { national_id: string; account_id: number }[] = [];
+      let wanted: { national_id: string; account_id: number; manual?: boolean }[] = [];
       try { wanted = JSON.parse(String(rawOverrides)); } catch { return NextResponse.json({ error: 'صيغة اعتماد الحسابات غير صحيحة' }, { status: 400 }); }
       if (Array.isArray(wanted) && wanted.length > 0) {
         const v = await validateOverrides(workbook, accountId, wanted.filter((w) => /^\d{14}$/.test(String(w?.national_id)) && Number.isInteger(w?.account_id)));

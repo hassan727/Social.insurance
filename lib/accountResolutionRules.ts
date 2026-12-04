@@ -22,16 +22,34 @@ export interface Resolution {
   suggested_account_id: number | null;
   evidence: string[];
   approvable: boolean;
+  /** Accounts the evidence mentions. For a conflict, the user may pick one of these by hand (manual choice). */
+  candidate_accounts: number[];
+  /** Set only when the master has exactly one record for this national ID. */
+  master_employee_id: string | null;
+  master_account_id: number | null;
+  sources: SourceLine[];
+  /** Red markers shown right after the status line: resignation record exists, or not insured now. Display only. */
+  flags?: { kind: 'resigned' | 'not_insured'; text: string }[];
 }
-export interface DatedRec { account_id: number | null; year: number; month: number; code: string | null; name: string | null; source: 'payroll' | 'insurance' }
-export interface UndatedRec { account_id: number | null; code: string | null; name: string | null; source: 'incoming' | 'master'; note?: string | null; insured?: boolean }
+/** Where one piece of evidence came from, so the user can check it by eye. */
+export interface SourceLine { source: string; account_id: number | null; account_text?: string; file_name: string | null; sheet_name: string | null; months: string | null; imported_at: string | null; detail: string | null; row_text?: string | null }
+export interface DatedRec { account_id: number | null; year: number; month: number; code: string | null; name: string | null; source: 'payroll' | 'insurance'; import_id?: number | string | null }
+export interface UndatedRec { account_id: number | null; code: string | null; name: string | null; source: 'incoming' | 'master'; note?: string | null; insured?: boolean; employee_id?: string | null; import_id?: number | string | null }
 export interface InputRow { nid: string; code: string; name: string }
 
-/** Same person if the names are equal, or one name is the start of the other (3-part vs 4-part name). */
+/**
+ * Same person if the names are equal ignoring spaces inside words ("عبدالحميد" = "عبد الحميد"),
+ * or one name is the beginning of the other at a word boundary (3-part vs 4-part name).
+ */
 export function sameName(a: unknown, b: unknown): boolean {
   const x = norm(a), y = norm(b);
   if (!x || !y) return true;
-  return x === y || x.startsWith(y + ' ') || y.startsWith(x + ' ');
+  const [short, long] = x.length <= y.length ? [x, y] : [y, x];
+  const sShort = short.replace(/ /g, '');
+  const words = long.split(' ');
+  let acc = '';
+  for (const w of words) { acc += w; if (acc === sShort) return true; if (acc.length > sShort.length) return false; }
+  return false;
 }
 
 export const norm = (t: unknown) => String(t ?? '').trim().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').toLowerCase();
@@ -112,5 +130,33 @@ export function decide(inp: InputRow, dated: DatedRec[], undated: UndatedRec[], 
       status = 'review';
     }
   }
-  return { status, suggested_account_id: acc, evidence: ev, approvable: acc !== null && status !== 'conflict' && status !== 'none' };
+  const masters = undated.filter((r) => r.source === 'master');
+  const candidates = acc !== null ? [acc] : [...new Set([...dAccts, ...uAccts])];
+  return {
+    status, suggested_account_id: acc, evidence: ev,
+    approvable: acc !== null && status !== 'conflict' && status !== 'none',
+    candidate_accounts: candidates,
+    master_employee_id: masters.length === 1 ? masters[0].employee_id ?? null : null,
+    master_account_id: masters.length === 1 ? masters[0].account_id : null,
+    sources: [],
+  };
+}
+
+export const SOURCE_LABEL = SRC;
+
+/** Builds the "where did this come from" lines. Pure: the caller supplies the import log lookup. */
+export function buildSources(dated: DatedRec[], undated: UndatedRec[], logs: Map<string, { file_name: string | null; sheet_name: string | null; created_at: string | null }>): SourceLine[] {
+  const out = new Map<string, SourceLine & { _m: string[] }>();
+  const add = (source: string, account_id: number | null, import_id: unknown, month: string | null, detail: string | null) => {
+    const k = `${source}|${account_id}|${import_id ?? ''}`;
+    const log = import_id !== null && import_id !== undefined ? logs.get(String(import_id)) : undefined;
+    if (!out.has(k)) out.set(k, { source: SRC[source], account_id, file_name: log?.file_name ?? null, sheet_name: log?.sheet_name ?? null, months: null, imported_at: log?.created_at ? String(log.created_at).slice(0, 10) : null, detail, _m: [] });
+    if (month) out.get(k)!._m.push(month);
+  };
+  for (const r of dated) add(r.source, r.account_id, r.import_id, ym(r), null);
+  for (const r of undated) add(r.source, r.account_id, r.import_id, null, r.note ?? null);
+  return [...out.values()].map(({ _m, ...l }) => {
+    const m = [...new Set(_m)].sort();
+    return { ...l, months: m.length === 0 ? null : m.length === 1 ? m[0] : `${m[0]} إلى ${m[m.length - 1]} (${m.length} شهر)` };
+  });
 }
