@@ -391,7 +391,7 @@ export default function ImportPage() {
                   </div>
                   <div>
                     <h3 style={{ fontSize: 15, fontWeight: 800, color: 'var(--success)', margin: '0 0 3px' }}>{importResult.message}</h3>
-                    <p style={{ fontSize: 12, color: '#6ee7b7', margin: 0 }}>تم تسجيل العملية في سجل التدقيق.</p>
+                    <p style={{ fontSize: 12, color: 'var(--success)', margin: 0 }}>تم تسجيل العملية في سجل التدقيق.</p>
                   </div>
                 </div>
                 <button
