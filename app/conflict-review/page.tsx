@@ -59,13 +59,13 @@ const FIELD_LABELS: Record<string, string> = {
 };
 
 const FIELD_COLORS: Record<string, string> = {
-  insurance_number: '#f59e0b',
+  insurance_number: 'var(--warn)',
   hire_date: '#3b82f6',
   current_job_title: '#8b5cf6',
-  current_region: '#10b981',
+  current_region: 'var(--success)',
   phone_number: '#06b6d4',
   insurance_start_date: '#f97316',
-  default: '#6366f1',
+  default: 'var(--primary)',
 };
 
 function getFieldColor(field: string) {
@@ -237,11 +237,11 @@ export default function ConflictReviewPage() {
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
               <div style={{ width: 42, height: 42, borderRadius: 12, background: 'rgba(245,158,11,0.15)', border: '1px solid rgba(245,158,11,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <ArrowRightLeft style={{ width: 22, height: 22, color: '#f59e0b' }} />
+                <ArrowRightLeft style={{ width: 22, height: 22, color: 'var(--warn)' }} />
               </div>
               <div>
-                <h1 style={{ fontSize: 24, fontWeight: 900, margin: 0, color: '#ffffff' }}>مركز حل تعارضات البيانات</h1>
-                <p style={{ fontSize: 13, color: '#94a3b8', margin: '3px 0 0' }}>
+                <h1 style={{ fontSize: 24, fontWeight: 900, margin: 0, color: 'var(--ink-0)' }}>مركز حل تعارضات البيانات</h1>
+                <p style={{ fontSize: 13, color: 'var(--ink-3)', margin: '3px 0 0' }}>
                   مقارنة حقل بحقل بين الشيتات — اقبل أو ارفض أو ادمج كل تغيير يدوياً
                 </p>
               </div>
@@ -253,7 +253,7 @@ export default function ConflictReviewPage() {
             <button
               onClick={runDedup}
               disabled={runningDedup}
-              style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 10, background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.3)', color: '#fca5a5', cursor: runningDedup ? 'not-allowed' : 'pointer', fontSize: 13, fontWeight: 700 }}
+              style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 10, background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(220,38,38,0.25)', color: 'var(--danger)', cursor: runningDedup ? 'not-allowed' : 'pointer', fontSize: 13, fontWeight: 700 }}
             >
               <Trash2 style={{ width: 14, height: 14 }} className={runningDedup ? 'spin' : ''} />
               تنظيف مكررات sheet_data
@@ -261,14 +261,14 @@ export default function ConflictReviewPage() {
             <button
               onClick={runDetection}
               disabled={runningDetect}
-              style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 10, background: 'rgba(99,102,241,0.12)', border: '1px solid rgba(99,102,241,0.3)', color: '#a5b4fc', cursor: runningDetect ? 'not-allowed' : 'pointer', fontSize: 13, fontWeight: 700 }}
+              style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 10, background: 'rgba(79,70,229,0.06)', border: '1px solid rgba(79,70,229,0.22)', color: '#a5b4fc', cursor: runningDetect ? 'not-allowed' : 'pointer', fontSize: 13, fontWeight: 700 }}
             >
               <Search style={{ width: 14, height: 14 }} className={runningDetect ? 'spin' : ''} />
               {runningDetect ? 'جاري الفحص...' : 'فحص كل التعارضات'}
             </button>
             <button
               onClick={fetchAll}
-              style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 10, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', color: '#e2e8f0', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}
+              style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 10, background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.08)', color: 'var(--ink-1)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}
             >
               <RefreshCw style={{ width: 14, height: 14 }} className={loading ? 'spin' : ''} />
               تحديث
@@ -279,17 +279,17 @@ export default function ConflictReviewPage() {
         {/* ── Stats Bar ── */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14, marginBottom: 24 }}>
           {[
-            { label: 'بانتظار المراجعة', value: stats.pending, color: '#f59e0b', key: 'pending' },
-            { label: 'تمت الموافقة', value: stats.approved, color: '#10b981', key: 'approved' },
+            { label: 'بانتظار المراجعة', value: stats.pending, color: 'var(--warn)', key: 'pending' },
+            { label: 'تمت الموافقة', value: stats.approved, color: 'var(--success)', key: 'approved' },
             { label: 'تم الرفض', value: stats.rejected, color: '#6b7280', key: 'rejected' },
           ].map(s => (
             <button
               key={s.key}
               onClick={() => setStatusFilter(s.key)}
-              style={{ background: statusFilter === s.key ? `rgba(${s.color === '#f59e0b' ? '245,158,11' : s.color === '#10b981' ? '16,185,129' : '107,114,128'},0.15)` : 'rgba(255,255,255,0.03)', border: `1px solid ${statusFilter === s.key ? s.color + '55' : 'rgba(255,255,255,0.08)'}`, borderRadius: 14, padding: '16px 20px', textAlign: 'right', cursor: 'pointer', transition: 'all 0.2s' }}
+              style={{ background: statusFilter === s.key ? `rgba(${s.color === 'var(--warn)' ? '245,158,11' : s.color === 'var(--success)' ? '16,185,129' : '107,114,128'},0.15)` : 'rgba(15,23,42,0.03)', border: `1px solid ${statusFilter === s.key ? s.color + '55' : 'rgba(15,23,42,0.08)'}`, borderRadius: 14, padding: '16px 20px', textAlign: 'right', cursor: 'pointer', transition: 'all 0.2s' }}
             >
               <div style={{ fontSize: 28, fontWeight: 900, color: s.color, marginBottom: 4 }}>{s.value}</div>
-              <div style={{ fontSize: 12, color: '#94a3b8', fontWeight: 700 }}>{s.label}</div>
+              <div style={{ fontSize: 12, color: 'var(--ink-3)', fontWeight: 700 }}>{s.label}</div>
             </button>
           ))}
         </div>
@@ -297,20 +297,20 @@ export default function ConflictReviewPage() {
         {/* ── Filters ── */}
         <div style={{ display: 'flex', gap: 12, marginBottom: 20, flexWrap: 'wrap', alignItems: 'center' }}>
           <div style={{ position: 'relative', flex: 1, minWidth: 200 }}>
-            <Search style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', width: 15, height: 15, color: '#64748b' }} />
+            <Search style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', width: 15, height: 15, color: 'var(--ink-4)' }} />
             <input
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder="ابحث باسم أو كود أو رقم قومي..."
-              style={{ width: '100%', padding: '9px 36px 9px 12px', borderRadius: 10, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', color: '#e2e8f0', fontSize: 13, boxSizing: 'border-box', outline: 'none' }}
+              style={{ width: '100%', padding: '9px 36px 9px 12px', borderRadius: 10, background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.08)', color: 'var(--ink-1)', fontSize: 13, boxSizing: 'border-box', outline: 'none' }}
             />
           </div>
           <div style={{ position: 'relative' }}>
-            <ChevronDown style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', width: 14, height: 14, color: '#64748b', pointerEvents: 'none' }} />
+            <ChevronDown style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', width: 14, height: 14, color: 'var(--ink-4)', pointerEvents: 'none' }} />
             <select
               value={fieldFilter}
               onChange={e => setFieldFilter(e.target.value)}
-              style={{ padding: '9px 32px 9px 12px', borderRadius: 10, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', color: '#e2e8f0', fontSize: 13, appearance: 'none', cursor: 'pointer', outline: 'none' }}
+              style={{ padding: '9px 32px 9px 12px', borderRadius: 10, background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.08)', color: 'var(--ink-1)', fontSize: 13, appearance: 'none', cursor: 'pointer', outline: 'none' }}
             >
               <option value="">كل الحقول</option>
               {availableFields.map(f => (
@@ -322,16 +322,16 @@ export default function ConflictReviewPage() {
           {/* Bulk Actions */}
           {statusFilter === 'pending' && filtered.length > 0 && (
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginRight: 'auto' }}>
-              <button onClick={selectAll} style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '7px 12px', borderRadius: 8, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', color: '#cbd5e1', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>
-                {selectedIds.size === filtered.length ? <CheckSquare style={{ width: 14, height: 14, color: '#6366f1' }} /> : <Square style={{ width: 14, height: 14 }} />}
+              <button onClick={selectAll} style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '7px 12px', borderRadius: 8, background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.08)', color: 'var(--ink-2)', cursor: 'pointer', fontSize: 12, fontWeight: 700 }}>
+                {selectedIds.size === filtered.length ? <CheckSquare style={{ width: 14, height: 14, color: 'var(--primary)' }} /> : <Square style={{ width: 14, height: 14 }} />}
                 {selectedIds.size === 0 ? 'تحديد الكل' : `${selectedIds.size} محدد`}
               </button>
               {selectedIds.size > 0 && (
                 <>
-                  <button onClick={() => decideBulk('approved')} disabled={bulkProcessing} style={{ padding: '7px 14px', borderRadius: 8, background: 'rgba(16,185,129,0.15)', border: '1px solid rgba(16,185,129,0.3)', color: '#34d399', cursor: 'pointer', fontSize: 12, fontWeight: 800 }}>
+                  <button onClick={() => decideBulk('approved')} disabled={bulkProcessing} style={{ padding: '7px 14px', borderRadius: 8, background: 'rgba(5,150,105,0.08)', border: '1px solid rgba(5,150,105,0.25)', color: 'var(--success)', cursor: 'pointer', fontSize: 12, fontWeight: 800 }}>
                     قبول الكل ({selectedIds.size})
                   </button>
-                  <button onClick={() => decideBulk('rejected')} disabled={bulkProcessing} style={{ padding: '7px 14px', borderRadius: 8, background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.25)', color: '#fca5a5', cursor: 'pointer', fontSize: 12, fontWeight: 800 }}>
+                  <button onClick={() => decideBulk('rejected')} disabled={bulkProcessing} style={{ padding: '7px 14px', borderRadius: 8, background: 'rgba(220,38,38,0.07)', border: '1px solid rgba(239,68,68,0.25)', color: 'var(--danger)', cursor: 'pointer', fontSize: 12, fontWeight: 800 }}>
                     رفض الكل ({selectedIds.size})
                   </button>
                 </>
@@ -342,17 +342,17 @@ export default function ConflictReviewPage() {
 
         {/* ── Conflicts List ── */}
         {loading ? (
-          <div style={{ textAlign: 'center', padding: '60px 0', color: '#94a3b8' }}>
-            <RefreshCw style={{ width: 32, height: 32, margin: '0 auto 16px', color: '#f59e0b' }} className="spin" />
+          <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--ink-3)' }}>
+            <RefreshCw style={{ width: 32, height: 32, margin: '0 auto 16px', color: 'var(--warn)' }} className="spin" />
             <p style={{ fontSize: 15 }}>جاري تحميل التعارضات...</p>
           </div>
         ) : filtered.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '80px 20px', background: 'rgba(255,255,255,0.02)', borderRadius: 20, border: '1px dashed rgba(255,255,255,0.1)' }}>
-            <ShieldCheck style={{ width: 48, height: 48, margin: '0 auto 16px', color: '#34d399' }} />
-            <h3 style={{ fontSize: 18, fontWeight: 800, color: '#f1f5f9', margin: '0 0 6px' }}>
+          <div style={{ textAlign: 'center', padding: '80px 20px', background: 'rgba(15,23,42,0.02)', borderRadius: 20, border: '1px dashed rgba(15,23,42,0.08)' }}>
+            <ShieldCheck style={{ width: 48, height: 48, margin: '0 auto 16px', color: 'var(--success)' }} />
+            <h3 style={{ fontSize: 18, fontWeight: 800, color: 'var(--ink-0)', margin: '0 0 6px' }}>
               {statusFilter === 'pending' ? 'لا توجد تعارضات معلقة' : 'لا توجد نتائج'}
             </h3>
-            <p style={{ fontSize: 13, color: '#94a3b8', margin: 0 }}>
+            <p style={{ fontSize: 13, color: 'var(--ink-3)', margin: 0 }}>
               {statusFilter === 'pending' ? 'اضغط "فحص كل التعارضات" لاكتشاف تعارضات جديدة' : 'جرّب فلتراً مختلفاً'}
             </p>
           </div>
@@ -370,8 +370,8 @@ export default function ConflictReviewPage() {
                 <div
                   key={c.id}
                   style={{
-                    background: isSelected ? 'rgba(99,102,241,0.08)' : 'rgba(255,255,255,0.025)',
-                    border: `1px solid ${isSelected ? 'rgba(99,102,241,0.4)' : 'rgba(255,255,255,0.08)'}`,
+                    background: isSelected ? 'rgba(99,102,241,0.08)' : 'rgba(15,23,42,0.03)',
+                    border: `1px solid ${isSelected ? 'rgba(79,70,229,0.28)' : 'rgba(15,23,42,0.08)'}`,
                     borderRadius: 18,
                     padding: '18px 22px',
                     transition: 'all 0.2s',
@@ -381,7 +381,7 @@ export default function ConflictReviewPage() {
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                       {statusFilter === 'pending' && (
-                        <button onClick={() => toggleSelect(c.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, color: isSelected ? '#6366f1' : '#475569' }}>
+                        <button onClick={() => toggleSelect(c.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, color: isSelected ? 'var(--primary)' : 'var(--ink-3)' }}>
                           {isSelected ? <CheckSquare style={{ width: 18, height: 18 }} /> : <Square style={{ width: 18, height: 18 }} />}
                         </button>
                       )}
@@ -391,17 +391,17 @@ export default function ConflictReviewPage() {
                       </span>
                       {emp && (
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <span style={{ fontSize: 13, fontWeight: 800, color: '#f1f5f9' }}>{emp.employee_name}</span>
-                          <span style={{ fontSize: 11, color: '#64748b', fontFamily: 'monospace' }}>[{emp.company_account}] {emp.employee_code || '—'}</span>
+                          <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-0)' }}>{emp.employee_name}</span>
+                          <span style={{ fontSize: 11, color: 'var(--ink-4)', fontFamily: 'monospace' }}>[{emp.company_account}] {emp.employee_code || '—'}</span>
                         </div>
                       )}
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ fontSize: 11, color: '#475569' }}>
+                      <span style={{ fontSize: 11, color: 'var(--ink-3)' }}>
                         {new Date(c.created_at).toLocaleDateString('ar-EG')}
                       </span>
                       {emp && (
-                        <Link href={`/employee/${emp.id}`} target="_blank" style={{ color: '#6366f1', fontSize: 11, display: 'flex', alignItems: 'center', gap: 3, textDecoration: 'none' }}>
+                        <Link href={`/employee/${emp.id}`} target="_blank" style={{ color: 'var(--primary)', fontSize: 11, display: 'flex', alignItems: 'center', gap: 3, textDecoration: 'none' }}>
                           ملف <ExternalLink style={{ width: 11, height: 11 }} />
                         </Link>
                       )}
@@ -411,22 +411,22 @@ export default function ConflictReviewPage() {
                   {/* Comparison — Current vs Proposed */}
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 32px 1fr', gap: 10, alignItems: 'stretch', marginBottom: 14 }}>
                     {/* Current (old) */}
-                    <div style={{ background: 'rgba(15,23,42,0.6)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 12, padding: '12px 14px' }}>
-                      <div style={{ fontSize: 10, fontWeight: 800, color: '#64748b', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                    <div style={{ background: 'var(--surface-2)', border: '1px solid rgba(15,23,42,0.07)', borderRadius: 12, padding: '12px 14px' }}>
+                      <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--ink-4)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
                         القيمة الحالية · {c.current_source || '—'}
                       </div>
-                      <div style={{ fontSize: 15, fontWeight: 700, color: c.current_value ? '#e2e8f0' : '#475569', fontFamily: 'monospace', wordBreak: 'break-all' }}>
+                      <div style={{ fontSize: 15, fontWeight: 700, color: c.current_value ? 'var(--ink-1)' : 'var(--ink-3)', fontFamily: 'monospace', wordBreak: 'break-all' }}>
                         {c.current_value || '(فارغ)'}
                       </div>
                     </div>
 
                     {/* Arrow */}
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#475569' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--ink-3)' }}>
                       <ArrowRightLeft style={{ width: 16, height: 16 }} />
                     </div>
 
                     {/* Proposed (new) */}
-                    <div style={{ background: 'rgba(15,23,42,0.6)', border: `1px solid ${fieldColor}44`, borderRadius: 12, padding: '12px 14px' }}>
+                    <div style={{ background: 'var(--surface-2)', border: `1px solid ${fieldColor}44`, borderRadius: 12, padding: '12px 14px' }}>
                       <div style={{ fontSize: 10, fontWeight: 800, color: fieldColor, marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
                         القيمة المقترحة · {c.proposed_source}
                       </div>
@@ -443,7 +443,7 @@ export default function ConflictReviewPage() {
                         value={mergeState[c.id]}
                         onChange={e => setMergeState(prev => ({ ...prev, [c.id]: e.target.value }))}
                         placeholder="اكتب القيمة المدمجة النهائية..."
-                        style={{ width: '100%', padding: '9px 14px', borderRadius: 10, background: 'rgba(255,255,255,0.07)', border: '1px solid rgba(255,255,255,0.15)', color: '#e2e8f0', fontSize: 13, boxSizing: 'border-box', outline: 'none', fontFamily: 'monospace' }}
+                        style={{ width: '100%', padding: '9px 14px', borderRadius: 10, background: 'rgba(15,23,42,0.07)', border: '1px solid rgba(15,23,42,0.12)', color: 'var(--ink-1)', fontSize: 13, boxSizing: 'border-box', outline: 'none', fontFamily: 'monospace' }}
                       />
                     </div>
                   )}
@@ -455,7 +455,7 @@ export default function ConflictReviewPage() {
                       <button
                         disabled={isProcessing}
                         onClick={() => decide(c.id, 'approved')}
-                        style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 16px', borderRadius: 9, background: 'rgba(16,185,129,0.15)', border: '1px solid rgba(16,185,129,0.4)', color: '#34d399', cursor: isProcessing ? 'not-allowed' : 'pointer', fontWeight: 800, fontSize: 13, opacity: isProcessing ? 0.6 : 1 }}
+                        style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 16px', borderRadius: 9, background: 'rgba(5,150,105,0.08)', border: '1px solid rgba(16,185,129,0.4)', color: 'var(--success)', cursor: isProcessing ? 'not-allowed' : 'pointer', fontWeight: 800, fontSize: 13, opacity: isProcessing ? 0.6 : 1 }}
                       >
                         <CheckCircle2 style={{ width: 15, height: 15 }} />
                         قبول الجديد
@@ -465,7 +465,7 @@ export default function ConflictReviewPage() {
                       <button
                         disabled={isProcessing}
                         onClick={() => decide(c.id, 'rejected')}
-                        style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 16px', borderRadius: 9, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.12)', color: '#94a3b8', cursor: isProcessing ? 'not-allowed' : 'pointer', fontWeight: 700, fontSize: 13, opacity: isProcessing ? 0.6 : 1 }}
+                        style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 16px', borderRadius: 9, background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.1)', color: 'var(--ink-3)', cursor: isProcessing ? 'not-allowed' : 'pointer', fontWeight: 700, fontSize: 13, opacity: isProcessing ? 0.6 : 1 }}
                       >
                         <XCircle style={{ width: 15, height: 15 }} />
                         إبقاء القديم
@@ -476,7 +476,7 @@ export default function ConflictReviewPage() {
                         <button
                           disabled={isProcessing}
                           onClick={() => setMergeState(prev => ({ ...prev, [c.id]: '' }))}
-                          style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 9, background: 'rgba(139,92,246,0.1)', border: '1px solid rgba(139,92,246,0.3)', color: '#a78bfa', cursor: 'pointer', fontWeight: 700, fontSize: 13 }}
+                          style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 9, background: 'rgba(139,92,246,0.1)', border: '1px solid rgba(124,58,237,0.22)', color: 'var(--violet)', cursor: 'pointer', fontWeight: 700, fontSize: 13 }}
                         >
                           <Merge style={{ width: 14, height: 14 }} />
                           دمج يدوي
@@ -486,13 +486,13 @@ export default function ConflictReviewPage() {
                           <button
                             disabled={isProcessing || !mergeState[c.id]?.trim()}
                             onClick={() => decide(c.id, 'merged', mergeState[c.id])}
-                            style={{ padding: '8px 14px', borderRadius: 9, background: 'rgba(139,92,246,0.15)', border: '1px solid rgba(139,92,246,0.4)', color: '#a78bfa', cursor: 'pointer', fontWeight: 800, fontSize: 13 }}
+                            style={{ padding: '8px 14px', borderRadius: 9, background: 'rgba(124,58,237,0.08)', border: '1px solid rgba(139,92,246,0.4)', color: 'var(--violet)', cursor: 'pointer', fontWeight: 800, fontSize: 13 }}
                           >
                             حفظ الدمج
                           </button>
                           <button
                             onClick={() => setMergeState(prev => { const n = { ...prev }; delete n[c.id]; return n; })}
-                            style={{ padding: '8px 14px', borderRadius: 9, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)', color: '#64748b', cursor: 'pointer', fontSize: 13 }}
+                            style={{ padding: '8px 14px', borderRadius: 9, background: 'rgba(15,23,42,0.04)', border: '1px solid rgba(15,23,42,0.08)', color: 'var(--ink-4)', cursor: 'pointer', fontSize: 13 }}
                           >
                             إلغاء
                           </button>
@@ -503,7 +503,7 @@ export default function ConflictReviewPage() {
 
                   {/* Done status */}
                   {c.status !== 'pending' && (
-                    <div style={{ fontSize: 12, fontWeight: 700, color: c.status === 'approved' ? '#34d399' : c.status === 'merged' ? '#a78bfa' : '#6b7280', display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: c.status === 'approved' ? 'var(--success)' : c.status === 'merged' ? 'var(--violet)' : '#6b7280', display: 'flex', alignItems: 'center', gap: 6 }}>
                       {c.status === 'approved' ? <CheckCircle2 style={{ width: 14, height: 14 }} /> : c.status === 'merged' ? <Merge style={{ width: 14, height: 14 }} /> : <XCircle style={{ width: 14, height: 14 }} />}
                       {c.status === 'approved' ? `✅ تم قبول القيمة الجديدة — بواسطة ${c.reviewed_by || '—'}`
                         : c.status === 'merged' ? `✏️ قيمة مدمجة — ${c.reviewed_by || '—'}`

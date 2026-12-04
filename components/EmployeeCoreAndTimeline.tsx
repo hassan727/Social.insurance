@@ -23,8 +23,8 @@ const KIND: Record<string, string> = {
   'source_row_added:incoming_insurance_records': 'صف وارد جديد', 'source_row_added:resignation_records': 'صف استقالة جديد',
 };
 const LATEST: Record<string, string> = { payroll: 'آخر مرتبات', monthly_insurance: 'آخر تأمين شهري', incoming: 'آخر وارد', resignation: 'آخر استقالة' };
-const box: React.CSSProperties = { background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, padding: 14 };
-const inp: React.CSSProperties = { width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.15)', background: 'rgba(0,0,0,0.25)', color: '#e2e8f0', fontSize: 13 };
+const box: React.CSSProperties = { background: 'rgba(15,23,42,0.03)', border: '1px solid rgba(15,23,42,0.08)', borderRadius: 12, padding: 14 };
+const inp: React.CSSProperties = { width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid rgba(15,23,42,0.12)', background: 'var(--surface-2)', color: 'var(--ink-1)', fontSize: 13 };
 const show = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v));
 
 const CORE_FIELDS: [string, string][] = [['employee_name', 'الاسم'], ['national_id', 'الرقم القومي'], ['employee_code', 'كود الموظف في الحساب'], ['insurance_job_title', 'المهنة التأمينية (ثابتة، تتغير بتعديلك فقط)']];
@@ -72,10 +72,10 @@ export function EmployeeCoreEditor({ id, employee, onSaved }: { id: string; empl
         <label style={{ fontSize: 12 }}>السبب (اختياري)<input style={inp} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
       </div>
       <div style={{ marginTop: 10, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        <button onClick={save} disabled={busy || !by.trim()} style={{ padding: '8px 18px', borderRadius: 8, border: 'none', background: '#6366f1', color: '#fff', fontWeight: 700, opacity: busy || !by.trim() ? 0.5 : 1 }}>
+        <button onClick={save} disabled={busy || !by.trim()} style={{ padding: '8px 18px', borderRadius: 8, border: 'none', background: 'var(--primary)', color: '#fff', fontWeight: 700, opacity: busy || !by.trim() ? 0.5 : 1 }}>
           {busy ? 'جاري الحفظ...' : 'حفظ التعديل'}
         </button>
-        {msg && <span style={{ color: msg.ok ? '#34d399' : '#f87171', fontSize: 13 }}>{msg.text}</span>}
+        {msg && <span style={{ color: msg.ok ? 'var(--success)' : 'var(--danger)', fontSize: 13 }}>{msg.text}</span>}
       </div>
     </div>
   );
@@ -86,8 +86,8 @@ export function EmployeeTimeline({ id }: { id: string }) {
   useEffect(() => { (async () => {
     try { const r = await fetch(`/api/employee/${id}/timeline`); if (!r.ok) throw new Error(await r.text()); setTl(await r.json()); }
     catch (e) { setErr(e instanceof Error ? e.message : 'فشل التحميل'); } })(); }, [id]);
-  if (err) return <div style={{ color: '#f87171' }}>{err}</div>;
-  if (!tl) return <div style={{ color: '#94a3b8' }}>جاري التحميل...</div>;
+  if (err) return <div style={{ color: 'var(--danger)' }}>{err}</div>;
+  if (!tl) return <div style={{ color: 'var(--ink-3)' }}>جاري التحميل...</div>;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }} dir="rtl">
       <div style={box}>
@@ -97,31 +97,31 @@ export function EmployeeTimeline({ id }: { id: string }) {
             <summary style={{ cursor: 'pointer', fontSize: 13 }}>{LATEST[k] || k}{row ? '' : ' — لا يوجد'}</summary>
             {row && <div style={{ fontSize: 12, color: '#cbd5e1', padding: '6px 10px' }}>
               {Object.entries({ ...row, ...((row.raw_data as Record<string, unknown>) || {}) }).filter(([f]) => !['raw_data', 'id', 'import_id', 'person_id', 'identity_key', 'row_key'].includes(f) && row[f] !== '' ).map(([f, v]) => (
-                <div key={f}><span style={{ color: '#94a3b8' }}>{f}:</span> {show(v)}</div>))}
+                <div key={f}><span style={{ color: 'var(--ink-3)' }}>{f}:</span> {show(v)}</div>))}
             </div>}
           </details>))}
       </div>
       <div style={box}>
         <div style={{ fontWeight: 800, marginBottom: 8 }}>كل التغييرات (القديم ← الجديد)</div>
-        {tl.events.length === 0 && <div style={{ color: '#94a3b8' }}>لا يوجد سجل تغييرات حتى الآن</div>}
+        {tl.events.length === 0 && <div style={{ color: 'var(--ink-3)' }}>لا يوجد سجل تغييرات حتى الآن</div>}
         {tl.events.map((e, i) => {
           const keys = e.fields && e.fields.length ? e.fields : Object.keys(e.new_values || {});
           return (
-            <div key={i} style={{ borderTop: i ? '1px solid rgba(255,255,255,0.06)' : 'none', padding: '8px 0' }}>
+            <div key={i} style={{ borderTop: i ? '1px solid rgba(15,23,42,0.06)' : 'none', padding: '8px 0' }}>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', fontSize: 12 }}>
-                <b style={{ color: '#818cf8' }}>{KIND[e.kind] || e.kind}</b>
-                <span style={{ color: '#64748b' }}>{new Date(e.at).toLocaleString('ar-EG')}</span>
-                {e.by && <span style={{ color: '#94a3b8' }}>بواسطة: {e.by}</span>}
-                {e.source && <span style={{ color: '#94a3b8' }}>الملف: {e.source}</span>}
+                <b style={{ color: 'var(--primary)' }}>{KIND[e.kind] || e.kind}</b>
+                <span style={{ color: 'var(--ink-4)' }}>{new Date(e.at).toLocaleString('ar-EG')}</span>
+                {e.by && <span style={{ color: 'var(--ink-3)' }}>بواسطة: {e.by}</span>}
+                {e.source && <span style={{ color: 'var(--ink-3)' }}>الملف: {e.source}</span>}
               </div>
               {keys.map((k) => (
                 <div key={k} style={{ fontSize: 12, marginTop: 2 }}>
-                  <span style={{ color: '#94a3b8' }}>{k}: </span>
-                  {e.kind.startsWith('source_row_added') ? <span style={{ color: '#34d399' }}>{show(e.new_values?.[k])}</span> : <>
-                    <span style={{ color: '#f87171', textDecoration: 'line-through' }}>{show(e.old_values?.[k])}</span>
-                    {' ← '}<span style={{ color: '#34d399' }}>{show(e.new_values?.[k])}</span></>}
+                  <span style={{ color: 'var(--ink-3)' }}>{k}: </span>
+                  {e.kind.startsWith('source_row_added') ? <span style={{ color: 'var(--success)' }}>{show(e.new_values?.[k])}</span> : <>
+                    <span style={{ color: 'var(--danger)', textDecoration: 'line-through' }}>{show(e.old_values?.[k])}</span>
+                    {' ← '}<span style={{ color: 'var(--success)' }}>{show(e.new_values?.[k])}</span></>}
                 </div>))}
-              {e.reason && <div style={{ fontSize: 11, color: '#64748b' }}>السبب: {e.reason}</div>}
+              {e.reason && <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>السبب: {e.reason}</div>}
             </div>);
         })}
       </div>

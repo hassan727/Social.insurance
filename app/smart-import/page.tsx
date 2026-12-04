@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createClient as createBrowserClient } from '@supabase/supabase-js';
 import {
   Upload, FileSpreadsheet, CheckCircle2, AlertTriangle, Database,
   Sparkles, Building2, RefreshCw, FileText, History, Download, Clock,
@@ -17,7 +18,13 @@ interface SheetInfo {
   column_definitions: unknown[];
 }
 
+interface AnalysisSheet {
+  sheet: string; data_rows: number; has_nid_column: boolean; new_people: number; matched: number;
+  held_other_account: number; held_company_cell: number; rows_without_valid_nid: number; duplicate_rows_in_file: number; notes: string[];
+}
+
 interface PreviewData {
+  analysis?: { sheets: AnalysisSheet[]; totals: Omit<AnalysisSheet, 'sheet' | 'has_nid_column' | 'notes'> };
   file_name: string;
   company_account: string;
   total_sheets: number;
@@ -119,33 +126,33 @@ function CrossAccountConflictItem({ sheet, c }: { sheet: string; c: { national_i
         • [{sheet}] تعارض حسابات: {c.employee_name || c.national_id || 'صف'} — السجل الحالي {c.existing_account || ''} والصف {c.import_account || ''}؛ لم يُنقل تلقائيًا
       </p>
       {done ? (
-        <p style={{ fontSize: 12, color: '#34d399', margin: '4px 0 0', lineHeight: 1.6 }}>{done}</p>
+        <p style={{ fontSize: 12, color: 'var(--success)', margin: '4px 0 0', lineHeight: 1.6 }}>{done}</p>
       ) : !open ? (
         c.employee_id && c.import_account ? (
           <button
             onClick={() => setOpen(true)}
-            style={{ marginTop: 4, fontSize: 11, padding: '3px 10px', borderRadius: 6, background: 'rgba(52,211,153,0.12)', border: '1px solid rgba(52,211,153,0.4)', color: '#34d399', cursor: 'pointer', fontWeight: 700 }}
+            style={{ marginTop: 4, fontSize: 11, padding: '3px 10px', borderRadius: 6, background: 'rgba(5,150,105,0.08)', border: '1px solid rgba(52,211,153,0.4)', color: 'var(--success)', cursor: 'pointer', fontWeight: 700 }}
           >
             تسجيل نقل فعلي إلى {c.import_account}
           </button>
         ) : null
       ) : (
         <div style={{ marginTop: 6, padding: '10px 12px', borderRadius: 10, background: 'rgba(52,211,153,0.06)', border: '1px solid rgba(52,211,153,0.25)', display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ fontSize: 11, color: '#94a3b8' }}>نقل فعلي (الموظف انتقل فعلًا) — يُسجَّل بتاريخه الفعلي ويحتفظ بتاريخه في الشركة السابقة. لو الشركة الحالية مسجّلة غلط أصلًا (مش نقل حقيقي)، استخدم «تصحيح إسناد الشركة» من صفحة الموظف.</div>
+          <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>نقل فعلي (الموظف انتقل فعلًا) — يُسجَّل بتاريخه الفعلي ويحتفظ بتاريخه في الشركة السابقة. لو الشركة الحالية مسجّلة غلط أصلًا (مش نقل حقيقي)، استخدم «تصحيح إسناد الشركة» من صفحة الموظف.</div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            <label style={{ fontSize: 11, color: '#cbd5e1' }}>تاريخ النقل الفعلي
-              <input type="date" value={date} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setDate(e.target.value)} style={{ marginRight: 6, fontSize: 12, padding: '3px 6px', borderRadius: 6, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.15)', color: '#e2e8f0' }} />
+            <label style={{ fontSize: 11, color: 'var(--ink-2)' }}>تاريخ النقل الفعلي
+              <input type="date" value={date} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setDate(e.target.value)} style={{ marginRight: 6, fontSize: 12, padding: '3px 6px', borderRadius: 6, background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.12)', color: 'var(--ink-1)' }} />
             </label>
-            <label style={{ fontSize: 11, color: '#cbd5e1' }}>اسم المُراجع
-              <input type="text" value={reviewer} onChange={(e) => setReviewer(e.target.value)} placeholder="من يؤكد النقل" style={{ marginRight: 6, fontSize: 12, padding: '3px 6px', borderRadius: 6, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.15)', color: '#e2e8f0', width: 130 }} />
+            <label style={{ fontSize: 11, color: 'var(--ink-2)' }}>اسم المُراجع
+              <input type="text" value={reviewer} onChange={(e) => setReviewer(e.target.value)} placeholder="من يؤكد النقل" style={{ marginRight: 6, fontSize: 12, padding: '3px 6px', borderRadius: 6, background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.12)', color: 'var(--ink-1)', width: 130 }} />
             </label>
-            <label style={{ fontSize: 11, color: '#cbd5e1' }}>السبب (اختياري)
-              <input type="text" value={reason} onChange={(e) => setReason(e.target.value)} style={{ marginRight: 6, fontSize: 12, padding: '3px 6px', borderRadius: 6, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.15)', color: '#e2e8f0', width: 170 }} />
+            <label style={{ fontSize: 11, color: 'var(--ink-2)' }}>السبب (اختياري)
+              <input type="text" value={reason} onChange={(e) => setReason(e.target.value)} style={{ marginRight: 6, fontSize: 12, padding: '3px 6px', borderRadius: 6, background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.12)', color: 'var(--ink-1)', width: 170 }} />
             </label>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
-            <button disabled={busy} onClick={confirm} style={{ fontSize: 11, padding: '4px 12px', borderRadius: 6, background: 'rgba(52,211,153,0.2)', border: '1px solid rgba(52,211,153,0.5)', color: '#34d399', cursor: 'pointer', fontWeight: 800 }}>{busy ? 'جارٍ التأكيد...' : 'تأكيد النقل'}</button>
-            <button disabled={busy} onClick={() => setOpen(false)} style={{ fontSize: 11, padding: '4px 12px', borderRadius: 6, background: 'transparent', border: '1px solid rgba(148,163,184,0.3)', color: '#94a3b8', cursor: 'pointer' }}>إلغاء</button>
+            <button disabled={busy} onClick={confirm} style={{ fontSize: 11, padding: '4px 12px', borderRadius: 6, background: 'rgba(52,211,153,0.2)', border: '1px solid rgba(52,211,153,0.5)', color: 'var(--success)', cursor: 'pointer', fontWeight: 800 }}>{busy ? 'جارٍ التأكيد...' : 'تأكيد النقل'}</button>
+            <button disabled={busy} onClick={() => setOpen(false)} style={{ fontSize: 11, padding: '4px 12px', borderRadius: 6, background: 'transparent', border: '1px solid rgba(100,116,139,0.35)', color: 'var(--ink-3)', cursor: 'pointer' }}>إلغاء</button>
           </div>
         </div>
       )}
@@ -182,6 +189,22 @@ export default function SmartImportPage() {
     message: '',
   });
 
+  // Big files go straight to storage (the server rejects request bodies over 4.5 MB).
+  const uploadedRef = useRef<{ key: string; path: string } | null>(null);
+  const ensureUploaded = async (): Promise<string> => {
+    if (!selectedFile) throw new Error('اختر ملف Excel أولاً');
+    const key = `${selectedFile.name}|${selectedFile.size}|${selectedFile.lastModified}`;
+    if (uploadedRef.current?.key === key) return uploadedRef.current.path;
+    const r = await fetch('/api/import/upload-url', { method: 'POST' });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || 'تعذر تجهيز رفع الملف');
+    const sb = createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL as string, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY as string);
+    const { error } = await sb.storage.from('imports').uploadToSignedUrl(j.path, j.token, selectedFile);
+    if (error) throw new Error('فشل رفع الملف: ' + error.message);
+    uploadedRef.current = { key, path: j.path };
+    return j.path as string;
+  };
+
   const handleFileSelect = (file: File) => {
     if (!file.name.match(/\.(xlsx|xls)$/i)) {
       toast.error('صيغة الملف غير مدعومة. يرجى اختيار .xlsx أو .xls');
@@ -213,10 +236,11 @@ export default function SmartImportPage() {
 
     setLoadingPreview(true);
     const formData = new FormData();
-    formData.append('file', selectedFile);
     formData.append('company_account', companyAccount);
+    formData.append('file_name', selectedFile.name);
 
     try {
+      formData.append('storage_path', await ensureUploaded());
       const res = await fetch('/api/smart-import/preview', {
         method: 'POST',
         body: formData,
@@ -276,7 +300,8 @@ export default function SmartImportPage() {
         });
 
         const formData = new FormData();
-        formData.append('file', selectedFile);
+        formData.append('storage_path', await ensureUploaded());
+        formData.append('file_name', selectedFile.name);
         formData.append('company_account', companyAccount);
         formData.append('selected_sheets', JSON.stringify([sheetName]));
 
@@ -391,15 +416,15 @@ export default function SmartImportPage() {
           className="glass-card"
           style={{ borderRadius: 20, padding: '2rem', marginBottom: 24 }}
         >
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '6px 16px', borderRadius: 9999, background: 'linear-gradient(135deg, rgba(99,102,241,0.15), rgba(139,92,246,0.15))', border: '1px solid rgba(99,102,241,0.3)', marginBottom: 16 }}>
-            <Sparkles style={{ width: 14, height: 14, color: '#818cf8' }} />
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '6px 16px', borderRadius: 9999, background: 'linear-gradient(135deg, rgba(79,70,229,0.08), rgba(124,58,237,0.08))', border: '1px solid rgba(79,70,229,0.22)', marginBottom: 16 }}>
+            <Sparkles style={{ width: 14, height: 14, color: 'var(--primary)' }} />
             <span style={{ fontSize: 12, fontWeight: 800, color: '#a5b4fc' }}>استيراد ذكي متعدد الورقات</span>
           </div>
 
-          <h1 style={{ fontSize: 32, fontWeight: 900, color: '#fff', margin: '0 0 12px', letterSpacing: '-0.02em' }}>
+          <h1 style={{ fontSize: 32, fontWeight: 900, color: 'var(--ink-0)', margin: '0 0 12px', letterSpacing: '-0.02em' }}>
             استيراد ملف Excel متعدد الورقات
           </h1>
-          <p style={{ fontSize: 15, color: '#94a3b8', margin: 0, maxWidth: 740, lineHeight: 1.6 }}>
+          <p style={{ fontSize: 15, color: 'var(--ink-3)', margin: 0, maxWidth: 740, lineHeight: 1.6 }}>
             ارفع ملف EGYPT GAS الكامل، اختر الورقات المطلوبة، والنظام سيقوم بـ Matching ذكي وتحديث البيانات تلقائياً
           </p>
         </motion.div>
@@ -413,8 +438,8 @@ export default function SmartImportPage() {
           style={{ borderRadius: 16, padding: '1.5rem', marginBottom: 24 }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-            <Building2 style={{ width: 20, height: 20, color: '#818cf8' }} />
-            <span style={{ fontSize: 15, fontWeight: 800, color: '#e2e8f0' }}>اختر حساب الشركة:</span>
+            <Building2 style={{ width: 20, height: 20, color: 'var(--primary)' }} />
+            <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--ink-1)' }}>اختر حساب الشركة:</span>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
@@ -455,19 +480,19 @@ export default function SmartImportPage() {
             onDragLeave={() => setIsDragging(false)}
             onDrop={handleDrop}
             style={{
-              border: `2px dashed ${isDragging ? '#818cf8' : 'rgba(148,163,184,0.2)'}`,
+              border: `2px dashed ${isDragging ? 'var(--primary)' : 'rgba(100,116,139,0.25)'}`,
               borderRadius: 16,
               padding: '3rem 2rem',
               textAlign: 'center',
-              background: isDragging ? 'rgba(99,102,241,0.08)' : 'rgba(255,255,255,0.02)',
+              background: isDragging ? 'rgba(99,102,241,0.08)' : 'rgba(15,23,42,0.02)',
               transition: 'all 0.3s ease',
             }}
           >
-            <Upload style={{ width: 56, height: 56, color: '#818cf8', margin: '0 auto 20px', strokeWidth: 1.5 }} />
+            <Upload style={{ width: 56, height: 56, color: 'var(--primary)', margin: '0 auto 20px', strokeWidth: 1.5 }} />
             <h3 style={{ fontSize: 19, fontWeight: 800, color: '#fff', margin: '0 0 10px', letterSpacing: '-0.01em' }}>
               {selectedFile ? selectedFile.name : 'اسحب ملف Excel هنا أو اضغط للاختيار'}
             </h3>
-            <p style={{ fontSize: 14, color: '#94a3b8', margin: '0 0 24px', lineHeight: 1.5 }}>
+            <p style={{ fontSize: 14, color: 'var(--ink-3)', margin: '0 0 24px', lineHeight: 1.5 }}>
               يدعم .xlsx و .xls - حتى 50 ميجابايت
             </p>
 
@@ -517,36 +542,60 @@ export default function SmartImportPage() {
             className="glass-card"
             style={{ borderRadius: 16, padding: '2rem', marginBottom: 24 }}
           >
+            {previewData.analysis && (
+              <section aria-label="نتيجة المعاينة بدون كتابة" style={{ marginBottom: 24, padding: 16, borderRadius: 14, border: '1px solid rgba(79,70,229,0.22)' }}>
+                <h3 style={{ fontSize: 16, fontWeight: 800, margin: '0 0 8px' }}>معاينة بدون كتابة: لم يتم تغيير أي بيانات</h3>
+                <p data-testid="analysis-totals" style={{ fontSize: 14, margin: '0 0 12px', lineHeight: 1.9 }}>
+                  الإجمالي: جديد {previewData.analysis.totals.new_people}، مطابق {previewData.analysis.totals.matched}،
+                  معلّق لحساب آخر {previewData.analysis.totals.held_other_account}،
+                  معلّق لخلية الشركة {previewData.analysis.totals.held_company_cell}،
+                  بدون رقم قومي صحيح {previewData.analysis.totals.rows_without_valid_nid}،
+                  مكرر داخل الملف {previewData.analysis.totals.duplicate_rows_in_file}،
+                  من إجمالي {previewData.analysis.totals.data_rows} صف.
+                </p>
+                <ul style={{ margin: 0, padding: '0 18px', fontSize: 13, lineHeight: 1.9 }}>
+                  {previewData.analysis.sheets.map((a) => (
+                    <li key={a.sheet}>
+                      {a.sheet}: {a.data_rows} صف.{' '}
+                      {a.has_nid_column
+                        ? `جديد ${a.new_people}، مطابق ${a.matched}، معلّق لحساب آخر ${a.held_other_account}، معلّق لخلية الشركة ${a.held_company_cell}، بدون رقم قومي صحيح ${a.rows_without_valid_nid}، مكرر ${a.duplicate_rows_in_file}`
+                        : a.notes.join('، ')}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
             {/* Import Progress */}
             {importing && (
-              <div style={{ marginBottom: 24, padding: '20px', borderRadius: 14, background: 'rgba(99,102,241,0.12)', border: '1px solid rgba(99,102,241,0.3)' }}>
+              <div style={{ marginBottom: 24, padding: '20px', borderRadius: 14, background: 'rgba(79,70,229,0.06)', border: '1px solid rgba(79,70,229,0.22)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <RefreshCw style={{ width: 20, height: 20, color: '#818cf8' }} className="spin" />
+                    <RefreshCw style={{ width: 20, height: 20, color: 'var(--primary)' }} className="spin" />
                     <div>
                       <p style={{ fontSize: 14, fontWeight: 800, color: '#fff', margin: '0 0 4px' }}>
                         {importProgress.message}
                       </p>
-                      <p style={{ fontSize: 12, color: '#94a3b8', margin: 0 }}>
+                      <p style={{ fontSize: 12, color: 'var(--ink-3)', margin: 0 }}>
                         الورقة {importProgress.currentSheetIndex + 1} من {importProgress.totalSheets}
                         {importProgress.currentSheet && ` • ${importProgress.currentSheet}`}
                       </p>
                     </div>
                   </div>
-                  <span style={{ fontSize: 24, fontWeight: 900, color: '#818cf8', fontFamily: 'monospace' }}>
+                  <span style={{ fontSize: 24, fontWeight: 900, color: 'var(--primary)', fontFamily: 'monospace' }}>
                     {Math.round(importProgress.overallProgress)}%
                   </span>
                 </div>
 
                 {/* Progress Bar */}
-                <div style={{ width: '100%', height: 8, borderRadius: 9999, background: 'rgba(148,163,184,0.15)', overflow: 'hidden', position: 'relative' }}>
+                <div style={{ width: '100%', height: 8, borderRadius: 9999, background: 'rgba(15,23,42,0.1)', overflow: 'hidden', position: 'relative' }}>
                   <motion.div
                     initial={{ width: '0%' }}
                     animate={{ width: `${importProgress.overallProgress}%` }}
                     transition={{ duration: 0.5, ease: 'easeOut' }}
                     style={{
                       height: '100%',
-                      background: 'linear-gradient(90deg, #4338ca 0%, #6366f1 50%, #818cf8 100%)',
+                      background: 'linear-gradient(90deg, var(--primary-2) 0%, var(--primary) 50%, var(--primary) 100%)',
                       borderRadius: 9999,
                       position: 'relative',
                       boxShadow: '0 0 20px rgba(99,102,241,0.5)',
@@ -582,18 +631,18 @@ export default function SmartImportPage() {
                           gap: 8,
                           padding: '8px 12px',
                           borderRadius: 10,
-                          background: isCompleted ? 'rgba(16,185,129,0.12)' : isCurrent ? 'rgba(99,102,241,0.12)' : 'rgba(148,163,184,0.08)',
-                          border: `1px solid ${isCompleted ? 'rgba(16,185,129,0.3)' : isCurrent ? 'rgba(99,102,241,0.3)' : 'rgba(148,163,184,0.15)'}`,
+                          background: isCompleted ? 'rgba(16,185,129,0.12)' : isCurrent ? 'rgba(79,70,229,0.06)' : 'rgba(15,23,42,0.05)',
+                          border: `1px solid ${isCompleted ? 'rgba(5,150,105,0.25)' : isCurrent ? 'rgba(79,70,229,0.22)' : 'rgba(15,23,42,0.1)'}`,
                         }}
                       >
                         {isCompleted ? (
-                          <CheckCircle2 style={{ width: 14, height: 14, color: '#34d399', flexShrink: 0 }} />
+                          <CheckCircle2 style={{ width: 14, height: 14, color: 'var(--success)', flexShrink: 0 }} />
                         ) : isCurrent ? (
-                          <RefreshCw style={{ width: 14, height: 14, color: '#818cf8', flexShrink: 0 }} className="spin" />
+                          <RefreshCw style={{ width: 14, height: 14, color: 'var(--primary)', flexShrink: 0 }} className="spin" />
                         ) : (
-                          <Clock style={{ width: 14, height: 14, color: '#64748b', flexShrink: 0 }} />
+                          <Clock style={{ width: 14, height: 14, color: 'var(--ink-4)', flexShrink: 0 }} />
                         )}
-                        <span style={{ fontSize: 11, fontWeight: 700, color: isCompleted ? '#34d399' : isCurrent ? '#818cf8' : '#64748b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <span style={{ fontSize: 11, fontWeight: 700, color: isCompleted ? 'var(--success)' : isCurrent ? 'var(--primary)' : 'var(--ink-4)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {sheet?.display_name || sheetName}
                         </span>
                       </div>
@@ -605,13 +654,13 @@ export default function SmartImportPage() {
 
             <div style={{ marginBottom: 20 }}>
               <h2 style={{ fontSize: 19, fontWeight: 800, color: '#fff', margin: '0 0 8px', display: 'flex', alignItems: 'center', gap: 10, letterSpacing: '-0.01em' }}>
-                <FileText style={{ width: 22, height: 22, color: '#34d399' }} />
+                <FileText style={{ width: 22, height: 22, color: 'var(--success)' }} />
                 جميع الورقات في الملف ({previewData.total_sheets} ورقة)
               </h2>
-              <p style={{ fontSize: 13, color: '#94a3b8', margin: 0 }}>
+              <p style={{ fontSize: 13, color: 'var(--ink-3)', margin: 0 }}>
                 {previewData.registered_sheets_count} ورقة مسجلة في النظام
                 {previewData.unregistered_sheets_count && previewData.unregistered_sheets_count > 0 && (
-                  <> • <span style={{ color: '#fbbf24' }}>{previewData.unregistered_sheets_count} ورقة جديدة سيتم استيرادها بشكل ذكي</span></>
+                  <> • <span style={{ color: 'var(--warn)' }}>{previewData.unregistered_sheets_count} ورقة جديدة سيتم استيرادها بشكل ذكي</span></>
                 )}
               </p>
             </div>
@@ -625,8 +674,8 @@ export default function SmartImportPage() {
                   style={{
                     padding: '16px 18px',
                     borderRadius: 14,
-                    background: selectedSheets.includes(sheet.excel_name) ? 'rgba(16,185,129,0.12)' : 'rgba(255,255,255,0.04)',
-                    border: selectedSheets.includes(sheet.excel_name) ? '2px solid #34d399' : sheet.is_registered ? '1px solid rgba(148,163,184,0.12)' : '1px solid rgba(251,191,36,0.3)',
+                    background: selectedSheets.includes(sheet.excel_name) ? 'rgba(16,185,129,0.12)' : 'rgba(15,23,42,0.04)',
+                    border: selectedSheets.includes(sheet.excel_name) ? '2px solid var(--success)' : sheet.is_registered ? '1px solid rgba(15,23,42,0.06)' : '1px solid rgba(180,83,9,0.25)',
                     cursor: 'pointer',
                     transition: 'all 0.2s ease',
                   }}
@@ -635,24 +684,24 @@ export default function SmartImportPage() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <span style={{ fontSize: 14, fontWeight: 800, color: '#fff' }}>{sheet.display_name}</span>
                       {!sheet.is_registered && (
-                        <span style={{ fontSize: 10, fontWeight: 700, color: '#fbbf24', padding: '2px 6px', borderRadius: 6, background: 'rgba(251,191,36,0.15)', border: '1px solid rgba(251,191,36,0.3)' }}>
+                        <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--warn)', padding: '2px 6px', borderRadius: 6, background: 'rgba(251,191,36,0.15)', border: '1px solid rgba(180,83,9,0.25)' }}>
                           جديدة
                         </span>
                       )}
                     </div>
                     {selectedSheets.includes(sheet.excel_name) && (
-                      <CheckCircle2 style={{ width: 18, height: 18, color: '#34d399' }} />
+                      <CheckCircle2 style={{ width: 18, height: 18, color: 'var(--success)' }} />
                     )}
                   </div>
-                  <p style={{ fontSize: 12, color: '#94a3b8', margin: '0 0 10px', lineHeight: 1.5 }}>{sheet.description}</p>
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 8, background: 'rgba(148,163,184,0.1)', border: '1px solid rgba(148,163,184,0.15)' }}>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: '#cbd5e1' }}>{sheet.row_count} صف</span>
+                  <p style={{ fontSize: 12, color: 'var(--ink-3)', margin: '0 0 10px', lineHeight: 1.5 }}>{sheet.description}</p>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 8, background: 'rgba(15,23,42,0.06)', border: '1px solid rgba(15,23,42,0.1)' }}>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-2)' }}>{sheet.row_count} صف</span>
                   </div>
                 </div>
               ))}
             </div>
 
-            <div style={{ display: 'flex', gap: 12, paddingTop: 20, borderTop: '1px solid rgba(148,163,184,0.1)', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: 12, paddingTop: 20, borderTop: '1px solid rgba(15,23,42,0.06)', flexWrap: 'wrap' }}>
               <button
                 onClick={() => setSelectedSheets(previewData.available_sheets.map(s => s.excel_name))}
                 className="btn-ghost"
@@ -709,9 +758,9 @@ export default function SmartImportPage() {
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
               {importResult.success ? (
-                <CheckCircle2 style={{ width: 28, height: 28, color: '#34d399' }} />
+                <CheckCircle2 style={{ width: 28, height: 28, color: 'var(--success)' }} />
               ) : (
-                <AlertTriangle style={{ width: 28, height: 28, color: '#fb7185' }} />
+                <AlertTriangle style={{ width: 28, height: 28, color: 'var(--danger)' }} />
               )}
               <h2 style={{ fontSize: 20, fontWeight: 800, color: '#fff', margin: 0, letterSpacing: '-0.01em' }}>
                 نتيجة الاستيراد
@@ -719,43 +768,43 @@ export default function SmartImportPage() {
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, marginBottom: 24 }}>
-              <div className="glass-card" style={{ padding: '18px', borderRadius: 14, background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(16,185,129,0.3)' }}>
-                <div style={{ fontSize: 32, fontWeight: 900, color: '#34d399', marginBottom: 6, letterSpacing: '-0.02em' }}>
+              <div className="glass-card" style={{ padding: '18px', borderRadius: 14, background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(5,150,105,0.25)' }}>
+                <div style={{ fontSize: 32, fontWeight: 900, color: 'var(--success)', marginBottom: 6, letterSpacing: '-0.02em' }}>
                   {importResult.summary.total_new_employees}
                 </div>
-                <div style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>موظف جديد</div>
+                <div style={{ fontSize: 12, color: 'var(--ink-3)', fontWeight: 600 }}>موظف جديد</div>
               </div>
 
-              <div className="glass-card" style={{ padding: '18px', borderRadius: 14, background: 'rgba(99,102,241,0.12)', border: '1px solid rgba(99,102,241,0.3)' }}>
-                <div style={{ fontSize: 32, fontWeight: 900, color: '#818cf8', marginBottom: 6, letterSpacing: '-0.02em' }}>
+              <div className="glass-card" style={{ padding: '18px', borderRadius: 14, background: 'rgba(79,70,229,0.06)', border: '1px solid rgba(79,70,229,0.22)' }}>
+                <div style={{ fontSize: 32, fontWeight: 900, color: 'var(--primary)', marginBottom: 6, letterSpacing: '-0.02em' }}>
                   {importResult.summary.total_updated_employees}
                 </div>
-                <div style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>موظف محدث</div>
+                <div style={{ fontSize: 12, color: 'var(--ink-3)', fontWeight: 600 }}>موظف محدث</div>
               </div>
 
               <div className="glass-card" style={{ padding: '18px', borderRadius: 14, background: 'rgba(251,113,133,0.12)', border: '1px solid rgba(251,113,133,0.3)' }}>
-                <div style={{ fontSize: 32, fontWeight: 900, color: '#fb7185', marginBottom: 6, letterSpacing: '-0.02em' }}>
+                <div style={{ fontSize: 32, fontWeight: 900, color: 'var(--danger)', marginBottom: 6, letterSpacing: '-0.02em' }}>
                   {importResult.summary.total_skipped_rows}
                 </div>
-                <div style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>صف متخطى</div>
+                <div style={{ fontSize: 12, color: 'var(--ink-3)', fontWeight: 600 }}>صف متخطى</div>
               </div>
 
-              <div className="glass-card" style={{ padding: '18px', borderRadius: 14, background: 'rgba(148,163,184,0.12)', border: '1px solid rgba(148,163,184,0.3)' }}>
-                <div style={{ fontSize: 32, fontWeight: 900, color: '#cbd5e1', marginBottom: 6, letterSpacing: '-0.02em' }}>
+              <div className="glass-card" style={{ padding: '18px', borderRadius: 14, background: 'rgba(15,23,42,0.06)', border: '1px solid rgba(100,116,139,0.35)' }}>
+                <div style={{ fontSize: 32, fontWeight: 900, color: 'var(--ink-2)', marginBottom: 6, letterSpacing: '-0.02em' }}>
                   {importResult.summary.sheets_success}/{importResult.summary.total_sheets_imported}
                 </div>
-                <div style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>ورقة ناجحة بالكامل{(importResult.summary.sheets_partial || 0) > 0 ? ` (+${importResult.summary.sheets_partial} جزئيًا)` : ''}</div>
+                <div style={{ fontSize: 12, color: 'var(--ink-3)', fontWeight: 600 }}>ورقة ناجحة بالكامل{(importResult.summary.sheets_partial || 0) > 0 ? ` (+${importResult.summary.sheets_partial} جزئيًا)` : ''}</div>
               </div>
 
-              <div className="glass-card" style={{ padding: '18px', borderRadius: 14, background: 'rgba(251,191,36,0.12)', border: '1px solid rgba(251,191,36,0.3)' }}>
-                <div style={{ fontSize: 32, fontWeight: 900, color: '#fbbf24', marginBottom: 6, letterSpacing: '-0.02em' }}>
+              <div className="glass-card" style={{ padding: '18px', borderRadius: 14, background: 'rgba(251,191,36,0.12)', border: '1px solid rgba(180,83,9,0.25)' }}>
+                <div style={{ fontSize: 32, fontWeight: 900, color: 'var(--warn)', marginBottom: 6, letterSpacing: '-0.02em' }}>
                   {(importResult.summary.total_errors || 0) + (importResult.summary.total_cross_account_conflicts || 0)}
                 </div>
-                <div style={{ fontSize: 12, color: '#94a3b8', fontWeight: 600 }}>خطأ/تعارض يحتاج مراجعة</div>
+                <div style={{ fontSize: 12, color: 'var(--ink-3)', fontWeight: 600 }}>خطأ/تعارض يحتاج مراجعة</div>
               </div>
             </div>
 
-            <p style={{ fontSize: 15, color: '#e2e8f0', padding: '16px', borderRadius: 12, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(148,163,184,0.1)', lineHeight: 1.6 }}>
+            <p style={{ fontSize: 15, color: 'var(--ink-1)', padding: '16px', borderRadius: 12, background: 'rgba(15,23,42,0.03)', border: '1px solid rgba(15,23,42,0.06)', lineHeight: 1.6 }}>
               {importResult.message}
             </p>
 
@@ -770,8 +819,8 @@ export default function SmartImportPage() {
               return (
                 <div style={{ marginTop: 16, padding: '14px 16px', borderRadius: 12, background: 'rgba(251,113,133,0.08)', border: '1px solid rgba(251,113,133,0.35)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                    <AlertTriangle style={{ width: 15, height: 15, color: '#fb7185' }} />
-                    <span style={{ fontSize: 13, fontWeight: 800, color: '#fb7185' }}>صفوف لم تُستورد وتحتاج مراجعة ({errs.length + xconf.length})</span>
+                    <AlertTriangle style={{ width: 15, height: 15, color: 'var(--danger)' }} />
+                    <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--danger)' }}>صفوف لم تُستورد وتحتاج مراجعة ({errs.length + xconf.length})</span>
                   </div>
                   {errs.map((x, i) => (
                     <p key={`e${i}`} style={{ fontSize: 12, color: '#fecdd3', margin: '0 0 4px', lineHeight: 1.6 }}>• [{x.sheet}] {x.e}</p>
@@ -792,8 +841,8 @@ export default function SmartImportPage() {
               return (
                 <div style={{ marginTop: 16, padding: '14px 16px', borderRadius: 12, background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.35)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                    <AlertTriangle style={{ width: 15, height: 15, color: '#fbbf24' }} />
-                    <span style={{ fontSize: 13, fontWeight: 800, color: '#fbbf24' }}>تحذيرات تحتاج مراجعة ({warns.length})</span>
+                    <AlertTriangle style={{ width: 15, height: 15, color: 'var(--warn)' }} />
+                    <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--warn)' }}>تحذيرات تحتاج مراجعة ({warns.length})</span>
                   </div>
                   {warns.map((x, i) => (
                     <p key={i} style={{ fontSize: 12, color: '#fde68a', margin: '0 0 4px', lineHeight: 1.6 }}>• [{x.sheet}] {x.w}</p>

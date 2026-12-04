@@ -55,9 +55,9 @@ interface QualityRunSummary {
 // ═══════════════════════════════════════════════════════════════════════════
 
 const SEVERITY_COLORS: Record<string, string> = {
-  critical: '#fb7185',
-  warning: '#f59e0b',
-  info: '#94a3b8',
+  critical: 'var(--danger)',
+  warning: 'var(--warn)',
+  info: 'var(--ink-3)',
 };
 
 const SEVERITY_LABELS: Record<string, string> = {
@@ -100,7 +100,7 @@ function StatCard({ label, value, color, icon }: {
       </div>
       <div>
         <div style={{ fontSize: 24, fontWeight: 900, color, lineHeight: 1 }}>{value.toLocaleString('ar-EG')}</div>
-        <div style={{ fontSize: 11, color: '#64748b', fontWeight: 700, marginTop: 2 }}>{label}</div>
+        <div style={{ fontSize: 11, color: 'var(--ink-4)', fontWeight: 700, marginTop: 2 }}>{label}</div>
       </div>
     </div>
   );
@@ -187,14 +187,14 @@ export default function DataQualityPage() {
       {/* ── Header ── */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 24, flexWrap: 'wrap', gap: 12 }}>
           <div>
-            <h1 style={{ fontSize: 22, fontWeight: 900, color: '#f1f5f9', margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <ShieldAlert style={{ width: 20, height: 20, color: '#f59e0b' }} />
+            <h1 style={{ fontSize: 22, fontWeight: 900, color: 'var(--ink-0)', margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <ShieldAlert style={{ width: 20, height: 20, color: 'var(--warn)' }} />
               مركز جودة البيانات والتعارضات
             </h1>
-            <p style={{ fontSize: 12, color: '#475569', margin: '4px 0 0' }}>
+            <p style={{ fontSize: 12, color: 'var(--ink-3)', margin: '4px 0 0' }}>
               اكتشاف وتتبع التعارضات والبيانات الناقصة والأخطاء عبر جميع المصادر
               {stats?.last_run_at && (
-                <span style={{ marginRight: 8, color: '#334155' }}>
+                <span style={{ marginRight: 8, color: 'var(--ink-4)' }}>
                   · آخر فحص: {new Date(stats.last_run_at).toLocaleString('ar-EG')}
                 </span>
               )}
@@ -206,10 +206,10 @@ export default function DataQualityPage() {
             style={{
               display: 'flex', alignItems: 'center', gap: 8,
               padding: '10px 20px', borderRadius: 12,
-              background: running ? 'rgba(99,102,241,0.1)' : 'linear-gradient(135deg, #4338ca, #6366f1)',
-              border: '1px solid rgba(99,102,241,0.4)',
+              background: running ? 'rgba(79,70,229,0.05)' : 'linear-gradient(135deg, var(--primary-2), var(--primary))',
+              border: '1px solid rgba(79,70,229,0.28)',
               color: '#fff', fontSize: 13, fontWeight: 700, cursor: running ? 'default' : 'pointer',
-              boxShadow: running ? 'none' : '0 4px 20px rgba(99,102,241,0.3)',
+              boxShadow: running ? 'none' : '0 4px 20px rgba(79,70,229,0.22)',
             }}
           >
             {running
@@ -221,15 +221,15 @@ export default function DataQualityPage() {
 
         {/* ── Last Run Result ── */}
         {lastRunResult && (
-          <div style={{ marginBottom: 20, padding: '14px 18px', borderRadius: 12, background: lastRunResult.success ? 'rgba(52,211,153,0.08)' : 'rgba(251,113,133,0.08)', border: `1px solid ${lastRunResult.success ? 'rgba(52,211,153,0.25)' : 'rgba(251,113,133,0.25)'}` }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: lastRunResult.success ? '#34d399' : '#fb7185', marginBottom: 6 }}>
+          <div style={{ marginBottom: 20, padding: '14px 18px', borderRadius: 12, background: lastRunResult.success ? 'rgba(5,150,105,0.08)' : 'rgba(251,113,133,0.08)', border: `1px solid ${lastRunResult.success ? 'rgba(52,211,153,0.25)' : 'rgba(251,113,133,0.25)'}` }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: lastRunResult.success ? 'var(--success)' : 'var(--danger)', marginBottom: 6 }}>
               {lastRunResult.success ? '✅' : '⚠️'} نتيجة الفحص — {lastRunResult.duration_ms}ms
             </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, fontSize: 12, color: '#64748b' }}>
-              <span>موظفين تم فحصهم: <strong style={{ color: '#e2e8f0' }}>{lastRunResult.total_employees_checked}</strong></span>
-              <span>تعارضات مكتشفة: <strong style={{ color: '#f59e0b' }}>{lastRunResult.discrepancies_found}</strong></span>
-              <span>جديدة: <strong style={{ color: '#fb7185' }}>{lastRunResult.new_discrepancies}</strong></span>
-              {lastRunResult.errors.length > 0 && <span style={{ color: '#fb7185' }}>أخطاء: {lastRunResult.errors.join('; ')}</span>}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, fontSize: 12, color: 'var(--ink-4)' }}>
+              <span>موظفين تم فحصهم: <strong style={{ color: 'var(--ink-1)' }}>{lastRunResult.total_employees_checked}</strong></span>
+              <span>تعارضات مكتشفة: <strong style={{ color: 'var(--warn)' }}>{lastRunResult.discrepancies_found}</strong></span>
+              <span>جديدة: <strong style={{ color: 'var(--danger)' }}>{lastRunResult.new_discrepancies}</strong></span>
+              {lastRunResult.errors.length > 0 && <span style={{ color: 'var(--danger)' }}>أخطاء: {lastRunResult.errors.join('; ')}</span>}
             </div>
           </div>
         )}
@@ -237,10 +237,10 @@ export default function DataQualityPage() {
         {/* ── Stats Cards ── */}
         {stats && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 12, marginBottom: 24 }}>
-            <StatCard label="إجمالي التعارضات المفتوحة" value={stats.total_open} color="#818cf8" icon={<BarChart3 style={{ width: 18, height: 18 }} />} />
-            <StatCard label="حرجة" value={stats.by_severity.critical} color="#fb7185" icon={<XCircle style={{ width: 18, height: 18 }} />} />
-            <StatCard label="تحذيرات" value={stats.by_severity.warning} color="#f59e0b" icon={<AlertTriangle style={{ width: 18, height: 18 }} />} />
-            <StatCard label="معلوماتية" value={stats.by_severity.info} color="#38bdf8" icon={<Info style={{ width: 18, height: 18 }} />} />
+            <StatCard label="إجمالي التعارضات المفتوحة" value={stats.total_open} color="var(--primary)" icon={<BarChart3 style={{ width: 18, height: 18 }} />} />
+            <StatCard label="حرجة" value={stats.by_severity.critical} color="var(--danger)" icon={<XCircle style={{ width: 18, height: 18 }} />} />
+            <StatCard label="تحذيرات" value={stats.by_severity.warning} color="var(--warn)" icon={<AlertTriangle style={{ width: 18, height: 18 }} />} />
+            <StatCard label="معلوماتية" value={stats.by_severity.info} color="var(--info)" icon={<Info style={{ width: 18, height: 18 }} />} />
           </div>
         )}
 
@@ -249,18 +249,18 @@ export default function DataQualityPage() {
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 24 }}>
             <button
               onClick={() => setSelectedType('')}
-              style={{ padding: '5px 12px', borderRadius: 8, background: !selectedType ? 'rgba(99,102,241,0.2)' : 'rgba(255,255,255,0.04)', border: `1px solid ${!selectedType ? 'rgba(99,102,241,0.4)' : 'rgba(255,255,255,0.08)'}`, color: !selectedType ? '#818cf8' : '#475569', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+              style={{ padding: '5px 12px', borderRadius: 8, background: !selectedType ? 'rgba(79,70,229,0.07)' : 'rgba(15,23,42,0.04)', border: `1px solid ${!selectedType ? 'rgba(79,70,229,0.28)' : 'rgba(15,23,42,0.08)'}`, color: !selectedType ? 'var(--primary)' : 'var(--ink-3)', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
             >
               الكل ({stats.total_open})
             </button>
             {stats.by_type.map(({ discrepancy_type, count, severity }) => {
-              const color = SEVERITY_COLORS[severity] ?? '#94a3b8';
+              const color = SEVERITY_COLORS[severity] ?? 'var(--ink-3)';
               const isSelected = selectedType === discrepancy_type;
               return (
                 <button
                   key={discrepancy_type}
                   onClick={() => setSelectedType(isSelected ? '' : discrepancy_type)}
-                  style={{ padding: '5px 12px', borderRadius: 8, background: isSelected ? `${color}20` : 'rgba(255,255,255,0.04)', border: `1px solid ${isSelected ? `${color}50` : 'rgba(255,255,255,0.08)'}`, color: isSelected ? color : '#475569', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                  style={{ padding: '5px 12px', borderRadius: 8, background: isSelected ? `${color}20` : 'rgba(15,23,42,0.04)', border: `1px solid ${isSelected ? `${color}50` : 'rgba(15,23,42,0.08)'}`, color: isSelected ? color : 'var(--ink-3)', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
                 >
                   {TYPE_LABELS[discrepancy_type] ?? discrepancy_type} ({count})
                 </button>
@@ -272,18 +272,18 @@ export default function DataQualityPage() {
         {/* ── Discrepancies List ── */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {loadingList ? (
-            <div style={{ padding: 40, textAlign: 'center', color: '#334155' }}>
+            <div style={{ padding: 40, textAlign: 'center', color: 'var(--ink-4)' }}>
               <RefreshCw style={{ width: 24, height: 24, animation: 'spin 0.8s linear infinite', margin: '0 auto 10px', display: 'block' }} />
               جاري تحميل التعارضات...
             </div>
           ) : discrepancies.length === 0 ? (
-            <div style={{ padding: 60, textAlign: 'center', color: '#334155' }}>
-              <CheckCircle2 style={{ width: 40, height: 40, color: '#34d399', opacity: 0.4, margin: '0 auto 12px', display: 'block' }} />
-              <div style={{ fontSize: 14, color: '#34d399' }}>لا توجد تعارضات مفتوحة</div>
-              <div style={{ fontSize: 12, color: '#334155', marginTop: 4 }}>قم بتشغيل فحص شامل للكشف عن أي تعارضات جديدة</div>
+            <div style={{ padding: 60, textAlign: 'center', color: 'var(--ink-4)' }}>
+              <CheckCircle2 style={{ width: 40, height: 40, color: 'var(--success)', opacity: 0.4, margin: '0 auto 12px', display: 'block' }} />
+              <div style={{ fontSize: 14, color: 'var(--success)' }}>لا توجد تعارضات مفتوحة</div>
+              <div style={{ fontSize: 12, color: 'var(--ink-4)', marginTop: 4 }}>قم بتشغيل فحص شامل للكشف عن أي تعارضات جديدة</div>
             </div>
           ) : discrepancies.map((d) => {
-            const color = SEVERITY_COLORS[d.severity] ?? '#94a3b8';
+            const color = SEVERITY_COLORS[d.severity] ?? 'var(--ink-3)';
             const isExpanded = expanded === d.id;
             const emp = d.employees_master;
             const empName = emp?.employee_name ?? d.raw_employee_name ?? '—';
@@ -302,14 +302,14 @@ export default function DataQualityPage() {
                   {/* Employee info */}
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 2 }}>
-                      <span style={{ fontSize: 12, fontWeight: 700, color: '#e2e8f0' }}>{empName}</span>
-                      <span style={{ fontSize: 10, fontFamily: "'JetBrains Mono', monospace", color: '#818cf8' }}>{empCode}</span>
-                      <span style={{ fontSize: 10, color: '#475569' }}>{empAccount}</span>
+                      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-1)' }}>{empName}</span>
+                      <span style={{ fontSize: 10, fontFamily: "'JetBrains Mono', monospace", color: 'var(--primary)' }}>{empCode}</span>
+                      <span style={{ fontSize: 10, color: 'var(--ink-3)' }}>{empAccount}</span>
                       <span style={{ fontSize: 10, padding: '1px 8px', borderRadius: 999, background: `${color}20`, color, fontWeight: 700 }}>
                         {SEVERITY_LABELS[d.severity] ?? d.severity}
                       </span>
                     </div>
-                    <div style={{ fontSize: 11, color: '#64748b' }}>
+                    <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>
                       {TYPE_LABELS[d.discrepancy_type] ?? d.discrepancy_type}
                     </div>
                   </div>
@@ -320,20 +320,20 @@ export default function DataQualityPage() {
                       <Link
                         href={`/employee/${d.employee_id}`}
                         onClick={(e) => e.stopPropagation()}
-                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 28, height: 28, borderRadius: 7, background: 'rgba(99,102,241,0.12)', border: '1px solid rgba(99,102,241,0.2)', color: '#818cf8', textDecoration: 'none' }}
+                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 28, height: 28, borderRadius: 7, background: 'rgba(79,70,229,0.06)', border: '1px solid rgba(79,70,229,0.07)', color: 'var(--primary)', textDecoration: 'none' }}
                         title="ملف الموظف"
                       >
                         <ExternalLink style={{ width: 11, height: 11 }} />
                       </Link>
                     )}
-                    {isExpanded ? <ChevronUp style={{ width: 14, height: 14, color: '#475569' }} /> : <ChevronDown style={{ width: 14, height: 14, color: '#475569' }} />}
+                    {isExpanded ? <ChevronUp style={{ width: 14, height: 14, color: 'var(--ink-3)' }} /> : <ChevronDown style={{ width: 14, height: 14, color: 'var(--ink-3)' }} />}
                   </div>
                 </div>
 
                 {isExpanded && (
                   <div style={{ padding: '0 14px 14px', borderTop: `1px solid ${color}15` }}>
                     {/* Description */}
-                    <div style={{ padding: '10px 0', fontSize: 12, color: '#94a3b8', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                    <div style={{ padding: '10px 0', fontSize: 12, color: 'var(--ink-3)', borderBottom: '1px solid rgba(15,23,42,0.05)' }}>
                       {d.description}
                     </div>
 
@@ -342,21 +342,21 @@ export default function DataQualityPage() {
                       <div style={{ display: 'flex', gap: 10, marginTop: 10, flexWrap: 'wrap' }}>
                         {d.source_a && d.value_a && (
                           <div style={{ flex: 1, minWidth: 120, padding: '8px 10px', borderRadius: 8, background: 'rgba(251,113,133,0.08)', border: '1px solid rgba(251,113,133,0.2)' }}>
-                            <div style={{ fontSize: 9, color: '#64748b', fontWeight: 700, marginBottom: 3 }}>{d.source_a}</div>
-                            <div style={{ fontSize: 12, color: '#fb7185', fontWeight: 700 }}>{d.value_a}</div>
+                            <div style={{ fontSize: 9, color: 'var(--ink-4)', fontWeight: 700, marginBottom: 3 }}>{d.source_a}</div>
+                            <div style={{ fontSize: 12, color: 'var(--danger)', fontWeight: 700 }}>{d.value_a}</div>
                           </div>
                         )}
                         {d.source_b && d.value_b && (
-                          <div style={{ flex: 1, minWidth: 120, padding: '8px 10px', borderRadius: 8, background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.2)' }}>
-                            <div style={{ fontSize: 9, color: '#64748b', fontWeight: 700, marginBottom: 3 }}>{d.source_b}</div>
-                            <div style={{ fontSize: 12, color: '#f59e0b', fontWeight: 700 }}>{d.value_b}</div>
+                          <div style={{ flex: 1, minWidth: 120, padding: '8px 10px', borderRadius: 8, background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(180,83,9,0.08)' }}>
+                            <div style={{ fontSize: 9, color: 'var(--ink-4)', fontWeight: 700, marginBottom: 3 }}>{d.source_b}</div>
+                            <div style={{ fontSize: 12, color: 'var(--warn)', fontWeight: 700 }}>{d.value_b}</div>
                           </div>
                         )}
                       </div>
                     )}
 
                     {/* Meta */}
-                    <div style={{ display: 'flex', gap: 12, marginTop: 10, fontSize: 10, color: '#334155', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', gap: 12, marginTop: 10, fontSize: 10, color: 'var(--ink-4)', flexWrap: 'wrap' }}>
                       <span><Clock style={{ width: 9, height: 9, display: 'inline', marginLeft: 2 }} />اكتشف: {new Date(d.first_detected_at).toLocaleDateString('ar-EG')}</span>
                       {d.field_name && <span>الحقل: {d.field_name}</span>}
                     </div>
@@ -365,19 +365,19 @@ export default function DataQualityPage() {
                     <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
                       <button
                         onClick={() => resolve(d.id, 'resolved')}
-                        style={{ padding: '5px 12px', borderRadius: 7, background: 'rgba(52,211,153,0.12)', border: '1px solid rgba(52,211,153,0.3)', color: '#34d399', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                        style={{ padding: '5px 12px', borderRadius: 7, background: 'rgba(5,150,105,0.08)', border: '1px solid rgba(5,150,105,0.25)', color: 'var(--success)', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
                       >
                         ✅ تم الحل
                       </button>
                       <button
                         onClick={() => resolve(d.id, 'ignored')}
-                        style={{ padding: '5px 12px', borderRadius: 7, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: '#64748b', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                        style={{ padding: '5px 12px', borderRadius: 7, background: 'rgba(15,23,42,0.04)', border: '1px solid rgba(15,23,42,0.08)', color: 'var(--ink-4)', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
                       >
                         تجاهل
                       </button>
                       <button
                         onClick={() => resolve(d.id, 'false_positive')}
-                        style={{ padding: '5px 12px', borderRadius: 7, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: '#64748b', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                        style={{ padding: '5px 12px', borderRadius: 7, background: 'rgba(15,23,42,0.04)', border: '1px solid rgba(15,23,42,0.08)', color: 'var(--ink-4)', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
                       >
                         إيجابية كاذبة
                       </button>

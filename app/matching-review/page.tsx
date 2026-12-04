@@ -90,14 +90,14 @@ export default function MatchingReviewPage() {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 28, flexWrap: 'wrap', gap: 16 }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-              <div style={{ width: 42, height: 42, borderRadius: 12, background: 'rgba(99,102,241,0.2)', border: '1px solid rgba(99,102,241,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <GitMerge style={{ width: 22, height: 22, color: '#818cf8' }} />
+              <div style={{ width: 42, height: 42, borderRadius: 12, background: 'rgba(79,70,229,0.07)', border: '1px solid rgba(79,70,229,0.28)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <GitMerge style={{ width: 22, height: 22, color: 'var(--primary)' }} />
               </div>
               <div>
-                <h1 style={{ fontSize: 24, fontWeight: 900, margin: 0, color: '#ffffff' }}>
+                <h1 style={{ fontSize: 24, fontWeight: 900, margin: 0, color: 'var(--ink-0)' }}>
                   مركز مراجعة المطابقة والربط
                 </h1>
-                <p style={{ fontSize: 13, color: '#94a3b8', margin: '4px 0 0' }}>
+                <p style={{ fontSize: 13, color: 'var(--ink-3)', margin: '4px 0 0' }}>
                   ماتشينج هرمي بالبيانات الحقيقية: رقم قومي → كود+حساب → تأمين → اسم — بدون أي ذكاء اصطناعي
                 </p>
               </div>
@@ -105,15 +105,15 @@ export default function MatchingReviewPage() {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div style={{ display: 'flex', background: 'rgba(255,255,255,0.04)', borderRadius: 10, padding: 3, border: '1px solid rgba(255,255,255,0.08)' }}>
+            <div style={{ display: 'flex', background: 'rgba(15,23,42,0.04)', borderRadius: 10, padding: 3, border: '1px solid rgba(15,23,42,0.08)' }}>
               <button
                 onClick={() => setStatusFilter('pending')}
                 style={{
                   padding: '6px 16px',
                   borderRadius: 8,
                   border: 'none',
-                  background: statusFilter === 'pending' ? '#6366f1' : 'transparent',
-                  color: statusFilter === 'pending' ? '#fff' : '#94a3b8',
+                  background: statusFilter === 'pending' ? 'var(--primary)' : 'transparent',
+                  color: statusFilter === 'pending' ? '#fff' : 'var(--ink-3)',
                   fontSize: 13,
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -128,8 +128,8 @@ export default function MatchingReviewPage() {
                   padding: '6px 16px',
                   borderRadius: 8,
                   border: 'none',
-                  background: statusFilter === 'confirmed_match' ? '#10b981' : 'transparent',
-                  color: statusFilter === 'confirmed_match' ? '#fff' : '#94a3b8',
+                  background: statusFilter === 'confirmed_match' ? 'var(--success)' : 'transparent',
+                  color: statusFilter === 'confirmed_match' ? '#fff' : 'var(--ink-3)',
                   fontSize: 13,
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -144,8 +144,8 @@ export default function MatchingReviewPage() {
                   padding: '6px 16px',
                   borderRadius: 8,
                   border: 'none',
-                  background: statusFilter === 'rejected_new_employee' ? '#f59e0b' : 'transparent',
-                  color: statusFilter === 'rejected_new_employee' ? '#fff' : '#94a3b8',
+                  background: statusFilter === 'rejected_new_employee' ? 'var(--warn)' : 'transparent',
+                  color: statusFilter === 'rejected_new_employee' ? '#fff' : 'var(--ink-3)',
                   fontSize: 13,
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -164,9 +164,9 @@ export default function MatchingReviewPage() {
                 gap: 6,
                 padding: '8px 14px',
                 borderRadius: 10,
-                background: 'rgba(255,255,255,0.05)',
-                border: '1px solid rgba(255,255,255,0.1)',
-                color: '#e2e8f0',
+                background: 'rgba(15,23,42,0.05)',
+                border: '1px solid rgba(15,23,42,0.08)',
+                color: 'var(--ink-1)',
                 cursor: 'pointer',
                 fontSize: 13,
                 fontWeight: 600,
@@ -180,17 +180,17 @@ export default function MatchingReviewPage() {
 
         {/* Content */}
         {loading ? (
-          <div style={{ textAlign: 'center', padding: '60px 0', color: '#94a3b8' }}>
-            <RefreshCw style={{ width: 32, height: 32, margin: '0 auto 16px', color: '#818cf8' }} className="spin" />
+          <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--ink-3)' }}>
+            <RefreshCw style={{ width: 32, height: 32, margin: '0 auto 16px', color: 'var(--primary)' }} className="spin" />
             <p style={{ fontSize: 15, fontWeight: 600 }}>جارٍ تحميل الحالات المعلقة...</p>
           </div>
         ) : candidates.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '80px 20px', background: 'rgba(255,255,255,0.02)', borderRadius: 20, border: '1px dashed rgba(255,255,255,0.1)' }}>
-            <UserCheck style={{ width: 48, height: 48, margin: '0 auto 16px', color: '#34d399' }} />
-            <h3 style={{ fontSize: 18, fontWeight: 800, color: '#f1f5f9', margin: '0 0 6px' }}>
+          <div style={{ textAlign: 'center', padding: '80px 20px', background: 'rgba(15,23,42,0.02)', borderRadius: 20, border: '1px dashed rgba(15,23,42,0.08)' }}>
+            <UserCheck style={{ width: 48, height: 48, margin: '0 auto 16px', color: 'var(--success)' }} />
+            <h3 style={{ fontSize: 18, fontWeight: 800, color: 'var(--ink-0)', margin: '0 0 6px' }}>
               لا توجد حالات بانتظار المراجعة
             </h3>
-            <p style={{ fontSize: 13, color: '#94a3b8', margin: 0 }}>
+            <p style={{ fontSize: 13, color: 'var(--ink-3)', margin: 0 }}>
               كل البيانات المستوردة إما تم مطابقتها تلقائياً بنجاح أو تمت معالجتها بالفعل.
             </p>
           </div>
@@ -205,25 +205,25 @@ export default function MatchingReviewPage() {
                 <div
                   key={c.id}
                   style={{
-                    background: 'rgba(255,255,255,0.025)',
-                    border: '1px solid rgba(255,255,255,0.08)',
+                    background: 'rgba(15,23,42,0.03)',
+                    border: '1px solid rgba(15,23,42,0.08)',
                     borderRadius: 18,
                     padding: '20px 24px',
                     transition: 'border 0.2s',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, borderBottom: '1px solid rgba(255,255,255,0.06)', paddingBottom: 12 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, borderBottom: '1px solid rgba(15,23,42,0.05)', paddingBottom: 12 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <span style={{ fontSize: 11, fontWeight: 800, background: 'rgba(99,102,241,0.2)', color: '#a5b4fc', padding: '3px 10px', borderRadius: 6 }}>
+                      <span style={{ fontSize: 11, fontWeight: 800, background: 'rgba(79,70,229,0.07)', color: '#a5b4fc', padding: '3px 10px', borderRadius: 6 }}>
                         ورقة: {c.sheet_name}
                       </span>
                       {c.row_number && (
-                        <span style={{ fontSize: 11, color: '#64748b' }}>
+                        <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>
                           صف رقم: #{c.row_number}
                         </span>
                       )}
                       {c.match_type && (
-                        <span style={{ fontSize: 10, fontWeight: 700, background: 'rgba(245,158,11,0.15)', color: '#fbbf24', padding: '2px 8px', borderRadius: 5, border: '1px solid rgba(245,158,11,0.3)' }}>
+                        <span style={{ fontSize: 10, fontWeight: 700, background: 'rgba(245,158,11,0.15)', color: 'var(--warn)', padding: '2px 8px', borderRadius: 5, border: '1px solid rgba(245,158,11,0.3)' }}>
                           {c.match_type === 'candidate_name_plus_data' ? '🔗 اسم + بيانات داعمة'
                            : c.match_type === 'candidate_name' ? '🔤 تشابه اسم'
                            : c.match_type}
@@ -232,11 +232,11 @@ export default function MatchingReviewPage() {
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ fontSize: 12, fontWeight: 800, color: confidencePercent >= 75 ? '#34d399' : '#f59e0b' }}>
+                      <span style={{ fontSize: 12, fontWeight: 800, color: confidencePercent >= 75 ? 'var(--success)' : 'var(--warn)' }}>
                         نسبة الثقة: {confidencePercent}%
                       </span>
-                      <div style={{ width: 80, height: 6, background: 'rgba(255,255,255,0.1)', borderRadius: 3, overflow: 'hidden' }}>
-                        <div style={{ width: `${confidencePercent}%`, height: '100%', background: confidencePercent >= 75 ? '#34d399' : '#f59e0b' }} />
+                      <div style={{ width: 80, height: 6, background: 'rgba(15,23,42,0.08)', borderRadius: 3, overflow: 'hidden' }}>
+                        <div style={{ width: `${confidencePercent}%`, height: '100%', background: confidencePercent >= 75 ? 'var(--success)' : 'var(--warn)' }} />
                       </div>
                     </div>
                   </div>
@@ -244,45 +244,45 @@ export default function MatchingReviewPage() {
                   {/* Comparison Grid */}
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', gap: 16, alignItems: 'center', marginBottom: 20 }}>
                     {/* Incoming Row Data */}
-                    <div style={{ background: 'rgba(15,23,42,0.6)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 14, padding: 16 }}>
-                      <div style={{ fontSize: 12, fontWeight: 800, color: '#38bdf8', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#38bdf8' }} />
+                    <div style={{ background: 'var(--surface-2)', border: '1px solid rgba(15,23,42,0.05)', borderRadius: 14, padding: 16 }}>
+                      <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--info)', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--info)' }} />
                         البيانات الواردة في الشيت
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
                         <div>
-                          <span style={{ color: '#94a3b8' }}>الاسم: </span>
+                          <span style={{ color: 'var(--ink-3)' }}>الاسم: </span>
                           <span style={{ fontWeight: 800, color: '#ffffff' }}>{c.raw_name || '—'}</span>
                         </div>
                         <div>
-                          <span style={{ color: '#94a3b8' }}>الكود: </span>
-                          <span style={{ fontFamily: 'monospace', fontWeight: 700, color: '#e2e8f0' }}>{c.raw_code || '—'}</span>
+                          <span style={{ color: 'var(--ink-3)' }}>الكود: </span>
+                          <span style={{ fontFamily: 'monospace', fontWeight: 700, color: 'var(--ink-1)' }}>{c.raw_code || '—'}</span>
                         </div>
                         <div>
-                          <span style={{ color: '#94a3b8' }}>الرقم القومي: </span>
-                          <span style={{ fontFamily: 'monospace', fontWeight: 700, color: '#e2e8f0' }}>{c.raw_national_id || '—'}</span>
+                          <span style={{ color: 'var(--ink-3)' }}>الرقم القومي: </span>
+                          <span style={{ fontFamily: 'monospace', fontWeight: 700, color: 'var(--ink-1)' }}>{c.raw_national_id || '—'}</span>
                         </div>
                       </div>
                     </div>
 
                     {/* Middle Icon */}
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, color: '#64748b' }}>
-                      <GitMerge style={{ width: 24, height: 24, color: '#818cf8' }} />
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, color: 'var(--ink-4)' }}>
+                      <GitMerge style={{ width: 24, height: 24, color: 'var(--primary)' }} />
                       <span style={{ fontSize: 10, fontWeight: 700 }}>مرشح</span>
                     </div>
 
                     {/* Candidate Master Employee */}
-                    <div style={{ background: 'rgba(15,23,42,0.6)', border: '1px solid rgba(99,102,241,0.2)', borderRadius: 14, padding: 16 }}>
+                    <div style={{ background: 'var(--surface-2)', border: '1px solid rgba(79,70,229,0.07)', borderRadius: 14, padding: 16 }}>
                       <div style={{ fontSize: 12, fontWeight: 800, color: '#a5b4fc', marginBottom: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#818cf8' }} />
+                          <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--primary)' }} />
                           الموظف المرشح بقاعدة البيانات
                         </div>
                         {emp && (
                           <Link
                             href={`/employee/${emp.id}`}
                             target="_blank"
-                            style={{ fontSize: 11, color: '#818cf8', display: 'flex', alignItems: 'center', gap: 4, textDecoration: 'none' }}
+                            style={{ fontSize: 11, color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: 4, textDecoration: 'none' }}
                           >
                             عرض الملف <ExternalLink style={{ width: 12, height: 12 }} />
                           </Link>
@@ -291,33 +291,33 @@ export default function MatchingReviewPage() {
                       {emp ? (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
                           <div>
-                            <span style={{ color: '#94a3b8' }}>الاسم: </span>
+                            <span style={{ color: 'var(--ink-3)' }}>الاسم: </span>
                             <span style={{ fontWeight: 800, color: '#ffffff' }}>{emp.employee_name}</span>
                           </div>
                           <div>
-                            <span style={{ color: '#94a3b8' }}>الكود والحساب: </span>
-                            <span style={{ fontFamily: 'monospace', fontWeight: 700, color: '#34d399' }}>
+                            <span style={{ color: 'var(--ink-3)' }}>الكود والحساب: </span>
+                            <span style={{ fontFamily: 'monospace', fontWeight: 700, color: 'var(--success)' }}>
                               [{emp.company_account}] {emp.employee_code || '—'}
                             </span>
                           </div>
                           <div>
-                            <span style={{ color: '#94a3b8' }}>الرقم القومي: </span>
-                            <span style={{ fontFamily: 'monospace', fontWeight: 700, color: '#e2e8f0' }}>{emp.national_id || '—'}</span>
+                            <span style={{ color: 'var(--ink-3)' }}>الرقم القومي: </span>
+                            <span style={{ fontFamily: 'monospace', fontWeight: 700, color: 'var(--ink-1)' }}>{emp.national_id || '—'}</span>
                           </div>
                           <div>
-                            <span style={{ color: '#94a3b8' }}>الوظيفة / الحالة: </span>
-                            <span style={{ color: '#cbd5e1' }}>{emp.current_job_title || '—'} ({emp.current_status || 'Active'})</span>
+                            <span style={{ color: 'var(--ink-3)' }}>الوظيفة / الحالة: </span>
+                            <span style={{ color: 'var(--ink-2)' }}>{emp.current_job_title || '—'} ({emp.current_status || 'Active'})</span>
                           </div>
                         </div>
                       ) : (
-                        <div style={{ color: '#64748b', fontSize: 13 }}>لا يوجد موظف مرشح مناسب</div>
+                        <div style={{ color: 'var(--ink-4)', fontSize: 13 }}>لا يوجد موظف مرشح مناسب</div>
                       )}
                     </div>
                   </div>
 
                   {/* Actions Bar */}
                   {c.notes && (
-                    <div style={{ fontSize: 11, color: '#64748b', marginBottom: 10, padding: '6px 10px', background: 'rgba(255,255,255,0.03)', borderRadius: 7, border: '1px solid rgba(255,255,255,0.06)' }}>
+                    <div style={{ fontSize: 11, color: 'var(--ink-4)', marginBottom: 10, padding: '6px 10px', background: 'rgba(15,23,42,0.03)', borderRadius: 7, border: '1px solid rgba(15,23,42,0.05)' }}>
                       🔎 سبب الترشيح: {c.notes}
                     </div>
                   )}
@@ -334,7 +334,7 @@ export default function MatchingReviewPage() {
                             gap: 8,
                             padding: '10px 18px',
                             borderRadius: 10,
-                            background: '#10b981',
+                            background: 'var(--success)',
                             border: 'none',
                             color: '#ffffff',
                             fontWeight: 800,
@@ -358,23 +358,23 @@ export default function MatchingReviewPage() {
                           gap: 8,
                           padding: '10px 18px',
                           borderRadius: 10,
-                          background: 'rgba(255,255,255,0.08)',
-                          border: '1px solid rgba(255,255,255,0.15)',
-                          color: '#f8fafc',
+                          background: 'rgba(15,23,42,0.08)',
+                          border: '1px solid rgba(15,23,42,0.12)',
+                          color: 'var(--ink-0)',
                           fontWeight: 700,
                           fontSize: 13,
                           cursor: isProcessing ? 'not-allowed' : 'pointer',
                           opacity: isProcessing ? 0.7 : 1,
                         }}
                       >
-                        <UserPlus style={{ width: 16, height: 16, color: '#38bdf8' }} />
+                        <UserPlus style={{ width: 16, height: 16, color: 'var(--info)' }} />
                         اعتماد كشخص جديد منفصل
                       </button>
                     </div>
                   )}
 
                   {c.status !== 'pending' && (
-                    <div style={{ fontSize: 12, color: c.status === 'confirmed_match' ? '#34d399' : '#f59e0b', fontWeight: 700, textAlign: 'left' }}>
+                    <div style={{ fontSize: 12, color: c.status === 'confirmed_match' ? 'var(--success)' : 'var(--warn)', fontWeight: 700, textAlign: 'left' }}>
                       {c.status === 'confirmed_match' ? '✅ تم تأكيد الربط بنجاح' : '➕ تم إنشاء موظف جديد'}
                     </div>
                   )}

@@ -3,17 +3,19 @@ import * as XLSX from 'xlsx';
 import { importMultiSheetExcel } from '@/lib/smartImportService';
 import { supabaseService } from '@/lib/supabaseServer';
 import { resolveAccountId } from '@/lib/accountResolver';
+import { readUploadedFile } from '@/lib/uploadedFile';
 
 export const maxDuration = 300; // 5 minutes for large imports
 
 export async function POST(request: Request) {
   try {
     const formData = await request.formData();
-    const file = formData.get('file') as File | null;
+    const hasFile = !!formData.get('file') || !!formData.get('storage_path');
+    const fileName = String(formData.get('file_name') || (formData.get('file') as File | null)?.name || 'file.xlsx');
     const rawAccount = (formData.get('company_account') as string | null) || '';
     const selectedSheetsStr = formData.get('selected_sheets') as string | null;
 
-    if (!file) {
+    if (!hasFile) {
       return NextResponse.json({ error: 'الملف مطلوب' }, { status: 400 });
     }
 
@@ -49,8 +51,9 @@ export async function POST(request: Request) {
     }
 
     // Read Excel file
-    const arrayBuffer = await file.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
+    const up = await readUploadedFile(formData);
+    if ('error' in up) return NextResponse.json({ error: up.error }, { status: up.status });
+    const buffer = up.buffer;
 
     let workbook: XLSX.WorkBook;
     try {
@@ -74,7 +77,7 @@ export async function POST(request: Request) {
       companyAccount,
       workbook,
       selectedSheets,
-      file.name,
+      fileName,
       accountId
     );
 

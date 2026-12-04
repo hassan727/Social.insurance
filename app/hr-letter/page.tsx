@@ -46,33 +46,33 @@ type PrintedRow = { code: string; name: string; nid: string; entity: string; qua
 const REQUESTS_HEADERS = ['الكود', 'الاسم', 'الرقم القومى ', 'الطلب', 'الحاله', 'التاريخ ', 'المستلم ', 'ملاحضات '];
 
 const card: CSSProperties = {
-  background: 'rgba(255,255,255,0.025)',
-  border: '1px solid rgba(255,255,255,0.08)',
+  background: 'rgba(15,23,42,0.03)',
+  border: '1px solid rgba(15,23,42,0.08)',
   borderRadius: 18,
   padding: 20,
   marginBottom: 16,
 };
-const h2style: CSSProperties = { fontSize: 15, fontWeight: 800, color: '#f1f5f9', margin: '0 0 12px', display: 'flex', alignItems: 'center', gap: 8 };
-const labelStyle: CSSProperties = { display: 'block', fontSize: 12, fontWeight: 700, color: '#94a3b8', marginBottom: 6 };
+const h2style: CSSProperties = { fontSize: 15, fontWeight: 800, color: 'var(--ink-0)', margin: '0 0 12px', display: 'flex', alignItems: 'center', gap: 8 };
+const labelStyle: CSSProperties = { display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--ink-3)', marginBottom: 6 };
 const inputStyle: CSSProperties = {
   width: '100%', padding: '11px 14px', borderRadius: 12,
-  background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)',
-  color: '#f1f5f9', fontSize: 13, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box',
+  background: 'rgba(15,23,42,0.04)', border: '1px solid rgba(15,23,42,0.08)',
+  color: 'var(--ink-0)', fontSize: 13, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box',
 };
 const selectStyle: CSSProperties = { ...inputStyle, padding: '10px 12px' };
-const optionStyle: CSSProperties = { background: '#0f172a' };
+const optionStyle: CSSProperties = { background: 'var(--surface)' };
 const primaryBtn = (disabled: boolean): CSSProperties => ({
   display: 'inline-flex', alignItems: 'center', gap: 6,
-  padding: '11px 18px', borderRadius: 12, border: '1px solid #6366f1',
-  background: disabled ? 'rgba(79,70,229,0.4)' : '#4f46e5',
+  padding: '11px 18px', borderRadius: 12, border: '1px solid var(--primary)',
+  background: disabled ? 'rgba(79,70,229,0.4)' : 'var(--primary)',
   color: '#ffffff', fontSize: 13, fontWeight: 700, fontFamily: 'inherit',
   cursor: disabled ? 'not-allowed' : 'pointer',
 });
 const secondaryBtn = (disabled: boolean): CSSProperties => ({
   display: 'inline-flex', alignItems: 'center', gap: 6,
   padding: '11px 16px', borderRadius: 12,
-  background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)',
-  color: disabled ? '#475569' : '#cbd5e1', fontSize: 13, fontWeight: 700, fontFamily: 'inherit',
+  background: 'rgba(15,23,42,0.04)', border: '1px solid rgba(15,23,42,0.08)',
+  color: disabled ? 'var(--ink-3)' : 'var(--ink-2)', fontSize: 13, fontWeight: 700, fontFamily: 'inherit',
   cursor: disabled ? 'not-allowed' : 'pointer',
 });
 
@@ -106,7 +106,7 @@ function LetterPreview({ letter, assets }: { letter: Preview['letter']; assets: 
           @page { size: letter; margin: 0; }
         }
       `}</style>
-      <div className="hr-cap" style={{ textAlign: 'center', fontSize: 12, color: '#94a3b8', marginBottom: 8 }}>الصفحة الأولى (الوش)</div>
+      <div className="hr-cap" style={{ textAlign: 'center', fontSize: 12, color: 'var(--ink-3)', marginBottom: 8 }}>الصفحة الأولى (الوش)</div>
       <div className="hr-page" style={page}>
         <div style={{ position: 'absolute', inset: 24, border: '4px double #000', pointerEvents: 'none' }} />
         {assets && <img alt="" src={assets.logo} style={{ position: 'absolute', top: 45, right: 72, width: 207 }} />}
@@ -122,7 +122,7 @@ function LetterPreview({ letter, assets }: { letter: Preview['letter']; assets: 
         </div>
         {assets && <img alt="" src={assets.footer} style={{ position: 'absolute', bottom: 34, left: 46, width: 520 }} />}
       </div>
-      <div className="hr-cap" style={{ textAlign: 'center', fontSize: 12, color: '#94a3b8', marginBottom: 8 }}>الصفحة الثانية (الضهر): أبيض وفيه سطر خفيف جداً تحت</div>
+      <div className="hr-cap" style={{ textAlign: 'center', fontSize: 12, color: 'var(--ink-3)', marginBottom: 8 }}>الصفحة الثانية (الضهر): أبيض وفيه سطر خفيف جداً تحت</div>
       <div className="hr-page" style={page}>
         <div style={{ position: 'absolute', bottom: 40, right: 40, left: 40 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)' }}>
@@ -258,18 +258,18 @@ export default function HrLetterPage() {
 
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-        <h1 style={{ fontSize: 22, fontWeight: 900, color: '#f1f5f9', margin: 0 }}>مفردات مرتب</h1>
-        <span style={{ padding: '3px 10px', borderRadius: 9999, fontSize: 12, fontWeight: 700, background: 'rgba(99,102,241,0.15)', color: '#818cf8', border: '1px solid rgba(99,102,241,0.3)' }}>
+        <h1 style={{ fontSize: 22, fontWeight: 900, color: 'var(--ink-0)', margin: 0 }}>مفردات مرتب</h1>
+        <span style={{ padding: '3px 10px', borderRadius: 9999, fontSize: 12, fontWeight: 700, background: 'rgba(79,70,229,0.08)', color: 'var(--primary)', border: '1px solid rgba(79,70,229,0.22)' }}>
           خطاب رسمي بصيغة وورد
         </span>
       </div>
-      <p style={{ fontSize: 12, color: '#64748b', margin: '0 0 20px' }}>
+      <p style={{ fontSize: 12, color: 'var(--ink-4)', margin: '0 0 20px' }}>
         خطاب مفردات المرتب لموظف بالرقم القومي: بنوك، تمويل استهلاكي، تقسيط، أو جهة حكومية — مع تصدير إكسل بنفس أعمدة شيت الطلبات.
       </p>
 
       {/* 1) Employee */}
       <div style={card}>
-        <h2 style={h2style}><Search style={{ width: 15, height: 15, color: '#818cf8' }} /> ١) الموظف</h2>
+        <h2 style={h2style}><Search style={{ width: 15, height: 15, color: 'var(--primary)' }} /> ١) الموظف</h2>
         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
           <div style={{ flex: 1, minWidth: 240 }}>
             <label style={labelStyle}>الرقم القومي</label>
@@ -283,26 +283,26 @@ export default function HrLetterPage() {
           </button>
         </div>
         {error && (
-          <div style={{ marginTop: 12, borderRadius: 12, border: '1px solid rgba(248,113,113,0.35)', background: 'rgba(248,113,113,0.08)', padding: '10px 14px', fontSize: 13, color: '#fca5a5' }}>
+          <div style={{ marginTop: 12, borderRadius: 12, border: '1px solid rgba(220,38,38,0.28)', background: 'rgba(220,38,38,0.07)', padding: '10px 14px', fontSize: 13, color: 'var(--danger)' }}>
             {error}
           </div>
         )}
         {preview && (
-          <div style={{ marginTop: 12, borderRadius: 12, border: '1px dashed rgba(255,255,255,0.15)', background: 'rgba(255,255,255,0.03)', padding: '12px 14px', fontSize: 13, lineHeight: 2, color: '#cbd5e1' }}>
-            <b style={{ color: '#f1f5f9' }}>{preview.employee.name}</b>
-            <span style={{ color: '#94a3b8' }}> — كود: {preview.employee.code}</span>
+          <div style={{ marginTop: 12, borderRadius: 12, border: '1px dashed rgba(15,23,42,0.12)', background: 'rgba(15,23,42,0.03)', padding: '12px 14px', fontSize: 13, lineHeight: 2, color: 'var(--ink-2)' }}>
+            <b style={{ color: 'var(--ink-0)' }}>{preview.employee.name}</b>
+            <span style={{ color: 'var(--ink-3)' }}> — كود: {preview.employee.code}</span>
             {preview.employee.account && (
-              <span style={{ marginRight: 8, borderRadius: 9999, padding: '2px 10px', fontSize: 11, fontWeight: 700, background: 'rgba(52,211,153,0.15)', color: '#34d399', border: '1px solid rgba(52,211,153,0.3)' }}>
+              <span style={{ marginRight: 8, borderRadius: 9999, padding: '2px 10px', fontSize: 11, fontWeight: 700, background: 'rgba(52,211,153,0.15)', color: 'var(--success)', border: '1px solid rgba(5,150,105,0.25)' }}>
                 {preview.employee.account}
               </span>
             )}
             <br />
-            الوظيفة (المرتبات): <b style={{ color: '#f1f5f9' }}>{preview.employee.job || '—'}</b>
-            {preview.employee.insJob && <> &nbsp;|&nbsp; الوظيفة في التأمينات: <b style={{ color: '#f1f5f9' }}>{preview.employee.insJob}</b></>}
+            الوظيفة (المرتبات): <b style={{ color: 'var(--ink-0)' }}>{preview.employee.job || '—'}</b>
+            {preview.employee.insJob && <> &nbsp;|&nbsp; الوظيفة في التأمينات: <b style={{ color: 'var(--ink-0)' }}>{preview.employee.insJob}</b></>}
             <br />
-            <span style={{ color: '#94a3b8' }}>تاريخ التعيين:</span> {preview.employee.hireDate || '—'}
-            <span style={{ color: '#94a3b8' }}> &nbsp;|&nbsp; المنطقة:</span> {preview.employee.region || '—'}
-            <span style={{ color: '#94a3b8' }}> &nbsp;|&nbsp; الإدارة:</span> {preview.employee.department || '—'}
+            <span style={{ color: 'var(--ink-3)' }}>تاريخ التعيين:</span> {preview.employee.hireDate || '—'}
+            <span style={{ color: 'var(--ink-3)' }}> &nbsp;|&nbsp; المنطقة:</span> {preview.employee.region || '—'}
+            <span style={{ color: 'var(--ink-3)' }}> &nbsp;|&nbsp; الإدارة:</span> {preview.employee.department || '—'}
           </div>
         )}
       </div>
@@ -310,7 +310,7 @@ export default function HrLetterPage() {
       {/* 2) Entity & period */}
       {preview && (
         <div style={card}>
-          <h2 style={h2style}><Landmark style={{ width: 15, height: 15, color: '#818cf8' }} /> ٢) الجهة والفترة</h2>
+          <h2 style={h2style}><Landmark style={{ width: 15, height: 15, color: 'var(--primary)' }} /> ٢) الجهة والفترة</h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
             <div>
               <label style={labelStyle}>القطاع</label>
@@ -346,7 +346,7 @@ export default function HrLetterPage() {
             </div>
           )}
           {sector === 'gov' && (
-            <p style={{ marginTop: 10, fontSize: 12, color: '#64748b', margin: '10px 0 0' }}>
+            <p style={{ marginTop: 10, fontSize: 12, color: 'var(--ink-4)', margin: '10px 0 0' }}>
               جهة حكومية: الوظيفة والمبلغ بيتسحبوا من بيانات التأمينات الرسمية.
             </p>
           )}
@@ -356,21 +356,21 @@ export default function HrLetterPage() {
       {/* 3) Result */}
       {preview && (
         <div style={card}>
-          <h2 style={h2style}><FileSpreadsheet style={{ width: 15, height: 15, color: '#818cf8' }} /> ٣) النتيجة</h2>
-          <div style={{ borderRadius: 12, border: '1px solid rgba(251,191,36,0.3)', background: 'rgba(251,191,36,0.07)', padding: '12px 14px', fontSize: 14, lineHeight: 2.1, color: '#e2e8f0' }}>
+          <h2 style={h2style}><FileSpreadsheet style={{ width: 15, height: 15, color: 'var(--primary)' }} /> ٣) النتيجة</h2>
+          <div style={{ borderRadius: 12, border: '1px solid rgba(180,83,9,0.25)', background: 'rgba(251,191,36,0.07)', padding: '12px 14px', fontSize: 14, lineHeight: 2.1, color: 'var(--ink-1)' }}>
             {sector === 'gov' ? (
-              <>الأجر التأميني: <span style={{ fontSize: 19, fontWeight: 900, color: '#fbbf24' }}>{preview.amount.toLocaleString('en-US')} جنيه</span></>
+              <>الأجر التأميني: <span style={{ fontSize: 19, fontWeight: 900, color: 'var(--warn)' }}>{preview.amount.toLocaleString('en-US')} جنيه</span></>
             ) : (
               <>
                 صافي التحويل: {preview.months.filter((m) => m.net > 0).map((m) => `${m.name} ${m.net.toLocaleString('en-US')}`).join(' + ')}
                 {' → '}المتوسط ({preview.workedMonths === 3 ? '٣ شهور' : preview.workedMonths === 2 ? 'شهرين' : 'شهر واحد'} عمل):
-                <span style={{ fontSize: 19, fontWeight: 900, color: '#fbbf24' }}> {preview.amount.toLocaleString('en-US')} جنيه</span>
+                <span style={{ fontSize: 19, fontWeight: 900, color: 'var(--warn)' }}> {preview.amount.toLocaleString('en-US')} جنيه</span>
               </>
             )}
-            <br />التفقيط: <b style={{ color: '#f1f5f9' }}>فقط {preview.words} جنيها مصري لا غير</b>
+            <br />التفقيط: <b style={{ color: 'var(--ink-0)' }}>فقط {preview.words} جنيها مصري لا غير</b>
           </div>
           {preview.warning && (
-            <div style={{ marginTop: 10, borderRadius: 12, border: '1px solid rgba(248,113,113,0.35)', background: 'rgba(248,113,113,0.08)', padding: '10px 14px', fontSize: 13, color: '#fca5a5' }}>
+            <div style={{ marginTop: 10, borderRadius: 12, border: '1px solid rgba(220,38,38,0.28)', background: 'rgba(220,38,38,0.07)', padding: '10px 14px', fontSize: 13, color: 'var(--danger)' }}>
               {preview.warning}
             </div>
           )}
@@ -395,7 +395,7 @@ export default function HrLetterPage() {
               تصدير إكسل{printed.length ? ` (${printed.length})` : ''}
             </button>
           </div>
-          <p style={{ fontSize: 12, color: '#64748b', margin: '10px 0 0' }}>
+          <p style={{ fontSize: 12, color: 'var(--ink-4)', margin: '10px 0 0' }}>
             المعاينة فوق هي الورقتين زي ما هيطلعوا. «تحميل PDF» بينزّل الورقتين ملف جاهز من السيستم نفسه — من غير وقت طباعة ولا لينك ولا رقم صفحة بتوع المتصفح، و«طباعة وورد» بتنزل ملف وورد: الوش الخطاب، والضهر الأبيض عليه سطر خفيف فيه المحافظة والمنطقة والإدارة وتاريخ الطباعة والأكونت. الإكسل بنفس أعمدة شيت الطلبات.
           </p>
         </div>
@@ -404,25 +404,25 @@ export default function HrLetterPage() {
       {/* Printed list */}
       {printed.length > 0 && (
         <div style={card}>
-          <h2 style={h2style}><FileSpreadsheet style={{ width: 15, height: 15, color: '#34d399' }} /> قايمة المطبوع ({printed.length})</h2>
-          <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse', color: '#cbd5e1' }}>
+          <h2 style={h2style}><FileSpreadsheet style={{ width: 15, height: 15, color: 'var(--success)' }} /> قايمة المطبوع ({printed.length})</h2>
+          <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse', color: 'var(--ink-2)' }}>
             <thead>
-              <tr style={{ color: '#64748b', fontSize: 12 }}>
-                <th style={{ textAlign: 'right', padding: '6px 4px', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>الاسم</th>
-                <th style={{ textAlign: 'right', padding: '6px 4px', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>الجهة</th>
-                <th style={{ textAlign: 'right', padding: '6px 4px', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>الربع</th>
-                <th style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}></th>
+              <tr style={{ color: 'var(--ink-4)', fontSize: 12 }}>
+                <th style={{ textAlign: 'right', padding: '6px 4px', borderBottom: '1px solid rgba(15,23,42,0.08)' }}>الاسم</th>
+                <th style={{ textAlign: 'right', padding: '6px 4px', borderBottom: '1px solid rgba(15,23,42,0.08)' }}>الجهة</th>
+                <th style={{ textAlign: 'right', padding: '6px 4px', borderBottom: '1px solid rgba(15,23,42,0.08)' }}>الربع</th>
+                <th style={{ borderBottom: '1px solid rgba(15,23,42,0.08)' }}></th>
               </tr>
             </thead>
             <tbody>
               {printed.map((r, i) => (
                 <tr key={r.nid + r.entity}>
-                  <td style={{ padding: '8px 4px', borderBottom: '1px solid rgba(255,255,255,0.05)', color: '#f1f5f9' }}>{r.name}</td>
-                  <td style={{ padding: '8px 4px', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>{r.entity}</td>
-                  <td style={{ padding: '8px 4px', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>{r.quarter}</td>
-                  <td style={{ padding: '8px 4px', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                  <td style={{ padding: '8px 4px', borderBottom: '1px solid rgba(15,23,42,0.05)', color: 'var(--ink-0)' }}>{r.name}</td>
+                  <td style={{ padding: '8px 4px', borderBottom: '1px solid rgba(15,23,42,0.05)' }}>{r.entity}</td>
+                  <td style={{ padding: '8px 4px', borderBottom: '1px solid rgba(15,23,42,0.05)' }}>{r.quarter}</td>
+                  <td style={{ padding: '8px 4px', borderBottom: '1px solid rgba(15,23,42,0.05)' }}>
                     <button onClick={() => removeRow(i)}
-                      style={{ background: 'none', border: 'none', color: '#f87171', fontSize: 12, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4, fontFamily: 'inherit' }}>
+                      style={{ background: 'none', border: 'none', color: 'var(--danger)', fontSize: 12, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4, fontFamily: 'inherit' }}>
                       <Trash2 style={{ width: 12, height: 12 }} />
                       حذف
                     </button>

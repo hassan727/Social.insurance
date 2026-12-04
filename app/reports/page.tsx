@@ -372,7 +372,14 @@ export default function ReportsPage() {
   const triggerInPlaceDownload = async (url: string, defaultFilename: string, setLoadingState: (b: boolean) => void) => {
     setLoadingState(true);
     try {
-      const res = await fetch(url);
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 90000);
+      let res: Response;
+      try {
+        res = await fetch(url, { signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
       if (!res.ok) {
         const json = await res.json().catch(() => null);
         throw new Error(json?.error || 'فشل تحميل الملف من الخادم');
@@ -399,7 +406,10 @@ export default function ReportsPage() {
       window.URL.revokeObjectURL(blobUrl);
       document.body.removeChild(a);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'حدث خطأ أثناء تحميل الملف');
+      const aborted = err instanceof DOMException && err.name === 'AbortError';
+      alert(aborted
+        ? 'التصدير اتأخر أكتر من ٩٠ ثانية واتلغى. جرّب تاني — لو المشكلة كررت، قلّل الفترة أو الحساب.'
+        : err instanceof Error ? err.message : 'حدث خطأ أثناء تحميل الملف');
     } finally {
       setLoadingState(false);
     }
@@ -487,17 +497,17 @@ export default function ReportsPage() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
                 <div style={{
                   width: 44, height: 44, borderRadius: 12,
-                  background: 'linear-gradient(135deg, #4f46e5, #06b6d4)',
+                  background: 'linear-gradient(135deg, var(--primary), #06b6d4)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   boxShadow: '0 8px 24px rgba(79, 70, 229, 0.35)',
                 }}>
                   <FileSpreadsheet style={{ width: 24, height: 24, color: '#fff' }} />
                 </div>
                 <div>
-                  <h1 style={{ fontSize: '1.6rem', fontWeight: 800, margin: 0, color: '#f8fafc' }}>
+                  <h1 style={{ fontSize: '1.6rem', fontWeight: 800, margin: 0, color: 'var(--ink-0)' }}>
                     مركز التقارير والاستدعاء وقوالب الشيتات الذكية
                   </h1>
-                  <span style={{ fontSize: '0.85rem', color: '#94a3b8' }}>
+                  <span style={{ fontSize: '0.85rem', color: 'var(--ink-3)' }}>
                     استخراج وتحليل وتصدير تقارير الأجور والـ HR Letter والمطابقة القانونية لعام 2026
                   </span>
                 </div>
@@ -510,7 +520,7 @@ export default function ReportsPage() {
                 display: 'inline-flex', alignItems: 'center', gap: '6px',
                 padding: '6px 14px', borderRadius: '9999px',
                 background: 'rgba(16, 185, 129, 0.12)', border: '1px solid rgba(16, 185, 129, 0.3)',
-                color: '#34d399', fontSize: '0.82rem', fontWeight: 700,
+                color: 'var(--success)', fontSize: '0.82rem', fontWeight: 700,
               }}>
                 <ShieldCheck style={{ width: 16, height: 16 }} />
                 مطابق لقانون العمل والتأمينات 2026
@@ -520,7 +530,7 @@ export default function ReportsPage() {
                 display: 'inline-flex', alignItems: 'center', gap: '6px',
                 padding: '6px 14px', borderRadius: '9999px',
                 background: 'rgba(99, 102, 241, 0.12)', border: '1px solid rgba(99, 102, 241, 0.3)',
-                color: '#818cf8', fontSize: '0.82rem', fontWeight: 700,
+                color: 'var(--primary)', fontSize: '0.82rem', fontWeight: 700,
               }}>
                 <Building2 style={{ width: 16, height: 16 }} />
                 عزل تام للأكونتات (E.G / m.g)
@@ -551,9 +561,9 @@ export default function ReportsPage() {
               transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
               background: activeReportsView === 'payroll_insurance'
                 ? 'linear-gradient(135deg, rgba(79, 70, 229, 0.35) 0%, rgba(99, 102, 241, 0.2) 100%)'
-                : 'rgba(30, 41, 59, 0.6)',
+                : 'var(--surface)',
               border: activeReportsView === 'payroll_insurance'
-                ? '2px solid #818cf8'
+                ? '2px solid var(--primary)'
                 : '1.5px solid rgba(148, 163, 184, 0.25)',
               boxShadow: activeReportsView === 'payroll_insurance'
                 ? '0 0 24px rgba(99, 102, 241, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.2)'
@@ -565,20 +575,20 @@ export default function ReportsPage() {
               width: 48, height: 48, borderRadius: 14,
               display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
               background: activeReportsView === 'payroll_insurance' ? 'rgba(99, 102, 241, 0.35)' : 'rgba(255, 255, 255, 0.06)',
-              border: `1px solid ${activeReportsView === 'payroll_insurance' ? '#818cf8' : 'rgba(255, 255, 255, 0.1)'}`,
+              border: `1px solid ${activeReportsView === 'payroll_insurance' ? 'var(--primary)' : 'rgba(255, 255, 255, 0.1)'}`,
             }}>
-              <FileSpreadsheet style={{ width: 24, height: 24, color: activeReportsView === 'payroll_insurance' ? '#a5b4fc' : '#94a3b8' }} />
+              <FileSpreadsheet style={{ width: 24, height: 24, color: activeReportsView === 'payroll_insurance' ? '#a5b4fc' : 'var(--ink-3)' }} />
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 4 }}>
-                <span style={{ fontSize: 15, fontWeight: 900, color: '#ffffff' }}>
+                <span style={{ fontSize: 15, fontWeight: 900, color: 'var(--ink-0)' }}>
                   تقارير المرتبات والتأمينات
                 </span>
                 {activeReportsView === 'payroll_insurance' && (
-                  <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: '#6366f1', color: '#ffffff' }}>نشط ✓</span>
+                  <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: 'var(--primary)', color: '#ffffff' }}>نشط ✓</span>
                 )}
               </div>
-              <p style={{ margin: 0, fontSize: 12, color: activeReportsView === 'payroll_insurance' ? '#cbd5e1' : '#64748b' }}>
+              <p style={{ margin: 0, fontSize: 12, color: activeReportsView === 'payroll_insurance' ? 'var(--ink-2)' : 'var(--ink-4)' }}>
                 HR Letter، الحد الأدنى 7000، والفاتورة الربع سنوية
               </p>
             </div>
@@ -598,13 +608,13 @@ export default function ReportsPage() {
               textAlign: 'right',
               transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
               background: activeReportsView === 'cross_sheet'
-                ? 'linear-gradient(135deg, rgba(6, 182, 212, 0.35) 0%, rgba(14, 165, 233, 0.2) 100%)'
-                : 'rgba(30, 41, 59, 0.6)',
+                ? 'linear-gradient(135deg, rgba(79,70,229,0.12) 0%, rgba(79,70,229,0.04) 100%)'
+                : 'var(--surface)',
               border: activeReportsView === 'cross_sheet'
-                ? '2px solid #38bdf8'
+                ? '2px solid var(--primary)'
                 : '1.5px solid rgba(148, 163, 184, 0.25)',
               boxShadow: activeReportsView === 'cross_sheet'
-                ? '0 0 24px rgba(56, 189, 248, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.2)'
+                ? '0 0 24px rgba(2,132,199,0.25), inset 0 1px 1px rgba(255, 255, 255, 0.2)'
                 : '0 4px 12px rgba(0, 0, 0, 0.25)',
               transform: activeReportsView === 'cross_sheet' ? 'scale(1.02)' : 'scale(1)',
             }}
@@ -612,21 +622,21 @@ export default function ReportsPage() {
             <div style={{
               width: 48, height: 48, borderRadius: 14,
               display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-              background: activeReportsView === 'cross_sheet' ? 'rgba(56, 189, 248, 0.35)' : 'rgba(255, 255, 255, 0.06)',
-              border: `1px solid ${activeReportsView === 'cross_sheet' ? '#38bdf8' : 'rgba(255, 255, 255, 0.1)'}`,
+              background: activeReportsView === 'cross_sheet' ? 'rgba(79,70,229,0.12)' : 'var(--surface-2)',
+              border: `1px solid ${activeReportsView === 'cross_sheet' ? 'var(--primary)' : 'var(--border)'}`,
             }}>
-              <DatabaseZap style={{ width: 24, height: 24, color: activeReportsView === 'cross_sheet' ? '#7dd3fc' : '#94a3b8' }} />
+              <DatabaseZap style={{ width: 24, height: 24, color: activeReportsView === 'cross_sheet' ? 'var(--primary)' : 'var(--ink-3)' }} />
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 4 }}>
-                <span style={{ fontSize: 15, fontWeight: 900, color: '#ffffff' }}>
+                <span style={{ fontSize: 15, fontWeight: 900, color: 'var(--ink-0)' }}>
                   الربط وتقارير الـ 13 شيت
                 </span>
                 {activeReportsView === 'cross_sheet' && (
-                  <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: '#0284c7', color: '#ffffff' }}>نشط ✓</span>
+                  <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: 'var(--primary)', color: '#ffffff' }}>نشط ✓</span>
                 )}
               </div>
-              <p style={{ margin: 0, fontSize: 12, color: activeReportsView === 'cross_sheet' ? '#cbd5e1' : '#64748b' }}>
+              <p style={{ margin: 0, fontSize: 12, color: activeReportsView === 'cross_sheet' ? 'var(--ink-2)' : 'var(--ink-4)' }}>
                 البنوك، الاستقطاعات، الكشف الطبي، ومسوغات التعيين
               </p>
             </div>
@@ -646,13 +656,13 @@ export default function ReportsPage() {
               textAlign: 'right',
               transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
               background: activeReportsView === 'official_print_audit'
-                ? 'linear-gradient(135deg, rgba(225, 29, 72, 0.45) 0%, rgba(159, 18, 57, 0.35) 100%)'
-                : 'linear-gradient(135deg, rgba(30, 41, 59, 0.8) 0%, rgba(15, 23, 42, 0.9) 100%)',
+                ? 'linear-gradient(135deg, rgba(220,38,38,0.10) 0%, rgba(220,38,38,0.03) 100%)'
+                : 'var(--surface)',
               border: activeReportsView === 'official_print_audit'
                 ? '2px solid #f43f5e'
                 : '1.5px solid rgba(244, 63, 94, 0.4)',
               boxShadow: activeReportsView === 'official_print_audit'
-                ? '0 0 30px rgba(244, 63, 94, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.3)'
+                ? '0 4px 14px rgba(220,38,38,0.15)'
                 : '0 4px 14px rgba(244, 63, 94, 0.15)',
               transform: activeReportsView === 'official_print_audit' ? 'scale(1.02)' : 'scale(1)',
             }}
@@ -663,11 +673,11 @@ export default function ReportsPage() {
               background: activeReportsView === 'official_print_audit' ? 'rgba(244, 63, 94, 0.35)' : 'rgba(244, 63, 94, 0.12)',
               border: `1px solid ${activeReportsView === 'official_print_audit' ? '#fda4af' : 'rgba(244, 63, 94, 0.35)'}`,
             }}>
-              <ShieldCheck style={{ width: 26, height: 26, color: activeReportsView === 'official_print_audit' ? '#fecdd3' : '#fb7185' }} />
+              <ShieldCheck style={{ width: 26, height: 26, color: activeReportsView === 'official_print_audit' ? 'var(--danger)' : 'var(--danger)' }} />
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 4 }}>
-                <span style={{ fontSize: 15, fontWeight: 900, color: '#ffffff' }}>
+                <span style={{ fontSize: 15, fontWeight: 900, color: 'var(--ink-0)' }}>
                   🔍 التدقيق الجنائي لبرنت التأمينات
                 </span>
                 <span style={{
@@ -679,7 +689,7 @@ export default function ReportsPage() {
                   {activeReportsView === 'official_print_audit' ? 'نشط الآن ✓' : '22/09/2026'}
                 </span>
               </div>
-              <p style={{ margin: 0, fontSize: 12, color: activeReportsView === 'official_print_audit' ? '#ffe4e6' : '#fda4af' }}>
+              <p style={{ margin: 0, fontSize: 12, color: activeReportsView === 'official_print_audit' ? 'var(--danger)' : 'var(--ink-3)' }}>
                 كشف التعارض الوظيفي، وتعديل المهن، وتصدير شيتات التأمينات
               </p>
             </div>
@@ -701,7 +711,7 @@ export default function ReportsPage() {
 
         {/* ── Available Months Status Strip ── */}
         <div style={{
-          background: 'rgba(15, 23, 42, 0.65)',
+          background: 'var(--surface)',
           backdropFilter: 'blur(16px)',
           border: '1px solid rgba(148, 163, 184, 0.12)',
           borderRadius: 16,
@@ -709,11 +719,11 @@ export default function ReportsPage() {
           marginBottom: '1.5rem',
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: '1rem' }}>
-            <DatabaseZap style={{ width: 18, height: 18, color: '#38bdf8' }} />
-            <span style={{ fontWeight: 700, fontSize: '0.95rem', color: '#f1f5f9' }}>
+            <DatabaseZap style={{ width: 18, height: 18, color: 'var(--info)' }} />
+            <span style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--ink-0)' }}>
               حالة الشيتات المتوفرة في قاعدة البيانات (2026)
             </span>
-            <span style={{ fontSize: '0.75rem', color: '#64748b', marginRight: 4 }}>
+            <span style={{ fontSize: '0.75rem', color: 'var(--ink-4)', marginRight: 4 }}>
               {logsLoading ? 'جاري التحميل...' : ''}
             </span>
           </div>
@@ -729,23 +739,23 @@ export default function ReportsPage() {
               const isSelected = month === mNum;
 
               const bgColor = isSelected
-                ? 'rgba(56, 189, 248, 0.2)'
+                ? 'rgba(79,70,229,0.10)'
                 : isFull
                 ? 'rgba(16, 185, 129, 0.12)'
                 : hasPayroll
                 ? 'rgba(245, 158, 11, 0.12)'
                 : isEmpty
-                ? 'rgba(30, 41, 59, 0.4)'
+                ? 'var(--surface-2)'
                 : 'rgba(239, 68, 68, 0.08)';
 
               const borderColor = isSelected
-                ? '#38bdf8'
+                ? 'var(--info)'
                 : isFull
                 ? 'rgba(16, 185, 129, 0.35)'
                 : hasPayroll
                 ? 'rgba(245, 158, 11, 0.35)'
                 : isEmpty
-                ? 'rgba(148, 163, 184, 0.12)'
+                ? 'var(--border)'
                 : 'rgba(239, 68, 68, 0.25)';
 
               return (
@@ -758,7 +768,7 @@ export default function ReportsPage() {
                     minWidth: 105, textAlign: 'center', cursor: 'pointer',
                     transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
                     transform: isSelected ? 'scale(1.04)' : 'scale(1)',
-                    boxShadow: isSelected ? '0 0 16px rgba(56, 189, 248, 0.4)' : 'none',
+                    boxShadow: isSelected ? '0 4px 12px rgba(79,70,229,0.18)' : 'none',
                     position: 'relative',
                   }}
                   title={`انقر لتحديد شهر ${MONTH_NAMES[mNum]} كفترة نشطة في المعاينة`}
@@ -766,28 +776,28 @@ export default function ReportsPage() {
                   {isSelected && (
                     <span style={{
                       position: 'absolute', top: -7, right: -5,
-                      background: '#38bdf8', color: '#04101e',
+                      background: 'var(--info)', color: '#04101e',
                       fontSize: '0.62rem', fontWeight: 800, padding: '1px 5px',
                       borderRadius: 9999, boxShadow: '0 2px 6px rgba(0,0,0,0.5)',
                     }}>
                       نشط 🎯
                     </span>
                   )}
-                  <div style={{ fontSize: '0.82rem', fontWeight: 800, color: isSelected ? '#38bdf8' : '#f1f5f9', marginBottom: 4 }}>
+                  <div style={{ fontSize: '0.82rem', fontWeight: 800, color: isSelected ? 'var(--info)' : 'var(--ink-0)', marginBottom: 4 }}>
                     {MONTH_NAMES[mNum]}
                   </div>
                   <div style={{ display: 'flex', gap: 4, justifyContent: 'center', flexWrap: 'wrap' }}>
                     <span style={{
                       fontSize: '0.68rem', padding: '2px 6px', borderRadius: 6,
                       background: hasPayroll ? 'rgba(16, 185, 129, 0.25)' : 'rgba(100, 116, 139, 0.2)',
-                      color: hasPayroll ? '#34d399' : '#64748b', fontWeight: 700,
+                      color: hasPayroll ? 'var(--success)' : 'var(--ink-4)', fontWeight: 700,
                     }}>
                       {hasPayroll ? '✓ مرتبات' : '— مرتبات'}
                     </span>
                     <span style={{
                       fontSize: '0.68rem', padding: '2px 6px', borderRadius: 6,
                       background: hasInsurance ? 'rgba(99, 102, 241, 0.25)' : 'rgba(100, 116, 139, 0.2)',
-                      color: hasInsurance ? '#818cf8' : '#64748b', fontWeight: 700,
+                      color: hasInsurance ? 'var(--primary)' : 'var(--ink-4)', fontWeight: 700,
                     }}>
                       {hasInsurance ? '✓ تأمينات' : '— تأمينات'}
                     </span>
@@ -809,7 +819,7 @@ export default function ReportsPage() {
                           style={{
                             display: 'inline-flex', alignItems: 'center', gap: 2,
                             padding: '2px 6px', borderRadius: 6, border: '1px solid rgba(239, 68, 68, 0.3)',
-                            background: 'rgba(239, 68, 68, 0.1)', color: '#f87171',
+                            background: 'rgba(239, 68, 68, 0.1)', color: 'var(--danger)',
                             cursor: 'pointer', fontSize: '0.62rem', fontWeight: 700,
                           }}
                         >
@@ -828,7 +838,7 @@ export default function ReportsPage() {
                           style={{
                             display: 'inline-flex', alignItems: 'center', gap: 2,
                             padding: '2px 6px', borderRadius: 6, border: '1px solid rgba(239, 68, 68, 0.3)',
-                            background: 'rgba(239, 68, 68, 0.1)', color: '#f87171',
+                            background: 'rgba(239, 68, 68, 0.1)', color: 'var(--danger)',
                             cursor: 'pointer', fontSize: '0.62rem', fontWeight: 700,
                           }}
                         >
@@ -844,7 +854,7 @@ export default function ReportsPage() {
                           style={{
                             display: 'inline-flex', alignItems: 'center', gap: 2,
                             padding: '2px 6px', borderRadius: 6, border: '1px solid rgba(56, 189, 248, 0.4)',
-                            background: 'rgba(56, 189, 248, 0.2)', color: '#38bdf8',
+                            background: 'rgba(79,70,229,0.10)', color: 'var(--info)',
                             cursor: generateLoading ? 'not-allowed' : 'pointer', fontSize: '0.62rem', fontWeight: 700,
                           }}
                         >
@@ -860,22 +870,22 @@ export default function ReportsPage() {
           </div>
 
           {/* Legend & Hint */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1rem', flexWrap: 'wrap', gap: '0.5rem', fontSize: '0.75rem', color: '#94a3b8' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1rem', flexWrap: 'wrap', gap: '0.5rem', fontSize: '0.75rem', color: 'var(--ink-3)' }}>
             <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
               <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                <span style={{ width: 10, height: 10, borderRadius: 3, background: '#34d399', display: 'inline-block' }} />
+                <span style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--success)', display: 'inline-block' }} />
                 مرتبات وتأمينات مكتملان
               </span>
               <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                <span style={{ width: 10, height: 10, borderRadius: 3, background: '#f59e0b', display: 'inline-block' }} />
+                <span style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--warn)', display: 'inline-block' }} />
                 مرتبات فقط (تأمينات لم تُرفع)
               </span>
               <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                <span style={{ width: 10, height: 10, borderRadius: 3, background: '#475569', display: 'inline-block' }} />
+                <span style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--ink-3)', display: 'inline-block' }} />
                 لم يُرفع بعد
               </span>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 5, color: '#38bdf8', fontWeight: 600 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'var(--info)', fontWeight: 600 }}>
               <Sparkles style={{ width: 14, height: 14 }} />
               💡 نصيحة ذكية: انقر مباشرة على أي كارت شهر أعلاه للانتقال إليه والمعاينة فوراً
             </div>
@@ -888,8 +898,8 @@ export default function ReportsPage() {
             padding: '1rem 1.5rem', borderRadius: 14, marginBottom: '1.5rem',
             display: 'flex', alignItems: 'center', gap: 10,
             ...(deleteResult.success
-              ? { background: 'rgba(16, 185, 129, 0.12)', border: '1px solid rgba(16, 185, 129, 0.3)', color: '#34d399' }
-              : { background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.3)', color: '#f87171' }),
+              ? { background: 'rgba(16, 185, 129, 0.12)', border: '1px solid rgba(16, 185, 129, 0.3)', color: 'var(--success)' }
+              : { background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.3)', color: 'var(--danger)' }),
           }}>
             {deleteResult.success ? <CheckCircle2 style={{ width: 20, height: 20 }} /> : <AlertTriangle style={{ width: 20, height: 20 }} />}
             <span>{deleteResult.success || deleteResult.error}</span>
@@ -915,8 +925,8 @@ export default function ReportsPage() {
           {/* Header of Filter Controls */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.75rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Sparkles style={{ width: 18, height: 18, color: '#38bdf8' }} />
-              <span style={{ fontWeight: 800, fontSize: '0.98rem', color: '#f8fafc' }}>
+              <Sparkles style={{ width: 18, height: 18, color: 'var(--info)' }} />
+              <span style={{ fontWeight: 800, fontSize: '0.98rem', color: 'var(--ink-0)' }}>
                 محددات ومعايير الاستدعاء الحي (Smart Adaptive Filters)
               </span>
             </div>
@@ -927,7 +937,7 @@ export default function ReportsPage() {
                 <span style={{
                   fontSize: '0.75rem', fontWeight: 700, padding: '3px 10px', borderRadius: 9999,
                   background: 'rgba(16, 185, 129, 0.15)', border: '1px solid rgba(16, 185, 129, 0.35)',
-                  color: '#34d399', display: 'flex', alignItems: 'center', gap: 4,
+                  color: 'var(--success)', display: 'flex', alignItems: 'center', gap: 4,
                 }}>
                   ⚡ معاينة لحظية فورية (Instant 0ms Cache)
                 </span>
@@ -935,8 +945,8 @@ export default function ReportsPage() {
               {loading && (
                 <span style={{
                   fontSize: '0.75rem', fontWeight: 700, padding: '3px 10px', borderRadius: 9999,
-                  background: 'rgba(56, 189, 248, 0.15)', border: '1px solid rgba(56, 189, 248, 0.35)',
-                  color: '#38bdf8', display: 'flex', alignItems: 'center', gap: 5,
+                  background: 'rgba(56, 189, 248, 0.15)', border: '1px solid rgba(2,132,199,0.25)',
+                  color: 'var(--info)', display: 'flex', alignItems: 'center', gap: 5,
                 }}>
                   <RefreshCw style={{ width: 12, height: 12, animation: 'spin 1s linear infinite' }} />
                   جاري جلب البيانات بدقة...
@@ -953,8 +963,8 @@ export default function ReportsPage() {
           }}>
             {/* 1. Account Selector */}
             <div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem', fontWeight: 700, color: '#cbd5e1', marginBottom: 8 }}>
-                <Building2 style={{ width: 16, height: 16, color: '#38bdf8' }} />
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem', fontWeight: 700, color: 'var(--ink-2)', marginBottom: 8 }}>
+                <Building2 style={{ width: 16, height: 16, color: 'var(--info)' }} />
                 الشركة / الأكونت (Account)
               </label>
               <select
@@ -962,7 +972,7 @@ export default function ReportsPage() {
                 onChange={(e) => setAccount(e.target.value as 'E.G' | 'm.g' | 'ALL')}
                 style={{
                   width: '100%', padding: '11px 14px', borderRadius: 12,
-                  background: 'rgba(30, 41, 59, 0.85)', border: '1px solid rgba(56, 189, 248, 0.35)',
+                  background: 'rgba(30, 41, 59, 0.85)', border: '1px solid rgba(2,132,199,0.25)',
                   color: '#fff', fontSize: '0.9rem', fontWeight: 700, outline: 'none',
                   cursor: 'pointer',
                 }}
@@ -971,15 +981,15 @@ export default function ReportsPage() {
                 <option value="m.g">🏢 Modern Gas (m.g) - مودرن جاز</option>
                 <option value="ALL">🌐 جميع الحسابات المدمجة (ALL Accounts)</option>
               </select>
-              <div style={{ fontSize: '0.72rem', color: '#94a3b8', marginTop: 4, paddingRight: 4 }}>
+              <div style={{ fontSize: '0.72rem', color: 'var(--ink-3)', marginTop: 4, paddingRight: 4 }}>
                 عزل تام وتصفية مخصصة لسجلات موظفي الشركة
               </div>
             </div>
 
             {/* 2. Report Type Selector */}
             <div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem', fontWeight: 700, color: '#cbd5e1', marginBottom: 8 }}>
-                <Layers style={{ width: 16, height: 16, color: '#818cf8' }} />
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem', fontWeight: 700, color: 'var(--ink-2)', marginBottom: 8 }}>
+                <Layers style={{ width: 16, height: 16, color: 'var(--primary)' }} />
                 نوع التقرير المطلوب
               </label>
               <select
@@ -1019,8 +1029,8 @@ export default function ReportsPage() {
             {currentConfig.periodType === 'month' ? (
               /* Month Selector with Live Completion Badges */
               <div>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem', fontWeight: 700, color: '#cbd5e1', marginBottom: 8 }}>
-                  <Calendar style={{ width: 16, height: 16, color: '#38bdf8' }} />
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem', fontWeight: 700, color: 'var(--ink-2)', marginBottom: 8 }}>
+                  <Calendar style={{ width: 16, height: 16, color: 'var(--info)' }} />
                   شهر الفاتورة التأمينية
                 </label>
                 <select
@@ -1046,15 +1056,15 @@ export default function ReportsPage() {
                     );
                   })}
                 </select>
-                <div style={{ fontSize: '0.72rem', color: '#94a3b8', marginTop: 4, paddingRight: 4 }}>
+                <div style={{ fontSize: '0.72rem', color: 'var(--ink-3)', marginTop: 4, paddingRight: 4 }}>
                   حالة الشهر المختار: {monthlyStatus[month]?.insurance ? '✅ التأمينات متوفرة ومطابقة' : '⚠️ شيت التأمينات يحتاج توليد أو رفع'}
                 </div>
               </div>
             ) : currentConfig.periodType === 'quarter' ? (
               /* Quarter Selector with Live Data Detection */
               <div>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem', fontWeight: 700, color: '#cbd5e1', marginBottom: 8 }}>
-                  <Calendar style={{ width: 16, height: 16, color: '#34d399' }} />
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem', fontWeight: 700, color: 'var(--ink-2)', marginBottom: 8 }}>
+                  <Calendar style={{ width: 16, height: 16, color: 'var(--success)' }} />
                   الفترة / الربع السنوي
                 </label>
                 <select
@@ -1090,14 +1100,14 @@ export default function ReportsPage() {
             ) : (
               /* Scope Notice for Reports that don't need quarter or month filter */
               <div style={{
-                background: 'rgba(30, 41, 59, 0.4)', borderRadius: 12,
+                background: 'var(--surface-2)', borderRadius: 12,
                 border: '1px dashed rgba(148, 163, 184, 0.25)', padding: '10px 14px',
                 display: 'flex', flexDirection: 'column', justifyContent: 'center',
               }}>
-                <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#38bdf8' }}>
+                <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--info)' }}>
                   🎯 نطاق الاستدعاء التلقائي
                 </span>
-                <span style={{ fontSize: '0.74rem', color: '#94a3b8', marginTop: 2 }}>
+                <span style={{ fontSize: '0.74rem', color: 'var(--ink-3)', marginTop: 2 }}>
                   يتم مسح ومطابقة كافة سجلات الاستقالة المسجلة وتوريد استمارة 6 تلقائياً للحساب
                 </span>
               </div>
@@ -1106,8 +1116,8 @@ export default function ReportsPage() {
             {/* 4. Adaptive Calculation Method (Only visible for HR Letter & wage average reports!) */}
             {currentConfig.showMethod && (
               <div>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem', fontWeight: 700, color: '#cbd5e1', marginBottom: 8 }}>
-                  <TrendingUp style={{ width: 16, height: 16, color: '#f59e0b' }} />
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem', fontWeight: 700, color: 'var(--ink-2)', marginBottom: 8 }}>
+                  <TrendingUp style={{ width: 16, height: 16, color: 'var(--warn)' }} />
                   طريقة حساب المتوسط
                 </label>
                 <select
@@ -1123,7 +1133,7 @@ export default function ReportsPage() {
                   <option value="actual">شهور العمل الفعلية (موصى به للـ HR Letter لمنع ظلم الموظف)</option>
                   <option value="divided_by_3">قسمة صارمة على 3 (موازنة الربع المحاسبية)</option>
                 </select>
-                <div style={{ fontSize: '0.72rem', color: '#fbbf24', marginTop: 4, paddingRight: 4 }}>
+                <div style={{ fontSize: '0.72rem', color: 'var(--warn)', marginTop: 4, paddingRight: 4 }}>
                   {method === 'actual' ? 'يقسم على عدد الشهور التي عمل بها الموظف فعلياً' : 'يقسم المجموع دائماً على 3 حتى لو عمل شهراً واحداً'}
                 </div>
               </div>
@@ -1147,7 +1157,7 @@ export default function ReportsPage() {
               style={{
                 display: 'inline-flex', alignItems: 'center', gap: 8,
                 padding: '11px 24px', borderRadius: 12,
-                background: 'linear-gradient(135deg, #4f46e5, #6366f1)',
+                background: 'linear-gradient(135deg, var(--primary), var(--primary))',
                 border: 'none', color: '#fff', fontSize: '0.92rem', fontWeight: 800,
                 cursor: loading ? 'not-allowed' : 'pointer',
                 boxShadow: '0 4px 18px rgba(79, 70, 229, 0.4)',
@@ -1169,10 +1179,10 @@ export default function ReportsPage() {
                   style={{
                     display: 'inline-flex', alignItems: 'center', gap: 8,
                     padding: '11px 18px', borderRadius: 12,
-                    background: 'linear-gradient(135deg, #0284c7, #38bdf8)',
+                    background: 'linear-gradient(135deg, #0284c7, var(--info))',
                     border: 'none', color: '#fff', fontSize: '0.88rem', fontWeight: 800,
                     cursor: generateLoading ? 'not-allowed' : 'pointer',
-                    boxShadow: '0 4px 16px rgba(56, 189, 248, 0.35)',
+                    boxShadow: '0 4px 16px rgba(2,132,199,0.25)',
                     opacity: generateLoading ? 0.7 : 1,
                     animation: 'pulse 2s infinite',
                   }}
@@ -1190,7 +1200,7 @@ export default function ReportsPage() {
                 style={{
                   display: 'inline-flex', alignItems: 'center', gap: 8,
                   padding: '11px 20px', borderRadius: 12,
-                  background: 'linear-gradient(135deg, #059669, #10b981)',
+                  background: 'linear-gradient(135deg, #059669, var(--success))',
                   border: 'none', color: '#fff', fontSize: '0.88rem', fontWeight: 800,
                   cursor: exportingData ? 'not-allowed' : 'pointer',
                   opacity: exportingData ? 0.7 : 1,
@@ -1199,7 +1209,7 @@ export default function ReportsPage() {
                 }}
               >
                 <Download style={{ width: 18, height: 18, animation: exportingData ? 'spin 1s linear infinite' : 'none' }} />
-                {exportingData ? 'جاري تصدير التقرير وتحميله...' : 'تصدير التقرير الفعلي Excel (.xlsx)'}
+                {exportingData ? 'جاري تصدير التقرير... قد يستغرق حتى دقيقة' : 'تصدير التقرير الفعلي Excel (.xlsx)'}
               </button>
 
               {/* Export Blank Template */}
@@ -1210,8 +1220,8 @@ export default function ReportsPage() {
                   display: 'inline-flex', alignItems: 'center', gap: 8,
                   padding: '11px 18px', borderRadius: 12,
                   background: 'rgba(255, 255, 255, 0.06)',
-                  border: '1px solid rgba(56, 189, 248, 0.35)',
-                  color: '#38bdf8', fontSize: '0.88rem', fontWeight: 700,
+                  border: '1px solid rgba(2,132,199,0.25)',
+                  color: 'var(--info)', fontSize: '0.88rem', fontWeight: 700,
                   cursor: exportingTemplate ? 'not-allowed' : 'pointer',
                   opacity: exportingTemplate ? 0.7 : 1,
                   transition: 'all 0.2s',
@@ -1230,48 +1240,48 @@ export default function ReportsPage() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1rem', marginBottom: '2rem' }}>
             {/* Total Employees */}
             <div style={{ padding: '1.25rem', borderRadius: 16, background: 'rgba(30, 41, 59, 0.5)', border: '1px solid rgba(148, 163, 184, 0.1)' }}>
-              <div style={{ fontSize: '0.82rem', color: '#94a3b8', fontWeight: 600, marginBottom: 6 }}>إجمالي موظفي الحساب</div>
-              <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#f8fafc' }}>
+              <div style={{ fontSize: '0.82rem', color: 'var(--ink-3)', fontWeight: 600, marginBottom: 6 }}>إجمالي موظفي الحساب</div>
+              <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--ink-0)' }}>
                 {data.summary.totalEmployees.toLocaleString('en-US')}
               </div>
-              <div style={{ fontSize: '0.78rem', color: '#38bdf8', marginTop: 4 }}>
+              <div style={{ fontSize: '0.78rem', color: 'var(--info)', marginTop: 4 }}>
                 نشط في الفترة: {data.summary.activeInPeriod.toLocaleString('en-US')}
               </div>
             </div>
 
             {/* Average Wage */}
             <div style={{ padding: '1.25rem', borderRadius: 16, background: 'rgba(30, 41, 59, 0.5)', border: '1px solid rgba(148, 163, 184, 0.1)' }}>
-              <div style={{ fontSize: '0.82rem', color: '#94a3b8', fontWeight: 600, marginBottom: 6 }}>متوسط الأجر الشهري</div>
-              <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#10b981' }}>
+              <div style={{ fontSize: '0.82rem', color: 'var(--ink-3)', fontWeight: 600, marginBottom: 6 }}>متوسط الأجر الشهري</div>
+              <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--success)' }}>
                 {data.summary.avgWage.toLocaleString('en-US')} ج.م
               </div>
-              <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: 4 }}>
+              <div style={{ fontSize: '0.78rem', color: 'var(--ink-3)', marginTop: 4 }}>
                 إجمالي مسير الرواتب: {(data.summary.totalPayroll / 1000000).toFixed(2)} مليون ج.م
               </div>
             </div>
 
             {/* Employer Insurance Contribution (18.75%) */}
             <div style={{ padding: '1.25rem', borderRadius: 16, background: 'rgba(30, 41, 59, 0.5)', border: '1px solid rgba(148, 163, 184, 0.1)' }}>
-              <div style={{ fontSize: '0.82rem', color: '#94a3b8', fontWeight: 600, marginBottom: 6 }}>حصة الشركة في التأمينات (18.75%)</div>
-              <div style={{ fontSize: '1.6rem', fontWeight: 800, color: '#818cf8' }}>
+              <div style={{ fontSize: '0.82rem', color: 'var(--ink-3)', fontWeight: 600, marginBottom: 6 }}>حصة الشركة في التأمينات (18.75%)</div>
+              <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--primary)' }}>
                 {data.summary.totalEmployerInsurance.toLocaleString('en-US')} ج.م
               </div>
-              <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: 4 }}>
+              <div style={{ fontSize: '0.78rem', color: 'var(--ink-3)', marginTop: 4 }}>
                 تكلفة شهرية مباشرة على الشركة
               </div>
             </div>
 
             {/* Min Wage Compliance (7,000 EGP) */}
             <div style={{ padding: '1.25rem', borderRadius: 16, background: 'rgba(30, 41, 59, 0.5)', border: '1px solid rgba(148, 163, 184, 0.1)' }}>
-              <div style={{ fontSize: '0.82rem', color: '#94a3b8', fontWeight: 600, marginBottom: 6 }}>الالتزام بالحد الأدنى (7,000 ج.م)</div>
+              <div style={{ fontSize: '0.82rem', color: 'var(--ink-3)', fontWeight: 600, marginBottom: 6 }}>الالتزام بالحد الأدنى (7,000 ج.م)</div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontSize: '1.6rem', fontWeight: 800, color: '#34d399' }}>
+                <span style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--success)' }}>
                   {data.summary.minWageComplianceCount.toLocaleString('en-US')}
                 </span>
-                <span style={{ fontSize: '0.82rem', color: '#94a3b8' }}>موظف مطابق</span>
+                <span style={{ fontSize: '0.82rem', color: 'var(--ink-3)' }}>موظف مطابق</span>
               </div>
               {data.summary.warningsCount > 0 && (
-                <div style={{ fontSize: '0.78rem', color: '#f87171', marginTop: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
+                <div style={{ fontSize: '0.78rem', color: 'var(--danger)', marginTop: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
                   <AlertTriangle style={{ width: 13, height: 13 }} />
                   {data.summary.warningsCount} حالة بحاجة لتدقيق/مراجعة
                 </div>
@@ -1285,7 +1295,7 @@ export default function ReportsPage() {
           <div style={{
             padding: '1rem 1.5rem', borderRadius: 14,
             background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.3)',
-            color: '#f87171', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: 10,
+            color: 'var(--danger)', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: 10,
           }}>
             <AlertTriangle style={{ width: 20, height: 20 }} />
             <span>{error}</span>
@@ -1312,10 +1322,10 @@ export default function ReportsPage() {
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               {/* Title Badge */}
-              <span style={{ fontWeight: 800, fontSize: '1rem', color: '#f1f5f9', display: 'flex', alignItems: 'center', gap: 8 }}>
-                <FileSpreadsheet style={{ width: 18, height: 18, color: '#38bdf8' }} />
+              <span style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--ink-0)', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <FileSpreadsheet style={{ width: 18, height: 18, color: 'var(--info)' }} />
                 {data ? data.reportTitle : 'جاري التحميل...'}
-                <span style={{ fontSize: '0.78rem', fontWeight: 700, padding: '2px 8px', borderRadius: 9999, background: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8' }}>
+                <span style={{ fontSize: '0.78rem', fontWeight: 700, padding: '2px 8px', borderRadius: 9999, background: 'rgba(56, 189, 248, 0.15)', color: 'var(--info)' }}>
                   {filteredRows.length.toLocaleString('en-US')} موظف
                 </span>
               </span>
@@ -1324,7 +1334,7 @@ export default function ReportsPage() {
               {reportType === 'hr_letter' && data && (
                 <span style={{
                   fontSize: '0.72rem', fontWeight: 700, padding: '2px 10px',
-                  borderRadius: 9999, background: 'rgba(245, 158, 11, 0.15)', color: '#fbbf24',
+                  borderRadius: 9999, background: 'rgba(245, 158, 11, 0.15)', color: 'var(--warn)',
                   display: 'flex', alignItems: 'center', gap: 4,
                 }}>
                   <Sparkles style={{ width: 12, height: 12 }} />
@@ -1335,7 +1345,7 @@ export default function ReportsPage() {
 
             {/* Search Box */}
             <div style={{ position: 'relative', width: 320 }}>
-              <Search style={{ position: 'absolute', right: 12, top: 10, width: 18, height: 18, color: '#64748b' }} />
+              <Search style={{ position: 'absolute', right: 12, top: 10, width: 18, height: 18, color: 'var(--ink-4)' }} />
               <input
                 type="text"
                 placeholder="بحث بالكود، الاسم، الرقم القومي، الوظيفة..."
@@ -1358,11 +1368,11 @@ export default function ReportsPage() {
                 <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'right', fontSize: '0.85rem' }}>
                   <thead style={{ position: 'sticky', top: 0, background: '#0d1527', zIndex: 10 }}>
                     <tr style={{ borderBottom: '1px solid rgba(148, 163, 184, 0.15)' }}>
-                      <th style={{ padding: '12px 16px', color: '#94a3b8', fontWeight: 700 }}>#</th>
+                      <th style={{ padding: '12px 16px', color: 'var(--ink-3)', fontWeight: 700 }}>#</th>
                       {data?.columns.map((col) => (
                         <th key={col.key} style={{
-                          padding: '12px 16px', color: '#94a3b8', fontWeight: 700, whiteSpace: 'nowrap',
-                          ...(col.key === 'workedMonthsInQuarter' ? { color: '#fbbf24' } : {}),
+                          padding: '12px 16px', color: 'var(--ink-3)', fontWeight: 700, whiteSpace: 'nowrap',
+                          ...(col.key === 'workedMonthsInQuarter' ? { color: 'var(--warn)' } : {}),
                         }}>
                           {col.label}
                         </th>
@@ -1382,7 +1392,7 @@ export default function ReportsPage() {
                               transition: 'background 0.15s',
                             }}
                           >
-                            <td style={{ padding: '11px 16px', color: '#64748b' }}>{rowNum}</td>
+                            <td style={{ padding: '11px 16px', color: 'var(--ink-4)' }}>{rowNum}</td>
                             {data?.columns.map((col) => {
                               const val = row[col.key];
                               const strVal = val !== undefined && val !== null ? String(val) : '';
@@ -1395,7 +1405,7 @@ export default function ReportsPage() {
                                   key={col.key}
                                   style={{
                                     padding: '11px 16px',
-                                    color: isWarning ? '#f87171' : isSuccess ? '#34d399' : isMonthsCol ? '#fbbf24' : '#cbd5e1',
+                                    color: isWarning ? 'var(--danger)' : isSuccess ? 'var(--success)' : isMonthsCol ? 'var(--warn)' : 'var(--ink-2)',
                                     whiteSpace: 'nowrap',
                                     fontWeight: isMonthsCol ? 600 : 400,
                                   }}
@@ -1411,7 +1421,7 @@ export default function ReportsPage() {
                       <tr>
                         <td
                           colSpan={(data?.columns.length || 0) + 1}
-                          style={{ padding: '3rem', textAlign: 'center', color: '#64748b' }}
+                          style={{ padding: '3rem', textAlign: 'center', color: 'var(--ink-4)' }}
                         >
                           {loading ? 'جاري جلب وتجميع السجلات...' : 'لا توجد بيانات مطابقة لمعايير البحث الحالية'}
                         </td>
@@ -1423,7 +1433,7 @@ export default function ReportsPage() {
                   {data && data.summaryRow && (
                     <tfoot style={{ position: 'sticky', bottom: 0, background: '#0a1020', zIndex: 10, borderTop: '2px solid rgba(56, 189, 248, 0.4)' }}>
                       <tr style={{ background: 'rgba(15, 23, 42, 0.98)', boxShadow: '0 -4px 14px rgba(0,0,0,0.4)' }}>
-                        <td style={{ padding: '13px 16px', color: '#38bdf8', fontWeight: 800 }}>∑</td>
+                        <td style={{ padding: '13px 16px', color: 'var(--info)', fontWeight: 800 }}>∑</td>
                         {data.columns.map((col) => {
                           const val = data.summaryRow[col.key];
                           const strVal = val !== undefined && val !== null && String(val).trim() !== '' ? String(val) : '';
@@ -1433,7 +1443,7 @@ export default function ReportsPage() {
                               key={col.key}
                               style={{
                                 padding: '13px 16px',
-                                color: isNumericVal ? '#34d399' : '#38bdf8',
+                                color: isNumericVal ? 'var(--success)' : 'var(--info)',
                                 fontWeight: 800,
                                 whiteSpace: 'nowrap',
                                 fontSize: '0.88rem',
@@ -1458,7 +1468,7 @@ export default function ReportsPage() {
                   alignItems: 'center',
                   justifyContent: 'space-between',
                 }}>
-                  <span style={{ fontSize: '0.82rem', color: '#64748b' }}>
+                  <span style={{ fontSize: '0.82rem', color: 'var(--ink-4)' }}>
                     عرض صفحة {currentPage} من {totalPages}
                   </span>
 
@@ -1469,7 +1479,7 @@ export default function ReportsPage() {
                       style={{
                         padding: '6px 14px', borderRadius: 8,
                         background: 'rgba(255, 255, 255, 0.05)', border: '1px solid rgba(148, 163, 184, 0.15)',
-                        color: currentPage <= 1 ? '#475569' : '#cbd5e1',
+                        color: currentPage <= 1 ? 'var(--ink-3)' : 'var(--ink-2)',
                         cursor: currentPage <= 1 ? 'not-allowed' : 'pointer',
                         fontSize: '0.82rem', fontWeight: 600,
                       }}
@@ -1482,7 +1492,7 @@ export default function ReportsPage() {
                       style={{
                         padding: '6px 14px', borderRadius: 8,
                         background: 'rgba(255, 255, 255, 0.05)', border: '1px solid rgba(148, 163, 184, 0.15)',
-                        color: currentPage >= totalPages ? '#475569' : '#cbd5e1',
+                        color: currentPage >= totalPages ? 'var(--ink-3)' : 'var(--ink-2)',
                         cursor: currentPage >= totalPages ? 'not-allowed' : 'pointer',
                         fontSize: '0.82rem', fontWeight: 600,
                       }}
@@ -1512,16 +1522,16 @@ export default function ReportsPage() {
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                     border: '1px solid rgba(56, 189, 248, 0.3)',
                   }}>
-                    <Scale style={{ width: 22, height: 22, color: '#38bdf8' }} />
+                    <Scale style={{ width: 22, height: 22, color: 'var(--info)' }} />
                   </div>
                   <div>
-                    <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: '#f8fafc', display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: 'var(--ink-0)', display: 'flex', alignItems: 'center', gap: 8 }}>
                       📊 تقرير مقارنة الفاتورة التأمينية بالشهر السابق ورصد الفروقات
-                      <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '2px 8px', borderRadius: 9999, background: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8' }}>
+                      <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '2px 8px', borderRadius: 9999, background: 'rgba(56, 189, 248, 0.15)', color: 'var(--info)' }}>
                         بنهاية نفس الشيت
                       </span>
                     </h3>
-                    <p style={{ margin: '3px 0 0', fontSize: '0.8rem', color: '#94a3b8' }}>
+                    <p style={{ margin: '3px 0 0', fontSize: '0.8rem', color: 'var(--ink-3)' }}>
                       مقارنة حركة عمالة وتأمينات شهر {data.monthComparison.currentMonthName} 2026 مع شهر {data.monthComparison.previousMonthName} 2026
                     </p>
                   </div>
@@ -1531,7 +1541,7 @@ export default function ReportsPage() {
                   <span style={{
                     padding: '4px 12px', borderRadius: 8, fontSize: '0.78rem', fontWeight: 700,
                     background: data.monthComparison.diffEmployees >= 0 ? 'rgba(34, 197, 94, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-                    color: data.monthComparison.diffEmployees >= 0 ? '#4ade80' : '#f87171',
+                    color: data.monthComparison.diffEmployees >= 0 ? 'var(--success)' : 'var(--danger)',
                     border: `1px solid ${data.monthComparison.diffEmployees >= 0 ? 'rgba(34, 197, 94, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`,
                   }}>
                     العمالة: {data.monthComparison.diffEmployees >= 0 ? `+${data.monthComparison.diffEmployees}` : data.monthComparison.diffEmployees} موظف
@@ -1539,7 +1549,7 @@ export default function ReportsPage() {
                   <span style={{
                     padding: '4px 12px', borderRadius: 8, fontSize: '0.78rem', fontWeight: 700,
                     background: data.monthComparison.diffTotal2975 >= 0 ? 'rgba(56, 189, 248, 0.15)' : 'rgba(245, 158, 11, 0.15)',
-                    color: data.monthComparison.diffTotal2975 >= 0 ? '#38bdf8' : '#fbbf24',
+                    color: data.monthComparison.diffTotal2975 >= 0 ? 'var(--info)' : 'var(--warn)',
                     border: `1px solid ${data.monthComparison.diffTotal2975 >= 0 ? 'rgba(56, 189, 248, 0.3)' : 'rgba(245, 158, 11, 0.3)'}`,
                   }}>
                     فارق المطالبة (29.75%): {data.monthComparison.diffTotal2975 >= 0 ? `+${data.monthComparison.diffTotal2975.toLocaleString('en-US')}` : data.monthComparison.diffTotal2975.toLocaleString('en-US')} ج.م
@@ -1552,29 +1562,29 @@ export default function ReportsPage() {
                 <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'right', fontSize: '0.84rem' }}>
                   <thead>
                     <tr style={{ background: 'rgba(30, 41, 59, 0.8)', borderBottom: '1px solid rgba(148, 163, 184, 0.2)' }}>
-                      <th style={{ padding: '10px 14px', color: '#94a3b8', fontWeight: 700 }}>بيان المقارنة الفنية والمالية</th>
-                      <th style={{ padding: '10px 14px', color: '#cbd5e1', fontWeight: 700 }}>الشهر السابق ({data.monthComparison.previousMonthName})</th>
-                      <th style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>الشهر الحالي ({data.monthComparison.currentMonthName})</th>
-                      <th style={{ padding: '10px 14px', color: '#f59e0b', fontWeight: 700 }}>الفارق / التغير (+ / -)</th>
-                      <th style={{ padding: '10px 14px', color: '#94a3b8', fontWeight: 700 }}>الملاحظات ودلالة التغير</th>
+                      <th style={{ padding: '10px 14px', color: 'var(--ink-3)', fontWeight: 700 }}>بيان المقارنة الفنية والمالية</th>
+                      <th style={{ padding: '10px 14px', color: 'var(--ink-2)', fontWeight: 700 }}>الشهر السابق ({data.monthComparison.previousMonthName})</th>
+                      <th style={{ padding: '10px 14px', color: 'var(--info)', fontWeight: 700 }}>الشهر الحالي ({data.monthComparison.currentMonthName})</th>
+                      <th style={{ padding: '10px 14px', color: 'var(--warn)', fontWeight: 700 }}>الفارق / التغير (+ / -)</th>
+                      <th style={{ padding: '10px 14px', color: 'var(--ink-3)', fontWeight: 700 }}>الملاحظات ودلالة التغير</th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr style={{ borderBottom: '1px solid rgba(148, 163, 184, 0.08)' }}>
-                      <td style={{ padding: '10px 14px', color: '#f1f5f9', fontWeight: 600 }}>عدد العاملين المسجلين بالتأمينات</td>
-                      <td style={{ padding: '10px 14px', color: '#94a3b8' }}>
+                      <td style={{ padding: '10px 14px', color: 'var(--ink-0)', fontWeight: 600 }}>عدد العاملين المسجلين بالتأمينات</td>
+                      <td style={{ padding: '10px 14px', color: 'var(--ink-3)' }}>
                         {data.monthComparison.hasPreviousData ? `${data.monthComparison.previousEmployees.toLocaleString('en-US')} موظف` : 'غير متوفر'}
                       </td>
-                      <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>
+                      <td style={{ padding: '10px 14px', color: 'var(--info)', fontWeight: 700 }}>
                         {data.monthComparison.currentEmployees.toLocaleString('en-US')} موظف
                       </td>
                       <td style={{
                         padding: '10px 14px', fontWeight: 700,
-                        color: data.monthComparison.diffEmployees >= 0 ? '#4ade80' : '#f87171'
+                        color: data.monthComparison.diffEmployees >= 0 ? 'var(--success)' : 'var(--danger)'
                       }}>
                         {data.monthComparison.hasPreviousData ? (data.monthComparison.diffEmployees >= 0 ? `+${data.monthComparison.diffEmployees}` : data.monthComparison.diffEmployees) : '—'}
                       </td>
-                      <td style={{ padding: '10px 14px', color: '#64748b' }}>
+                      <td style={{ padding: '10px 14px', color: 'var(--ink-4)' }}>
                         {data.monthComparison.hasPreviousData
                           ? (data.monthComparison.diffEmployees >= 0 ? `زيادة صافية في العمالة (+${data.monthComparison.diffEmployees} موظف)` : `انخفاض في العمالة (${data.monthComparison.diffEmployees} موظف)`)
                           : 'لا توجد بيانات سابقة للمقارنة'}
@@ -1582,20 +1592,20 @@ export default function ReportsPage() {
                     </tr>
 
                     <tr style={{ borderBottom: '1px solid rgba(148, 163, 184, 0.08)' }}>
-                      <td style={{ padding: '10px 14px', color: '#f1f5f9', fontWeight: 600 }}>إجمالي الأجر التأميني (ج.م)</td>
-                      <td style={{ padding: '10px 14px', color: '#94a3b8' }}>
+                      <td style={{ padding: '10px 14px', color: 'var(--ink-0)', fontWeight: 600 }}>إجمالي الأجر التأميني (ج.م)</td>
+                      <td style={{ padding: '10px 14px', color: 'var(--ink-3)' }}>
                         {data.monthComparison.hasPreviousData ? `${data.monthComparison.previousInsWage.toLocaleString('en-US')} ج.م` : '—'}
                       </td>
-                      <td style={{ padding: '10px 14px', color: '#818cf8', fontWeight: 700 }}>
+                      <td style={{ padding: '10px 14px', color: 'var(--primary)', fontWeight: 700 }}>
                         {data.monthComparison.currentInsWage.toLocaleString('en-US')} ج.م
                       </td>
                       <td style={{
                         padding: '10px 14px', fontWeight: 700,
-                        color: data.monthComparison.diffInsWage >= 0 ? '#4ade80' : '#f87171'
+                        color: data.monthComparison.diffInsWage >= 0 ? 'var(--success)' : 'var(--danger)'
                       }}>
                         {data.monthComparison.hasPreviousData ? (data.monthComparison.diffInsWage >= 0 ? `+${data.monthComparison.diffInsWage.toLocaleString('en-US')}` : data.monthComparison.diffInsWage.toLocaleString('en-US')) : '—'}
                       </td>
-                      <td style={{ padding: '10px 14px', color: '#64748b' }}>
+                      <td style={{ padding: '10px 14px', color: 'var(--ink-4)' }}>
                         {data.monthComparison.hasPreviousData
                           ? (data.monthComparison.diffInsWage >= 0 ? `زيادة في كتلة الأجور التأمينية` : `انخفاض في كتلة الأجور`)
                           : '—'}
@@ -1603,20 +1613,20 @@ export default function ReportsPage() {
                     </tr>
 
                     <tr style={{ borderBottom: '1px solid rgba(148, 163, 184, 0.08)' }}>
-                      <td style={{ padding: '10px 14px', color: '#f1f5f9', fontWeight: 600 }}>حصة صاحب العمل (18.75%)</td>
-                      <td style={{ padding: '10px 14px', color: '#94a3b8' }}>
+                      <td style={{ padding: '10px 14px', color: 'var(--ink-0)', fontWeight: 600 }}>حصة صاحب العمل (18.75%)</td>
+                      <td style={{ padding: '10px 14px', color: 'var(--ink-3)' }}>
                         {data.monthComparison.hasPreviousData ? `${data.monthComparison.previousEmployer1875.toLocaleString('en-US')} ج.م` : '—'}
                       </td>
-                      <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 700 }}>
+                      <td style={{ padding: '10px 14px', color: 'var(--info)', fontWeight: 700 }}>
                         {data.monthComparison.currentEmployer1875.toLocaleString('en-US')} ج.م
                       </td>
                       <td style={{
                         padding: '10px 14px', fontWeight: 700,
-                        color: data.monthComparison.diffEmployer1875 >= 0 ? '#4ade80' : '#f87171'
+                        color: data.monthComparison.diffEmployer1875 >= 0 ? 'var(--success)' : 'var(--danger)'
                       }}>
                         {data.monthComparison.hasPreviousData ? (data.monthComparison.diffEmployer1875 >= 0 ? `+${data.monthComparison.diffEmployer1875.toLocaleString('en-US')}` : data.monthComparison.diffEmployer1875.toLocaleString('en-US')) : '—'}
                       </td>
-                      <td style={{ padding: '10px 14px', color: '#64748b' }}>
+                      <td style={{ padding: '10px 14px', color: 'var(--ink-4)' }}>
                         {data.monthComparison.hasPreviousData
                           ? (data.monthComparison.diffEmployer1875 >= 0 ? `زيادة في التزام الشركة الشهري` : `انخفاض في التزام الشركة`)
                           : '—'}
@@ -1624,20 +1634,20 @@ export default function ReportsPage() {
                     </tr>
 
                     <tr style={{ borderBottom: '1px solid rgba(148, 163, 184, 0.08)' }}>
-                      <td style={{ padding: '10px 14px', color: '#f1f5f9', fontWeight: 600 }}>حصة العامل المستقطعة (11%)</td>
-                      <td style={{ padding: '10px 14px', color: '#94a3b8' }}>
+                      <td style={{ padding: '10px 14px', color: 'var(--ink-0)', fontWeight: 600 }}>حصة العامل المستقطعة (11%)</td>
+                      <td style={{ padding: '10px 14px', color: 'var(--ink-3)' }}>
                         {data.monthComparison.hasPreviousData ? `${data.monthComparison.previousWorker11.toLocaleString('en-US')} ج.م` : '—'}
                       </td>
-                      <td style={{ padding: '10px 14px', color: '#cbd5e1', fontWeight: 700 }}>
+                      <td style={{ padding: '10px 14px', color: 'var(--ink-2)', fontWeight: 700 }}>
                         {data.monthComparison.currentWorker11.toLocaleString('en-US')} ج.م
                       </td>
                       <td style={{
                         padding: '10px 14px', fontWeight: 700,
-                        color: data.monthComparison.diffWorker11 >= 0 ? '#4ade80' : '#f87171'
+                        color: data.monthComparison.diffWorker11 >= 0 ? 'var(--success)' : 'var(--danger)'
                       }}>
                         {data.monthComparison.hasPreviousData ? (data.monthComparison.diffWorker11 >= 0 ? `+${data.monthComparison.diffWorker11.toLocaleString('en-US')}` : data.monthComparison.diffWorker11.toLocaleString('en-US')) : '—'}
                       </td>
-                      <td style={{ padding: '10px 14px', color: '#64748b' }}>
+                      <td style={{ padding: '10px 14px', color: 'var(--ink-4)' }}>
                         {data.monthComparison.hasPreviousData
                           ? (data.monthComparison.diffWorker11 >= 0 ? `زيادة استقطاعات العاملين` : `انخفاض استقطاعات العاملين`)
                           : '—'}
@@ -1645,20 +1655,20 @@ export default function ReportsPage() {
                     </tr>
 
                     <tr style={{ borderBottom: '1px solid rgba(148, 163, 184, 0.08)', background: 'rgba(56, 189, 248, 0.05)' }}>
-                      <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 800 }}>إجمالي المطالبة التأمينية (29.75%)</td>
-                      <td style={{ padding: '10px 14px', color: '#94a3b8', fontWeight: 700 }}>
+                      <td style={{ padding: '10px 14px', color: 'var(--info)', fontWeight: 800 }}>إجمالي المطالبة التأمينية (29.75%)</td>
+                      <td style={{ padding: '10px 14px', color: 'var(--ink-3)', fontWeight: 700 }}>
                         {data.monthComparison.hasPreviousData ? `${data.monthComparison.previousTotal2975.toLocaleString('en-US')} ج.م` : '—'}
                       </td>
-                      <td style={{ padding: '10px 14px', color: '#f59e0b', fontWeight: 800 }}>
+                      <td style={{ padding: '10px 14px', color: 'var(--warn)', fontWeight: 800 }}>
                         {data.monthComparison.currentTotal2975.toLocaleString('en-US')} ج.م
                       </td>
                       <td style={{
                         padding: '10px 14px', fontWeight: 800,
-                        color: data.monthComparison.diffTotal2975 >= 0 ? '#38bdf8' : '#fbbf24'
+                        color: data.monthComparison.diffTotal2975 >= 0 ? 'var(--info)' : 'var(--warn)'
                       }}>
                         {data.monthComparison.hasPreviousData ? (data.monthComparison.diffTotal2975 >= 0 ? `+${data.monthComparison.diffTotal2975.toLocaleString('en-US')}` : data.monthComparison.diffTotal2975.toLocaleString('en-US')) : '—'}
                       </td>
-                      <td style={{ padding: '10px 14px', color: '#38bdf8', fontWeight: 600 }}>
+                      <td style={{ padding: '10px 14px', color: 'var(--info)', fontWeight: 600 }}>
                         {data.monthComparison.hasPreviousData
                           ? (data.monthComparison.diffTotal2975 >= 0 ? `صافي الفارق بالزيادة في إجمالي الشيك/المطالبة` : `صافي الفارق بالنقص في إجمالي الشيك/المطالبة`)
                           : '—'}
@@ -1666,19 +1676,19 @@ export default function ReportsPage() {
                     </tr>
 
                     <tr style={{ borderBottom: '1px solid rgba(148, 163, 184, 0.08)' }}>
-                      <td style={{ padding: '10px 14px', color: '#4ade80', fontWeight: 600 }}>حركة المعينين الجدد المضافين للتأمينات</td>
-                      <td style={{ padding: '10px 14px', color: '#64748b' }}>—</td>
-                      <td style={{ padding: '10px 14px', color: '#4ade80', fontWeight: 700 }}>{data.monthComparison.newHiresCount} موظف جديد</td>
-                      <td style={{ padding: '10px 14px', color: '#4ade80', fontWeight: 700 }}>+{data.monthComparison.newHiresCount}</td>
-                      <td style={{ padding: '10px 14px', color: '#64748b' }}>موظفون دخلوا كشف التأمينات هذا الشهر لأول مرة أو بعد انقطاع</td>
+                      <td style={{ padding: '10px 14px', color: 'var(--success)', fontWeight: 600 }}>حركة المعينين الجدد المضافين للتأمينات</td>
+                      <td style={{ padding: '10px 14px', color: 'var(--ink-4)' }}>—</td>
+                      <td style={{ padding: '10px 14px', color: 'var(--success)', fontWeight: 700 }}>{data.monthComparison.newHiresCount} موظف جديد</td>
+                      <td style={{ padding: '10px 14px', color: 'var(--success)', fontWeight: 700 }}>+{data.monthComparison.newHiresCount}</td>
+                      <td style={{ padding: '10px 14px', color: 'var(--ink-4)' }}>موظفون دخلوا كشف التأمينات هذا الشهر لأول مرة أو بعد انقطاع</td>
                     </tr>
 
                     <tr>
-                      <td style={{ padding: '10px 14px', color: '#f87171', fontWeight: 600 }}>حركة الاستبعادات (المنتهية خدمتهم)</td>
-                      <td style={{ padding: '10px 14px', color: '#64748b' }}>—</td>
-                      <td style={{ padding: '10px 14px', color: '#f87171', fontWeight: 700 }}>{data.monthComparison.terminatedCount} موظف مستبعد</td>
-                      <td style={{ padding: '10px 14px', color: '#f87171', fontWeight: 700 }}>-{data.monthComparison.terminatedCount}</td>
-                      <td style={{ padding: '10px 14px', color: '#64748b' }}>موظفون تواجدوا في الشهر السابق وخرجوا من كشف التأمينات هذا الشهر</td>
+                      <td style={{ padding: '10px 14px', color: 'var(--danger)', fontWeight: 600 }}>حركة الاستبعادات (المنتهية خدمتهم)</td>
+                      <td style={{ padding: '10px 14px', color: 'var(--ink-4)' }}>—</td>
+                      <td style={{ padding: '10px 14px', color: 'var(--danger)', fontWeight: 700 }}>{data.monthComparison.terminatedCount} موظف مستبعد</td>
+                      <td style={{ padding: '10px 14px', color: 'var(--danger)', fontWeight: 700 }}>-{data.monthComparison.terminatedCount}</td>
+                      <td style={{ padding: '10px 14px', color: 'var(--ink-4)' }}>موظفون تواجدوا في الشهر السابق وخرجوا من كشف التأمينات هذا الشهر</td>
                     </tr>
                   </tbody>
                 </table>
@@ -1710,11 +1720,11 @@ export default function ReportsPage() {
                 background: 'rgba(239, 68, 68, 0.15)', display: 'flex',
                 alignItems: 'center', justifyContent: 'center',
               }}>
-                <Trash2 style={{ width: 22, height: 22, color: '#f87171' }} />
+                <Trash2 style={{ width: 22, height: 22, color: 'var(--danger)' }} />
               </div>
               <div>
-                <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#f8fafc' }}>تأكيد الحذف النهائي</div>
-                <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>هذا الإجراء لا يمكن التراجع عنه</div>
+                <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--ink-0)' }}>تأكيد الحذف النهائي</div>
+                <div style={{ fontSize: '0.8rem', color: 'var(--ink-3)' }}>هذا الإجراء لا يمكن التراجع عنه</div>
               </div>
             </div>
 
@@ -1723,10 +1733,10 @@ export default function ReportsPage() {
               background: 'rgba(239, 68, 68, 0.08)', border: '1px solid rgba(239, 68, 68, 0.2)',
               marginBottom: '1.5rem',
             }}>
-              <p style={{ margin: 0, color: '#fca5a5', fontSize: '0.9rem', lineHeight: 1.6 }}>
-                هل أنت متأكد من حذف بيانات <strong style={{ color: '#f87171' }}>{deleteModal.label}</strong> بشكل كامل من قاعدة البيانات؟
+              <p style={{ margin: 0, color: 'var(--danger)', fontSize: '0.9rem', lineHeight: 1.6 }}>
+                هل أنت متأكد من حذف بيانات <strong style={{ color: 'var(--danger)' }}>{deleteModal.label}</strong> بشكل كامل من قاعدة البيانات؟
               </p>
-              <p style={{ margin: '0.5rem 0 0', color: '#94a3b8', fontSize: '0.8rem' }}>
+              <p style={{ margin: '0.5rem 0 0', color: 'var(--ink-3)', fontSize: '0.8rem' }}>
                 سيتم حذف جميع سجلات هذا الشيت وسجل الاستيراد الخاص به. يمكنك إعادة الاستيراد لاحقاً.
               </p>
             </div>
@@ -1737,7 +1747,7 @@ export default function ReportsPage() {
                 disabled={deleteLoading}
                 style={{
                   padding: '10px 20px', borderRadius: 10, border: '1px solid rgba(148, 163, 184, 0.2)',
-                  background: 'rgba(255, 255, 255, 0.05)', color: '#94a3b8',
+                  background: 'rgba(255, 255, 255, 0.05)', color: 'var(--ink-3)',
                   cursor: 'pointer', fontWeight: 600, fontSize: '0.9rem',
                 }}
               >

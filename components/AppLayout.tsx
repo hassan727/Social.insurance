@@ -23,9 +23,19 @@ export default function AppLayout({ children }: AppLayoutProps) {
   // إخفاء Navbar في صفحة تسجيل الدخول
   const hideNavbar = pathname === '/login';
 
+  // صفحات الثيم الفاتح الاحترافي (كل الصفحات ما عدا تسجيل الدخول)
+  const THEMED_ROUTES = [
+    '/lookup', '/employee', '/employees', '/import', '/reports',
+    '/report-builder', '/data-quality', '/conflict-review',
+    '/matching-review', '/smart-import', '/hr-letter', '/history',
+  ];
+  const isThemed = THEMED_ROUTES.some(
+    (r) => pathname === r || (pathname?.startsWith(r + '/') ?? false)
+  );
+
   return (
     <div 
-      className="app-layout"
+      className={`app-layout${isThemed ? ' theme-pro' : ''}`}
       style={{
         minHeight: '100vh',
         background: '#080d1a',
