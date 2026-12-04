@@ -240,7 +240,7 @@ export default function ConflictReviewPage() {
                 <ArrowRightLeft style={{ width: 22, height: 22, color: 'var(--warn)' }} />
               </div>
               <div>
-                <h1 style={{ fontSize: 24, fontWeight: 900, margin: 0, color: '#ffffff' }}>مركز حل تعارضات البيانات</h1>
+                <h1 style={{ fontSize: 24, fontWeight: 900, margin: 0, color: 'var(--ink-0)' }}>مركز حل تعارضات البيانات</h1>
                 <p style={{ fontSize: 13, color: 'var(--ink-3)', margin: '3px 0 0' }}>
                   مقارنة حقل بحقل بين الشيتات — اقبل أو ارفض أو ادمج كل تغيير يدوياً
                 </p>

@@ -551,7 +551,7 @@ export default function ReportsPage() {
               transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
               background: activeReportsView === 'payroll_insurance'
                 ? 'linear-gradient(135deg, rgba(79, 70, 229, 0.35) 0%, rgba(99, 102, 241, 0.2) 100%)'
-                : 'rgba(30, 41, 59, 0.6)',
+                : 'var(--surface)',
               border: activeReportsView === 'payroll_insurance'
                 ? '2px solid var(--primary)'
                 : '1.5px solid rgba(148, 163, 184, 0.25)',
@@ -571,7 +571,7 @@ export default function ReportsPage() {
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 4 }}>
-                <span style={{ fontSize: 15, fontWeight: 900, color: '#ffffff' }}>
+                <span style={{ fontSize: 15, fontWeight: 900, color: 'var(--ink-0)' }}>
                   تقارير المرتبات والتأمينات
                 </span>
                 {activeReportsView === 'payroll_insurance' && (
@@ -598,10 +598,10 @@ export default function ReportsPage() {
               textAlign: 'right',
               transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
               background: activeReportsView === 'cross_sheet'
-                ? 'linear-gradient(135deg, rgba(6, 182, 212, 0.35) 0%, rgba(14, 165, 233, 0.2) 100%)'
-                : 'rgba(30, 41, 59, 0.6)',
+                ? 'linear-gradient(135deg, rgba(79,70,229,0.12) 0%, rgba(79,70,229,0.04) 100%)'
+                : 'var(--surface)',
               border: activeReportsView === 'cross_sheet'
-                ? '2px solid var(--info)'
+                ? '2px solid var(--primary)'
                 : '1.5px solid rgba(148, 163, 184, 0.25)',
               boxShadow: activeReportsView === 'cross_sheet'
                 ? '0 0 24px rgba(2,132,199,0.25), inset 0 1px 1px rgba(255, 255, 255, 0.2)'
@@ -612,18 +612,18 @@ export default function ReportsPage() {
             <div style={{
               width: 48, height: 48, borderRadius: 14,
               display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-              background: activeReportsView === 'cross_sheet' ? 'rgba(2,132,199,0.25)' : 'rgba(255, 255, 255, 0.06)',
-              border: `1px solid ${activeReportsView === 'cross_sheet' ? 'var(--info)' : 'rgba(255, 255, 255, 0.1)'}`,
+              background: activeReportsView === 'cross_sheet' ? 'rgba(79,70,229,0.12)' : 'var(--surface-2)',
+              border: `1px solid ${activeReportsView === 'cross_sheet' ? 'var(--primary)' : 'var(--border)'}`,
             }}>
-              <DatabaseZap style={{ width: 24, height: 24, color: activeReportsView === 'cross_sheet' ? '#7dd3fc' : 'var(--ink-3)' }} />
+              <DatabaseZap style={{ width: 24, height: 24, color: activeReportsView === 'cross_sheet' ? 'var(--primary)' : 'var(--ink-3)' }} />
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 4 }}>
-                <span style={{ fontSize: 15, fontWeight: 900, color: '#ffffff' }}>
+                <span style={{ fontSize: 15, fontWeight: 900, color: 'var(--ink-0)' }}>
                   الربط وتقارير الـ 13 شيت
                 </span>
                 {activeReportsView === 'cross_sheet' && (
-                  <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: '#0284c7', color: '#ffffff' }}>نشط ✓</span>
+                  <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: 'var(--primary)', color: '#ffffff' }}>نشط ✓</span>
                 )}
               </div>
               <p style={{ margin: 0, fontSize: 12, color: activeReportsView === 'cross_sheet' ? 'var(--ink-2)' : 'var(--ink-4)' }}>
@@ -646,13 +646,13 @@ export default function ReportsPage() {
               textAlign: 'right',
               transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
               background: activeReportsView === 'official_print_audit'
-                ? 'linear-gradient(135deg, rgba(225, 29, 72, 0.45) 0%, rgba(159, 18, 57, 0.35) 100%)'
-                : 'linear-gradient(135deg, rgba(30, 41, 59, 0.8) 0%, rgba(15, 23, 42, 0.9) 100%)',
+                ? 'linear-gradient(135deg, rgba(220,38,38,0.10) 0%, rgba(220,38,38,0.03) 100%)'
+                : 'var(--surface)',
               border: activeReportsView === 'official_print_audit'
                 ? '2px solid #f43f5e'
                 : '1.5px solid rgba(244, 63, 94, 0.4)',
               boxShadow: activeReportsView === 'official_print_audit'
-                ? '0 0 30px rgba(244, 63, 94, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.3)'
+                ? '0 4px 14px rgba(220,38,38,0.15)'
                 : '0 4px 14px rgba(244, 63, 94, 0.15)',
               transform: activeReportsView === 'official_print_audit' ? 'scale(1.02)' : 'scale(1)',
             }}
@@ -663,11 +663,11 @@ export default function ReportsPage() {
               background: activeReportsView === 'official_print_audit' ? 'rgba(244, 63, 94, 0.35)' : 'rgba(244, 63, 94, 0.12)',
               border: `1px solid ${activeReportsView === 'official_print_audit' ? '#fda4af' : 'rgba(244, 63, 94, 0.35)'}`,
             }}>
-              <ShieldCheck style={{ width: 26, height: 26, color: activeReportsView === 'official_print_audit' ? '#fecdd3' : 'var(--danger)' }} />
+              <ShieldCheck style={{ width: 26, height: 26, color: activeReportsView === 'official_print_audit' ? 'var(--danger)' : 'var(--danger)' }} />
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 4 }}>
-                <span style={{ fontSize: 15, fontWeight: 900, color: '#ffffff' }}>
+                <span style={{ fontSize: 15, fontWeight: 900, color: 'var(--ink-0)' }}>
                   🔍 التدقيق الجنائي لبرنت التأمينات
                 </span>
                 <span style={{
@@ -679,7 +679,7 @@ export default function ReportsPage() {
                   {activeReportsView === 'official_print_audit' ? 'نشط الآن ✓' : '22/09/2026'}
                 </span>
               </div>
-              <p style={{ margin: 0, fontSize: 12, color: activeReportsView === 'official_print_audit' ? '#ffe4e6' : '#fda4af' }}>
+              <p style={{ margin: 0, fontSize: 12, color: activeReportsView === 'official_print_audit' ? 'var(--danger)' : 'var(--ink-3)' }}>
                 كشف التعارض الوظيفي، وتعديل المهن، وتصدير شيتات التأمينات
               </p>
             </div>
@@ -701,7 +701,7 @@ export default function ReportsPage() {
 
         {/* ── Available Months Status Strip ── */}
         <div style={{
-          background: 'rgba(15, 23, 42, 0.65)',
+          background: 'var(--surface)',
           backdropFilter: 'blur(16px)',
           border: '1px solid rgba(148, 163, 184, 0.12)',
           borderRadius: 16,
@@ -729,13 +729,13 @@ export default function ReportsPage() {
               const isSelected = month === mNum;
 
               const bgColor = isSelected
-                ? 'rgba(56, 189, 248, 0.2)'
+                ? 'rgba(79,70,229,0.10)'
                 : isFull
                 ? 'rgba(16, 185, 129, 0.12)'
                 : hasPayroll
                 ? 'rgba(245, 158, 11, 0.12)'
                 : isEmpty
-                ? 'rgba(30, 41, 59, 0.4)'
+                ? 'var(--surface-2)'
                 : 'rgba(239, 68, 68, 0.08)';
 
               const borderColor = isSelected
@@ -745,7 +745,7 @@ export default function ReportsPage() {
                 : hasPayroll
                 ? 'rgba(245, 158, 11, 0.35)'
                 : isEmpty
-                ? 'rgba(148, 163, 184, 0.12)'
+                ? 'var(--border)'
                 : 'rgba(239, 68, 68, 0.25)';
 
               return (
@@ -758,7 +758,7 @@ export default function ReportsPage() {
                     minWidth: 105, textAlign: 'center', cursor: 'pointer',
                     transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
                     transform: isSelected ? 'scale(1.04)' : 'scale(1)',
-                    boxShadow: isSelected ? '0 0 16px rgba(56, 189, 248, 0.4)' : 'none',
+                    boxShadow: isSelected ? '0 4px 12px rgba(79,70,229,0.18)' : 'none',
                     position: 'relative',
                   }}
                   title={`انقر لتحديد شهر ${MONTH_NAMES[mNum]} كفترة نشطة في المعاينة`}
@@ -844,7 +844,7 @@ export default function ReportsPage() {
                           style={{
                             display: 'inline-flex', alignItems: 'center', gap: 2,
                             padding: '2px 6px', borderRadius: 6, border: '1px solid rgba(56, 189, 248, 0.4)',
-                            background: 'rgba(56, 189, 248, 0.2)', color: 'var(--info)',
+                            background: 'rgba(79,70,229,0.10)', color: 'var(--info)',
                             cursor: generateLoading ? 'not-allowed' : 'pointer', fontSize: '0.62rem', fontWeight: 700,
                           }}
                         >
@@ -1090,7 +1090,7 @@ export default function ReportsPage() {
             ) : (
               /* Scope Notice for Reports that don't need quarter or month filter */
               <div style={{
-                background: 'rgba(30, 41, 59, 0.4)', borderRadius: 12,
+                background: 'var(--surface-2)', borderRadius: 12,
                 border: '1px dashed rgba(148, 163, 184, 0.25)', padding: '10px 14px',
                 display: 'flex', flexDirection: 'column', justifyContent: 'center',
               }}>

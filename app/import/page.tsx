@@ -293,7 +293,7 @@ export default function ImportPage() {
             <Sparkles style={{ width: 12, height: 12 }} />
             معالج استيراد ملفات Excel الذكي
           </span>
-          <h1 style={{ fontSize: 28, fontWeight: 900, color: '#fff', letterSpacing: '-0.3px', margin: '0 0 6px' }}>
+          <h1 style={{ fontSize: 28, fontWeight: 900, color: 'var(--ink-0)', letterSpacing: '-0.3px', margin: '0 0 6px' }}>
             استيراد بيانات الموظفين
           </h1>
           <p style={{ fontSize: 13, color: 'var(--ink-4)', margin: 0 }}>

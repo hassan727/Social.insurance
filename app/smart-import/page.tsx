@@ -396,7 +396,7 @@ export default function SmartImportPage() {
             <span style={{ fontSize: 12, fontWeight: 800, color: '#a5b4fc' }}>استيراد ذكي متعدد الورقات</span>
           </div>
 
-          <h1 style={{ fontSize: 32, fontWeight: 900, color: '#fff', margin: '0 0 12px', letterSpacing: '-0.02em' }}>
+          <h1 style={{ fontSize: 32, fontWeight: 900, color: 'var(--ink-0)', margin: '0 0 12px', letterSpacing: '-0.02em' }}>
             استيراد ملف Excel متعدد الورقات
           </h1>
           <p style={{ fontSize: 15, color: 'var(--ink-3)', margin: 0, maxWidth: 740, lineHeight: 1.6 }}>

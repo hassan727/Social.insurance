@@ -94,7 +94,7 @@ export default function MatchingReviewPage() {
                 <GitMerge style={{ width: 22, height: 22, color: 'var(--primary)' }} />
               </div>
               <div>
-                <h1 style={{ fontSize: 24, fontWeight: 900, margin: 0, color: '#ffffff' }}>
+                <h1 style={{ fontSize: 24, fontWeight: 900, margin: 0, color: 'var(--ink-0)' }}>
                   مركز مراجعة المطابقة والربط
                 </h1>
                 <p style={{ fontSize: 13, color: 'var(--ink-3)', margin: '4px 0 0' }}>
