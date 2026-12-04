@@ -1,53 +1,31 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabaseService } from '@/lib/supabaseServer';
-import { computeActivity, loadActivityContext } from '@/lib/activityStatus';
-import { fetchAllRows } from '@/lib/pagedSelect';
+import { getSnapshot, type EmpRow } from '@/lib/employeeSnapshot';
 
 /**
  * GET /api/employee
- * Returns paginated list of employees from employees_master.
+ * Paginated list of employees from employees_master.
+ *
+ * The whole table is read once into memory (see lib/employeeSnapshot) and every filter,
+ * sort and page is answered from it, so a list request costs no database round trips.
+ * refresh=1 rebuilds the cache now.
  *
  * Query params:
  *   - q             → search by name, code, or national_id
  *   - account       → filter by company_account (E.G | m.g | ALL)
- *   - status        → filter by current_status
+ *   - status        → filter by current_status (stored value)
+ *   - activity      → active | not_active | resigned | no_data (computed, read-only)
  *   - department    → filter by current_department
  *   - region        → filter by current_region
  *   - has_insurance → 'yes' | 'no'  (filter by insurance_number presence)
- *   - activity      → active | not_active | resigned | no_data (computed, read-only)
  *   - completeness  → 'low' | 'medium' | 'high'
  *   - limit         → default 50
  *   - offset        → default 0
  *   - sort_by       → field name (default: employee_code)
  *   - sort_order    → asc | desc
+ *   - refresh       → 1 to rebuild the cached snapshot now
  */
-const COLS = `id, company_account, employee_code, national_id, employee_name,
-         current_status, current_job_title, current_region, current_department,
-         insurance_number, insurance_status, insurance_salary, insurance_job_title, insurance_start_date,
-         hire_date, resignation_date, last_working_day,
-         phone_number, data_completeness_score, has_duplicate_risk,
-         last_updated_at`;
-
-// Full-table counts (the old version read only the first 1000 rows, so the chips were wrong).
-// Cached 60s together with the activity context. Read-only.
-type Agg = { by_status: Record<string, number>; by_account: Record<string, number>; by_activity: Record<string, number>; at: number };
-let aggCache: Agg | null = null;
-async function loadAggregates(actx: Awaited<ReturnType<typeof loadActivityContext>>): Promise<Agg> {
-  if (aggCache && Date.now() - aggCache.at < 60_000) return aggCache;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const sb: any = supabaseService;
-  const rows = await fetchAllRows<{ company_account: string | null; current_status: string | null; employee_code: string | null; national_id: string | null; employee_name: string | null }>(
-    (from, to) => sb.from('employees_master').select('company_account, current_status, employee_code, national_id, employee_name').order('id', { ascending: true }).range(from, to)
-  );
-  const by_status: Record<string, number> = {}, by_account: Record<string, number> = {}, by_activity: Record<string, number> = {};
-  for (const r of rows) {
-    const st = r.current_status ?? 'غير محدد'; by_status[st] = (by_status[st] ?? 0) + 1;
-    const a = r.company_account ?? 'غير محدد'; by_account[a] = (by_account[a] ?? 0) + 1;
-    const k = computeActivity(r, actx).state; by_activity[k] = (by_activity[k] ?? 0) + 1;
-  }
-  aggCache = { by_status, by_account, by_activity, at: Date.now() };
-  return aggCache;
-}
+const has = (v: unknown) => v !== null && v !== undefined && String(v).trim() !== '';
+const norm = (v: unknown) => String(v ?? '').toLowerCase();
 
 export async function GET(request: NextRequest) {
   try {
@@ -63,57 +41,61 @@ export async function GET(request: NextRequest) {
     const limit = Math.min(parseInt(searchParams.get('limit') ?? '50', 10), 500);
     const offset = parseInt(searchParams.get('offset') ?? '0', 10);
     const sortBy = searchParams.get('sort_by') ?? 'employee_code';
-    const sortOrder = searchParams.get('sort_order') === 'desc' ? false : true;
+    const sortOrder = searchParams.get('sort_order') === 'desc' ? -1 : 1;
+    const refresh = searchParams.get('refresh') === '1';
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const build = (): any => {
-      let query = supabaseService.from('employees_master').select(COLS, { count: 'exact' });
-      if (q) query = query.or(`employee_name.ilike.%${q}%,employee_code.ilike.%${q}%,national_id.ilike.%${q}%`);
-      if (account && account !== 'ALL') query = query.eq('company_account', account);
-      if (status) query = query.eq('current_status', status);
-      if (department) query = query.ilike('current_department', `%${department}%`);
-      if (region) query = query.ilike('current_region', `%${region}%`);
-      if (hasInsurance === 'yes') query = query.not('insurance_number', 'is', null).neq('insurance_number', '');
-      else if (hasInsurance === 'no') query = query.is('insurance_number', null);
-      if (completeness === 'low') query = query.lt('data_completeness_score', 40);
-      else if (completeness === 'medium') query = query.gte('data_completeness_score', 40).lt('data_completeness_score', 75);
-      else if (completeness === 'high') query = query.gte('data_completeness_score', 75);
-      // id is the tie-breaker: without it equal codes can repeat or vanish between pages.
-      return query.order(sortBy, { ascending: sortOrder }).order('id', { ascending: true });
-    };
+    const snap = await getSnapshot(refresh);
+    const ql = q.toLowerCase();
 
-    let rows: any[] = []; // eslint-disable-line @typescript-eslint/no-explicit-any
-    let total = 0;
-    let actx: Awaited<ReturnType<typeof loadActivityContext>> | null = null;
-    try { actx = await loadActivityContext(); } catch (e) { console.error('activity compute failed:', e); }
+    let rows = snap.rows.filter((e) => {
+      if (ql && !(norm(e.employee_name).includes(ql) || norm(e.employee_code).includes(ql) || norm(e.national_id).includes(ql))) return false;
+      if (account && account !== 'ALL' && e.company_account !== account) return false;
+      if (status && e.current_status !== status) return false;
+      if (activityFilter && snap.activity.get(e.id)?.state !== activityFilter) return false;
+      if (department && !norm(e.current_department).includes(norm(department))) return false;
+      if (region && !norm(e.current_region).includes(norm(region))) return false;
+      if (hasInsurance === 'yes' && !has(e.insurance_number)) return false;
+      if (hasInsurance === 'no' && has(e.insurance_number)) return false;
+      const score = e.data_completeness_score;
+      if (completeness === 'low' && !(score !== null && score < 40)) return false;
+      if (completeness === 'medium' && !(score !== null && score >= 40 && score < 75)) return false;
+      if (completeness === 'high' && !(score !== null && score >= 75)) return false;
+      return true;
+    });
 
-    if (activityFilter && actx) {
-      // Filter on the computed state: read every row that matches the other filters, then keep and page.
-      const all = await fetchAllRows<any>((from, to) => build().range(from, to)); // eslint-disable-line @typescript-eslint/no-explicit-any
-      const kept = all.filter((e) => computeActivity(e, actx!).state === activityFilter);
-      total = kept.length;
-      rows = kept.slice(offset, offset + limit);
-    } else {
-      const { data, count, error } = await build().range(offset, offset + limit - 1);
-      if (error) throw new Error(error.message);
-      rows = data ?? [];
-      total = count ?? 0;
-    }
+    // Sort, with id as the tie-breaker so equal values never repeat or vanish between pages.
+    const key = (sortBy in (snap.rows[0] ?? {})) ? sortBy : 'employee_code';
+    rows = rows.slice().sort((a, b) => {
+      const x = (a as unknown as Record<string, unknown>)[key];
+      const y = (b as unknown as Record<string, unknown>)[key];
+      let c = 0;
+      if (x === null || x === undefined) c = y === null || y === undefined ? 0 : -1;
+      else if (y === null || y === undefined) c = 1;
+      else if (typeof x === 'number' && typeof y === 'number') c = x - y;
+      else c = String(x).localeCompare(String(y), 'ar');
+      if (c === 0) c = a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+      return c * sortOrder;
+    });
 
-    let aggregates: { by_status: Record<string, number>; by_account: Record<string, number>; by_activity?: Record<string, number> } = { by_status: {}, by_account: {} };
-    if (actx) {
-      try {
-        const a = await loadAggregates(actx);
-        aggregates = { by_status: a.by_status, by_account: a.by_account, by_activity: a.by_activity };
-      } catch (e) { console.error('aggregates failed:', e); }
-    }
+    const page = rows.slice(offset, offset + limit).map((e) => ({ ...e, activity: snap.activity.get(e.id) }));
 
-    if (actx) rows = rows.map((e) => ({ ...e, activity: computeActivity(e, actx!) }));
-
-    return NextResponse.json({ employees: rows, total, limit, offset, aggregates });
+    return NextResponse.json({
+      employees: page,
+      total: rows.length,
+      limit,
+      offset,
+      aggregates: {
+        by_status: snap.by_status,
+        by_account: snap.by_account,
+        by_activity: snap.by_activity,
+      },
+      snapshot: { age_ms: Date.now() - snap.loadedAt, load_ms: snap.loadMs, rows: snap.rows.length },
+    });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unknown error';
     console.error('GET /api/employee error:', err);
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
+
+export type { EmpRow };

@@ -161,7 +161,7 @@ export default function EmployeesListPage() {
 
   const searchTimeout = useRef<NodeJS.Timeout | null>(null);
 
-  const load = useCallback(async (overrideOffset?: number) => {
+  const load = useCallback(async (overrideOffset?: number, force?: boolean) => {
     setLoading(true);
     setLoadError(null);
     try {
@@ -177,6 +177,7 @@ export default function EmployeesListPage() {
       if (activityF) params.set('activity', activityF);
       if (hasInsurance) params.set('has_insurance', hasInsurance);
       if (completeness) params.set('completeness', completeness);
+      if (force) params.set('refresh', '1');
 
       const res = await fetch(`/api/employee?${params}`);
       const data: ApiResponse = await res.json();
@@ -201,6 +202,8 @@ export default function EmployeesListPage() {
     return () => { if (searchTimeout.current) clearTimeout(searchTimeout.current); };
   }, [q, account, status, activityF, hasInsurance, completeness, sortBy, sortOrder]);
 
+  // Build the list cache in the background once, so opening the list again is instant.
+  useEffect(() => { fetch('/api/warm').catch(() => {}); }, []);
   useEffect(() => { load(); }, [offset]);
 
   const totalPages = Math.ceil(total / LIMIT);
@@ -331,7 +334,7 @@ export default function EmployeesListPage() {
 
         {/* Refresh */}
         <button
-          onClick={() => load()}
+          onClick={() => load(undefined, true)}
           disabled={loading}
           title="تحديث البيانات"
           style={{
