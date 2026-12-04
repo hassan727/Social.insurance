@@ -796,7 +796,7 @@ export default function LookupPage() {
               className="glass-card"
               ref={heroRef}
               style={compactSearch
-                ? { borderRadius: 16, padding: '10px 14px', marginBottom: 12, position: 'sticky', top: 66, zIndex: 45, backdropFilter: 'blur(14px)' }
+                ? { borderRadius: 16, padding: '10px 14px', marginBottom: 12 }
                 : { borderRadius: 24, padding: '2rem 2.5rem', marginBottom: 20, position: 'relative', zIndex: 40 }}
             >
               {/* corner glow contained */}
