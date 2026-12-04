@@ -9,6 +9,8 @@ export async function resolveUnknownCompany(inputs: InputRow[], accountLabel: (i
   const nids = [...new Set(inputs.map((i) => i.nid).filter((n) => /^\d{14}$/.test(n)))];
   const dated = new Map<string, DatedRec[]>();
   const undated = new Map<string, UndatedRec[]>();
+  const notActive = new Map<string, string[]>();
+  const isNotActive = (v: unknown) => /^\s*not\s*active\s*$/i.test(String(v ?? ''));
   const push = <T,>(m: Map<string, T[]>, k: string, v: T) => { if (!m.has(k)) m.set(k, []); m.get(k)!.push(v); };
   const paged = async (table: 'monthly_payroll_records' | 'monthly_insurance_records' | 'incoming_insurance_records' | 'employees_master', cols: string, chunk: string[], each: (r: Record<string, unknown>) => void) => {
     for (let from = 0; ; from += 1000) {
@@ -24,10 +26,10 @@ export async function resolveUnknownCompany(inputs: InputRow[], accountLabel: (i
       push(dated, String(r.national_id), { import_id: r.import_id as number | null, account_id: r.account_id as number | null, year: Number(r.period_year), month: Number(r.period_month), code: r.employee_code as string | null, name: r.employee_name as string | null, source: 'payroll' }));
     await paged('monthly_insurance_records', 'id, import_id, account_id, national_id, employee_code, employee_name, period_year, period_month', chunk, (r) =>
       push(dated, String(r.national_id), { import_id: r.import_id as number | null, account_id: r.account_id as number | null, year: Number(r.period_year), month: Number(r.period_month), code: r.employee_code as string | null, name: r.employee_name as string | null, source: 'insurance' }));
-    await paged('incoming_insurance_records', 'id, import_id, national_id, employee_code, employee_name, company_account, insurance_status, termination_reason', chunk, (r) =>
-      push(undated, String(r.national_id), { import_id: r.import_id as number | null, account_id: accountFromText(r.company_account as string | null), code: r.employee_code as string | null, name: r.employee_name as string | null, source: 'incoming', insured: String(r.insurance_status ?? '').trim() === 'مؤمن عليه', note: [r.insurance_status, r.termination_reason].filter(Boolean).join('، ') || null }));
-    await paged('employees_master', 'id, last_import_id, account_id, national_id, employee_code, employee_name', chunk, (r) =>
-      push(undated, String(r.national_id), { import_id: r.last_import_id as number | null, employee_id: String(r.id), account_id: r.account_id as number | null, code: r.employee_code as string | null, name: r.employee_name as string | null, source: 'master' }));
+    await paged('incoming_insurance_records', 'id, import_id, national_id, employee_code, employee_name, company_account, insurance_status, termination_reason, status', chunk, (r) =>
+      { if (isNotActive(r.status)) push(notActive, String(r.national_id), `ملف وارد التأمين، حساب ${accountLabel(accountFromText(r.company_account as string | null))}`); push(undated, String(r.national_id), { import_id: r.import_id as number | null, account_id: accountFromText(r.company_account as string | null), code: r.employee_code as string | null, name: r.employee_name as string | null, source: 'incoming', insured: String(r.insurance_status ?? '').trim() === 'مؤمن عليه', note: [r.insurance_status, r.termination_reason].filter(Boolean).join('، ') || null }); });
+    await paged('employees_master', 'id, last_import_id, account_id, national_id, employee_code, employee_name, current_status', chunk, (r) =>
+      { if (isNotActive(r.current_status)) push(notActive, String(r.national_id), `دليل الموظفين، حساب ${accountLabel(r.account_id as number | null)}`); push(undated, String(r.national_id), { import_id: r.last_import_id as number | null, employee_id: String(r.id), account_id: r.account_id as number | null, code: r.employee_code as string | null, name: r.employee_name as string | null, source: 'master' }); });
   }
   // Look up the import log of every record that matters (file name, sheet name, date).
   const ids = new Set<string>();
@@ -46,7 +48,7 @@ export async function resolveUnknownCompany(inputs: InputRow[], accountLabel: (i
   if (dsErr) throw new Error(`تعذرت قراءة الشيتات: ${dsErr.message}`);
   for (const d of (dsRows || []) as unknown as { id: string; sheet_name: string; account_id: number | null }[]) sheetNames.set(String(d.id), { name: d.sheet_name, account_id: d.account_id });
   const extra = new Map<string, SourceLine[]>();
-  const flags = new Map<string, { kind: 'resigned' | 'not_insured'; text: string }[]>();
+  const flags = new Map<string, { kind: 'resigned' | 'not_active' | 'not_insured'; text: string }[]>();
   const sheetAgg = new Map<string, { nid: string; sheet: string; account_id: number | null; rows: number[]; noRow: number; imported: string | null }>();
   for (let i = 0; i < nids.length; i += 100) {
     const chunk = nids.slice(i, i + 100);
@@ -88,7 +90,8 @@ export async function resolveUnknownCompany(inputs: InputRow[], accountLabel: (i
     const fl = [...(flags.get(inp.nid) ?? [])];
     const byAcc = new Map<number | null, UndatedRec[]>();
     for (const x of u) if (x.source === 'incoming') { const l = byAcc.get(x.account_id) ?? []; byAcc.set(x.account_id, l); l.push(x); }
-    for (const [acc, l] of byAcc) if (!l.some((x) => x.insured)) fl.push({ kind: 'not_insured', text: `غير مؤمن عليه الآن: حساب ${accountLabel(acc)}${l[0].note ? ` (${l[0].note})` : ''}` });
+    for (const [acc, l] of byAcc) if (!l.some((x) => x.insured)) fl.push({ kind: 'not_insured', text: `غير مؤمن عليه: حساب ${accountLabel(acc)}${l[0].note ? ` (${l[0].note})` : ''}` });
+    for (const w of notActive.get(inp.nid) ?? []) fl.push({ kind: 'not_active', text: `Not active (${w})` });
     r.flags = fl;
     r.sources = [...buildSources(d, u, logs), ...(extra.get(inp.nid) ?? [])].map((l) => ({ ...l, account_text: accountLabel(l.account_id) }));
     out.set(inp.nid, r);
