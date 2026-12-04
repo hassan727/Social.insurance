@@ -81,7 +81,7 @@ function statusBadge(status: string | null) {
 function completenessColor(score: number | null) {
   if (score == null) return 'var(--ink-3)';
   if (score >= 80) return 'var(--success)';
-  if (score >= 50) return '#38bdf8';
+  if (score >= 50) return 'var(--info)';
   if (score >= 35) return 'var(--warn)';
   return 'var(--danger)';
 }
@@ -952,7 +952,7 @@ export default function EmployeesListPage() {
 
                 {/* Category 2 */}
                 <div style={{ padding: 12, borderRadius: 12, background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(15,23,42,0.06)' }}>
-                  <div style={{ fontWeight: 800, color: '#38bdf8', marginBottom: 6, fontSize: 12 }}>2. البيانات الوظيفية (5 حقول = 35.7%)</div>
+                  <div style={{ fontWeight: 800, color: 'var(--info)', marginBottom: 6, fontSize: 12 }}>2. البيانات الوظيفية (5 حقول = 35.7%)</div>
                   <ul style={{ margin: 0, paddingRight: 16, fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.6 }}>
                     <li>الحالة الوظيفية (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>current_status</code>)</li>
                     <li>المسمى الوظيفي (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>current_job_title</code>)</li>
