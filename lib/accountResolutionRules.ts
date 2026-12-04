@@ -30,7 +30,7 @@ export interface Resolution {
   sources: SourceLine[];
 }
 /** Where one piece of evidence came from, so the user can check it by eye. */
-export interface SourceLine { source: string; account_id: number | null; account_text?: string; file_name: string | null; sheet_name: string | null; months: string | null; imported_at: string | null; detail: string | null }
+export interface SourceLine { source: string; account_id: number | null; account_text?: string; file_name: string | null; sheet_name: string | null; months: string | null; imported_at: string | null; detail: string | null; row_text?: string | null }
 export interface DatedRec { account_id: number | null; year: number; month: number; code: string | null; name: string | null; source: 'payroll' | 'insurance'; import_id?: number | string | null }
 export interface UndatedRec { account_id: number | null; code: string | null; name: string | null; source: 'incoming' | 'master'; note?: string | null; insured?: boolean; employee_id?: string | null; import_id?: number | string | null }
 export interface InputRow { nid: string; code: string; name: string }

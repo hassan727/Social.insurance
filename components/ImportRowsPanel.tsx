@@ -6,7 +6,7 @@ import { IMPORT_REPORT_CSS } from '@/components/ImportReport';
 export interface DetailRow {
   category: string; sheet: string; row_number: number; code: string; name: string; nid_raw: string; reason: string;
   nid?: string; employee_id: string | null; existing_account: string | null; import_account: string | null;
-  resolution?: { status: string; suggested_account_id: number | null; suggested_account_text: string | null; evidence: string[]; approvable: boolean; candidate_accounts: number[]; candidate_texts: Record<string, string>; master_employee_id: string | null; master_account_id: number | null; master_company_text: string | null; sources: { source: string; account_id: number | null; account_text?: string; file_name: string | null; sheet_name: string | null; months: string | null; imported_at: string | null; detail: string | null }[] } | null;
+  resolution?: { status: string; suggested_account_id: number | null; suggested_account_text: string | null; evidence: string[]; approvable: boolean; candidate_accounts: number[]; candidate_texts: Record<string, string>; master_employee_id: string | null; master_account_id: number | null; master_company_text: string | null; sources: { source: string; account_id: number | null; account_text?: string; file_name: string | null; sheet_name: string | null; months: string | null; imported_at: string | null; detail: string | null; row_text?: string | null }[] } | null;
 }
 
 /**
