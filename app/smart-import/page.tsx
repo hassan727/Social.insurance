@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createClient as createBrowserClient } from '@supabase/supabase-js';
 import {
   Upload, FileSpreadsheet, CheckCircle2, AlertTriangle, Database,
   Sparkles, Building2, RefreshCw, FileText, History, Download, Clock,
@@ -17,7 +18,13 @@ interface SheetInfo {
   column_definitions: unknown[];
 }
 
+interface AnalysisSheet {
+  sheet: string; data_rows: number; has_nid_column: boolean; new_people: number; matched: number;
+  held_other_account: number; held_company_cell: number; rows_without_valid_nid: number; duplicate_rows_in_file: number; notes: string[];
+}
+
 interface PreviewData {
+  analysis?: { sheets: AnalysisSheet[]; totals: Omit<AnalysisSheet, 'sheet' | 'has_nid_column' | 'notes'> };
   file_name: string;
   company_account: string;
   total_sheets: number;
@@ -182,6 +189,22 @@ export default function SmartImportPage() {
     message: '',
   });
 
+  // Big files go straight to storage (the server rejects request bodies over 4.5 MB).
+  const uploadedRef = useRef<{ key: string; path: string } | null>(null);
+  const ensureUploaded = async (): Promise<string> => {
+    if (!selectedFile) throw new Error('اختر ملف Excel أولاً');
+    const key = `${selectedFile.name}|${selectedFile.size}|${selectedFile.lastModified}`;
+    if (uploadedRef.current?.key === key) return uploadedRef.current.path;
+    const r = await fetch('/api/import/upload-url', { method: 'POST' });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || 'تعذر تجهيز رفع الملف');
+    const sb = createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL as string, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY as string);
+    const { error } = await sb.storage.from('imports').uploadToSignedUrl(j.path, j.token, selectedFile);
+    if (error) throw new Error('فشل رفع الملف: ' + error.message);
+    uploadedRef.current = { key, path: j.path };
+    return j.path as string;
+  };
+
   const handleFileSelect = (file: File) => {
     if (!file.name.match(/\.(xlsx|xls)$/i)) {
       toast.error('صيغة الملف غير مدعومة. يرجى اختيار .xlsx أو .xls');
@@ -213,10 +236,11 @@ export default function SmartImportPage() {
 
     setLoadingPreview(true);
     const formData = new FormData();
-    formData.append('file', selectedFile);
     formData.append('company_account', companyAccount);
+    formData.append('file_name', selectedFile.name);
 
     try {
+      formData.append('storage_path', await ensureUploaded());
       const res = await fetch('/api/smart-import/preview', {
         method: 'POST',
         body: formData,
@@ -276,7 +300,8 @@ export default function SmartImportPage() {
         });
 
         const formData = new FormData();
-        formData.append('file', selectedFile);
+        formData.append('storage_path', await ensureUploaded());
+        formData.append('file_name', selectedFile.name);
         formData.append('company_account', companyAccount);
         formData.append('selected_sheets', JSON.stringify([sheetName]));
 
@@ -517,6 +542,30 @@ export default function SmartImportPage() {
             className="glass-card"
             style={{ borderRadius: 16, padding: '2rem', marginBottom: 24 }}
           >
+            {previewData.analysis && (
+              <section aria-label="نتيجة المعاينة بدون كتابة" style={{ marginBottom: 24, padding: 16, borderRadius: 14, border: '1px solid rgba(79,70,229,0.22)' }}>
+                <h3 style={{ fontSize: 16, fontWeight: 800, margin: '0 0 8px' }}>معاينة بدون كتابة: لم يتم تغيير أي بيانات</h3>
+                <p data-testid="analysis-totals" style={{ fontSize: 14, margin: '0 0 12px', lineHeight: 1.9 }}>
+                  الإجمالي: جديد {previewData.analysis.totals.new_people}، مطابق {previewData.analysis.totals.matched}،
+                  معلّق لحساب آخر {previewData.analysis.totals.held_other_account}،
+                  معلّق لخلية الشركة {previewData.analysis.totals.held_company_cell}،
+                  بدون رقم قومي صحيح {previewData.analysis.totals.rows_without_valid_nid}،
+                  مكرر داخل الملف {previewData.analysis.totals.duplicate_rows_in_file}،
+                  من إجمالي {previewData.analysis.totals.data_rows} صف.
+                </p>
+                <ul style={{ margin: 0, padding: '0 18px', fontSize: 13, lineHeight: 1.9 }}>
+                  {previewData.analysis.sheets.map((a) => (
+                    <li key={a.sheet}>
+                      {a.sheet}: {a.data_rows} صف.{' '}
+                      {a.has_nid_column
+                        ? `جديد ${a.new_people}، مطابق ${a.matched}، معلّق لحساب آخر ${a.held_other_account}، معلّق لخلية الشركة ${a.held_company_cell}، بدون رقم قومي صحيح ${a.rows_without_valid_nid}، مكرر ${a.duplicate_rows_in_file}`
+                        : a.notes.join('، ')}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
             {/* Import Progress */}
             {importing && (
               <div style={{ marginBottom: 24, padding: '20px', borderRadius: 14, background: 'rgba(79,70,229,0.06)', border: '1px solid rgba(79,70,229,0.22)' }}>

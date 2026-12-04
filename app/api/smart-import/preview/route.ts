@@ -2,14 +2,19 @@ import { NextResponse } from 'next/server';
 import * as XLSX from 'xlsx';
 import { supabaseService } from '@/lib/supabaseServer';
 import { resolveAccountId } from '@/lib/accountResolver';
+import { readUploadedFile } from '@/lib/uploadedFile';
+import { analyzeWorkbook } from '@/lib/smartImportAnalysis';
+
+export const maxDuration = 300;
 
 export async function POST(request: Request) {
   try {
     const formData = await request.formData();
-    const file = formData.get('file') as File | null;
+    const hasFile = !!formData.get('file') || !!formData.get('storage_path');
+    const fileName = String(formData.get('file_name') || (formData.get('file') as File | null)?.name || 'file.xlsx');
     const companyAccount = formData.get('company_account') as string | null;
 
-    if (!file) {
+    if (!hasFile) {
       return NextResponse.json({ error: 'الملف مطلوب' }, { status: 400 });
     }
 
@@ -19,13 +24,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'يجب اختيار حساب شركة صالح صراحةً قبل المعاينة — لا يوجد حساب افتراضي' }, { status: 400 });
     }
 
-    // Check file size (max 50MB for multi-sheet files)
-    if (file.size > 50 * 1024 * 1024) {
-      return NextResponse.json({ error: 'حجم الملف يتجاوز الحد الأقصى المسموح (50 ميجابايت)' }, { status: 400 });
-    }
-
-    const arrayBuffer = await file.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
+    const up = await readUploadedFile(formData);
+    if ('error' in up) return NextResponse.json({ error: up.error }, { status: up.status });
+    const buffer = up.buffer;
 
     let workbook: XLSX.WorkBook;
     try {
@@ -121,9 +122,13 @@ export async function POST(request: Request) {
       }
     }
 
+    const accountIdForAnalysis = (await resolveAccountId(companyAccount)) as number;
+    const analysis = await analyzeWorkbook(workbook, accountIdForAnalysis);
+
     return NextResponse.json({
       success: true,
-      file_name: file.name,
+      file_name: fileName,
+      analysis,
       company_account: companyAccount,
       total_sheets: sheetNames.length,
       registered_sheets_count: availableSheets.filter(s => s.is_registered).length,
