@@ -82,7 +82,7 @@ async function lastTwoMonths(src: Src, accountId: number): Promise<MonthRow[]> {
 
 let cache: ActivityContext | null = null;
 export async function loadActivityContext(): Promise<ActivityContext> {
-  if (cache && Date.now() - cache.loadedAt < 60_000) return cache;
+  if (cache && Date.now() - cache.loadedAt < Number(process.env.ACTIVITY_TTL_MS ?? 15 * 60_000)) return cache;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sb: any = supabaseService;
   const accounts = new Map<number, AccountCtx>();
