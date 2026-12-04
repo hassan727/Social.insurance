@@ -132,36 +132,36 @@ function StampCorrectionCard({ employeeId, currentCompany, onDone }: { employeeI
     }
   };
 
-  if (msg) return <div style={{ fontSize: 12, color: 'var(--success)', padding: '10px 14px', borderRadius: 10, background: 'rgba(5,150,105,0.08)', border: '1px solid rgba(5,150,105,0.25)' }}>{msg}</div>;
+  if (msg) return <div role="status" aria-live="polite" style={{ fontSize: 12, color: 'var(--success)', padding: '10px 14px', borderRadius: 10, background: 'rgba(5,150,105,0.08)', border: '1px solid rgba(5,150,105,0.25)' }}>{msg}</div>;
   if (!open) {
     return (
       <button onClick={() => setOpen(true)} style={{ fontSize: 11, padding: '6px 14px', borderRadius: 8, background: 'rgba(180,83,9,0.08)', border: '1px solid rgba(180,83,9,0.25)', color: 'var(--warn)', cursor: 'pointer', fontWeight: 700 }}>
-        تصحيح إسناد الشركة (الشركة الحالية مسجّلة غلط)
+        تصحيح إسناد الشركة — الشركة الحالية مسجّلة غلط
       </button>
     );
   }
   return (
-    <div style={{ padding: '12px 14px', borderRadius: 12, background: 'rgba(251,191,36,0.06)', border: '1px solid rgba(251,191,36,0.3)', display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <div style={{ fontSize: 12, color: '#fde68a', fontWeight: 700 }}>تصحيح إسناد — الشركة الحالية ({currentCompany}) مسجّلة بالخطأ</div>
+    <div role="group" aria-label="تصحيح إسناد الشركة" style={{ padding: '12px 14px', borderRadius: 12, background: 'rgba(251,191,36,0.06)', border: '1px solid rgba(251,191,36,0.3)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ fontSize: 12, color: 'var(--warn)', fontWeight: 800 }}>تصحيح إسناد — الشركة الحالية ({currentCompany}) مسجّلة بالخطأ</div>
       <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>هذا ليس نقلًا حقيقيًا: يُستخدم فقط عندما يكون التسجيل الحالي خطأً أصلًا. لو الموظف انتقل فعلًا بين الشركتين، سجّل «نقل فعلي» من نتيجة الاستيراد.</div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <label style={{ fontSize: 11, color: '#cbd5e1' }}>الشركة الصحيحة
+        <label style={{ fontSize: 11, color: 'var(--ink-3)' }}>الشركة الصحيحة
           <select value={target} onChange={(e) => setTarget(e.target.value)} style={{ marginRight: 6, fontSize: 12, padding: '3px 6px', borderRadius: 6, background: 'rgba(15,23,42,0.06)', border: '1px solid rgba(15,23,42,0.12)', color: 'var(--ink-1)' }}>
             <option value="">—</option>
             {accounts.map((a) => <option key={a.account_code} value={canonicalOf(a)}>{a.account_name}</option>)}
           </select>
         </label>
-        <label style={{ fontSize: 11, color: '#cbd5e1' }}>يسري من
+        <label style={{ fontSize: 11, color: 'var(--ink-3)' }}>يسري من
           <input type="date" value={date} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setDate(e.target.value)} style={{ marginRight: 6, fontSize: 12, padding: '3px 6px', borderRadius: 6, background: 'rgba(15,23,42,0.06)', border: '1px solid rgba(15,23,42,0.12)', color: 'var(--ink-1)' }} />
         </label>
-        <label style={{ fontSize: 11, color: '#cbd5e1' }}>اسم المُراجع
+        <label style={{ fontSize: 11, color: 'var(--ink-3)' }}>اسم المُراجع
           <input type="text" value={reviewer} onChange={(e) => setReviewer(e.target.value)} placeholder="من يؤكد التصحيح" style={{ marginRight: 6, fontSize: 12, padding: '3px 6px', borderRadius: 6, background: 'rgba(15,23,42,0.06)', border: '1px solid rgba(15,23,42,0.12)', color: 'var(--ink-1)', width: 120 }} />
         </label>
       </div>
-      <label style={{ fontSize: 11, color: '#cbd5e1' }}>سبب التصحيح (مطلوب)
+      <label style={{ fontSize: 11, color: 'var(--ink-3)' }}>سبب التصحيح (مطلوب)
         <input type="text" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="مثال: أُسند لمودرن خطأً في دفعة الاستيراد الأولى" style={{ marginRight: 6, fontSize: 12, padding: '3px 6px', borderRadius: 6, background: 'rgba(15,23,42,0.06)', border: '1px solid rgba(15,23,42,0.12)', color: 'var(--ink-1)', width: '100%', marginTop: 4 }} />
       </label>
-      {err && <div style={{ fontSize: 11, color: 'var(--danger)' }}>{err}</div>}
+      {err && <div role="alert" aria-live="assertive" style={{ fontSize: 11, fontWeight: 700, color: 'var(--danger)' }}>{err}</div>}
       <div style={{ display: 'flex', gap: 8 }}>
         <button disabled={busy} onClick={submit} style={{ fontSize: 11, padding: '4px 12px', borderRadius: 6, background: 'rgba(180,83,9,0.08)', border: '1px solid rgba(180,83,9,0.3)', color: 'var(--warn)', cursor: 'pointer', fontWeight: 800 }}>{busy ? 'جارٍ التأكيد...' : 'تأكيد التصحيح'}</button>
         <button disabled={busy} onClick={() => setOpen(false)} style={{ fontSize: 11, padding: '4px 12px', borderRadius: 6, background: 'transparent', border: '1px solid rgba(100,116,139,0.35)', color: 'var(--ink-3)', cursor: 'pointer' }}>إلغاء</button>
@@ -687,7 +687,7 @@ export default function EmployeeProfilePage({
                     <div key={field} style={{ background: 'rgba(251,191,36,0.06)', border: '1px solid rgba(251,191,36,0.25)', borderRadius: 10, padding: '8px 12px' }}>
                       <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--warn)', marginBottom: 4 }}>{FIELD_LABELS[field] || field}</div>
                       {fieldConflicts[field].map((e, i) => (
-                        <div key={i} style={{ fontSize: 12, color: '#fde68a', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        <div key={i} style={{ fontSize: 12, color: 'var(--ink-1)', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                           <span style={{ fontWeight: 700 }}>{String(e.value)}</span>
                           <span style={{ color: 'var(--ink-3)' }}>(مصدر: {e.source})</span>
                         </div>
