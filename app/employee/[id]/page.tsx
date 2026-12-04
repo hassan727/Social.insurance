@@ -534,8 +534,8 @@ export default function EmployeeProfilePage({
 
         {/* ── Header Card ── */}
         <div style={{
-          background: 'rgba(79,70,229,0.06)',
-          border: '1px solid rgba(79,70,229,0.08)',
+          background: 'var(--surface)',
+          border: '1px solid var(--border)',
           borderRadius: 20,
           padding: 24,
           marginBottom: 24,
@@ -552,7 +552,7 @@ export default function EmployeeProfilePage({
               background: 'var(--primary-2)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               fontSize: 24, fontWeight: 900, color: '#fff', flexShrink: 0,
-              boxShadow: '0 8px 32px rgba(99,102,241,0.4)',
+              boxShadow: 'none',
             }}>
               {emp.employee_name?.charAt(0) ?? '?'}
             </div>
