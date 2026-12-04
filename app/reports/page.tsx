@@ -372,7 +372,14 @@ export default function ReportsPage() {
   const triggerInPlaceDownload = async (url: string, defaultFilename: string, setLoadingState: (b: boolean) => void) => {
     setLoadingState(true);
     try {
-      const res = await fetch(url);
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 90000);
+      let res: Response;
+      try {
+        res = await fetch(url, { signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
       if (!res.ok) {
         const json = await res.json().catch(() => null);
         throw new Error(json?.error || 'فشل تحميل الملف من الخادم');
@@ -399,7 +406,10 @@ export default function ReportsPage() {
       window.URL.revokeObjectURL(blobUrl);
       document.body.removeChild(a);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'حدث خطأ أثناء تحميل الملف');
+      const aborted = err instanceof DOMException && err.name === 'AbortError';
+      alert(aborted
+        ? 'التصدير اتأخر أكتر من ٩٠ ثانية واتلغى. جرّب تاني — لو المشكلة كررت، قلّل الفترة أو الحساب.'
+        : err instanceof Error ? err.message : 'حدث خطأ أثناء تحميل الملف');
     } finally {
       setLoadingState(false);
     }

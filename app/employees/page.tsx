@@ -146,6 +146,7 @@ export default function EmployeesListPage() {
   // Pagination
   const LIMIT = 50;
   const [offset, setOffset] = useState(0);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [showCompletenessModal, setShowCompletenessModal] = useState(false);
 
@@ -153,6 +154,7 @@ export default function EmployeesListPage() {
 
   const load = useCallback(async (overrideOffset?: number) => {
     setLoading(true);
+    setLoadError(null);
     try {
       const params = new URLSearchParams({
         limit: String(LIMIT),
@@ -173,6 +175,7 @@ export default function EmployeesListPage() {
       setAggregates(data.aggregates ?? { by_status: {}, by_account: {} });
     } catch (err) {
       console.error('Failed to load employees:', err);
+      setLoadError(err instanceof Error ? err.message : 'failed');
     } finally {
       setLoading(false);
     }
@@ -215,7 +218,7 @@ export default function EmployeesListPage() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <h1 style={{ fontSize: 22, fontWeight: 900, color: 'var(--ink-0)', margin: 0 }}>الدليل الموحد للموظفين</h1>
             <span style={{ padding: '3px 10px', borderRadius: 9999, fontSize: 12, fontFamily: "'JetBrains Mono', monospace", fontWeight: 700, background: 'rgba(79,70,229,0.08)', color: 'var(--primary)', border: '1px solid rgba(79,70,229,0.22)' }}>
-              {total.toLocaleString('ar-EG')} سجل موحد
+              {loadError ? '—' : total.toLocaleString('ar-EG')} سجل موحد
             </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 6, flexWrap: 'wrap' }}>
@@ -448,6 +451,13 @@ export default function EmployeesListPage() {
                 <div style={{ width: 32, height: 32, border: '3px solid rgba(79,70,229,0.22)', borderTop: '3px solid #6366f1', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto 12px' }} />
                 <span style={{ fontSize: 13, fontWeight: 600 }}>جاري تحميل سجلات الموظفين...</span>
               </div>
+            ) : loadError ? (
+              <div style={{ padding: '50px 20px', textAlign: 'center', background: 'var(--surface)', borderRadius: 16, border: '1px solid rgba(220,38,38,0.25)' }}>
+                <AlertTriangle style={{ width: 36, height: 36, color: 'var(--danger)', margin: '0 auto 12px' }} />
+                <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--ink-0)', marginBottom: 6 }}>تعذّر تحميل سجلات الموظفين</div>
+                <div style={{ fontSize: 12, color: 'var(--ink-3)', marginBottom: 16 }}>المشكلة في الاتصال بالسيرفر، مش في البيانات. جرّب تحميل الصفحة تاني.</div>
+                <button onClick={() => load()} style={{ padding: '10px 24px', borderRadius: 12, border: 'none', background: 'var(--primary)', color: '#fff', fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>إعادة المحاولة</button>
+              </div>
             ) : employees.length === 0 ? (
               <div style={{ padding: '60px 20px', textAlign: 'center', color: 'var(--ink-4)' }}>
                 <UserX style={{ width: 40, height: 40, opacity: 0.35, margin: '0 auto 12px' }} />
@@ -652,6 +662,13 @@ export default function EmployeesListPage() {
           <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--ink-4)', background: 'var(--surface-2)', borderRadius: 14, border: '1px solid rgba(15,23,42,0.06)' }}>
             <div style={{ width: 28, height: 28, border: '3px solid rgba(79,70,229,0.22)', borderTop: '3px solid #6366f1', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto 10px' }} />
             <span style={{ fontSize: 12 }}>جاري تحميل سجلات الموظفين...</span>
+          </div>
+        ) : loadError ? (
+          <div style={{ padding: '36px 20px', textAlign: 'center', background: 'var(--surface)', borderRadius: 14, border: '1px solid rgba(220,38,38,0.25)' }}>
+            <AlertTriangle style={{ width: 32, height: 32, color: 'var(--danger)', margin: '0 auto 10px' }} />
+            <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-0)', marginBottom: 6 }}>تعذّر تحميل سجلات الموظفين</div>
+            <div style={{ fontSize: 12, color: 'var(--ink-3)', marginBottom: 14 }}>المشكلة في الاتصال بالسيرفر، مش في البيانات.</div>
+            <button onClick={() => load()} style={{ padding: '9px 22px', borderRadius: 12, border: 'none', background: 'var(--primary)', color: '#fff', fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>إعادة المحاولة</button>
           </div>
         ) : employees.length === 0 ? (
           <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--ink-4)', background: 'var(--surface-2)', borderRadius: 14, border: '1px solid rgba(15,23,42,0.06)' }}>
