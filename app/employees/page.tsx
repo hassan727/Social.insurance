@@ -1,4 +1,5 @@
 'use client';
+import ActivityBadge, { type ActivityInfo } from '@/components/ActivityBadge';
 import CopyValue from '@/components/CopyValue';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
@@ -15,6 +16,7 @@ import {
 // ═══════════════════════════════════════════════════════════════════════════
 
 interface EmployeeSummary {
+  activity?: ActivityInfo | null;
   id: string;
   company_account: string;
   employee_code: string | null;
@@ -409,7 +411,7 @@ export default function EmployeesListPage() {
             {/* Table Header */}
             <div style={{
               display: 'grid',
-              gridTemplateColumns: '120px 2.2fr 2fr 1.7fr 1.6fr 100px 110px 55px',
+              gridTemplateColumns: '120px 2.2fr 2fr 1.7fr 1.6fr 210px 110px 55px',
               padding: '12px 16px',
               background: 'var(--surface)',
               borderBottom: '1px solid rgba(15,23,42,0.06)',
@@ -479,7 +481,7 @@ export default function EmployeesListPage() {
                     key={emp.id}
                     style={{
                       display: 'grid',
-                      gridTemplateColumns: '120px 2.2fr 2fr 1.7fr 1.6fr 100px 110px 55px',
+                      gridTemplateColumns: '120px 2.2fr 2fr 1.7fr 1.6fr 210px 110px 55px',
                       padding: '14px 16px',
                       borderBottom: idx < employees.length - 1 ? '1px solid rgba(15,23,42,0.04)' : 'none',
                       gap: 12,
@@ -611,6 +613,7 @@ export default function EmployeesListPage() {
 
                     {/* Status */}
                     <div style={{ display: 'flex', justifyContent: 'center' }}>
+                      {emp.activity ? <ActivityBadge activity={emp.activity} stored={emp.current_status} /> : (
                       <span style={{
                         display: 'inline-flex', alignItems: 'center',
                         padding: '3px 8px', borderRadius: 9999,
@@ -620,7 +623,7 @@ export default function EmployeesListPage() {
                         whiteSpace: 'nowrap',
                       }}>
                         {sb.text}
-                      </span>
+                      </span>)}
                     </div>
 
                     {/* Completeness */}
@@ -719,6 +722,7 @@ export default function EmployeesListPage() {
                       </span>
                     </div>
                   </div>
+                  {emp.activity ? <ActivityBadge activity={emp.activity} stored={emp.current_status} /> : (
                   <span style={{
                     display: 'inline-flex', alignItems: 'center',
                     padding: '3px 8px', borderRadius: 9999,
@@ -728,7 +732,7 @@ export default function EmployeesListPage() {
                     whiteSpace: 'nowrap',
                   }}>
                     {sb.text}
-                  </span>
+                  </span>)}
                 </div>
 
                 {/* Card Mid: National ID & Insurance */}

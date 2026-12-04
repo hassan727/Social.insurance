@@ -1,5 +1,6 @@
 'use client';
 
+import ActivityBadge from '@/components/ActivityBadge';
 import React, { useState, useEffect, use } from 'react';
 import Link from 'next/link';
 import {
@@ -562,7 +563,7 @@ export default function EmployeeProfilePage({
                 <h1 style={{ fontSize: 22, fontWeight: 900, color: 'var(--ink-0)', margin: 0 }}>
                   {emp.employee_name}
                 </h1>
-                <StatusBadge status={emp.current_status} />
+                {(emp as any).activity ? <ActivityBadge activity={(emp as any).activity} stored={emp.current_status} /> : <StatusBadge status={emp.current_status} />}
                 {emp.has_duplicate_risk && (
                   <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'rgba(220,38,38,0.07)', border: '1px solid rgba(220,38,38,0.25)', color: 'var(--danger)' }}>
                     ⚠️ خطر تكرار
@@ -711,7 +712,7 @@ export default function EmployeeProfilePage({
                 <InfoRow label="الرقم القومي" value={cv('national_id', emp.national_id)} mono icon={<Hash style={{ width: 9, height: 9 }} />} accent={ca('national_id', 'var(--primary)')} />
                 <InfoRow label="كود الموظف" value={cv('employee_code', emp.employee_code)} mono accent={ca('employee_code', 'var(--primary)')} />
                 <InfoRow label="الحساب" value={emp.company_account} />
-                <InfoRow label="الحالة" value={cv('current_status', emp.current_status)} accent={ca('current_status')} />
+                <InfoRow label={(emp as any).activity ? "الحالة المخزنة في السجل" : "الحالة"} value={cv('current_status', emp.current_status)} accent={ca('current_status')} />
               </div>
             </SectionCard>
 

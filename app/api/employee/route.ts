@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseService } from '@/lib/supabaseServer';
+import { computeActivity, loadActivityContext } from '@/lib/activityStatus';
 
 /**
  * GET /api/employee
@@ -122,8 +123,17 @@ export async function GET(request: NextRequest) {
         }),
     ]);
 
+    // Computed activity (read-only, dynamic). A failure must not hide the list.
+    let rows: any[] = data ?? [];
+    try {
+      const actx = await loadActivityContext();
+      rows = rows.map((e: any) => ({ ...e, activity: computeActivity(e, actx) }));
+    } catch (e) {
+      console.error('activity compute failed:', e);
+    }
+
     return NextResponse.json({
-      employees: data ?? [],
+      employees: rows,
       total: count ?? 0,
       limit,
       offset,
