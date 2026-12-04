@@ -4,6 +4,7 @@ import { importMultiSheetExcel } from '@/lib/smartImportService';
 import { supabaseService } from '@/lib/supabaseServer';
 import { resolveAccountId } from '@/lib/accountResolver';
 import { readUploadedFile } from '@/lib/uploadedFile';
+import { validateOverrides } from '@/lib/smartImportAnalysis';
 
 export const maxDuration = 300; // 5 minutes for large imports
 
@@ -72,13 +73,28 @@ export async function POST(request: Request) {
       }
     }
 
+    // User-approved accounts for blank/unknown company cells. Re-verified here with the same fixed rule.
+    let overrides: Map<string, number> | undefined;
+    const rejectedApprovals: { national_id: string; reason: string }[] = [];
+    const rawOverrides = formData.get('account_overrides');
+    if (rawOverrides) {
+      let wanted: { national_id: string; account_id: number }[] = [];
+      try { wanted = JSON.parse(String(rawOverrides)); } catch { return NextResponse.json({ error: 'صيغة اعتماد الحسابات غير صحيحة' }, { status: 400 }); }
+      if (Array.isArray(wanted) && wanted.length > 0) {
+        const v = await validateOverrides(workbook, accountId, wanted.filter((w) => /^\d{14}$/.test(String(w?.national_id)) && Number.isInteger(w?.account_id)));
+        overrides = v.ok;
+        rejectedApprovals.push(...v.rejected);
+      }
+    }
+
     // Execute import
     const results = await importMultiSheetExcel(
       companyAccount,
       workbook,
       selectedSheets,
       fileName,
-      accountId
+      accountId,
+      overrides
     );
 
     // Calculate summary
@@ -113,6 +129,8 @@ export async function POST(request: Request) {
           ? `تم استيراد ${summary.total_sheets_imported} ورقة بنجاح: ${summary.total_new_employees} موظف جديد، ${summary.total_updated_employees} موظف محدث`
           : `تم استيراد ${summary.sheets_success} ورقة بنجاح، ${summary.sheets_failed} ورقة فشلت`,
       summary,
+      approvals_applied: overrides?.size ?? 0,
+      approvals_rejected: rejectedApprovals,
       detailed_results: results,
     });
   } catch (err: unknown) {

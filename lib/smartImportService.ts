@@ -575,7 +575,10 @@ export async function importSheet(
   sheetName: string,
   workbook: XLSX.WorkBook,
   importLogId: string,
-  accountId: number | null = null
+  accountId: number | null = null,
+  // NID -> account id, approved by the user for rows whose company cell is blank/unknown.
+  // Used ONLY for those rows; a row with a valid company cell ignores it.
+  accountOverrides?: Map<string, number>
 ): Promise<ImportResult> {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -1090,19 +1093,32 @@ export async function importSheet(
         // (company_account), not the raw header text — read both.
         const rowAccCell = String(rowData['company_account'] ?? rowData['الشركه'] ?? rowData['الشركة'] ?? '').trim();
         let rowAccountId: number | null = null;
+        // User-approved account for a blank/unknown company cell (never overrides a valid cell).
+        const approvedAcc = accountOverrides?.get(rawNatId as string);
+        const applyApproved = (): boolean => {
+          if (approvedAcc === undefined) return false;
+          const txt = accountCodeById.get(approvedAcc);
+          if (!txt) return false;
+          rowAccountId = approvedAcc;
+          rowData['الشركه'] = txt;
+          rowData['company_account'] = txt;
+          return true;
+        };
         if (rowAccCell) {
           rowAccountId = resolveRowAccount(rowAccCell);
-          if (rowAccountId === null) {
+          if (rowAccountId === null && !applyApproved()) {
             errors.push(`صف ${rowNumber}: شركة الصف غير معروفة (${rowAccCell}) — لم يُستورد؛ يحتاج مراجعة`);
             processingFailures++;
             skippedRows++;
             continue;
           }
         } else if (sheetHasCompanyColumn) {
-          errors.push(`صف ${rowNumber}: شركة الصف فارغة في ورقة مختلطة — لم يُستورد؛ يحتاج مراجعة ولا يُنسب تلقائيًا`);
-          processingFailures++;
-          skippedRows++;
-          continue;
+          if (!applyApproved()) {
+            errors.push(`صف ${rowNumber}: شركة الصف فارغة في ورقة مختلطة — لم يُستورد؛ يحتاج مراجعة ولا يُنسب تلقائيًا`);
+            processingFailures++;
+            skippedRows++;
+            continue;
+          }
         }
         const effectiveAccountId: number | null = rowAccountId ?? accountId;
         const effectiveAccText = (effectiveAccountId !== null && accountCodeById.get(effectiveAccountId)) || companyAccount.trim().toLowerCase();
@@ -1702,7 +1718,8 @@ export async function importMultiSheetExcel(
     workbook: XLSX.WorkBook,
     selectedSheets: string[],
     fileName: string,
-    accountId?: number | null
+    accountId?: number | null,
+    accountOverrides?: Map<string, number>
   ): Promise<Record<string, ImportResult>> {
     const results: Record<string, ImportResult> = {};
 
@@ -1724,7 +1741,7 @@ export async function importMultiSheetExcel(
 
     // Import each selected sheet
     for (const sheetName of selectedSheets) {
-      results[sheetName] = await importSheet(companyAccount, sheetName, workbook, importLog.id, accountId ?? null);
+      results[sheetName] = await importSheet(companyAccount, sheetName, workbook, importLog.id, accountId ?? null, accountOverrides);
     }
 
     // Update import log with summary
