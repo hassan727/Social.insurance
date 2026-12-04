@@ -283,7 +283,7 @@ export default function HistoryPage() {
                   transition: 'all 0.2s',
                 }}
               >
-                سجل الملفات والدفعات المرفوعة ({logs.length})
+                سجل الملفات والدفعات المرفوعة ({loading && logs.length === 0 ? 'جارٍ التحميل…' : logs.length})
               </button>
             </div>
 
@@ -312,7 +312,7 @@ export default function HistoryPage() {
                         <Database style={{ width: 20, height: 20 }} />
                       </div>
                       <div>
-                        <h3 style={{ fontSize: 16, fontWeight: 800, color: '#ffffff', margin: 0 }}>جدول أرقام وارد التأمين</h3>
+                        <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>جدول أرقام وارد التأمين</h3>
                         <span style={{ fontSize: 11, color: 'var(--ink-4)', fontFamily: 'monospace' }}>incoming_insurance_records</span>
                       </div>
                     </div>
@@ -366,7 +366,7 @@ export default function HistoryPage() {
                         <ShieldAlert style={{ width: 20, height: 20 }} />
                       </div>
                       <div>
-                        <h3 style={{ fontSize: 16, fontWeight: 800, color: '#ffffff', margin: 0 }}>جدول ملف الاستقالات (RES.)</h3>
+                        <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>جدول ملف الاستقالات (RES.)</h3>
                         <span style={{ fontSize: 11, color: 'var(--ink-4)', fontFamily: 'monospace' }}>resignation_records</span>
                       </div>
                     </div>
@@ -420,7 +420,7 @@ export default function HistoryPage() {
                         <Layers style={{ width: 20, height: 20 }} />
                       </div>
                       <div>
-                        <h3 style={{ fontSize: 16, fontWeight: 800, color: '#ffffff', margin: 0 }}>شيتات غاز مصر (الـ 13 ورقة)</h3>
+                        <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>شيتات غاز مصر (الـ 13 ورقة)</h3>
                         <span style={{ fontSize: 11, color: 'var(--ink-4)', fontFamily: 'monospace' }}>sheet_data</span>
                       </div>
                     </div>
@@ -474,7 +474,7 @@ export default function HistoryPage() {
                         <ShieldCheck style={{ width: 20, height: 20 }} />
                       </div>
                       <div>
-                        <h3 style={{ fontSize: 16, fontWeight: 800, color: '#ffffff', margin: 0 }}>الدليل الموحد الشامل Master</h3>
+                        <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>الدليل الموحد الشامل Master</h3>
                         <span style={{ fontSize: 11, color: 'var(--ink-4)', fontFamily: 'monospace' }}>employees_master</span>
                       </div>
                     </div>
@@ -514,9 +514,9 @@ export default function HistoryPage() {
             <div style={{ padding: '16px 24px', borderBottom: '1px solid rgba(15,23,42,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <History style={{ width: 18, height: 18, color: 'var(--primary)' }} />
-                <h3 style={{ fontSize: 16, fontWeight: 800, color: '#ffffff', margin: 0 }}>سجل دفعات الاستيراد</h3>
+                <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>سجل دفعات الاستيراد</h3>
               </div>
-              <span style={{ fontSize: 12, color: 'var(--ink-4)' }}>إجمالي {logs.length} عملية استيراد</span>
+              <span style={{ fontSize: 12, color: 'var(--ink-4)' }}>{loading && logs.length === 0 ? 'جارٍ التحميل…' : `إجمالي ${logs.length} عملية استيراد`}</span>
             </div>
 
             <div style={{ overflowX: 'auto' }}>
@@ -578,7 +578,7 @@ export default function HistoryPage() {
             <div style={{ width: 48, height: 48, borderRadius: 14, background: 'rgba(239,68,68,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--danger)', marginBottom: 16 }}>
               <AlertTriangle style={{ width: 26, height: 26 }} />
             </div>
-            <h3 style={{ fontSize: 18, fontWeight: 900, color: '#ffffff', margin: '0 0 8px' }}>
+            <h3 style={{ fontSize: 18, fontWeight: 900, color: 'var(--ink-0)', margin: '0 0 8px' }}>
               تأكيد مسح {confirmClear.label}
             </h3>
             <p style={{ fontSize: 13, color: 'var(--ink-3)', lineHeight: 1.6, margin: '0 0 20px' }}>
@@ -610,7 +610,7 @@ export default function HistoryPage() {
             <div style={{ width: 48, height: 48, borderRadius: 14, background: 'rgba(239,68,68,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--danger)', marginBottom: 16 }}>
               <Trash2 style={{ width: 26, height: 26 }} />
             </div>
-            <h3 style={{ fontSize: 18, fontWeight: 900, color: '#ffffff', margin: '0 0 8px' }}>
+            <h3 style={{ fontSize: 18, fontWeight: 900, color: 'var(--ink-0)', margin: '0 0 8px' }}>
               حذف ملف "{confirmDeleteLog.fileName}"
             </h3>
             <p style={{ fontSize: 13, color: 'var(--ink-3)', lineHeight: 1.6, margin: '0 0 20px' }}>
