@@ -341,7 +341,7 @@ export default function HistoryPage() {
                   <button
                     disabled={actionLoading === 'sync_incoming'}
                     onClick={handleSyncIncoming}
-                    style={{ width: '100%', padding: '10px 16px', borderRadius: 10, background: 'rgba(99,102,241,0.18)', border: '1px solid rgba(79,70,229,0.28)', color: '#c7d2fe', fontWeight: 800, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                    style={{ width: '100%', padding: '10px 16px', borderRadius: 10, background: 'rgba(99,102,241,0.18)', border: '1px solid rgba(79,70,229,0.28)', color: 'var(--primary-2)', fontWeight: 800, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
                   >
                     <ArrowRightLeft style={{ width: 16, height: 16 }} />
                     مزامنة الأرقام التأمينية مع Master الآن
@@ -395,7 +395,7 @@ export default function HistoryPage() {
                   <button
                     disabled={actionLoading === 'sync_resignation'}
                     onClick={handleSyncResignations}
-                    style={{ width: '100%', padding: '10px 16px', borderRadius: 10, background: 'rgba(245,158,11,0.18)', border: '1px solid rgba(245,158,11,0.4)', color: '#fde68a', fontWeight: 800, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                    style={{ width: '100%', padding: '10px 16px', borderRadius: 10, background: 'rgba(245,158,11,0.18)', border: '1px solid rgba(245,158,11,0.4)', color: 'var(--warn)', fontWeight: 800, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
                   >
                     <ArrowRightLeft style={{ width: 16, height: 16 }} />
                     مزامنة وتحديث حالة المستقيلين في Master
@@ -449,7 +449,7 @@ export default function HistoryPage() {
                   <button
                     disabled={actionLoading === 'dedup_sheets'}
                     onClick={handleDeduplicateSheets}
-                    style={{ width: '100%', padding: '10px 16px', borderRadius: 10, background: 'rgba(2,132,199,0.08)', border: '1px solid rgba(2,132,199,0.25)', color: '#bae6fd', fontWeight: 800, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                    style={{ width: '100%', padding: '10px 16px', borderRadius: 10, background: 'rgba(2,132,199,0.08)', border: '1px solid rgba(2,132,199,0.25)', color: 'var(--info)', fontWeight: 800, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
                   >
                     <CheckCircle2 style={{ width: 16, height: 16 }} />
                     تنظيف المكررات (إبقاء أحدث صف فقط مفعل)

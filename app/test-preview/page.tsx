@@ -111,7 +111,7 @@ export default function TestPreviewPage() {
         <AlertTriangle style={{ width: 20, height: 20, color: '#fbbf24', flexShrink: 0, marginTop: 2 }} />
         <div>
           <p style={{ fontSize: 13, fontWeight: 700, color: '#fbbf24', marginBottom: 8 }}>تعارض في المعرفات</p>
-          {FIXTURE_CONFLICTS.map((c, i) => <p key={i} style={{ fontSize: 12, color: '#fde68a', margin: '0 0 4px' }}>• {c}</p>)}
+          {FIXTURE_CONFLICTS.map((c, i) => <p key={i} style={{ fontSize: 12, color: 'var(--warn)', margin: '0 0 4px' }}>• {c}</p>)}
         </div>
       </div>
     </div>

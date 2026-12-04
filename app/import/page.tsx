@@ -650,7 +650,7 @@ export default function ImportPage() {
                     {existingImport ? ` (يوجد استيراد سابق: ${existingImport.file_name})` : ''}
                   </p>
                   <button type="button" onClick={handlePreviewCounts} disabled={previewing || importing}
-                    style={{ padding: '10px 20px', borderRadius: 12, fontWeight: 800, fontSize: 13, cursor: 'pointer', background: 'rgba(79,70,229,0.07)', border: '1px solid rgba(79,70,229,0.28)', color: '#c7d2fe' }}>
+                    style={{ padding: '10px 20px', borderRadius: 12, fontWeight: 800, fontSize: 13, cursor: 'pointer', background: 'rgba(79,70,229,0.07)', border: '1px solid rgba(79,70,229,0.28)', color: 'var(--primary-2)' }}>
                     {previewing ? (previewStage || 'جارٍ الحساب...') : 'اعرض الأرقام قبل الحفظ'}
                   </button>
                 </div>

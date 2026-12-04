@@ -334,7 +334,7 @@ export default function ReportBuilderPage() {
                       borderRadius: 8,
                       border: account === acc ? '1px solid var(--primary)' : '1px solid rgba(15,23,42,0.08)',
                       background: account === acc ? 'rgba(79,70,229,0.07)' : 'rgba(15,23,42,0.03)',
-                      color: account === acc ? '#ffffff' : 'var(--ink-3)',
+                      color: account === acc ? 'var(--ink-0)' : 'var(--ink-3)',
                       fontSize: 13,
                       fontWeight: 700,
                       cursor: 'pointer',
@@ -387,7 +387,7 @@ export default function ReportBuilderPage() {
                           onChange={() => toggleField(field.key)}
                           style={{ cursor: 'pointer', accentColor: 'var(--primary)' }}
                         />
-                        <span style={{ fontWeight: isChecked ? 700 : 500, color: isChecked ? '#ffffff' : 'var(--ink-3)' }}>
+                        <span style={{ fontWeight: isChecked ? 700 : 500, color: isChecked ? 'var(--ink-0)' : 'var(--ink-3)' }}>
                           {field.label}
                         </span>
                       </div>
@@ -405,7 +405,7 @@ export default function ReportBuilderPage() {
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <Filter style={{ width: 16, height: 16, color: 'var(--info)' }} />
-                  <span style={{ fontSize: 13, fontWeight: 800, color: '#ffffff' }}>شروط وفلاتر الاستعلام</span>
+                  <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-0)' }}>شروط وفلاتر الاستعلام</span>
                 </div>
                 <button
                   type="button"
@@ -584,7 +584,7 @@ export default function ReportBuilderPage() {
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <Table style={{ width: 18, height: 18, color: 'var(--primary)' }} />
-              <h3 style={{ fontSize: 16, fontWeight: 800, color: '#ffffff', margin: 0 }}>
+              <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>
                 معاينة نتائج الاستعلام ({totalCount} سجل)
               </h3>
             </div>
@@ -632,7 +632,7 @@ export default function ReportBuilderPage() {
                         const val = row[fieldKey];
                         const displayVal = val != null ? String(val) : '—';
                         return (
-                          <td key={fieldKey} style={{ padding: '10px 14px', color: val ? '#ffffff' : 'var(--ink-4)', whiteSpace: 'nowrap' }}>
+                          <td key={fieldKey} style={{ padding: '10px 14px', color: val ? 'var(--ink-0)' : 'var(--ink-4)', whiteSpace: 'nowrap' }}>
                             {displayVal}
                           </td>
                         );
@@ -651,7 +651,7 @@ export default function ReportBuilderPage() {
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)', zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
           <div style={{ background: 'var(--surface)', border: '1px solid rgba(15,23,42,0.1)', borderRadius: 20, width: '100%', maxWidth: 600, maxHeight: '80vh', overflowY: 'auto', padding: 24 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-              <h3 style={{ fontSize: 18, fontWeight: 900, color: '#ffffff', margin: 0 }}>
+              <h3 style={{ fontSize: 18, fontWeight: 900, color: 'var(--ink-0)', margin: 0 }}>
                 التقارير المحفوظة ({savedReports.length})
               </h3>
               <button
@@ -683,7 +683,7 @@ export default function ReportBuilderPage() {
                     }}
                   >
                     <div>
-                      <div style={{ fontSize: 14, fontWeight: 800, color: '#ffffff', marginBottom: 4 }}>
+                      <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--ink-0)', marginBottom: 4 }}>
                         {sr.report_name}
                       </div>
                       <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>
