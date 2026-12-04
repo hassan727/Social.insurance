@@ -17,7 +17,13 @@ export default function ActivityBadge({ activity, stored }: { activity?: Activit
   if (!activity || activity.state === 'no_data') {
     return stored ? (
       <span>
-        <span style={{ fontWeight: 800 }}>{stored}</span>
+        {isNotActiveText(stored) ? (
+          <span style={{ display: 'inline-flex', alignItems: 'center', padding: '3px 8px', borderRadius: 9999, fontSize: 11, fontWeight: 800, whiteSpace: 'nowrap', background: '#fee2e2', color: '#991b1b', border: '2px solid #dc2626' }}>
+            <span aria-hidden="true">⚠&nbsp;</span>{stored}
+          </span>
+        ) : (
+          <span style={{ fontWeight: 800 }}>{stored}</span>
+        )}
         {activity ? <span style={{ display: 'block', fontSize: 11, color: 'var(--ink-3)' }}>{activity.reason}</span> : null}
       </span>
     ) : null;
