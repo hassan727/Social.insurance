@@ -29,7 +29,7 @@ export interface Resolution {
   master_account_id: number | null;
   sources: SourceLine[];
   /** Red markers shown right after the status line: resignation record exists, or not insured now. Display only. */
-  flags?: { kind: 'resigned' | 'not_insured'; text: string }[];
+  flags?: { kind: 'resigned' | 'not_active' | 'not_insured'; text: string }[];
 }
 /** Where one piece of evidence came from, so the user can check it by eye. */
 export interface SourceLine { source: string; account_id: number | null; account_text?: string; file_name: string | null; sheet_name: string | null; months: string | null; imported_at: string | null; detail: string | null; row_text?: string | null }
