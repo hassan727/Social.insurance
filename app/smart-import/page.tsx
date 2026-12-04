@@ -9,6 +9,7 @@ import {
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
 import { StatCards, SheetTable, NoteList } from '@/components/ImportReport';
+import ImportRowsPanel, { type DetailRow } from '@/components/ImportRowsPanel';
 
 interface SheetInfo {
   excel_name: string;
@@ -181,6 +182,7 @@ export default function SmartImportPage() {
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState<ImportResult | null>(null);
+  const [openCategory, setOpenCategory] = useState<string | null>(null);
   const [importProgress, setImportProgress] = useState({
     currentSheet: '',
     currentSheetIndex: 0,
@@ -215,6 +217,7 @@ export default function SmartImportPage() {
     setPreviewData(null);
     setSelectedSheets([]);
     setImportResult(null);
+    setOpenCategory(null);
     toast.success(`تم اختيار: ${file.name}`);
   };
 
@@ -551,16 +554,52 @@ export default function SmartImportPage() {
                   <p style={{ fontSize: 14, color: 'var(--ink-2)', margin: '0 0 18px', lineHeight: 1.7 }}>
                     هذه معاينة فقط. لم يتم تغيير أي بيانات. الأرقام بالصفوف في كل ورقة، وقد يظهر نفس الشخص في أكثر من ورقة.
                   </p>
-                  <StatCards label="ملخص المعاينة" items={[
-                    { label: 'جديد', value: t.new_people, tone: 'success', hint: 'رقم قومي غير موجود في النظام' },
-                    { label: 'مطابق', value: t.matched, tone: 'primary', hint: 'موجود بنفس الحساب' },
-                    { label: 'معلّق لحساب آخر', value: t.held_other_account, tone: 'warn', hint: 'موجود في حساب مختلف ويحتاج مراجعة' },
-                    { label: 'معلّق: شركة غير معروفة', value: t.held_company_cell, tone: 'warn', hint: 'خلية الشركة فاضية أو غير معروفة' },
-                    { label: 'بدون رقم قومي صحيح', value: t.rows_without_valid_nid, tone: 'danger', hint: 'لن يتم استيرادها' },
-                    { label: 'مكرر داخل الملف', value: t.duplicate_rows_in_file, tone: 'muted', hint: 'نفس الرقم القومي والحساب مرة أخرى' },
+                  <StatCards label="ملخص المعاينة" selectedKey={openCategory} onSelect={(k) => setOpenCategory((cur) => (cur === k ? null : k))} items={[
+                    { key: 'new', label: 'جديد', value: t.new_people, tone: 'success', hint: 'رقم قومي غير موجود في النظام' },
+                    { key: 'matched', label: 'مطابق', value: t.matched, tone: 'primary', hint: 'موجود بنفس الحساب' },
+                    { key: 'held_other_account', label: 'معلّق لحساب آخر', value: t.held_other_account, tone: 'warn', hint: 'موجود في حساب مختلف ويحتاج مراجعة' },
+                    { key: 'held_company_cell', label: 'معلّق: شركة غير معروفة', value: t.held_company_cell, tone: 'warn', hint: 'خلية الشركة فاضية أو غير معروفة' },
+                    { key: 'no_valid_nid', label: 'بدون رقم قومي صحيح', value: t.rows_without_valid_nid, tone: 'danger', hint: 'لن يتم استيرادها' },
+                    { key: 'duplicate', label: 'مكرر داخل الملف', value: t.duplicate_rows_in_file, tone: 'muted', hint: 'نفس الرقم القومي والحساب مرة أخرى' },
                     { label: 'أخطاء قراءة الملف', value: 0, tone: 'muted', hint: 'تمت قراءة الملف كاملًا' },
                     { label: 'إجمالي الصفوف', value: t.data_rows, tone: 'muted', hint: `${previewData.analysis.sheets.length} ورقة` },
                   ]} />
+                  {openCategory && (() => {
+                    const labels: Record<string, string> = { new: 'جديد', matched: 'مطابق', held_other_account: 'معلّق لحساب آخر', held_company_cell: 'معلّق: شركة غير معروفة', no_valid_nid: 'بدون رقم قومي صحيح', duplicate: 'مكرر داخل الملف' };
+                    return (
+                      <ImportRowsPanel
+                        title={labels[openCategory]}
+                        categoryKey={openCategory}
+                        emptyActionText={openCategory === 'new' ? 'لا يوجد إجراء. سيُنشأ عند تنفيذ الاستيراد.' : 'لا يوجد إجراء داخل البرنامج. صحّح الخلية في ملف Excel الأصلي ثم أعد الرفع.'}
+                        fetchRows={async (sheet, offset) => {
+                          const fd = new FormData();
+                          fd.append('storage_path', await ensureUploaded());
+                          fd.append('company_account', companyAccount);
+                          fd.append('category', openCategory);
+                          if (sheet) fd.append('sheet', sheet);
+                          fd.append('offset', String(offset));
+                          fd.append('limit', '100');
+                          const res = await fetch('/api/smart-import/rows', { method: 'POST', body: fd });
+                          const data = await res.json();
+                          if (!res.ok) throw new Error(data.error || 'تعذر تحميل الصفوف');
+                          return data;
+                        }}
+                        renderAction={(r: DetailRow) => !r.employee_id ? null : (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                            {r.employee_id && (
+                              <a href={`/employee/${r.employee_id}`} target="_blank" rel="noopener noreferrer" aria-label={`فتح صفحة الموظف ${r.name || r.code || ''} في تبويب جديد`} style={{ color: 'var(--primary)', fontWeight: 800, fontSize: 13 }}>
+                                فتح صفحة الموظف
+                              </a>
+                            )}
+                            {r.category === 'held_other_account' && r.employee_id && r.import_account && (
+                              <CrossAccountConflictItem sheet={r.sheet} c={{ national_id: r.nid_raw, employee_name: r.name, existing_account: r.existing_account || undefined, import_account: r.import_account, employee_id: r.employee_id }} />
+                            )}
+                          </div>
+                        )}
+                      />
+                    );
+                  })()}
+
                   <SheetTable
                     title="التفاصيل لكل ورقة"
                     caption="صف لكل ورقة وعمود لكل حالة. الأرقام عدد الصفوف."

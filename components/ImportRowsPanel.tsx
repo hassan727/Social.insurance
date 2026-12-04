@@ -1,0 +1,128 @@
+'use client';
+
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { IMPORT_REPORT_CSS } from '@/components/ImportReport';
+
+export interface DetailRow {
+  category: string; sheet: string; row_number: number; code: string; name: string; nid_raw: string; reason: string;
+  employee_id: string | null; existing_account: string | null; import_account: string | null;
+}
+
+/**
+ * The rows behind one preview card. Read-only list: nothing here writes.
+ * Row actions are supplied by the page (links and the existing confirm flows).
+ */
+export default function ImportRowsPanel({ title, categoryKey, fetchRows, renderAction, emptyActionText }: {
+  title: string;
+  categoryKey: string;
+  fetchRows: (sheet: string | null, offset: number) => Promise<{ rows: DetailRow[]; total: number; sheets: Record<string, number> }>;
+  renderAction: (row: DetailRow) => ReactNode;
+  emptyActionText: string;
+}) {
+  const [sheet, setSheet] = useState<string | null>(null);
+  const [rows, setRows] = useState<DetailRow[]>([]);
+  const [total, setTotal] = useState<number | null>(null);
+  const [sheets, setSheets] = useState<Record<string, number>>({});
+  const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const headRef = useRef<HTMLHeadingElement>(null);
+
+  const load = async (sh: string | null, offset: number) => {
+    setLoading(true); setErr(null);
+    try {
+      const r = await fetchRows(sh, offset);
+      setRows((prev) => (offset === 0 ? r.rows : [...prev, ...r.rows]));
+      setTotal(r.total);
+      if (offset === 0 && sh === null) setSheets(r.sheets);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'تعذر تحميل الصفوف');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    setSheet(null); setRows([]); setTotal(null);
+    load(null, 0);
+    headRef.current?.focus();
+    headRef.current?.scrollIntoView({ block: 'start' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [categoryKey]);
+
+  const cols = ['الورقة', 'رقم الصف', 'الكود', 'الاسم', 'الرقم القومي كما في الملف', 'السبب', 'إجراء'];
+  const action = (r: DetailRow) => renderAction(r) ?? <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>{emptyActionText}</span>;
+  const nidCell = (v: string) => <span dir="ltr" style={{ fontFamily: 'monospace' }}>{v || 'فاضي'}</span>;
+
+  return (
+    <section aria-label={`الصفوف: ${title}`} style={{ margin: '8px 0 28px' }}>
+      <style>{IMPORT_REPORT_CSS}</style>
+      <h3 ref={headRef} tabIndex={-1} className="ir-h" style={{ outline: 'none' }}>
+        الصفوف: {title}{total !== null ? ` (${total.toLocaleString('en-US')})` : ''}
+      </h3>
+      <p style={{ fontSize: 13, color: 'var(--ink-3)', margin: '0 0 12px', lineHeight: 1.7 }}>
+        للعرض فقط. لا يتم تغيير أي بيانات من هذه القائمة. أي تعديل يتم من صفحة الموظف أو من نافذة التأكيد، ويطلب اسم المُراجع والسبب.
+      </p>
+      <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 700, color: 'var(--ink-1)', marginBottom: 14 }}>
+        تصفية حسب الورقة
+        <select
+          value={sheet ?? ''}
+          onChange={(e) => { const v = e.target.value || null; setSheet(v); load(v, 0); }}
+          style={{ padding: '8px 10px', borderRadius: 10, border: '1px solid var(--border-2)', background: 'var(--surface)', color: 'var(--ink-1)', fontSize: 14 }}
+        >
+          <option value="">كل الأوراق</option>
+          {Object.entries(sheets).map(([n, c]) => <option key={n} value={n}>{n} ({c.toLocaleString('en-US')})</option>)}
+        </select>
+      </label>
+
+      <div role="status" aria-live="polite" style={{ fontSize: 14, color: 'var(--ink-2)', margin: '0 0 10px' }}>
+        {loading ? 'جاري تحميل الصفوف...' : total !== null ? `معروض ${rows.length.toLocaleString('en-US')} من ${total.toLocaleString('en-US')}` : ''}
+      </div>
+      {err && <p role="alert" style={{ color: 'var(--danger)', fontWeight: 700 }}>{err}</p>}
+
+      {rows.length > 0 && (
+        <>
+          <div className="ir-table-wrap">
+            <table className="ir-table" style={{ minWidth: 900 }}>
+              <caption>صفوف التصنيف {title}. كل صف فيه الورقة ورقم الصف والكود والاسم والرقم القومي والسبب.</caption>
+              <thead><tr>{cols.map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={`${r.sheet}-${r.row_number}`}>
+                    <th scope="row">{r.sheet}</th>
+                    <td>{r.row_number}</td>
+                    <td>{r.code || '-'}</td>
+                    <td style={{ whiteSpace: 'normal', textAlign: 'start' }}>{r.name || '-'}</td>
+                    <td>{nidCell(r.nid_raw)}</td>
+                    <td style={{ whiteSpace: 'normal', textAlign: 'start' }}>{r.reason}</td>
+                    <td style={{ whiteSpace: 'normal', textAlign: 'start' }}>{action(r)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <ul className="ir-sheet-cards" aria-label={`صفوف ${title}`}>
+            {rows.map((r) => (
+              <li key={`${r.sheet}-${r.row_number}`} className="ir-sheet-card">
+                <h4>{r.name || 'بدون اسم'}</h4>
+                <dl>
+                  <dt>الورقة</dt><dd>{r.sheet}</dd>
+                  <dt>رقم الصف</dt><dd>{r.row_number}</dd>
+                  <dt>الكود</dt><dd>{r.code || '-'}</dd>
+                  <dt>الرقم القومي</dt><dd>{nidCell(r.nid_raw)}</dd>
+                </dl>
+                <p style={{ fontSize: 13, color: 'var(--ink-1)', margin: '10px 0 8px', lineHeight: 1.6 }}><strong>السبب:</strong> {r.reason}</p>
+                <div>{action(r)}</div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {!loading && total === 0 && <p style={{ color: 'var(--ink-2)' }}>لا توجد صفوف في هذا التصنيف.</p>}
+      {total !== null && rows.length < total && (
+        <button type="button" disabled={loading} onClick={() => load(sheet, rows.length)} className="btn-primary" style={{ marginTop: 14, padding: '10px 20px', borderRadius: 10, fontWeight: 700 }}>
+          عرض المزيد ({(total - rows.length).toLocaleString('en-US')} متبقي)
+        </button>
+      )}
+    </section>
+  );
+}

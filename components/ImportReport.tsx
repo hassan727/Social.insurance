@@ -21,6 +21,12 @@ export const IMPORT_REPORT_CSS = `
 .ir-card-value{display:block;font-size:30px;font-weight:900;line-height:1.1;margin-bottom:6px;letter-spacing:-.02em}
 .ir-card-label{display:block;font-size:14px;font-weight:700;color:var(--ink-1)}
 .ir-card-hint{display:block;font-size:12px;color:var(--ink-3);margin-top:4px;line-height:1.5}
+.ir-card-li{padding:0}
+.ir-card-btn{all:unset;box-sizing:border-box;display:block;width:100%;padding:16px 18px;cursor:pointer;border-radius:12px}
+.ir-card-btn:hover{background:#f8fafc}
+.ir-card-btn:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+.ir-card-btn[aria-pressed=true]{background:#eef2ff}
+.ir-card-cta{display:block;margin-top:8px;font-size:12px;font-weight:800;color:var(--primary)}
 .ir-h{font-size:17px;font-weight:800;color:var(--ink-0);margin:0 0 12px}
 .ir-table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
 .ir-table{width:100%;border-collapse:collapse;font-size:14px;min-width:760px}
@@ -48,20 +54,41 @@ export const IMPORT_REPORT_CSS = `
 }
 `;
 
-export interface CardItem { label: string; value: number | string; tone: Tone; hint?: string }
+export interface CardItem { label: string; value: number | string; tone: Tone; hint?: string; key?: string }
 
-export function StatCards({ label, items }: { label: string; items: CardItem[] }) {
+export function StatCards({ label, items, onSelect, selectedKey }: { label: string; items: CardItem[]; onSelect?: (key: string) => void; selectedKey?: string | null }) {
   return (
     <>
       <style>{IMPORT_REPORT_CSS}</style>
       <ul className="ir-cards" aria-label={label}>
-        {items.map((c) => (
-          <li key={c.label} className="ir-card" style={{ borderInlineStartColor: TONE_COLOR[c.tone] }}>
-            <span className="ir-card-value" style={{ color: TONE_COLOR[c.tone] }}>{typeof c.value === 'number' ? c.value.toLocaleString('en-US') : c.value}</span>
-            <span className="ir-card-label">{c.label}</span>
-            {c.hint && <span className="ir-card-hint">{c.hint}</span>}
-          </li>
-        ))}
+        {items.map((c) => {
+          const valueText = typeof c.value === 'number' ? c.value.toLocaleString('en-US') : c.value;
+          const body = (
+            <>
+              <span className="ir-card-value" style={{ color: TONE_COLOR[c.tone] }}>{valueText}</span>
+              <span className="ir-card-label">{c.label}</span>
+              {c.hint && <span className="ir-card-hint">{c.hint}</span>}
+            </>
+          );
+          const style = { borderInlineStartColor: TONE_COLOR[c.tone] } as const;
+          const clickable = !!onSelect && !!c.key && c.value !== 0;
+          if (!clickable) return <li key={c.label} className="ir-card" style={style}>{body}</li>;
+          const selected = selectedKey === c.key;
+          return (
+            <li key={c.label} className="ir-card ir-card-li" style={style}>
+              <button
+                type="button"
+                className="ir-card-btn"
+                aria-pressed={selected}
+                aria-label={`${c.label}: ${valueText}. ${selected ? 'مفتوح، الصفوف معروضة بالأسفل' : 'اضغط لعرض الصفوف'}`}
+                onClick={() => onSelect!(c.key!)}
+              >
+                {body}
+                <span className="ir-card-cta">{selected ? 'الصفوف معروضة بالأسفل' : 'عرض الصفوف ◂'}</span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </>
   );
