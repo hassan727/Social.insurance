@@ -653,9 +653,9 @@ export default function SmartImportPage() {
           className="glass-card"
           style={{ borderRadius: 20, padding: '2rem', marginBottom: 24 }}
         >
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '6px 16px', borderRadius: 9999, background: 'linear-gradient(135deg, rgba(79,70,229,0.08), rgba(124,58,237,0.08))', border: '1px solid rgba(79,70,229,0.22)', marginBottom: 16 }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '6px 16px', borderRadius: 9999, background: 'rgba(79,70,229,0.08)', border: '1px solid rgba(79,70,229,0.22)', marginBottom: 16 }}>
             <Sparkles style={{ width: 14, height: 14, color: 'var(--primary)' }} />
-            <span style={{ fontSize: 12, fontWeight: 800, color: '#a5b4fc' }}>استيراد ذكي متعدد الورقات</span>
+            <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--primary-2)' }}>استيراد ذكي متعدد الورقات</span>
           </div>
 
           <h1 style={{ fontSize: 32, fontWeight: 900, color: 'var(--ink-0)', margin: '0 0 12px', letterSpacing: '-0.02em' }}>
@@ -900,7 +900,7 @@ export default function SmartImportPage() {
                     transition={{ duration: 0.5, ease: 'easeOut' }}
                     style={{
                       height: '100%',
-                      background: 'linear-gradient(90deg, var(--primary-2) 0%, var(--primary) 50%, var(--primary) 100%)',
+                      background: 'var(--primary-2)',
                       borderRadius: 9999,
                       position: 'relative',
                       boxShadow: '0 0 20px rgba(99,102,241,0.5)',
@@ -913,7 +913,7 @@ export default function SmartImportPage() {
                         left: 0,
                         right: 0,
                         bottom: 0,
-                        background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent)',
+                        background: 'transparent',
                         animation: 'shimmer 2s infinite',
                       }}
                     />

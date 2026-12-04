@@ -350,7 +350,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
   return (
     <div
       style={{
-        background: 'linear-gradient(135deg, var(--ink-0), #f8fafc)',
+        background: 'var(--surface)',
         border: '1.5px solid rgba(129,140,248,0.3)',
         borderRadius: 22,
         padding: '1.5rem',
@@ -1033,10 +1033,10 @@ export default function EmployeeChecklistPanel({ details }: Props) {
           display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
           padding: '14px 24px', borderRadius: 14,
           background: saved
-            ? 'linear-gradient(135deg, var(--success), #047857)'
+            ? 'var(--success)'
             : saving
               ? 'rgba(79,70,229,0.22)'
-              : 'linear-gradient(135deg, var(--primary-2), var(--violet))',
+              : 'var(--primary-2)',
           border: `2px solid ${saved ? 'var(--success)' : saving ? 'rgba(99,102,241,0.5)' : 'var(--primary)'}`,
           color: saved ? '#ffffff' : saving ? 'var(--primary-2)' : '#ffffff',
           fontSize: 15,

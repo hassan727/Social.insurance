@@ -1,5 +1,6 @@
 'use client';
 
+import ActivityBadge from '@/components/ActivityBadge';
 import React, { useState, useEffect, use } from 'react';
 import Link from 'next/link';
 import {
@@ -203,13 +204,14 @@ interface EmployeeProfileData {
 // SUB-COMPONENTS
 // ═══════════════════════════════════════════════════════════════════════════
 
-function CopyBtn({ value }: { value: string | null | undefined }) {
+function CopyBtn({ value, label }: { value: string | null | undefined; label?: string }) {
   const [copied, setCopied] = useState(false);
-  if (!value) return null;
+  if (!value || /^[-—–]+$/.test(String(value).trim())) return null;
   return (
     <button
       onClick={() => { navigator.clipboard.writeText(value); setCopied(true); setTimeout(() => setCopied(false), 1800); }}
       title="نسخ"
+      aria-label={`نسخ ${label || ''} ${value}`}
       style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '2px 4px', borderRadius: 4, color: copied ? 'var(--success)' : 'var(--ink-3)', display: 'inline-flex', alignItems: 'center' }}
     >
       {copied ? <CheckCircle2 style={{ width: 12, height: 12 }} /> : <Copy style={{ width: 12, height: 12 }} />}
@@ -235,7 +237,7 @@ function InfoRow({ label, value, mono = false, accent, icon }: {
         }}>
           {str || '—'}
         </span>
-        {str && <CopyBtn value={str} />}
+        {str && <CopyBtn value={str} label={label} />}
       </div>
     </div>
   );
@@ -261,10 +263,11 @@ function SectionCard({ title, icon, children, color = 'var(--primary)', badge }:
 function StatusBadge({ status }: { status: string | null | undefined }) {
   if (!status) return <span style={{ color: 'var(--ink-3)', fontSize: 12 }}>—</span>;
   const lower = status.toLowerCase();
-  const isActive = lower.includes('active') || lower.includes('نشط') || lower.includes('مستمر');
+  const isNotActive = /not\s*active|غير\s*(نشط|مستمر|فعال)/i.test(status);
+  const isActive = !isNotActive && (lower.includes('active') || lower.includes('نشط') || lower.includes('مستمر'));
   const isResigned = lower.includes('resign') || lower.includes('استق') || lower.includes('منتهي');
   const isNew = lower.includes('new') || lower.includes('جديد');
-  const color = isActive ? 'var(--success)' : isResigned ? 'var(--danger)' : isNew ? 'var(--warn)' : 'var(--ink-3)';
+  const color = isNotActive ? '#dc2626' : isActive ? 'var(--success)' : isResigned ? 'var(--danger)' : isNew ? 'var(--warn)' : 'var(--ink-3)';
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 12px', borderRadius: 999, background: `${color}18`, border: `1px solid ${color}40`, fontSize: 12, fontWeight: 700, color }}>
       <span style={{ width: 6, height: 6, borderRadius: '50%', background: color, display: 'inline-block' }} />
@@ -531,8 +534,8 @@ export default function EmployeeProfilePage({
 
         {/* ── Header Card ── */}
         <div style={{
-          background: 'linear-gradient(135deg, rgba(79,70,229,0.06) 0%, rgba(124,58,237,0.06) 100%)',
-          border: '1px solid rgba(79,70,229,0.08)',
+          background: 'var(--surface)',
+          border: '1px solid var(--border)',
           borderRadius: 20,
           padding: 24,
           marginBottom: 24,
@@ -540,16 +543,16 @@ export default function EmployeeProfilePage({
           overflow: 'hidden',
         }}>
           {/* Glow */}
-          <div style={{ position: 'absolute', top: -60, right: -60, width: 200, height: 200, background: 'radial-gradient(circle, rgba(79,70,229,0.08) 0%, transparent 70%)', pointerEvents: 'none' }} />
+          <div style={{ position: 'absolute', top: -60, right: -60, width: 200, height: 200, background: 'transparent', pointerEvents: 'none' }} />
 
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 20, flexWrap: 'wrap' }}>
             {/* Avatar */}
             <div style={{
               width: 64, height: 64, borderRadius: 18,
-              background: 'linear-gradient(135deg, var(--primary-2), var(--primary), var(--violet))',
+              background: 'var(--primary-2)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               fontSize: 24, fontWeight: 900, color: '#fff', flexShrink: 0,
-              boxShadow: '0 8px 32px rgba(99,102,241,0.4)',
+              boxShadow: 'none',
             }}>
               {emp.employee_name?.charAt(0) ?? '?'}
             </div>
@@ -560,7 +563,7 @@ export default function EmployeeProfilePage({
                 <h1 style={{ fontSize: 22, fontWeight: 900, color: 'var(--ink-0)', margin: 0 }}>
                   {emp.employee_name}
                 </h1>
-                <StatusBadge status={emp.current_status} />
+                {(emp as any).activity ? <ActivityBadge activity={(emp as any).activity} stored={emp.current_status} /> : <StatusBadge status={emp.current_status} />}
                 {emp.has_duplicate_risk && (
                   <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'rgba(220,38,38,0.07)', border: '1px solid rgba(220,38,38,0.25)', color: 'var(--danger)' }}>
                     ⚠️ خطر تكرار
@@ -571,7 +574,7 @@ export default function EmployeeProfilePage({
                 <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'var(--ink-3)' }}>
                   <Hash style={{ width: 12, height: 12 }} />
                   <span style={{ fontFamily: "'JetBrains Mono', monospace", fontWeight: 700, color: 'var(--primary)' }}>{emp.employee_code ?? '—'}</span>
-                  <CopyBtn value={emp.employee_code} />
+                  <CopyBtn value={emp.employee_code} label="كود الموظف" />
                 </span>
                 <span style={{ fontSize: 12, color: 'var(--ink-3)', fontWeight: 700 }}>
                   {emp.company_account === 'E.G' ? '🏢 E.G' : emp.company_account === 'm.g' ? '🏗️ m.g' : emp.company_account}
@@ -709,7 +712,7 @@ export default function EmployeeProfilePage({
                 <InfoRow label="الرقم القومي" value={cv('national_id', emp.national_id)} mono icon={<Hash style={{ width: 9, height: 9 }} />} accent={ca('national_id', 'var(--primary)')} />
                 <InfoRow label="كود الموظف" value={cv('employee_code', emp.employee_code)} mono accent={ca('employee_code', 'var(--primary)')} />
                 <InfoRow label="الحساب" value={emp.company_account} />
-                <InfoRow label="الحالة" value={cv('current_status', emp.current_status)} accent={ca('current_status')} />
+                <InfoRow label={(emp as any).activity ? "الحالة المخزنة في السجل" : "الحالة"} value={cv('current_status', emp.current_status)} accent={ca('current_status')} />
               </div>
             </SectionCard>
 

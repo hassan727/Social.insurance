@@ -1,4 +1,6 @@
 'use client';
+import ActivityBadge, { type ActivityInfo } from '@/components/ActivityBadge';
+import CopyValue from '@/components/CopyValue';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
@@ -14,6 +16,7 @@ import {
 // ═══════════════════════════════════════════════════════════════════════════
 
 interface EmployeeSummary {
+  activity?: ActivityInfo | null;
   id: string;
   company_account: string;
   employee_code: string | null;
@@ -59,6 +62,9 @@ function statusBadge(status: string | null) {
   if (!status) return { text: 'غير محدد', bg: 'rgba(100,116,139,0.15)', color: 'var(--ink-3)', border: 'rgba(100,116,139,0.3)' };
   const s = status.trim();
   const l = s.toLowerCase();
+  if (/not\s*active|غير\s*(نشط|مستمر|فعال)/i.test(s)) {
+    return { text: s, bg: '#fee2e2', color: '#991b1b', border: '#dc2626' };
+  }
   if (l.includes('active') || l.includes('نشط') || l.includes('مستمر')) {
     return { text: s, bg: 'rgba(52,211,153,0.12)', color: 'var(--success)', border: 'rgba(52,211,153,0.3)' };
   }
@@ -98,6 +104,7 @@ function CopyPill({ text, label }: { text: string; label?: string }) {
     <button
       onClick={handleCopy}
       title={label ? `نسخ ${label}` : 'نسخ'}
+      aria-label={`نسخ ${label || ''} ${text}`}
       style={{
         display: 'inline-flex',
         alignItems: 'center',
@@ -404,7 +411,7 @@ export default function EmployeesListPage() {
             {/* Table Header */}
             <div style={{
               display: 'grid',
-              gridTemplateColumns: '120px 2.2fr 2fr 1.7fr 1.6fr 100px 110px 55px',
+              gridTemplateColumns: '120px 2.2fr 2fr 1.7fr 1.6fr 210px 110px 55px',
               padding: '12px 16px',
               background: 'var(--surface)',
               borderBottom: '1px solid rgba(15,23,42,0.06)',
@@ -474,7 +481,7 @@ export default function EmployeesListPage() {
                     key={emp.id}
                     style={{
                       display: 'grid',
-                      gridTemplateColumns: '120px 2.2fr 2fr 1.7fr 1.6fr 100px 110px 55px',
+                      gridTemplateColumns: '120px 2.2fr 2fr 1.7fr 1.6fr 210px 110px 55px',
                       padding: '14px 16px',
                       borderBottom: idx < employees.length - 1 ? '1px solid rgba(15,23,42,0.04)' : 'none',
                       gap: 12,
@@ -487,7 +494,7 @@ export default function EmployeesListPage() {
                     {/* Code & Account */}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-start' }}>
                       <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 13, fontWeight: 900, color: 'var(--primary)' }}>
-                        {emp.employee_code ?? '—'}
+                        <CopyValue value={emp.employee_code} label={`كود ${emp.employee_name}`} stack />
                       </span>
                       <span style={{ padding: '2px 7px', borderRadius: 6, fontSize: 11, fontWeight: 800, background: 'rgba(15,23,42,0.05)', color: 'var(--ink-2)', border: '1px solid rgba(15,23,42,0.08)' }}>
                         {emp.company_account}
@@ -606,6 +613,7 @@ export default function EmployeesListPage() {
 
                     {/* Status */}
                     <div style={{ display: 'flex', justifyContent: 'center' }}>
+                      {emp.activity ? <ActivityBadge activity={emp.activity} stored={emp.current_status} /> : (
                       <span style={{
                         display: 'inline-flex', alignItems: 'center',
                         padding: '3px 8px', borderRadius: 9999,
@@ -615,7 +623,7 @@ export default function EmployeesListPage() {
                         whiteSpace: 'nowrap',
                       }}>
                         {sb.text}
-                      </span>
+                      </span>)}
                     </div>
 
                     {/* Completeness */}
@@ -707,13 +715,14 @@ export default function EmployeesListPage() {
                     </Link>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4 }}>
                       <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 12, fontWeight: 800, color: 'var(--primary)' }}>
-                        كود: {emp.employee_code ?? '—'}
+                        كود: <CopyValue value={emp.employee_code} label={`كود ${emp.employee_name}`} stack />
                       </span>
                       <span style={{ padding: '1px 6px', borderRadius: 4, fontSize: 10, fontWeight: 800, background: 'rgba(15,23,42,0.05)', color: 'var(--ink-2)' }}>
                         {emp.company_account}
                       </span>
                     </div>
                   </div>
+                  {emp.activity ? <ActivityBadge activity={emp.activity} stored={emp.current_status} /> : (
                   <span style={{
                     display: 'inline-flex', alignItems: 'center',
                     padding: '3px 8px', borderRadius: 9999,
@@ -723,7 +732,7 @@ export default function EmployeesListPage() {
                     whiteSpace: 'nowrap',
                   }}>
                     {sb.text}
-                  </span>
+                  </span>)}
                 </div>
 
                 {/* Card Mid: National ID & Insurance */}

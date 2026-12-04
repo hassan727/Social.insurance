@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import CopyValue from '@/components/CopyValue';
 import type { DetailRow } from '@/components/ImportRowsPanel';
 
 const cell: React.CSSProperties = { padding: '6px 8px', textAlign: 'start', verticalAlign: 'top', borderTop: '1px solid var(--border-2)', whiteSpace: 'normal' };
@@ -16,18 +17,18 @@ export default function ReviewCard({ r, statusWord, action }: { r: DetailRow; st
     <article aria-labelledby={`rc-${r.sheet}-${r.row_number}`} style={{ border: '1px solid var(--border-2)', borderRadius: 14, padding: 14, background: 'var(--surface)' }}>
       <h4 id={`rc-${r.sheet}-${r.row_number}`} style={{ margin: '0 0 6px', fontSize: 16 }}>{name}</h4>
       <dl style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '2px 12px', margin: '0 0 10px', fontSize: 13 }}>
-        <dt style={{ fontWeight: 700 }}>الرقم القومي</dt><dd style={{ margin: 0 }}><span dir="ltr" style={{ fontFamily: 'monospace' }}>{r.nid_raw || 'فاضي'}</span></dd>
-        <dt style={{ fontWeight: 700 }}>الكود</dt><dd style={{ margin: 0 }}>{r.code || '-'}</dd>
+        <dt style={{ fontWeight: 700 }}>الرقم القومي</dt><dd style={{ margin: 0 }}>{r.nid_raw ? <CopyValue value={r.nid_raw} label={`الرقم القومي لـ ${name}`} /> : 'فاضي'}</dd>
+        <dt style={{ fontWeight: 700 }}>الكود</dt><dd style={{ margin: 0 }}>{r.code ? <CopyValue value={r.code} label={`كود ${name}`} /> : '-'}</dd>
         <dt style={{ fontWeight: 700 }}>في الملف المرفوع</dt><dd style={{ margin: 0 }}>الورقة {r.sheet}، الصف {r.row_number}</dd>
       </dl>
       <p style={{ margin: '0 0 10px', fontSize: 14 }}><strong>الحالة: {statusWord}.</strong> الحساب المقترح: {suggestion}.</p>
       {res?.flags && res.flags.length > 0 && (
-        <ul aria-label={`تنبيهات ${name}`} style={{ listStyle: 'none', padding: 0, margin: '0 0 10px', display: 'grid', gap: 6 }}>
+        <ul aria-label={`تنبيهات ${name}`} style={{ listStyle: 'none', padding: 0, margin: '0 0 10px', display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
           {res.flags.map((f, i) => (
             <li key={i} style={f.kind === 'not_insured'
-              ? { background: 'var(--surface)', color: 'var(--ink-1)', border: '1px solid var(--border-2)', borderRadius: 10, padding: '6px 12px', fontSize: 13, lineHeight: 1.6 }
-              : { background: '#fee2e2', color: '#991b1b', border: '2px solid #dc2626', borderRadius: 10, padding: '8px 12px', fontWeight: 800, fontSize: 14, lineHeight: 1.6 }}>
-              {f.kind !== 'not_insured' && <span aria-hidden="true">⚠ </span>}{f.kind !== 'not_insured' ? 'تنبيه: ' : ''}{f.text}.
+              ? { flexBasis: '100%', background: 'var(--surface)', color: 'var(--ink-1)', border: '1px solid var(--border-2)', borderRadius: 10, padding: '6px 12px', fontSize: 13, lineHeight: 1.6 }
+              : { background: '#dc2626', color: '#fff', border: '2px solid #991b1b', borderRadius: 999, padding: '3px 12px', fontWeight: 800, fontSize: 13, lineHeight: 1.5 }}>
+              {f.kind !== 'not_insured' && <span aria-hidden="true">⚠ </span>}{f.text}
             </li>
           ))}
         </ul>

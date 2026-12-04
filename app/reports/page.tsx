@@ -497,7 +497,7 @@ export default function ReportsPage() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
                 <div style={{
                   width: 44, height: 44, borderRadius: 12,
-                  background: 'linear-gradient(135deg, var(--primary), #06b6d4)',
+                  background: 'var(--primary)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   boxShadow: '0 8px 24px rgba(79, 70, 229, 0.35)',
                 }}>
@@ -560,7 +560,7 @@ export default function ReportsPage() {
               textAlign: 'right',
               transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
               background: activeReportsView === 'payroll_insurance'
-                ? 'linear-gradient(135deg, rgba(79, 70, 229, 0.35) 0%, rgba(99, 102, 241, 0.2) 100%)'
+                ? 'rgba(79, 70, 229, 0.35)'
                 : 'var(--surface)',
               border: activeReportsView === 'payroll_insurance'
                 ? '2px solid var(--primary)'
@@ -577,7 +577,7 @@ export default function ReportsPage() {
               background: activeReportsView === 'payroll_insurance' ? 'rgba(99, 102, 241, 0.35)' : 'rgba(255, 255, 255, 0.06)',
               border: `1px solid ${activeReportsView === 'payroll_insurance' ? 'var(--primary)' : 'rgba(255, 255, 255, 0.1)'}`,
             }}>
-              <FileSpreadsheet style={{ width: 24, height: 24, color: activeReportsView === 'payroll_insurance' ? '#a5b4fc' : 'var(--ink-3)' }} />
+              <FileSpreadsheet style={{ width: 24, height: 24, color: activeReportsView === 'payroll_insurance' ? 'var(--primary-2)' : 'var(--ink-3)' }} />
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 4 }}>
@@ -608,7 +608,7 @@ export default function ReportsPage() {
               textAlign: 'right',
               transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
               background: activeReportsView === 'cross_sheet'
-                ? 'linear-gradient(135deg, rgba(79,70,229,0.12) 0%, rgba(79,70,229,0.04) 100%)'
+                ? 'rgba(79,70,229,0.12)'
                 : 'var(--surface)',
               border: activeReportsView === 'cross_sheet'
                 ? '2px solid var(--primary)'
@@ -656,7 +656,7 @@ export default function ReportsPage() {
               textAlign: 'right',
               transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
               background: activeReportsView === 'official_print_audit'
-                ? 'linear-gradient(135deg, rgba(220,38,38,0.10) 0%, rgba(220,38,38,0.03) 100%)'
+                ? 'rgba(220,38,38,0.10)'
                 : 'var(--surface)',
               border: activeReportsView === 'official_print_audit'
                 ? '2px solid #f43f5e'
@@ -683,7 +683,7 @@ export default function ReportsPage() {
                 <span style={{
                   fontSize: 11, fontWeight: 900, padding: '3px 8px', borderRadius: 6,
                   background: activeReportsView === 'official_print_audit' ? '#e11d48' : 'rgba(244, 63, 94, 0.25)',
-                  color: '#ffffff',
+                  color: activeReportsView === 'official_print_audit' ? '#ffffff' : '#9f1239',
                   border: '1px solid rgba(255, 255, 255, 0.2)',
                 }}>
                   {activeReportsView === 'official_print_audit' ? 'نشط الآن ✓' : '22/09/2026'}
@@ -776,7 +776,7 @@ export default function ReportsPage() {
                   {isSelected && (
                     <span style={{
                       position: 'absolute', top: -7, right: -5,
-                      background: 'var(--info)', color: '#04101e',
+                      background: 'var(--info)', color: '#ffffff',
                       fontSize: '0.62rem', fontWeight: 800, padding: '1px 5px',
                       borderRadius: 9999, boxShadow: '0 2px 6px rgba(0,0,0,0.5)',
                     }}>
@@ -914,13 +914,12 @@ export default function ReportsPage() {
 
         {/* ── Dynamic Context-Aware Control Panel Card ── */}
         <div style={{
-          background: 'rgba(15, 23, 42, 0.75)',
-          backdropFilter: 'blur(20px)',
-          border: '1px solid rgba(148, 163, 184, 0.15)',
+          background: 'var(--surface)',
+          border: '1px solid var(--border)',
           borderRadius: 20,
           padding: '1.5rem',
           marginBottom: '2rem',
-          boxShadow: '0 12px 32px rgba(0, 0, 0, 0.35)',
+          boxShadow: 'none',
         }}>
           {/* Header of Filter Controls */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.75rem' }}>
@@ -972,8 +971,8 @@ export default function ReportsPage() {
                 onChange={(e) => setAccount(e.target.value as 'E.G' | 'm.g' | 'ALL')}
                 style={{
                   width: '100%', padding: '11px 14px', borderRadius: 12,
-                  background: 'rgba(30, 41, 59, 0.85)', border: '1px solid rgba(2,132,199,0.25)',
-                  color: '#fff', fontSize: '0.9rem', fontWeight: 700, outline: 'none',
+                  background: 'var(--surface)', border: '1px solid rgba(2,132,199,0.25)',
+                  color: 'var(--ink-0)', fontSize: '0.9rem', fontWeight: 700, outline: 'none',
                   cursor: 'pointer',
                 }}
               >
@@ -1009,8 +1008,8 @@ export default function ReportsPage() {
                 }}
                 style={{
                   width: '100%', padding: '11px 14px', borderRadius: 12,
-                  background: 'rgba(30, 41, 59, 0.85)', border: '1px solid rgba(129, 140, 248, 0.35)',
-                  color: '#fff', fontSize: '0.9rem', fontWeight: 700, outline: 'none',
+                  background: 'var(--surface)', border: '1px solid rgba(129, 140, 248, 0.35)',
+                  color: 'var(--ink-0)', fontSize: '0.9rem', fontWeight: 700, outline: 'none',
                   cursor: 'pointer',
                 }}
               >
@@ -1020,7 +1019,7 @@ export default function ReportsPage() {
                   </option>
                 ))}
               </select>
-              <div style={{ fontSize: '0.72rem', color: '#a5b4fc', marginTop: 4, paddingRight: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <div style={{ fontSize: '0.72rem', color: 'var(--primary-2)', marginTop: 4, paddingRight: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {currentConfig.description}
               </div>
             </div>
@@ -1038,8 +1037,8 @@ export default function ReportsPage() {
                   onChange={(e) => setMonth(Number(e.target.value))}
                   style={{
                     width: '100%', padding: '11px 14px', borderRadius: 12,
-                    background: 'rgba(30, 41, 59, 0.85)', border: '1px solid rgba(56, 189, 248, 0.4)',
-                    color: '#fff', fontSize: '0.9rem', fontWeight: 700, outline: 'none',
+                    background: 'var(--surface)', border: '1px solid rgba(56, 189, 248, 0.4)',
+                    color: 'var(--ink-0)', fontSize: '0.9rem', fontWeight: 700, outline: 'none',
                     cursor: 'pointer',
                   }}
                 >
@@ -1072,8 +1071,8 @@ export default function ReportsPage() {
                   onChange={(e) => setQuarter(e.target.value)}
                   style={{
                     width: '100%', padding: '11px 14px', borderRadius: 12,
-                    background: 'rgba(30, 41, 59, 0.85)', border: '1px solid rgba(52, 211, 153, 0.4)',
-                    color: '#fff', fontSize: '0.9rem', fontWeight: 700, outline: 'none',
+                    background: 'var(--surface)', border: '1px solid rgba(52, 211, 153, 0.4)',
+                    color: 'var(--ink-0)', fontSize: '0.9rem', fontWeight: 700, outline: 'none',
                     cursor: 'pointer',
                   }}
                 >
@@ -1093,7 +1092,7 @@ export default function ReportsPage() {
                     📊 تقرير سنوي شامل لكامل العام (12 شهراً)
                   </option>
                 </select>
-                <div style={{ fontSize: '0.72rem', color: '#6ee7b7', marginTop: 4, paddingRight: 4 }}>
+                <div style={{ fontSize: '0.72rem', color: 'var(--success)', marginTop: 4, paddingRight: 4 }}>
                   {quarter === 'Q3' ? 'يشمل شهور (يوليو، أغسطس، سبتمبر 2026)' : `الفترة المحددة: ${quarter}`}
                 </div>
               </div>
@@ -1125,8 +1124,8 @@ export default function ReportsPage() {
                   onChange={(e) => setMethod(e.target.value)}
                   style={{
                     width: '100%', padding: '11px 14px', borderRadius: 12,
-                    background: 'rgba(30, 41, 59, 0.85)', border: '1px solid rgba(245, 158, 11, 0.4)',
-                    color: '#fff', fontSize: '0.9rem', fontWeight: 700, outline: 'none',
+                    background: 'var(--surface)', border: '1px solid rgba(245, 158, 11, 0.4)',
+                    color: 'var(--ink-0)', fontSize: '0.9rem', fontWeight: 700, outline: 'none',
                     cursor: 'pointer',
                   }}
                 >
@@ -1157,7 +1156,7 @@ export default function ReportsPage() {
               style={{
                 display: 'inline-flex', alignItems: 'center', gap: 8,
                 padding: '11px 24px', borderRadius: 12,
-                background: 'linear-gradient(135deg, var(--primary), var(--primary))',
+                background: 'var(--primary)',
                 border: 'none', color: '#fff', fontSize: '0.92rem', fontWeight: 800,
                 cursor: loading ? 'not-allowed' : 'pointer',
                 boxShadow: '0 4px 18px rgba(79, 70, 229, 0.4)',
@@ -1179,7 +1178,7 @@ export default function ReportsPage() {
                   style={{
                     display: 'inline-flex', alignItems: 'center', gap: 8,
                     padding: '11px 18px', borderRadius: 12,
-                    background: 'linear-gradient(135deg, #0284c7, var(--info))',
+                    background: '#0284c7',
                     border: 'none', color: '#fff', fontSize: '0.88rem', fontWeight: 800,
                     cursor: generateLoading ? 'not-allowed' : 'pointer',
                     boxShadow: '0 4px 16px rgba(2,132,199,0.25)',
@@ -1200,7 +1199,7 @@ export default function ReportsPage() {
                 style={{
                   display: 'inline-flex', alignItems: 'center', gap: 8,
                   padding: '11px 20px', borderRadius: 12,
-                  background: 'linear-gradient(135deg, #059669, var(--success))',
+                  background: '#059669',
                   border: 'none', color: '#fff', fontSize: '0.88rem', fontWeight: 800,
                   cursor: exportingData ? 'not-allowed' : 'pointer',
                   opacity: exportingData ? 0.7 : 1,
@@ -1239,7 +1238,7 @@ export default function ReportsPage() {
         {data && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1rem', marginBottom: '2rem' }}>
             {/* Total Employees */}
-            <div style={{ padding: '1.25rem', borderRadius: 16, background: 'rgba(30, 41, 59, 0.5)', border: '1px solid rgba(148, 163, 184, 0.1)' }}>
+            <div style={{ padding: '1.25rem', borderRadius: 16, background: 'var(--surface)', border: '1px solid rgba(148, 163, 184, 0.1)' }}>
               <div style={{ fontSize: '0.82rem', color: 'var(--ink-3)', fontWeight: 600, marginBottom: 6 }}>إجمالي موظفي الحساب</div>
               <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--ink-0)' }}>
                 {data.summary.totalEmployees.toLocaleString('en-US')}
@@ -1250,7 +1249,7 @@ export default function ReportsPage() {
             </div>
 
             {/* Average Wage */}
-            <div style={{ padding: '1.25rem', borderRadius: 16, background: 'rgba(30, 41, 59, 0.5)', border: '1px solid rgba(148, 163, 184, 0.1)' }}>
+            <div style={{ padding: '1.25rem', borderRadius: 16, background: 'var(--surface)', border: '1px solid rgba(148, 163, 184, 0.1)' }}>
               <div style={{ fontSize: '0.82rem', color: 'var(--ink-3)', fontWeight: 600, marginBottom: 6 }}>متوسط الأجر الشهري</div>
               <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--success)' }}>
                 {data.summary.avgWage.toLocaleString('en-US')} ج.م
@@ -1261,7 +1260,7 @@ export default function ReportsPage() {
             </div>
 
             {/* Employer Insurance Contribution (18.75%) */}
-            <div style={{ padding: '1.25rem', borderRadius: 16, background: 'rgba(30, 41, 59, 0.5)', border: '1px solid rgba(148, 163, 184, 0.1)' }}>
+            <div style={{ padding: '1.25rem', borderRadius: 16, background: 'var(--surface)', border: '1px solid rgba(148, 163, 184, 0.1)' }}>
               <div style={{ fontSize: '0.82rem', color: 'var(--ink-3)', fontWeight: 600, marginBottom: 6 }}>حصة الشركة في التأمينات (18.75%)</div>
               <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--primary)' }}>
                 {data.summary.totalEmployerInsurance.toLocaleString('en-US')} ج.م
@@ -1272,7 +1271,7 @@ export default function ReportsPage() {
             </div>
 
             {/* Min Wage Compliance (7,000 EGP) */}
-            <div style={{ padding: '1.25rem', borderRadius: 16, background: 'rgba(30, 41, 59, 0.5)', border: '1px solid rgba(148, 163, 184, 0.1)' }}>
+            <div style={{ padding: '1.25rem', borderRadius: 16, background: 'var(--surface)', border: '1px solid rgba(148, 163, 184, 0.1)' }}>
               <div style={{ fontSize: '0.82rem', color: 'var(--ink-3)', fontWeight: 600, marginBottom: 6 }}>الالتزام بالحد الأدنى (7,000 ج.م)</div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--success)' }}>
@@ -1304,11 +1303,11 @@ export default function ReportsPage() {
 
         {/* ── Table Section ── */}
         <div style={{
-          background: 'rgba(15, 23, 42, 0.75)',
+          background: 'var(--surface)',
           border: '1px solid rgba(148, 163, 184, 0.12)',
           borderRadius: 20,
           overflow: 'hidden',
-          boxShadow: '0 12px 32px rgba(0, 0, 0, 0.35)',
+          boxShadow: 'none',
         }}>
           {/* Table Header Filter & Mode Switcher Bar */}
           <div style={{
@@ -1356,8 +1355,8 @@ export default function ReportsPage() {
                 }}
                 style={{
                   width: '100%', padding: '9px 38px 9px 12px', borderRadius: 10,
-                  background: 'rgba(30, 41, 59, 0.8)', border: '1px solid rgba(148, 163, 184, 0.2)',
-                  color: '#fff', fontSize: '0.88rem', outline: 'none',
+                  background: 'var(--surface)', border: '1px solid rgba(148, 163, 184, 0.2)',
+                  color: 'var(--ink-0)', fontSize: '0.88rem', outline: 'none',
                 }}
               />
             </div>
@@ -1431,8 +1430,8 @@ export default function ReportsPage() {
 
                   {/* ── Grand Summary Total Row at the End of the Sheet ── */}
                   {data && data.summaryRow && (
-                    <tfoot style={{ position: 'sticky', bottom: 0, background: '#0a1020', zIndex: 10, borderTop: '2px solid rgba(56, 189, 248, 0.4)' }}>
-                      <tr style={{ background: 'rgba(15, 23, 42, 0.98)', boxShadow: '0 -4px 14px rgba(0,0,0,0.4)' }}>
+                    <tfoot style={{ position: 'sticky', bottom: 0, background: 'var(--surface-2)', zIndex: 10, borderTop: '2px solid rgba(56, 189, 248, 0.4)' }}>
+                      <tr style={{ background: 'var(--surface-2)', boxShadow: 'none' }}>
                         <td style={{ padding: '13px 16px', color: 'var(--info)', fontWeight: 800 }}>∑</td>
                         {data.columns.map((col) => {
                           const val = data.summaryRow[col.key];
@@ -1508,7 +1507,7 @@ export default function ReportsPage() {
             <div style={{
               margin: '1.5rem',
               padding: '1.5rem',
-              background: 'linear-gradient(145deg, rgba(15, 23, 42, 0.95), rgba(13, 21, 39, 0.98))',
+              background: 'var(--surface)',
               borderRadius: 16,
               border: '1px solid rgba(56, 189, 248, 0.25)',
               boxShadow: '0 8px 30px rgba(0,0,0,0.3)',
@@ -1518,7 +1517,7 @@ export default function ReportsPage() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <div style={{
                     width: 40, height: 40, borderRadius: 10,
-                    background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(99, 102, 241, 0.2))',
+                    background: 'rgba(56, 189, 248, 0.2)',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                     border: '1px solid rgba(56, 189, 248, 0.3)',
                   }}>
@@ -1561,7 +1560,7 @@ export default function ReportsPage() {
               <div style={{ overflowX: 'auto', borderRadius: 12, border: '1px solid rgba(148, 163, 184, 0.15)' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'right', fontSize: '0.84rem' }}>
                   <thead>
-                    <tr style={{ background: 'rgba(30, 41, 59, 0.8)', borderBottom: '1px solid rgba(148, 163, 184, 0.2)' }}>
+                    <tr style={{ background: 'var(--surface-2)', borderBottom: '1px solid rgba(148, 163, 184, 0.2)' }}>
                       <th style={{ padding: '10px 14px', color: 'var(--ink-3)', fontWeight: 700 }}>بيان المقارنة الفنية والمالية</th>
                       <th style={{ padding: '10px 14px', color: 'var(--ink-2)', fontWeight: 700 }}>الشهر السابق ({data.monthComparison.previousMonthName})</th>
                       <th style={{ padding: '10px 14px', color: 'var(--info)', fontWeight: 700 }}>الشهر الحالي ({data.monthComparison.currentMonthName})</th>
@@ -1758,7 +1757,7 @@ export default function ReportsPage() {
                 disabled={deleteLoading}
                 style={{
                   padding: '10px 22px', borderRadius: 10,
-                  background: deleteLoading ? 'rgba(239, 68, 68, 0.4)' : 'linear-gradient(135deg, #dc2626, #ef4444)',
+                  background: deleteLoading ? 'rgba(239, 68, 68, 0.4)' : '#dc2626',
                   border: 'none', color: '#fff',
                   cursor: deleteLoading ? 'not-allowed' : 'pointer',
                   fontWeight: 700, fontSize: '0.9rem',

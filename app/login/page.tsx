@@ -81,7 +81,7 @@ export default function LoginPage() {
                 }} />
                 <div style={{
                   position: 'relative', width: 80, height: 80, borderRadius: 20,
-                  background: 'linear-gradient(135deg, #4338ca 0%, #6366f1 55%, #7c3aed 100%)',
+                  background: '#4338ca',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   boxShadow: '0 12px 40px rgba(99,102,241,0.5), 0 0 0 1px rgba(255,255,255,0.1)',
                 }}>
@@ -244,7 +244,7 @@ export default function LoginPage() {
           margin: '0 3rem',
           height: 12,
           borderRadius: '0 0 24px 24px',
-          background: 'linear-gradient(to bottom, rgba(99,102,241,0.2), transparent)',
+          background: 'rgba(99,102,241,0.2)',
           opacity: 0.5,
         }} />
       </motion.div>

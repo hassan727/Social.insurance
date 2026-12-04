@@ -82,7 +82,7 @@ function SummaryCard({
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
       style={{
-        background: isActive ? `linear-gradient(135deg, ${bg}, rgba(255,255,255,0.05))` : bg,
+        background: bg,
         border: isActive ? `2px solid ${color}` : `1px solid ${border}`,
         boxShadow: isActive ? `0 0 16px ${color}33, 0 4px 12px rgba(0,0,0,0.3)` : 'none',
         borderRadius: 14,
@@ -242,7 +242,7 @@ export default function OfficialPrintAuditPanel() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
             <div style={{
               width: 48, height: 48, borderRadius: 14,
-              background: 'linear-gradient(135deg, #dc2626, #9f1239)',
+              background: '#dc2626',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               boxShadow: '0 8px 24px rgba(220,38,38,0.4)',
             }}>
@@ -273,7 +273,7 @@ export default function OfficialPrintAuditPanel() {
                     fontWeight: 700,
                     fontSize: '0.82rem',
                     transition: 'all 0.2s',
-                    background: account === acc ? 'linear-gradient(135deg, #dc2626, #9f1239)' : 'rgba(15,23,42,0.6)',
+                    background: account === acc ? '#dc2626' : 'rgba(15,23,42,0.6)',
                     color: account === acc ? '#fff' : '#64748b',
                   }}
                 >
@@ -306,7 +306,7 @@ export default function OfficialPrintAuditPanel() {
                   style={{
                     display: 'flex', alignItems: 'center', gap: 6,
                     padding: '8px 16px', border: 'none',
-                    background: exporting || !summary ? 'rgba(100,116,139,0.3)' : 'linear-gradient(135deg, #16a34a, #15803d)',
+                    background: exporting || !summary ? 'rgba(100,116,139,0.3)' : '#16a34a',
                     color: exporting || !summary ? '#64748b' : '#fff',
                     fontWeight: 800, fontSize: '0.82rem',
                     cursor: exporting || loading || !summary ? 'not-allowed' : 'pointer',
@@ -321,7 +321,7 @@ export default function OfficialPrintAuditPanel() {
                   disabled={exporting || loading || !summary}
                   style={{
                     padding: '8px 10px', border: 'none', borderRight: '1px solid rgba(255,255,255,0.2)',
-                    background: exporting || !summary ? 'rgba(100,116,139,0.3)' : 'linear-gradient(135deg, #15803d, #166534)',
+                    background: exporting || !summary ? 'rgba(100,116,139,0.3)' : '#15803d',
                     color: '#fff', cursor: exporting || loading || !summary ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center',
                   }}
                   title="خيارات تصدير التقارير الفردية"
@@ -334,7 +334,7 @@ export default function OfficialPrintAuditPanel() {
               {exportMenuOpen && (
                 <div style={{
                   position: 'absolute', top: '115%', left: 0, zIndex: 100,
-                  minWidth: 280, background: 'rgba(15,23,42,0.95)', backdropFilter: 'blur(16px)',
+                  minWidth: 280, background: '#0f172a', backdropFilter: 'blur(16px)',
                   border: '1px solid rgba(148,163,184,0.25)', borderRadius: 12, padding: '6px',
                   boxShadow: '0 12px 32px rgba(0,0,0,0.5)', display: 'flex', flexDirection: 'column', gap: 4,
                 }}>
@@ -502,7 +502,7 @@ export default function OfficialPrintAuditPanel() {
           {/* ── Violation Alert Banner (if any) ──────────────────────────── */}
           {summary.confirmedUninsuredCount > 0 && (
             <div style={{
-              background: 'linear-gradient(135deg, rgba(239,68,68,0.15) 0%, rgba(185,28,28,0.2) 100%)',
+              background: 'rgba(239,68,68,0.15)',
               border: '1px solid rgba(239,68,68,0.5)',
               borderRadius: 14,
               padding: '1rem 1.5rem',

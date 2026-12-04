@@ -33,7 +33,7 @@ const NAV_GROUPS: NavGroup[] = [
     id: 'employees',
     label: 'الموظفون',
     icon: Users,
-    color: '#818cf8',
+    color: '#4338ca',
     items: [
       {
         href: '/employees',
@@ -41,7 +41,7 @@ const NAV_GROUPS: NavGroup[] = [
         desc: 'استعراض السجلات الشاملة، الفلترة حسب الشركة والحالة، والتصدير',
         icon: Users,
         badge: 'Master',
-        badgeColor: '#818cf8',
+        badgeColor: '#4338ca',
       },
       {
         href: '/lookup',
@@ -65,7 +65,7 @@ const NAV_GROUPS: NavGroup[] = [
     id: 'reports',
     label: 'التقارير',
     icon: FileSpreadsheet,
-    color: '#38bdf8',
+    color: '#075985',
     items: [
       {
         href: '/reports',
@@ -73,7 +73,7 @@ const NAV_GROUPS: NavGroup[] = [
         desc: 'HR Letter، المطابقة الشاملة، الحد الأدنى 7000، الفاتورة، وTCOE',
         icon: FileSpreadsheet,
         badge: '2026',
-        badgeColor: '#38bdf8',
+        badgeColor: '#075985',
       },
       {
         href: '/reports?tab=official_print_audit',
@@ -97,7 +97,7 @@ const NAV_GROUPS: NavGroup[] = [
     id: 'audit',
     label: 'التدقيق والحوكمة',
     icon: ShieldAlert,
-    color: '#f59e0b',
+    color: '#b45309',
     items: [
       {
         href: '/data-quality',
@@ -105,7 +105,7 @@ const NAV_GROUPS: NavGroup[] = [
         desc: 'كشف الحقول التالفة، البطاقات القومية الشاذة، وتضارب التواريخ',
         icon: ShieldAlert,
         badge: 'Audit',
-        badgeColor: '#f59e0b',
+        badgeColor: '#b45309',
       },
       {
         href: '/matching-review',
@@ -121,7 +121,7 @@ const NAV_GROUPS: NavGroup[] = [
         desc: 'مقارنة حقل بحقل — قبول أو رفض أو دمج يدوي لكل تعارض بين الشيتات المختلفة',
         icon: ArrowLeft,
         badge: 'جديد',
-        badgeColor: '#f59e0b',
+        badgeColor: '#b45309',
       },
     ],
   },
@@ -153,7 +153,7 @@ const NAV_GROUPS: NavGroup[] = [
     id: 'history',
     label: 'سجل العمليات',
     icon: History,
-    color: '#94a3b8',
+    color: '#475569',
     href: '/history',
   },
 ];
@@ -294,7 +294,7 @@ export default function Navbar() {
                   width: '38px',
                   height: '38px',
                   borderRadius: '12px',
-                  background: 'linear-gradient(135deg, #4338ca, #6366f1, #7c3aed)',
+                  background: '#4338ca',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -473,11 +473,11 @@ export default function Navbar() {
                             top: 'calc(100% + 8px)',
                             right: 0,
                             minWidth: '320px',
-                            background: 'linear-gradient(135deg, rgba(15,23,42,0.98) 0%, rgba(8,13,26,0.99) 100%)',
+                            background: 'var(--surface)',
                             backdropFilter: 'blur(24px)',
                             border: '1px solid rgba(148,163,184,0.18)',
                             borderRadius: '18px',
-                            boxShadow: '0 16px 48px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.05)',
+                            boxShadow: '0 8px 24px rgba(15,23,42,0.15)',
                             padding: '10px',
                             zIndex: 100,
                             overflow: 'hidden'
@@ -489,14 +489,14 @@ export default function Navbar() {
                             fontWeight: 800,
                             color: group.color,
                             letterSpacing: '0.04em',
-                            borderBottom: '1px solid rgba(255,255,255,0.06)',
+                            borderBottom: '1px solid rgba(15,23,42,0.06)',
                             marginBottom: '6px',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'space-between'
                           }}>
                             <span>{group.label}</span>
-                            <span style={{ fontSize: '10px', color: '#64748b', fontWeight: 600 }}>مركز العمليات</span>
+                            <span style={{ fontSize: '10px', color: 'var(--ink-3)', fontWeight: 600 }}>مركز العمليات</span>
                           </div>
 
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
@@ -521,7 +521,7 @@ export default function Navbar() {
                                   }}
                                   onMouseEnter={(e) => {
                                     if (!isSubActive) {
-                                      e.currentTarget.style.background = 'rgba(255,255,255,0.04)';
+                                      e.currentTarget.style.background = 'rgba(15,23,42,0.04)';
                                       e.currentTarget.style.borderColor = 'rgba(148,163,184,0.12)';
                                     }
                                   }}
@@ -536,8 +536,8 @@ export default function Navbar() {
                                     width: '34px',
                                     height: '34px',
                                     borderRadius: '10px',
-                                    background: isSubActive ? `${group.color}25` : 'rgba(255,255,255,0.05)',
-                                    border: `1px solid ${isSubActive ? `${group.color}40` : 'rgba(255,255,255,0.08)'}`,
+                                    background: isSubActive ? `${group.color}25` : 'rgba(15,23,42,0.05)',
+                                    border: `1px solid ${isSubActive ? `${group.color}40` : 'rgba(15,23,42,0.08)'}`,
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
@@ -547,7 +547,7 @@ export default function Navbar() {
                                     <SubIcon style={{ 
                                       width: 16, 
                                       height: 16, 
-                                      color: isSubActive ? group.color : '#94a3b8' 
+                                      color: isSubActive ? group.color : 'var(--ink-3)' 
                                     }} />
                                   </div>
 
@@ -556,7 +556,7 @@ export default function Navbar() {
                                       <span style={{ 
                                         fontSize: '13px', 
                                         fontWeight: 700, 
-                                        color: isSubActive ? '#fff' : '#f1f5f9' 
+                                        color: isSubActive ? 'var(--ink-0)' : 'var(--ink-0)' 
                                       }}>
                                         {sub.label}
                                       </span>
@@ -576,7 +576,7 @@ export default function Navbar() {
                                     </div>
                                     <p style={{ 
                                       fontSize: '11px', 
-                                      color: '#64748b', 
+                                      color: 'var(--ink-3)', 
                                       margin: '3px 0 0', 
                                       lineHeight: 1.4,
                                       whiteSpace: 'normal'
@@ -611,7 +611,7 @@ export default function Navbar() {
                 background: mobileOpen ? 'rgba(99,102,241,0.15)' : 'rgba(255,255,255,0.05)',
                 border: '1px solid rgba(148,163,184,0.1)',
                 cursor: 'pointer',
-                color: mobileOpen ? '#818cf8' : '#94a3b8',
+                color: mobileOpen ? '#4338ca' : '#94a3b8',
                 transition: 'all 0.2s ease',
                 flexShrink: 0
               }}
@@ -660,7 +660,7 @@ export default function Navbar() {
                 bottom: 0,
                 width: 'min(340px, 88vw)',
                 maxWidth: '100%',
-                background: 'linear-gradient(135deg, rgba(15,23,42,0.98) 0%, rgba(8,13,26,0.99) 100%)',
+                background: 'var(--surface)',
                 borderLeft: '1px solid rgba(99,102,241,0.2)',
                 boxShadow: '-8px 0 40px rgba(0,0,0,0.6)',
                 zIndex: 'var(--z-modal)',
@@ -675,28 +675,28 @@ export default function Navbar() {
                 justifyContent: 'space-between',
                 marginBottom: '1.25rem',
                 paddingBottom: '0.875rem',
-                borderBottom: '1px solid rgba(255,255,255,0.08)'
+                borderBottom: '1px solid rgba(15,23,42,0.08)'
               }}>
                 <span style={{
                   fontSize: '14px',
                   fontWeight: 800,
-                  color: '#f1f5f9',
+                  color: 'var(--ink-0)',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '8px'
                 }}>
-                  <Sparkles style={{ width: 16, height: 16, color: '#818cf8' }} />
+                  <Sparkles style={{ width: 16, height: 16, color: '#4338ca' }} />
                   المراكز والوظائف
                 </span>
                 <button
                   onClick={() => setMobileOpen(false)}
                   style={{
-                    background: 'rgba(255,255,255,0.05)',
-                    border: '1px solid rgba(255,255,255,0.1)',
+                    background: 'rgba(15,23,42,0.05)',
+                    border: '1px solid rgba(15,23,42,0.1)',
                     borderRadius: '8px',
                     padding: '6px',
                     cursor: 'pointer',
-                    color: '#94a3b8'
+                    color: 'var(--ink-3)'
                   }}
                   aria-label="إغلاق"
                 >
@@ -727,8 +727,8 @@ export default function Navbar() {
                           fontSize: '14px',
                           fontWeight: 700,
                           textDecoration: 'none',
-                          color: active ? group.color : '#94a3b8',
-                          background: active ? `${group.color}15` : 'rgba(255,255,255,0.03)',
+                          color: active ? group.color : 'var(--ink-3)',
+                          background: active ? `${group.color}15` : 'rgba(15,23,42,0.03)',
                           border: active ? `1px solid ${group.color}35` : '1px solid rgba(148,163,184,0.08)',
                           transition: 'all 0.15s ease'
                         }}
@@ -737,13 +737,13 @@ export default function Navbar() {
                           width: '36px',
                           height: '36px',
                           borderRadius: '10px',
-                          background: active ? `${group.color}20` : 'rgba(255,255,255,0.05)',
+                          background: active ? `${group.color}20` : 'rgba(15,23,42,0.05)',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
                           flexShrink: 0
                         }}>
-                          <Icon style={{ width: 18, height: 18, color: active ? group.color : '#94a3b8' }} />
+                          <Icon style={{ width: 18, height: 18, color: active ? group.color : 'var(--ink-3)' }} />
                         </div>
                         <span style={{ flex: 1 }}>{group.label}</span>
                       </Link>
@@ -756,7 +756,7 @@ export default function Navbar() {
                       key={group.id}
                       style={{
                         borderRadius: '14px',
-                        background: 'rgba(255,255,255,0.02)',
+                        background: 'rgba(15,23,42,0.02)',
                         border: active 
                           ? `1px solid ${group.color}35` 
                           : '1px solid rgba(148,163,184,0.08)',
@@ -775,20 +775,20 @@ export default function Navbar() {
                           border: 'none',
                           cursor: 'pointer',
                           textAlign: 'right',
-                          color: active ? group.color : '#f1f5f9'
+                          color: active ? group.color : 'var(--ink-0)'
                         }}
                       >
                         <div style={{
                           width: '36px',
                           height: '36px',
                           borderRadius: '10px',
-                          background: active ? `${group.color}20` : 'rgba(255,255,255,0.05)',
+                          background: active ? `${group.color}20` : 'rgba(15,23,42,0.05)',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
                           flexShrink: 0
                         }}>
-                          <Icon style={{ width: 18, height: 18, color: active ? group.color : '#94a3b8' }} />
+                          <Icon style={{ width: 18, height: 18, color: active ? group.color : 'var(--ink-3)' }} />
                         </div>
                         <span style={{ flex: 1, fontSize: '14px', fontWeight: 700 }}>
                           {group.label}
@@ -798,7 +798,7 @@ export default function Navbar() {
                           height: 16,
                           transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
                           transition: 'transform 0.2s ease',
-                          color: '#64748b'
+                          color: 'var(--ink-3)'
                         }} />
                       </button>
 
@@ -811,7 +811,7 @@ export default function Navbar() {
                             exit={{ height: 0, opacity: 0 }}
                             transition={{ duration: 0.2 }}
                             style={{
-                              borderTop: '1px solid rgba(255,255,255,0.06)',
+                              borderTop: '1px solid rgba(15,23,42,0.06)',
                               padding: '6px 8px 10px',
                               display: 'flex',
                               flexDirection: 'column',
@@ -834,18 +834,18 @@ export default function Navbar() {
                                     borderRadius: '10px',
                                     textDecoration: 'none',
                                     background: isSubActive ? `${group.color}20` : 'transparent',
-                                    color: isSubActive ? '#fff' : '#94a3b8',
+                                    color: isSubActive ? 'var(--ink-0)' : 'var(--ink-3)',
                                     border: isSubActive ? `1px solid ${group.color}40` : '1px solid transparent'
                                   }}
                                 >
                                   <SubIcon style={{ 
                                     width: 16, 
                                     height: 16, 
-                                    color: isSubActive ? group.color : '#64748b' 
+                                    color: isSubActive ? group.color : 'var(--ink-3)' 
                                   }} />
                                   <div style={{ flex: 1 }}>
                                     <div style={{ fontSize: '13px', fontWeight: 700 }}>{sub.label}</div>
-                                    <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>{sub.desc}</div>
+                                    <div style={{ fontSize: '11px', color: 'var(--ink-3)', marginTop: '2px' }}>{sub.desc}</div>
                                   </div>
                                   {sub.badge && (
                                     <span style={{
@@ -874,12 +874,12 @@ export default function Navbar() {
               <div style={{
                 marginTop: '1.5rem',
                 paddingTop: '1rem',
-                borderTop: '1px solid rgba(255,255,255,0.08)',
+                borderTop: '1px solid rgba(15,23,42,0.08)',
                 textAlign: 'center'
               }}>
                 <span style={{
                   fontSize: '11px',
-                  color: '#475569',
+                  color: 'var(--ink-3)',
                   fontWeight: 600
                 }}>
                   منظومة تدقيق الموظفين PRO © 2026

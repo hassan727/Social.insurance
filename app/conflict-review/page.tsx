@@ -1,4 +1,5 @@
 'use client';
+import CopyValue from '@/components/CopyValue';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
@@ -261,7 +262,7 @@ export default function ConflictReviewPage() {
             <button
               onClick={runDetection}
               disabled={runningDetect}
-              style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 10, background: 'rgba(79,70,229,0.06)', border: '1px solid rgba(79,70,229,0.22)', color: '#a5b4fc', cursor: runningDetect ? 'not-allowed' : 'pointer', fontSize: 13, fontWeight: 700 }}
+              style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 10, background: 'rgba(79,70,229,0.06)', border: '1px solid rgba(79,70,229,0.22)', color: 'var(--primary-2)', cursor: runningDetect ? 'not-allowed' : 'pointer', fontSize: 13, fontWeight: 700 }}
             >
               <Search style={{ width: 14, height: 14 }} className={runningDetect ? 'spin' : ''} />
               {runningDetect ? 'جاري الفحص...' : 'فحص كل التعارضات'}
@@ -392,7 +393,7 @@ export default function ConflictReviewPage() {
                       {emp && (
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                           <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-0)' }}>{emp.employee_name}</span>
-                          <span style={{ fontSize: 11, color: 'var(--ink-4)', fontFamily: 'monospace' }}>[{emp.company_account}] {emp.employee_code || '—'}</span>
+                          <span style={{ fontSize: 11, color: 'var(--ink-4)', fontFamily: 'monospace' }}>[{emp.company_account}] <CopyValue value={emp.employee_code} label="الكود" /></span>
                         </div>
                       )}
                     </div>

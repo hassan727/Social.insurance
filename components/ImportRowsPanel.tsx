@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import CopyValue from '@/components/CopyValue';
 import { IMPORT_REPORT_CSS } from '@/components/ImportReport';
 
 export interface DetailRow {
@@ -58,7 +59,8 @@ export default function ImportRowsPanel({ title, categoryKey, fetchRows, renderA
 
   const cols = ['الورقة', 'رقم الصف', 'الكود', 'الاسم', 'الرقم القومي كما في الملف', 'السبب', ...(extraColumns || []).map((c) => c.header), 'إجراء'];
   const action = (r: DetailRow) => renderAction(r) ?? <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>{emptyActionText}</span>;
-  const nidCell = (v: string) => <span dir="ltr" style={{ fontFamily: 'monospace' }}>{v || 'فاضي'}</span>;
+  const nidCell = (v: string, who = '') => v ? <CopyValue value={v} label={`الرقم القومي${who ? ' لـ ' + who : ''}`} /> : <span>فاضي</span>;
+  const codeCell = (v: string, who = '') => v ? <CopyValue value={v} label={`الكود${who ? ' لـ ' + who : ''}`} /> : <span>-</span>;
 
   return (
     <section aria-label={`الصفوف: ${title}`} style={{ margin: '8px 0 28px' }}>
@@ -112,9 +114,9 @@ export default function ImportRowsPanel({ title, categoryKey, fetchRows, renderA
                   <tr key={`${r.sheet}-${r.row_number}`}>
                     <th scope="row">{r.sheet}</th>
                     <td>{r.row_number}</td>
-                    <td>{r.code || '-'}</td>
+                    <td>{codeCell(r.code, r.name)}</td>
                     <td style={{ whiteSpace: 'normal', textAlign: 'start' }}>{r.name || '-'}</td>
-                    <td>{nidCell(r.nid_raw)}</td>
+                    <td>{nidCell(r.nid_raw, r.name)}</td>
                     <td style={{ whiteSpace: 'normal', textAlign: 'start' }}>{r.reason}</td>
                     {(extraColumns || []).map((c) => <td key={c.header} style={{ whiteSpace: 'normal', textAlign: 'start' }}>{c.render(r)}</td>)}
                     <td style={{ whiteSpace: 'normal', textAlign: 'start' }}>{action(r)}</td>
@@ -130,8 +132,8 @@ export default function ImportRowsPanel({ title, categoryKey, fetchRows, renderA
                 <dl>
                   <dt>الورقة</dt><dd>{r.sheet}</dd>
                   <dt>رقم الصف</dt><dd>{r.row_number}</dd>
-                  <dt>الكود</dt><dd>{r.code || '-'}</dd>
-                  <dt>الرقم القومي</dt><dd>{nidCell(r.nid_raw)}</dd>
+                  <dt>الكود</dt><dd>{codeCell(r.code, r.name)}</dd>
+                  <dt>الرقم القومي</dt><dd>{nidCell(r.nid_raw, r.name)}</dd>
                 </dl>
                 <p style={{ fontSize: 13, color: 'var(--ink-1)', margin: '10px 0 8px', lineHeight: 1.6 }}><strong>السبب:</strong> {r.reason}</p>
                 {(extraColumns || []).map((c) => <div key={c.header} style={{ fontSize: 13, margin: '0 0 8px' }}><strong>{c.header}:</strong> {c.render(r)}</div>)}

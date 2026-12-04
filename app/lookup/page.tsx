@@ -796,12 +796,12 @@ export default function LookupPage() {
               className="glass-card"
               ref={heroRef}
               style={compactSearch
-                ? { borderRadius: 16, padding: '10px 14px', marginBottom: 12, position: 'sticky', top: 66, zIndex: 45, backdropFilter: 'blur(14px)' }
+                ? { borderRadius: 16, padding: '10px 14px', marginBottom: 12 }
                 : { borderRadius: 24, padding: '2rem 2.5rem', marginBottom: 20, position: 'relative', zIndex: 40 }}
             >
               {/* corner glow contained */}
               <div style={{ position: 'absolute', inset: 0, borderRadius: 24, overflow: 'hidden', pointerEvents: 'none' }}>
-                <div style={{ position: 'absolute', top: 0, right: 0, width: 250, height: 250, borderRadius: '50%', background: 'radial-gradient(circle at top right, rgba(79,70,229,0.05) 0%, transparent 70%)' }} />
+                <div style={{ position: 'absolute', top: 0, right: 0, width: 250, height: 250, borderRadius: '50%', background: 'transparent' }} />
               </div>
 
               <div style={{ position: 'relative', zIndex: 1 }}>
@@ -1767,15 +1767,12 @@ export default function LookupPage() {
 
                     {/* ═══ STICKY QUICK-ID BANNER ═══ */}
                     <div className="quick-id-banner" style={{
-                      position: 'sticky',
-                      top: compactSearch ? 66 + heroH + 8 : 0,
-                      zIndex: 30,
+                      position: 'static',
                       borderRadius: 18,
                       overflow: 'hidden',
-                      background: 'linear-gradient(135deg, var(--ink-0), #f8fafc)',
+                      background: 'var(--surface)',
                       border: `2px solid ${details.resignation.found ? 'rgba(244,63,94,0.55)' : 'rgba(79,70,229,0.30)'}`,
-                      backdropFilter: 'blur(20px)',
-                      boxShadow: '0 8px 32px rgba(0,0,0,0.45)',
+                      boxShadow: 'none',
                     }}>
                       {/* Top row: name + RES badge */}
                       <div style={{
@@ -1989,7 +1986,7 @@ export default function LookupPage() {
                           border: 'none',
                           transition: 'all 0.2s ease',
                           background: activeProfileTab === 'unified'
-                            ? 'linear-gradient(135deg, var(--primary-2) 0%, var(--primary) 100%)'
+                            ? 'var(--primary-2)'
                             : 'transparent',
                           color: activeProfileTab === 'unified' ? '#ffffff' : 'var(--ink-3)',
                           boxShadow: 'none',
@@ -2020,7 +2017,7 @@ export default function LookupPage() {
                           border: 'none',
                           transition: 'all 0.2s ease',
                           background: activeProfileTab === 'timeline'
-                            ? 'linear-gradient(135deg, var(--info) 0%, var(--info) 100%)'
+                            ? 'var(--info)'
                             : 'transparent',
                           color: activeProfileTab === 'timeline' ? '#ffffff' : 'var(--ink-3)',
                           boxShadow: 'none',
@@ -2103,7 +2100,7 @@ export default function LookupPage() {
                                         fontSize: 12,
                                         fontWeight: isCurrent ? 800 : 600,
                                         background: isCurrent
-                                          ? 'linear-gradient(135deg, rgba(79,70,229,0.24), rgba(79,70,229,0.35))'
+                                          ? 'rgba(79,70,229,0.24)'
                                           : 'rgba(15,23,42,0.04)',
                                         border: isCurrent ? '1.5px solid var(--primary)' : '1px solid rgba(15,23,42,0.06)',
                                         color: isCurrent ? 'var(--ink-0)' : 'var(--ink-2)',
@@ -2229,7 +2226,7 @@ export default function LookupPage() {
                         {/* Employee Profile */}
                         <div className="glass-card" style={{ borderRadius: 24, overflow: 'hidden' }}>
                           {/* Header */}
-                          <div style={{ padding: '1.5rem 2rem', background: 'linear-gradient(135deg, #eef2ff, #e0e7ff)', borderBottom: '1px solid rgba(79,70,229,0.07)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+                          <div style={{ padding: '1.5rem 2rem', background: '#eef2ff', borderBottom: '1px solid rgba(79,70,229,0.07)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
                               <div style={{ width: 56, height: 56, borderRadius: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(79,70,229,0.08)', border: '1px solid rgba(79,70,229,0.28)' }}>
                                 <User style={{ width: 28, height: 28, color: 'var(--primary)' }} />
@@ -2563,8 +2560,8 @@ export default function LookupPage() {
                   style={{ borderRadius: 28, padding: '5rem 2rem', textAlign: 'center' }}
                 >
                   <div style={{ position: 'relative', width: 80, height: 80, margin: '0 auto 24px' }}>
-                    <div style={{ position: 'absolute', inset: -10, borderRadius: '50%', background: 'radial-gradient(circle, rgba(79,70,229,0.07) 0%, transparent 70%)', animation: 'orb-pulse 3s ease-in-out infinite' }} />
-                    <div style={{ position: 'relative', width: 80, height: 80, borderRadius: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg, rgba(79,70,229,0.06), rgba(139,92,246,0.12))', border: '1px solid rgba(79,70,229,0.22)' }}>
+                    <div style={{ position: 'absolute', inset: -10, borderRadius: '50%', background: 'transparent', animation: 'orb-pulse 3s ease-in-out infinite' }} />
+                    <div style={{ position: 'relative', width: 80, height: 80, borderRadius: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(79,70,229,0.06)', border: '1px solid rgba(79,70,229,0.22)' }}>
                       <Layers style={{ width: 40, height: 40, color: 'var(--primary)' }} />
                     </div>
                   </div>

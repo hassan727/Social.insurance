@@ -229,7 +229,7 @@ export default function CrossSheetReportsView() {
       {/* ── Top Innovative Banner ── */}
       <div
         style={{
-          background: 'linear-gradient(135deg, rgba(30, 41, 59, 0.8) 0%, rgba(15, 23, 42, 0.95) 100%)',
+          background: '#1e293b',
           border: '1px solid rgba(56, 189, 248, 0.25)',
           borderRadius: 20,
           padding: '1.5rem 1.75rem',
@@ -245,7 +245,7 @@ export default function CrossSheetReportsView() {
             left: -40,
             width: 180,
             height: 180,
-            background: 'radial-gradient(circle, rgba(56, 189, 248, 0.15) 0%, transparent 70%)',
+            background: 'transparent',
             pointerEvents: 'none',
           }}
         />
@@ -304,7 +304,7 @@ export default function CrossSheetReportsView() {
                   borderRadius: 14,
                   cursor: 'pointer',
                   background: isSelected
-                    ? 'linear-gradient(135deg, rgba(56, 189, 248, 0.18) 0%, rgba(99, 102, 241, 0.18) 100%)'
+                    ? 'rgba(56, 189, 248, 0.18)'
                     : 'rgba(15, 23, 42, 0.6)',
                   border: isSelected
                     ? '1.5px solid #38bdf8'
@@ -319,7 +319,7 @@ export default function CrossSheetReportsView() {
                     style={{
                       padding: 8,
                       borderRadius: 10,
-                      background: isSelected ? 'rgba(56, 189, 248, 0.2)' : 'rgba(30, 41, 59, 0.8)',
+                      background: isSelected ? 'rgba(56, 189, 248, 0.2)' : '#1e293b',
                     }}
                   >
                     {icon}
@@ -375,7 +375,7 @@ export default function CrossSheetReportsView() {
               style={{
                 padding: '8px 12px',
                 borderRadius: 10,
-                background: 'rgba(30, 41, 59, 0.8)',
+                background: '#1e293b',
                 border: '1px solid rgba(148, 163, 184, 0.25)',
                 color: '#fff',
                 fontSize: '0.85rem',
@@ -415,7 +415,7 @@ export default function CrossSheetReportsView() {
                 width: '100%',
                 padding: '8px 38px 8px 12px',
                 borderRadius: 10,
-                background: 'rgba(30, 41, 59, 0.8)',
+                background: '#1e293b',
                 border: '1px solid rgba(148, 163, 184, 0.25)',
                 color: '#fff',
                 fontSize: '0.85rem',
@@ -457,7 +457,7 @@ export default function CrossSheetReportsView() {
               gap: 6,
               padding: '8px 16px',
               borderRadius: 10,
-              background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+              background: '#10b981',
               border: 'none',
               color: '#fff',
               fontSize: '0.85rem',
@@ -592,7 +592,8 @@ export default function CrossSheetReportsView() {
 
                         // Badge styling for status
                         if (col === 'current_status') {
-                          const isAct = String(val).toLowerCase().includes('act') || val === 'Active' || val === '0';
+                          const isNotAct = /not\s*active|غير\s*(نشط|مستمر|فعال)/i.test(String(val));
+                          const isAct = !isNotAct && (String(val).toLowerCase().includes('act') || val === 'Active' || val === '0');
                           return (
                             <td key={col} style={{ padding: '10px 14px', whiteSpace: 'nowrap' }}>
                               <span
@@ -602,8 +603,9 @@ export default function CrossSheetReportsView() {
                                   borderRadius: 9999,
                                   fontSize: '0.74rem',
                                   fontWeight: 700,
-                                  background: isAct ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-                                  color: isAct ? '#34d399' : '#f87171',
+                                  background: isAct ? 'rgba(16, 185, 129, 0.15)' : isNotAct ? '#fee2e2' : 'rgba(239, 68, 68, 0.15)',
+                                  color: isAct ? '#34d399' : isNotAct ? '#991b1b' : '#f87171',
+                                  border: isNotAct ? '2px solid #dc2626' : undefined,
                                 }}
                               >
                                 {isAct ? 'نشط' : cellContent}
@@ -695,7 +697,7 @@ export default function CrossSheetReportsView() {
             alignItems: 'center',
             justifyContent: 'space-between',
             padding: '12px 18px',
-            background: 'rgba(30, 41, 59, 0.8)',
+            background: '#1e293b',
             borderTop: '1px solid rgba(148, 163, 184, 0.15)',
             flexWrap: 'wrap',
             gap: '0.75rem',

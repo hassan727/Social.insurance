@@ -1,4 +1,5 @@
 'use client';
+import CopyValue from '@/components/CopyValue';
 
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
@@ -214,7 +215,7 @@ export default function MatchingReviewPage() {
                 >
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, borderBottom: '1px solid rgba(15,23,42,0.05)', paddingBottom: 12 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <span style={{ fontSize: 11, fontWeight: 800, background: 'rgba(79,70,229,0.07)', color: '#a5b4fc', padding: '3px 10px', borderRadius: 6 }}>
+                      <span style={{ fontSize: 11, fontWeight: 800, background: 'rgba(79,70,229,0.07)', color: 'var(--primary-2)', padding: '3px 10px', borderRadius: 6 }}>
                         ورقة: {c.sheet_name}
                       </span>
                       {c.row_number && (
@@ -256,11 +257,11 @@ export default function MatchingReviewPage() {
                         </div>
                         <div>
                           <span style={{ color: 'var(--ink-3)' }}>الكود: </span>
-                          <span style={{ fontFamily: 'monospace', fontWeight: 700, color: 'var(--ink-1)' }}>{c.raw_code || '—'}</span>
+                          <span style={{ fontWeight: 700, color: 'var(--ink-1)' }}><CopyValue value={c.raw_code} label="الكود" /></span>
                         </div>
                         <div>
                           <span style={{ color: 'var(--ink-3)' }}>الرقم القومي: </span>
-                          <span style={{ fontFamily: 'monospace', fontWeight: 700, color: 'var(--ink-1)' }}>{c.raw_national_id || '—'}</span>
+                          <span style={{ fontWeight: 700, color: 'var(--ink-1)' }}><CopyValue value={c.raw_national_id} label="الرقم القومي" /></span>
                         </div>
                       </div>
                     </div>
@@ -273,7 +274,7 @@ export default function MatchingReviewPage() {
 
                     {/* Candidate Master Employee */}
                     <div style={{ background: 'var(--surface-2)', border: '1px solid rgba(79,70,229,0.07)', borderRadius: 14, padding: 16 }}>
-                      <div style={{ fontSize: 12, fontWeight: 800, color: '#a5b4fc', marginBottom: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--primary-2)', marginBottom: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                           <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--primary)' }} />
                           الموظف المرشح بقاعدة البيانات
@@ -297,12 +298,12 @@ export default function MatchingReviewPage() {
                           <div>
                             <span style={{ color: 'var(--ink-3)' }}>الكود والحساب: </span>
                             <span style={{ fontFamily: 'monospace', fontWeight: 700, color: 'var(--success)' }}>
-                              [{emp.company_account}] {emp.employee_code || '—'}
+                              [{emp.company_account}] <CopyValue value={emp.employee_code} label="الكود" />
                             </span>
                           </div>
                           <div>
                             <span style={{ color: 'var(--ink-3)' }}>الرقم القومي: </span>
-                            <span style={{ fontFamily: 'monospace', fontWeight: 700, color: 'var(--ink-1)' }}>{emp.national_id || '—'}</span>
+                            <span style={{ fontWeight: 700, color: 'var(--ink-1)' }}><CopyValue value={emp.national_id} label="الرقم القومي" /></span>
                           </div>
                           <div>
                             <span style={{ color: 'var(--ink-3)' }}>الوظيفة / الحالة: </span>

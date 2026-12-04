@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseService } from '@/lib/supabaseServer';
+import { computeActivity, loadActivityContext } from '@/lib/activityStatus';
 import { getDiscrepancies } from '@/lib/dataQualityEngine';
 
 /**
@@ -161,10 +162,18 @@ export async function GET(
     // Compute sources found
     const sourcesFound = Object.keys(sheetDataMap);
 
+    let activity = null;
+    try {
+      activity = computeActivity(employee as any, await loadActivityContext());
+    } catch (e) {
+      console.error('activity compute failed:', e);
+    }
+
     // Compile response
     const response = {
       employee: {
         ...employee,
+        activity,
         completeness_score: completenessScore,
       },
       sheet_data: sheetDataMap,
