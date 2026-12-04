@@ -26,6 +26,7 @@ interface AnalysisSheet {
 }
 
 interface PreviewData {
+  company_resolution?: Record<'certain' | 'probable' | 'review' | 'conflict' | 'none', number>;
   analysis?: { sheets: AnalysisSheet[]; totals: Omit<AnalysisSheet, 'sheet' | 'has_nid_column' | 'notes'> };
   file_name: string;
   company_account: string;
@@ -55,6 +56,8 @@ interface ImportResult {
     sheets_partial?: number;
     sheets_failed: number;
   };
+  approvals_applied?: number;
+  approvals_rejected?: { national_id: string; reason: string }[];
   detailed_results: Record<string, {
     success: boolean;
     total_rows: number;
@@ -183,6 +186,10 @@ export default function SmartImportPage() {
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState<ImportResult | null>(null);
   const [openCategory, setOpenCategory] = useState<string | null>(null);
+  // Approved accounts for rows with a blank/unknown company cell: NID -> account id.
+  // Held in this page only. Nothing is written until the import is executed.
+  const [approvals, setApprovals] = useState<Map<string, number>>(new Map());
+  const [approvalNames, setApprovalNames] = useState<Map<string, string>>(new Map());
   const [importProgress, setImportProgress] = useState({
     currentSheet: '',
     currentSheetIndex: 0,
@@ -218,6 +225,8 @@ export default function SmartImportPage() {
     setSelectedSheets([]);
     setImportResult(null);
     setOpenCategory(null);
+    setApprovals(new Map());
+    setApprovalNames(new Map());
     toast.success(`تم اختيار: ${file.name}`);
   };
 
@@ -286,6 +295,8 @@ export default function SmartImportPage() {
       sheets_failed: 0,
     };
     const combinedSheetResults: Record<string, any> = {};
+    let approvalsApplied = 0;
+    let approvalsRejected: { national_id: string; reason: string }[] = [];
 
     try {
       for (let sIdx = 0; sIdx < selectedSheets.length; sIdx++) {
@@ -308,6 +319,7 @@ export default function SmartImportPage() {
         formData.append('file_name', selectedFile.name);
         formData.append('company_account', companyAccount);
         formData.append('selected_sheets', JSON.stringify([sheetName]));
+        if (approvals.size > 0) formData.append('account_overrides', JSON.stringify([...approvals].map(([national_id, account_id]) => ({ national_id, account_id }))));
 
         const res = await fetch('/api/smart-import/execute', {
           method: 'POST',
@@ -319,6 +331,8 @@ export default function SmartImportPage() {
           throw new Error(data.error || `فشل استيراد ورقة "${displayName}"`);
         }
 
+        approvalsApplied = Math.max(approvalsApplied, data.approvals_applied || 0);
+        if (Array.isArray(data.approvals_rejected) && data.approvals_rejected.length) approvalsRejected = data.approvals_rejected;
         // Aggregate summary
         combinedSummary.total_sheets_imported += 1;
         if (data.summary) {
@@ -377,6 +391,8 @@ export default function SmartImportPage() {
         success: !hasIssues,
         message: finalMessage,
         summary: combinedSummary,
+        approvals_applied: approvalsApplied,
+        approvals_rejected: approvalsRejected,
         detailed_results: combinedSheetResults,
       });
       if (hasIssues) {
@@ -398,6 +414,73 @@ export default function SmartImportPage() {
       setImporting(false);
     }
   };
+
+  const STATUS_WORD: Record<string, string> = { certain: 'مؤكد', probable: 'محتمل', review: 'يحتاج مراجعة', conflict: 'تعارض', none: 'بدون دليل' };
+
+  const approveOne = (r: DetailRow) => {
+    if (!r.nid || !r.resolution?.approvable || !r.resolution.suggested_account_id) return;
+    setApprovals((m) => new Map(m).set(r.nid as string, r.resolution!.suggested_account_id as number));
+    setApprovalNames((m) => new Map(m).set(r.nid as string, `${r.name || r.nid} (${r.resolution!.suggested_account_text})`));
+  };
+  const unapproveOne = (nid: string) => {
+    setApprovals((m) => { const n = new Map(m); n.delete(nid); return n; });
+    setApprovalNames((m) => { const n = new Map(m); n.delete(nid); return n; });
+  };
+
+  function ApproveButton({ r }: { r: DetailRow }) {
+    if (!r.resolution?.approvable || !r.nid) {
+      return <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>لا يمكن الاعتماد: {r.resolution?.status === 'conflict' ? 'يوجد تعارض في الدليل' : 'لا يوجد دليل'}. صحّح الشركة في الملف أو راجع الحالة.</span>;
+    }
+    const on = approvals.get(r.nid) === r.resolution.suggested_account_id;
+    return on ? (
+      <button type="button" onClick={() => unapproveOne(r.nid as string)} aria-label={`إلغاء اعتماد حساب ${r.name || r.nid}`} style={{ fontSize: 12, padding: '6px 12px', borderRadius: 8, border: '1px solid var(--success)', background: 'rgba(5,150,105,0.1)', color: 'var(--success)', fontWeight: 800, cursor: 'pointer' }}>
+        تم الاعتماد ({r.resolution.suggested_account_text}). إلغاء
+      </button>
+    ) : (
+      <button type="button" className="btn-primary" onClick={() => approveOne(r)} aria-label={`اعتماد حساب ${r.resolution.suggested_account_text} للموظف ${r.name || r.nid}`} style={{ fontSize: 12, padding: '6px 12px', borderRadius: 8, fontWeight: 800, cursor: 'pointer' }}>
+        اعتماد الحساب {r.resolution.suggested_account_text}
+      </button>
+    );
+  }
+
+  const approveGroup = async (status: 'certain' | 'probable') => {
+    const count = previewData?.company_resolution?.[status] || 0;
+    if (status === 'probable' && !window.confirm(`اعتماد ${count} شخص بدليل "محتمل" فقط (من دليل الموظفين بدون مرتبات). هل راجعتهم؟`)) return;
+    try {
+      const fd = new FormData();
+      fd.append('storage_path', await ensureUploaded());
+      fd.append('company_account', companyAccount);
+      fd.append('category', 'held_company_cell');
+      fd.append('resolution_status', status);
+      fd.append('offset', '0');
+      fd.append('limit', '5000');
+      const res = await fetch('/api/smart-import/rows', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'تعذر تحميل الصفوف');
+      let n = 0;
+      for (const r of data.rows as DetailRow[]) { if (r.nid && r.resolution?.approvable && r.resolution.suggested_account_id && r.resolution.status === status) { approveOne(r); n++; } }
+      toast.success(`تم اعتماد ${n} صف (${STATUS_WORD[status]}). لم يُكتب شيء بعد.`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'تعذر الاعتماد الجماعي');
+    }
+  };
+
+  function ApprovalToolbar() {
+    const c = previewData?.company_resolution;
+    if (!c) return null;
+    return (
+      <div role="group" aria-label="اعتماد جماعي" style={{ margin: '0 0 16px', padding: '14px 16px', borderRadius: 12, border: '1px solid var(--border)', background: 'var(--surface)' }}>
+        <p style={{ margin: '0 0 10px', fontSize: 14, lineHeight: 1.8, color: 'var(--ink-1)' }}>
+          الأشخاص (بالرقم القومي): مؤكد {c.certain}، محتمل {c.probable}، يحتاج مراجعة {c.review}، تعارض {c.conflict}، بدون دليل {c.none}.
+        </p>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <button type="button" className="btn-primary" disabled={c.certain === 0} onClick={() => approveGroup('certain')} style={{ padding: '8px 16px', borderRadius: 10, fontWeight: 800, fontSize: 13 }}>اعتماد كل المؤكد ({c.certain})</button>
+          <button type="button" className="btn-primary" disabled={c.probable === 0} onClick={() => approveGroup('probable')} style={{ padding: '8px 16px', borderRadius: 10, fontWeight: 800, fontSize: 13 }}>اعتماد كل المحتمل ({c.probable})</button>
+          <button type="button" disabled={approvals.size === 0} onClick={() => { setApprovals(new Map()); setApprovalNames(new Map()); }} style={{ padding: '8px 16px', borderRadius: 10, fontWeight: 800, fontSize: 13, border: '1px solid var(--border-2)', background: 'var(--surface)', color: 'var(--ink-1)' }}>إلغاء كل الاعتمادات</button>
+        </div>
+      </div>
+    );
+  }
 
   const toggleSheet = (sheetName: string) => {
     setSelectedSheets((prev) =>
@@ -554,6 +637,11 @@ export default function SmartImportPage() {
                   <p style={{ fontSize: 14, color: 'var(--ink-2)', margin: '0 0 18px', lineHeight: 1.7 }}>
                     هذه معاينة فقط. لم يتم تغيير أي بيانات. الأرقام بالصفوف في كل ورقة، وقد يظهر نفس الشخص في أكثر من ورقة.
                   </p>
+                  <div role="status" aria-live="polite" style={{ margin: '0 0 18px', padding: '12px 16px', borderRadius: 12, border: '1px solid var(--border)', background: approvals.size > 0 ? 'rgba(5,150,105,0.08)' : 'var(--surface)', fontSize: 14, lineHeight: 1.8, color: 'var(--ink-1)' }}>
+                    {approvals.size > 0
+                      ? `تم اعتماد حساب ${approvals.size} شخص. لم يُكتب شيء بعد. سيُطبق الاعتماد فقط عند تنفيذ الاستيراد، ويُعاد التحقق منه وقتها.`
+                      : 'لا توجد اعتمادات حسابات. صفوف الشركة غير المعروفة ستبقى معلّقة ولن تُستورد.'}
+                  </div>
                   <StatCards label="ملخص المعاينة" selectedKey={openCategory} onSelect={(k) => setOpenCategory((cur) => (cur === k ? null : k))} items={[
                     { key: 'new', label: 'جديد', value: t.new_people, tone: 'success', hint: 'رقم قومي غير موجود في النظام' },
                     { key: 'matched', label: 'مطابق', value: t.matched, tone: 'primary', hint: 'موجود بنفس الحساب' },
@@ -570,13 +658,20 @@ export default function SmartImportPage() {
                       <ImportRowsPanel
                         title={labels[openCategory]}
                         categoryKey={openCategory}
+                        statusOptions={openCategory === 'held_company_cell' ? [{ value: 'certain', label: 'مؤكد' }, { value: 'probable', label: 'محتمل' }, { value: 'review', label: 'يحتاج مراجعة' }, { value: 'conflict', label: 'تعارض' }, { value: 'none', label: 'بدون دليل' }] : undefined}
+                        extraColumns={openCategory === 'held_company_cell' ? [
+                          { header: 'الحساب المقترح', render: (r: DetailRow) => r.resolution ? <strong>{r.resolution.suggested_account_text && r.resolution.suggested_account_id ? r.resolution.suggested_account_text : 'لا يوجد اقتراح'} ({STATUS_WORD[r.resolution.status] || r.resolution.status})</strong> : '-' },
+                          { header: 'الدليل', render: (r: DetailRow) => r.resolution ? <ul style={{ margin: 0, paddingInlineStart: 16, lineHeight: 1.7 }}>{r.resolution.evidence.map((e, i) => <li key={i}>{e}</li>)}</ul> : '-' },
+                        ] : undefined}
+                        toolbar={openCategory === 'held_company_cell' ? ApprovalToolbar() : undefined}
                         emptyActionText={openCategory === 'new' ? 'لا يوجد إجراء. سيُنشأ عند تنفيذ الاستيراد.' : 'لا يوجد إجراء داخل البرنامج. صحّح الخلية في ملف Excel الأصلي ثم أعد الرفع.'}
-                        fetchRows={async (sheet, offset) => {
+                        fetchRows={async (sheet, offset, status) => {
                           const fd = new FormData();
                           fd.append('storage_path', await ensureUploaded());
                           fd.append('company_account', companyAccount);
                           fd.append('category', openCategory);
                           if (sheet) fd.append('sheet', sheet);
+                          if (status) fd.append('resolution_status', status);
                           fd.append('offset', String(offset));
                           fd.append('limit', '100');
                           const res = await fetch('/api/smart-import/rows', { method: 'POST', body: fd });
@@ -584,7 +679,7 @@ export default function SmartImportPage() {
                           if (!res.ok) throw new Error(data.error || 'تعذر تحميل الصفوف');
                           return data;
                         }}
-                        renderAction={(r: DetailRow) => !r.employee_id ? null : (
+                        renderAction={(r: DetailRow) => (r.category === 'held_company_cell' && r.resolution) ? ApproveButton({ r }) : !r.employee_id ? null : (
                           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                             {r.employee_id && (
                               <a href={`/employee/${r.employee_id}`} target="_blank" rel="noopener noreferrer" aria-label={`فتح صفحة الموظف ${r.name || r.code || ''} في تبويب جديد`} style={{ color: 'var(--primary)', fontWeight: 800, fontSize: 13 }}>
@@ -836,6 +931,8 @@ export default function SmartImportPage() {
 
             <p style={{ fontSize: 15, color: 'var(--ink-1)', padding: '14px 16px', borderRadius: 12, background: 'var(--surface)', border: '1px solid var(--border)', lineHeight: 1.7, margin: '0 0 24px' }}>
               {importResult.message}
+              {(importResult.approvals_applied || 0) > 0 ? ` تم تطبيق اعتماد الحساب على ${importResult.approvals_applied} شخص.` : ''}
+              {(importResult.approvals_rejected || []).length > 0 ? ` تم رفض ${importResult.approvals_rejected!.length} اعتماد لأن الدليل لم يعد يدعمه.` : ''}
             </p>
 
             {(() => {

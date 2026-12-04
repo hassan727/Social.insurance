@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx';
 import { supabaseService } from './supabaseServer';
 import { fetchAllRows } from './pagedSelect';
 import { cleanNationalId } from './smartImportService';
+import { resolveUnknownCompany, type Resolution, type ResolutionStatus } from './accountResolution';
 
 /**
  * READ-ONLY identity preview for the smart import. It writes nothing.
@@ -37,10 +38,12 @@ export interface AnalysisRow {
   code: string;
   name: string;
   nid_raw: string;             // exactly as in the file
+  nid: string;                 // cleaned 14-digit NID, or '' when invalid
   reason: string;
   employee_id: string | null;  // master row, when a match exists
   existing_account: string | null;  // master company_account text (other-account rows)
   import_account: string | null;    // canonical account text this row would import under
+  resolution?: (Resolution & { suggested_account_text: string | null }) | null;  // only for held_company_cell rows
 }
 
 interface Master { id: string; national_id: string | null; account_id: number | null; company_account: string | null }
@@ -51,6 +54,7 @@ interface Ctx {
   resolveAcc: (t: unknown) => number | null;
   accText: (id: number | null) => string | null;
   accountId: number;
+  label: (id: number | null) => string;
 }
 
 async function loadCtx(accountId: number): Promise<Ctx> {
@@ -80,7 +84,8 @@ async function loadCtx(accountId: number): Promise<Ctx> {
     const dotted = Array.isArray(a.aliases) ? a.aliases.find((al) => /^[A-Za-z]\.[A-Za-z]/.test(String(al).trim())) : null;
     return String(dotted || a.account_code).trim();
   };
-  return { byNid, accts, resolveAcc, accText, accountId };
+  const label = (id: number | null) => (id === null ? 'غير معروف' : (accts.find((a) => a.id === id)?.account_code || String(id)));
+  return { byNid, accts, resolveAcc, accText, accountId, label };
 }
 
 const keywords = ['كود', 'code', 'اسم', 'name', 'قومي', 'national', 'وظيفه', 'job', 'تاريخ', 'date', 'تامين', 'مرتب', 'salary', 'اداره', 'منطقه', 'حاله'];
@@ -118,8 +123,9 @@ function* walk(workbook: XLSX.WorkBook, ctx: Ctx, onlySheet?: string): Generator
     const seen = new Map<string, number>();
     const cell = (r: unknown[], i: number) => (i >= 0 ? String(r[i] ?? '').trim() : '');
     for (const { r, rowNo } of dataRowsList) {
-      const base = { sheet: name, row_number: rowNo, code: cell(r, codeCol), name: cell(r, nameCol), nid_raw: cell(r, nidCol), employee_id: null as string | null, existing_account: null as string | null, import_account: null as string | null };
+      const base = { sheet: name, row_number: rowNo, code: cell(r, codeCol), name: cell(r, nameCol), nid_raw: cell(r, nidCol), nid: '', employee_id: null as string | null, existing_account: null as string | null, import_account: null as string | null };
       const nid = cleanNationalId(r[nidCol]);
+      if (nid && nid.length === 14) base.nid = nid;
       if (!nid || nid.length !== 14) { yield { sheet: name, hasNid: true, notes: [], dataRows: 0, row: { ...base, category: 'no_valid_nid', reason: nidProblem(r[nidCol]) } }; continue; }
       let acc: number | null = ctx.accountId;
       if (compCol >= 0) {
@@ -161,18 +167,78 @@ export async function analyzeWorkbook(workbook: XLSX.WorkBook, accountId: number
 }
 
 /** One page of the rows behind a category (optionally one sheet). Read-only. */
-export async function listAnalysisRows(workbook: XLSX.WorkBook, accountId: number, category: RowCategory, sheet: string | null, offset: number, limit: number): Promise<{ rows: AnalysisRow[]; total: number; sheets: Record<string, number> }> {
+export async function listAnalysisRows(workbook: XLSX.WorkBook, accountId: number, category: RowCategory, sheet: string | null, offset: number, limit: number, resolutionStatus: ResolutionStatus | null = null): Promise<{ rows: AnalysisRow[]; total: number; sheets: Record<string, number> }> {
   const ctx = await loadCtx(accountId);
   const rows: AnalysisRow[] = [];
+  const all: AnalysisRow[] = [];
   const sheets: Record<string, number> = {};
   let total = 0;
   for (const ev of walk(workbook, ctx)) {
     const r = ev.row;
     if (!r || r.category !== category) continue;
+    all.push(r);
+  }
+  if (category === 'held_company_cell') await attachResolutions(all, accountId);
+  for (const r of all) {
+    if (resolutionStatus && r.resolution?.status !== resolutionStatus) continue;
     sheets[r.sheet] = (sheets[r.sheet] || 0) + 1;
     if (sheet && r.sheet !== sheet) continue;
     if (total >= offset && rows.length < limit) rows.push(r);
     total++;
   }
   return { rows, total, sheets };
+}
+
+/** Attaches the deterministic account suggestion (with evidence) to held_company_cell rows. */
+export async function attachResolutions(rows: AnalysisRow[], accountId: number): Promise<void> {
+  const ctx = await loadCtx(accountId);
+  const inputs = rows.filter((r) => r.category === 'held_company_cell').map((r) => ({ nid: cleanNationalId(r.nid_raw) || '', code: r.code, name: r.name })).filter((i) => i.nid.length === 14);
+  const res = await resolveUnknownCompany(inputs, ctx.label);
+  for (const r of rows) {
+    if (r.category !== 'held_company_cell') continue;
+    const nid = cleanNationalId(r.nid_raw) || '';
+    const x = res.get(nid);
+    r.resolution = x ? { ...x, suggested_account_text: ctx.label(x.suggested_account_id) } : null;
+  }
+}
+
+/** Counts of the deterministic suggestion over ALL unknown-company rows of the workbook. */
+export async function summarizeResolutions(workbook: XLSX.WorkBook, accountId: number): Promise<Record<ResolutionStatus, number>> {
+  const ctx = await loadCtx(accountId);
+  const inputs: { nid: string; code: string; name: string }[] = [];
+  for (const ev of walk(workbook, ctx)) {
+    if (ev.row && ev.row.category === 'held_company_cell') { const n = cleanNationalId(ev.row.nid_raw); if (n && n.length === 14) inputs.push({ nid: n, code: ev.row.code, name: ev.row.name }); }
+  }
+  const res = await resolveUnknownCompany(inputs, ctx.label);
+  const c: Record<ResolutionStatus, number> = { certain: 0, probable: 0, review: 0, conflict: 0, none: 0 };
+  // Count per distinct person (NID), not per row.
+  for (const v of res.values()) c[v.status]++;
+  return c;
+}
+
+/**
+ * Server-side check of the approvals sent with an import. An approval is kept only if the
+ * program's own rule still finds evidence for exactly that account (the user approves the
+ * program's suggestion; he cannot point a person at an account the evidence does not support).
+ */
+export async function validateOverrides(workbook: XLSX.WorkBook, accountId: number, wanted: { national_id: string; account_id: number }[]): Promise<{ ok: Map<string, number>; rejected: { national_id: string; reason: string }[] }> {
+  const ctx = await loadCtx(accountId);
+  const want = new Map(wanted.map((w) => [w.national_id, w.account_id]));
+  const inputs = new Map<string, { nid: string; code: string; name: string }>();
+  for (const ev of walk(workbook, ctx)) {
+    const r = ev.row;
+    if (!r || r.category !== 'held_company_cell') continue;
+    const n = cleanNationalId(r.nid_raw);
+    if (n && want.has(n) && !inputs.has(n)) inputs.set(n, { nid: n, code: r.code, name: r.name });
+  }
+  const res = await resolveUnknownCompany([...inputs.values()], ctx.label);
+  const ok = new Map<string, number>();
+  const rejected: { national_id: string; reason: string }[] = [];
+  for (const [nid, acc] of want) {
+    const x = res.get(nid);
+    if (!x) rejected.push({ national_id: nid, reason: 'الرقم القومي ليس في صفوف الشركة غير المعروفة في هذا الملف' });
+    else if (!x.approvable || x.suggested_account_id !== acc) rejected.push({ national_id: nid, reason: 'الدليل لا يدعم هذا الحساب' });
+    else ok.set(nid, acc);
+  }
+  return { ok, rejected };
 }

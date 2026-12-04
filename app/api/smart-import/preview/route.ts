@@ -3,7 +3,7 @@ import * as XLSX from 'xlsx';
 import { supabaseService } from '@/lib/supabaseServer';
 import { resolveAccountId } from '@/lib/accountResolver';
 import { readUploadedFile } from '@/lib/uploadedFile';
-import { analyzeWorkbook } from '@/lib/smartImportAnalysis';
+import { analyzeWorkbook, summarizeResolutions } from '@/lib/smartImportAnalysis';
 
 export const maxDuration = 300;
 
@@ -124,11 +124,13 @@ export async function POST(request: Request) {
 
     const accountIdForAnalysis = (await resolveAccountId(companyAccount)) as number;
     const analysis = await analyzeWorkbook(workbook, accountIdForAnalysis);
+    const company_resolution = await summarizeResolutions(workbook, accountIdForAnalysis);
 
     return NextResponse.json({
       success: true,
       file_name: fileName,
       analysis,
+      company_resolution,
       company_account: companyAccount,
       total_sheets: sheetNames.length,
       registered_sheets_count: availableSheets.filter(s => s.is_registered).length,
