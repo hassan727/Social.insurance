@@ -92,14 +92,14 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
           borderRadius: 22, 
           padding: '1.75rem', 
           border: '1.5px solid rgba(56,189,248,0.35)',
-          background: 'linear-gradient(135deg, var(--ink-0), #f8fafc)',
+          background: 'var(--surface)',
           boxShadow: '0 12px 40px rgba(0,0,0,0.5)',
           position: 'relative',
           overflow: 'hidden'
         }}
       >
         {/* Top corner glow */}
-        <div style={{ position: 'absolute', top: -30, right: -30, width: 140, height: 140, borderRadius: '50%', background: 'radial-gradient(circle, rgba(56,189,248,0.15) 0%, transparent 70%)', pointerEvents: 'none' }} />
+        <div style={{ position: 'absolute', top: -30, right: -30, width: 140, height: 140, borderRadius: '50%', background: 'transparent', pointerEvents: 'none' }} />
 
         {/* Header */}
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 18, borderBottom: '1px solid rgba(15,23,42,0.06)', paddingBottom: 14 }}>
@@ -138,7 +138,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
           <div style={{
             borderRadius: 16,
             padding: '16px 18px',
-            background: 'linear-gradient(135deg, rgba(56,189,248,0.08) 0%, rgba(79,70,229,0.05) 100%)',
+            background: 'rgba(56,189,248,0.08)',
             border: '1.5px solid rgba(56,189,248,0.35)',
             display: 'flex',
             flexDirection: 'column',
@@ -208,7 +208,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
           <div style={{
             borderRadius: 16,
             padding: '16px 18px',
-            background: 'linear-gradient(135deg, rgba(244,63,94,0.08) 0%, rgba(245,158,11,0.08) 100%)',
+            background: 'rgba(244,63,94,0.08)',
             border: '1.5px solid rgba(244,63,94,0.35)',
             display: 'flex',
             flexDirection: 'column',

@@ -206,7 +206,7 @@ export default function DataQualityPage() {
             style={{
               display: 'flex', alignItems: 'center', gap: 8,
               padding: '10px 20px', borderRadius: 12,
-              background: running ? 'rgba(79,70,229,0.05)' : 'linear-gradient(135deg, var(--primary-2), var(--primary))',
+              background: running ? 'rgba(79,70,229,0.05)' : 'var(--primary-2)',
               border: '1px solid rgba(79,70,229,0.28)',
               color: '#fff', fontSize: 13, fontWeight: 700, cursor: running ? 'default' : 'pointer',
               boxShadow: running ? 'none' : '0 4px 20px rgba(79,70,229,0.22)',

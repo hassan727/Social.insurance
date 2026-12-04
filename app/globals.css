@@ -39,10 +39,7 @@ html, body {
 
 body {
   background-color: #080d1a;
-  background-image:
-    radial-gradient(ellipse 80% 60% at 50% 0%, rgba(99,102,241,0.15) 0%, transparent 60%),
-    radial-gradient(ellipse 50% 40% at 85% 70%, rgba(139,92,246,0.08) 0%, transparent 55%),
-    radial-gradient(ellipse 40% 30% at 15% 80%, rgba(6,182,212,0.05) 0%, transparent 50%);
+  background-image: none;
   color: #f1f5f9;
   font-family: 'Cairo', 'Inter', system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -74,9 +71,9 @@ body {
   pointer-events: none;
   z-index: 0;
 }
-.orb-tl { width: 500px; height: 500px; top: -150px; right: -150px; background: radial-gradient(circle, rgba(99,102,241,0.4) 0%, transparent 70%); opacity: 0.3; animation: orb-pulse 8s ease-in-out infinite; }
-.orb-bl { width: 400px; height: 400px; bottom: -120px; left: -120px; background: radial-gradient(circle, rgba(139,92,246,0.35) 0%, transparent 70%); opacity: 0.25; animation: orb-pulse 10s ease-in-out infinite reverse; }
-.orb-mid { width: 300px; height: 300px; top: 40%; left: 30%; background: radial-gradient(circle, rgba(6,182,212,0.2) 0%, transparent 70%); opacity: 0.15; animation: orb-pulse 12s ease-in-out infinite; }
+.orb-tl { width: 500px; height: 500px; top: -150px; right: -150px; background: transparent; opacity: 0.3; animation: orb-pulse 8s ease-in-out infinite; }
+.orb-bl { width: 400px; height: 400px; bottom: -120px; left: -120px; background: transparent; opacity: 0.25; animation: orb-pulse 10s ease-in-out infinite reverse; }
+.orb-mid { width: 300px; height: 300px; top: 40%; left: 30%; background: transparent; opacity: 0.15; animation: orb-pulse 12s ease-in-out infinite; }
 
 /* ─── Grid overlay ─── */
 .grid-overlay {
@@ -84,15 +81,12 @@ body {
   inset: 0;
   pointer-events: none;
   z-index: 0;
-  background-image:
-    linear-gradient(rgba(99,102,241,0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(99,102,241,0.04) 1px, transparent 1px);
-  background-size: 64px 64px;
+  background-image: none;
 }
 
 /* ─── Glass Card ─── */
 .glass-card {
-  background: linear-gradient(135deg, rgba(15,23,42,0.96) 0%, rgba(10,15,30,0.98) 100%);
+  background: rgba(15,23,42,0.96);
   backdrop-filter: blur(24px) saturate(1.6);
   -webkit-backdrop-filter: blur(24px) saturate(1.6);
   border: 1px solid rgba(148,163,184,0.1);
@@ -106,7 +100,7 @@ body {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, transparent 50%);
+  background: rgba(255,255,255,0.03);
   pointer-events: none;
 }
 
@@ -130,13 +124,13 @@ body {
 /* ─── Gradient Top Bar ─── */
 .gradient-top-bar {
   height: 2px;
-  background: linear-gradient(90deg, #6366f1 0%, #8b5cf6 50%, #06b6d4 100%);
+  background: #6366f1;
   width: 100%;
 }
 
 /* ─── Buttons ─── */
 .btn-primary {
-  background: linear-gradient(135deg, #4338ca 0%, #6366f1 50%, #7c3aed 100%);
+  background: #4338ca;
   color: #fff;
   font-weight: 700;
   border: 1px solid rgba(99,102,241,0.4);
@@ -149,7 +143,7 @@ body {
   content: '';
   position: absolute;
   top: 0; left: -100%; width: 100%; height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.12), transparent);
+  background: transparent;
   transition: left 0.5s ease;
 }
 .btn-primary:hover::after { left: 100%; }
@@ -186,7 +180,7 @@ body {
 }
 
 .btn-success {
-  background: linear-gradient(135deg, #059669 0%, #10b981 50%, #34d399 100%);
+  background: #059669;
   color: #fff;
   font-weight: 700;
   border: 1px solid rgba(16,185,129,0.3);
@@ -242,15 +236,15 @@ body {
 .badge-violet { background: rgba(139,92,246,0.15);  color: #a78bfa; border: 1px solid rgba(139,92,246,0.3); }
 
 /* ─── Status Cards ─── */
-.status-success { background: linear-gradient(135deg, rgba(16,185,129,0.1) 0%, rgba(5,150,105,0.05) 100%); border: 1px solid rgba(16,185,129,0.2); }
-.status-warning { background: linear-gradient(135deg, rgba(245,158,11,0.1) 0%, rgba(180,83,9,0.05) 100%);  border: 1px solid rgba(245,158,11,0.2); }
-.status-error   { background: linear-gradient(135deg, rgba(244,63,94,0.1) 0%, rgba(159,18,57,0.05) 100%);  border: 1px solid rgba(244,63,94,0.2); }
-.status-info    { background: linear-gradient(135deg, rgba(99,102,241,0.1) 0%, rgba(67,56,202,0.05) 100%);  border: 1px solid rgba(99,102,241,0.2); }
-.status-neutral { background: linear-gradient(135deg, rgba(71,85,105,0.15) 0%, rgba(30,41,59,0.1) 100%);   border: 1px solid rgba(71,85,105,0.2); }
+.status-success { background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.2); }
+.status-warning { background: rgba(245,158,11,0.1);  border: 1px solid rgba(245,158,11,0.2); }
+.status-error   { background: rgba(244,63,94,0.1);  border: 1px solid rgba(244,63,94,0.2); }
+.status-info    { background: rgba(99,102,241,0.1);  border: 1px solid rgba(99,102,241,0.2); }
+.status-neutral { background: rgba(71,85,105,0.15);   border: 1px solid rgba(71,85,105,0.2); }
 
 /* ─── Navbar nav item active ─── */
 .nav-active {
-  background: linear-gradient(135deg, rgba(99,102,241,0.22) 0%, rgba(139,92,246,0.12) 100%);
+  background: rgba(99,102,241,0.22);
   color: #818cf8 !important;
   border: 1px solid rgba(99,102,241,0.35);
   box-shadow: 0 2px 12px rgba(99,102,241,0.15), inset 0 1px 0 rgba(255,255,255,0.05);
@@ -260,7 +254,7 @@ body {
 .progress-bar  { height: 4px; background: rgba(255,255,255,0.06); border-radius: 9999px; overflow: hidden; }
 .progress-fill {
   height: 100%; border-radius: 9999px;
-  background: linear-gradient(90deg, #6366f1 0%, #8b5cf6 50%, #06b6d4 100%);
+  background: #6366f1;
   box-shadow: 0 0 10px rgba(99,102,241,0.5);
   transition: width 1.2s cubic-bezier(0.4,0,0.2,1);
 }
@@ -274,7 +268,7 @@ body {
 .table-dark tbody td { padding: 14px 16px; font-size: 13px; color: #ffffff !important; vertical-align: middle; border-left: 1px solid rgba(255,255,255,0.12); border-right: 1px solid rgba(255,255,255,0.12); }
 
 /* ─── Divider ─── */
-.divider-glow { height: 1px; background: linear-gradient(90deg, transparent, rgba(99,102,241,0.3), transparent); }
+.divider-glow { height: 1px; background: transparent; }
 
 /* ─── Ultra-Clear Numeric Font (IBM Plex Mono + Slashed Zero + Tabular Figures) ─── */
 .font-mono-pro,
@@ -308,7 +302,7 @@ div.font-mono-pro {
   bottom: -30px; right: -30px;
   width: 120px; height: 120px;
   border-radius: 50%;
-  background: radial-gradient(circle, var(--glow-color) 0%, transparent 70%);
+  background: transparent;
   pointer-events: none;
 }
 
@@ -352,7 +346,7 @@ div.font-mono-pro {
 .anim-scale-in  { animation: scale-in 0.4s cubic-bezier(0.22,1,0.36,1) forwards; }
 
 .shimmer-text {
-  background: linear-gradient(90deg, #818cf8, #c4b5fd, #6366f1, #818cf8);
+  background: #818cf8;
   background-size: 200% auto;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -374,7 +368,7 @@ div.font-mono-pro {
   position: absolute;
   inset: -1px;
   border-radius: 28px;
-  background: linear-gradient(135deg, rgba(99,102,241,0.35), rgba(139,92,246,0.2), rgba(6,182,212,0.15));
+  background: rgba(99,102,241,0.35);
   filter: blur(1px);
   z-index: -1;
 }
@@ -383,7 +377,7 @@ div.font-mono-pro {
   position: absolute;
   inset: -20px;
   border-radius: 50px;
-  background: radial-gradient(ellipse at center, rgba(99,102,241,0.15) 0%, transparent 70%);
+  background: transparent;
   z-index: -2;
   animation: orb-pulse 4s ease-in-out infinite;
 }

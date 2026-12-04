@@ -497,7 +497,7 @@ export default function ReportsPage() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
                 <div style={{
                   width: 44, height: 44, borderRadius: 12,
-                  background: 'linear-gradient(135deg, var(--primary), #06b6d4)',
+                  background: 'var(--primary)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   boxShadow: '0 8px 24px rgba(79, 70, 229, 0.35)',
                 }}>
@@ -560,7 +560,7 @@ export default function ReportsPage() {
               textAlign: 'right',
               transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
               background: activeReportsView === 'payroll_insurance'
-                ? 'linear-gradient(135deg, rgba(79, 70, 229, 0.35) 0%, rgba(99, 102, 241, 0.2) 100%)'
+                ? 'rgba(79, 70, 229, 0.35)'
                 : 'var(--surface)',
               border: activeReportsView === 'payroll_insurance'
                 ? '2px solid var(--primary)'
@@ -608,7 +608,7 @@ export default function ReportsPage() {
               textAlign: 'right',
               transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
               background: activeReportsView === 'cross_sheet'
-                ? 'linear-gradient(135deg, rgba(79,70,229,0.12) 0%, rgba(79,70,229,0.04) 100%)'
+                ? 'rgba(79,70,229,0.12)'
                 : 'var(--surface)',
               border: activeReportsView === 'cross_sheet'
                 ? '2px solid var(--primary)'
@@ -656,7 +656,7 @@ export default function ReportsPage() {
               textAlign: 'right',
               transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
               background: activeReportsView === 'official_print_audit'
-                ? 'linear-gradient(135deg, rgba(220,38,38,0.10) 0%, rgba(220,38,38,0.03) 100%)'
+                ? 'rgba(220,38,38,0.10)'
                 : 'var(--surface)',
               border: activeReportsView === 'official_print_audit'
                 ? '2px solid #f43f5e'
@@ -1157,7 +1157,7 @@ export default function ReportsPage() {
               style={{
                 display: 'inline-flex', alignItems: 'center', gap: 8,
                 padding: '11px 24px', borderRadius: 12,
-                background: 'linear-gradient(135deg, var(--primary), var(--primary))',
+                background: 'var(--primary)',
                 border: 'none', color: '#fff', fontSize: '0.92rem', fontWeight: 800,
                 cursor: loading ? 'not-allowed' : 'pointer',
                 boxShadow: '0 4px 18px rgba(79, 70, 229, 0.4)',
@@ -1179,7 +1179,7 @@ export default function ReportsPage() {
                   style={{
                     display: 'inline-flex', alignItems: 'center', gap: 8,
                     padding: '11px 18px', borderRadius: 12,
-                    background: 'linear-gradient(135deg, #0284c7, var(--info))',
+                    background: '#0284c7',
                     border: 'none', color: '#fff', fontSize: '0.88rem', fontWeight: 800,
                     cursor: generateLoading ? 'not-allowed' : 'pointer',
                     boxShadow: '0 4px 16px rgba(2,132,199,0.25)',
@@ -1200,7 +1200,7 @@ export default function ReportsPage() {
                 style={{
                   display: 'inline-flex', alignItems: 'center', gap: 8,
                   padding: '11px 20px', borderRadius: 12,
-                  background: 'linear-gradient(135deg, #059669, var(--success))',
+                  background: '#059669',
                   border: 'none', color: '#fff', fontSize: '0.88rem', fontWeight: 800,
                   cursor: exportingData ? 'not-allowed' : 'pointer',
                   opacity: exportingData ? 0.7 : 1,
@@ -1508,7 +1508,7 @@ export default function ReportsPage() {
             <div style={{
               margin: '1.5rem',
               padding: '1.5rem',
-              background: 'linear-gradient(145deg, rgba(15, 23, 42, 0.95), rgba(13, 21, 39, 0.98))',
+              background: 'rgba(15, 23, 42, 0.95)',
               borderRadius: 16,
               border: '1px solid rgba(56, 189, 248, 0.25)',
               boxShadow: '0 8px 30px rgba(0,0,0,0.3)',
@@ -1518,7 +1518,7 @@ export default function ReportsPage() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <div style={{
                     width: 40, height: 40, borderRadius: 10,
-                    background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(99, 102, 241, 0.2))',
+                    background: 'rgba(56, 189, 248, 0.2)',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                     border: '1px solid rgba(56, 189, 248, 0.3)',
                   }}>
@@ -1758,7 +1758,7 @@ export default function ReportsPage() {
                 disabled={deleteLoading}
                 style={{
                   padding: '10px 22px', borderRadius: 10,
-                  background: deleteLoading ? 'rgba(239, 68, 68, 0.4)' : 'linear-gradient(135deg, #dc2626, #ef4444)',
+                  background: deleteLoading ? 'rgba(239, 68, 68, 0.4)' : '#dc2626',
                   border: 'none', color: '#fff',
                   cursor: deleteLoading ? 'not-allowed' : 'pointer',
                   fontWeight: 700, fontSize: '0.9rem',

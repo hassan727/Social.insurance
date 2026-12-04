@@ -443,7 +443,7 @@ export default function ImportPage() {
           {/* Step header */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 22, paddingBottom: 18, borderBottom: '1px solid rgba(15,23,42,0.05)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <span style={{ width: 30, height: 30, borderRadius: 10, background: 'linear-gradient(135deg, var(--primary-2), var(--primary))', color: '#fff', fontSize: 13, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <span style={{ width: 30, height: 30, borderRadius: 10, background: 'var(--primary-2)', color: '#fff', fontSize: 13, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                 1
               </span>
               <div>
@@ -682,7 +682,7 @@ export default function ImportPage() {
                 {/* Step header */}
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 22, paddingBottom: 18, borderBottom: '1px solid rgba(15,23,42,0.05)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <span style={{ width: 30, height: 30, borderRadius: 10, background: 'linear-gradient(135deg, var(--primary-2), var(--primary))', color: '#fff', fontSize: 13, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>2</span>
+                    <span style={{ width: 30, height: 30, borderRadius: 10, background: 'var(--primary-2)', color: '#fff', fontSize: 13, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>2</span>
                     <div>
                       <h2 style={{ fontSize: 15, fontWeight: 700, color: 'var(--ink-0)', margin: 0 }}>مطابقة وتدقيق الأعمدة</h2>
                       <p style={{ fontSize: 11, color: 'var(--ink-3)', margin: 0 }}>تم التعرف التلقائي — يمكنك التعديل يدوياً</p>
@@ -806,7 +806,7 @@ export default function ImportPage() {
                 {/* ════ STEP 3 — Execute Button ════ */}
                 <div style={{ paddingTop: 20, borderTop: '1px solid rgba(15,23,42,0.05)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span style={{ width: 26, height: 26, borderRadius: 8, background: 'linear-gradient(135deg, #059669, var(--success))', color: '#fff', fontSize: 12, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>3</span>
+                    <span style={{ width: 26, height: 26, borderRadius: 8, background: '#059669', color: '#fff', fontSize: 12, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>3</span>
                     <p style={{ fontSize: 12, color: 'var(--ink-4)', margin: 0, maxWidth: 420 }}>
                       الضغط على الاعتماد سيحفظ البيانات مع قيود منع التكرار وحساب أول ظهور تلقائياً.
                     </p>
@@ -818,7 +818,7 @@ export default function ImportPage() {
                     disabled={importing || previewing}
                     style={{
                       display: 'flex', alignItems: 'center', gap: 10, padding: '13px 28px', borderRadius: 14, fontSize: 14, fontWeight: 800, cursor: (importing || previewing) ? 'not-allowed' : 'pointer',
-                      background: 'linear-gradient(135deg, #059669 0%, var(--success) 50%, var(--success) 100%)',
+                      background: '#059669',
                       border: '1px solid rgba(16,185,129,0.4)',
                       color: '#fff',
                       boxShadow: '0 4px 20px rgba(5,150,105,0.25), inset 0 1px 0 rgba(15,23,42,0.08)',

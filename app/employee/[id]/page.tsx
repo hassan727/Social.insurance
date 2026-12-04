@@ -534,7 +534,7 @@ export default function EmployeeProfilePage({
 
         {/* ── Header Card ── */}
         <div style={{
-          background: 'linear-gradient(135deg, rgba(79,70,229,0.06) 0%, rgba(124,58,237,0.06) 100%)',
+          background: 'rgba(79,70,229,0.06)',
           border: '1px solid rgba(79,70,229,0.08)',
           borderRadius: 20,
           padding: 24,
@@ -543,13 +543,13 @@ export default function EmployeeProfilePage({
           overflow: 'hidden',
         }}>
           {/* Glow */}
-          <div style={{ position: 'absolute', top: -60, right: -60, width: 200, height: 200, background: 'radial-gradient(circle, rgba(79,70,229,0.08) 0%, transparent 70%)', pointerEvents: 'none' }} />
+          <div style={{ position: 'absolute', top: -60, right: -60, width: 200, height: 200, background: 'transparent', pointerEvents: 'none' }} />
 
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 20, flexWrap: 'wrap' }}>
             {/* Avatar */}
             <div style={{
               width: 64, height: 64, borderRadius: 18,
-              background: 'linear-gradient(135deg, var(--primary-2), var(--primary), var(--violet))',
+              background: 'var(--primary-2)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               fontSize: 24, fontWeight: 900, color: '#fff', flexShrink: 0,
               boxShadow: '0 8px 32px rgba(99,102,241,0.4)',

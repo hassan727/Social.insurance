@@ -229,7 +229,7 @@ export default function CrossSheetReportsView() {
       {/* ── Top Innovative Banner ── */}
       <div
         style={{
-          background: 'linear-gradient(135deg, rgba(30, 41, 59, 0.8) 0%, rgba(15, 23, 42, 0.95) 100%)',
+          background: 'rgba(30, 41, 59, 0.8)',
           border: '1px solid rgba(56, 189, 248, 0.25)',
           borderRadius: 20,
           padding: '1.5rem 1.75rem',
@@ -245,7 +245,7 @@ export default function CrossSheetReportsView() {
             left: -40,
             width: 180,
             height: 180,
-            background: 'radial-gradient(circle, rgba(56, 189, 248, 0.15) 0%, transparent 70%)',
+            background: 'transparent',
             pointerEvents: 'none',
           }}
         />
@@ -304,7 +304,7 @@ export default function CrossSheetReportsView() {
                   borderRadius: 14,
                   cursor: 'pointer',
                   background: isSelected
-                    ? 'linear-gradient(135deg, rgba(56, 189, 248, 0.18) 0%, rgba(99, 102, 241, 0.18) 100%)'
+                    ? 'rgba(56, 189, 248, 0.18)'
                     : 'rgba(15, 23, 42, 0.6)',
                   border: isSelected
                     ? '1.5px solid #38bdf8'
@@ -457,7 +457,7 @@ export default function CrossSheetReportsView() {
               gap: 6,
               padding: '8px 16px',
               borderRadius: 10,
-              background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+              background: '#10b981',
               border: 'none',
               color: '#fff',
               fontSize: '0.85rem',

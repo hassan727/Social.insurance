@@ -89,7 +89,7 @@ export default function HomePage() {
         <div style={{ marginBottom: 36, position: 'relative' }}>
           <div style={{
             position: 'absolute', top: -50, right: 100, width: 400, height: 250,
-            background: 'radial-gradient(circle, rgba(99,102,241,0.18) 0%, rgba(99,102,241,0) 70%)',
+            background: 'transparent',
             pointerEvents: 'none', filter: 'blur(40px)',
           }} />
 
