@@ -54,7 +54,7 @@ export default function ReviewCard({ r, statusWord, action }: { r: DetailRow; st
           <>
             <h5 style={{ margin: '8px 0 4px', fontSize: 13 }}>الملفات</h5>
             <ul style={{ margin: 0, paddingInlineStart: 18, lineHeight: 1.7, fontSize: 13 }}>
-              {sources.map((x, i) => <li key={i}>{x.source.replace(' (للعرض فقط)', '')}، {x.account_text || '-'}: {x.file_name || 'بدون ملف'}{x.sheet_name ? `، الورقة ${x.sheet_name}` : ''}{x.months ? `، الأشهر ${x.months}` : ''}</li>)}
+              {sources.filter((x) => x.file_name || x.sheet_name).map((x, i) => <li key={i}>{x.source.replace(' (للعرض فقط)', '')}، {x.account_text || '-'}: {x.file_name || 'بدون ملف'}{x.sheet_name ? `، الورقة ${x.sheet_name}` : ''}{x.months ? `، الأشهر ${x.months}` : ''}</li>)}
             </ul>
           </>
         )}
