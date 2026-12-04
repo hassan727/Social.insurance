@@ -335,7 +335,7 @@ export default function EmployeesListPage() {
 
       {/* ── Advanced Filter Bar ── */}
       {showFilters && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12, marginBottom: 16, padding: '16px', borderRadius: 14, background: 'rgba(15,23,42,0.8)', border: '1px solid rgba(148,163,184,0.15)' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12, marginBottom: 16, padding: '16px', borderRadius: 14, background: 'var(--surface)', border: '1px solid rgba(148,163,184,0.15)' }}>
           {/* Status */}
           <div>
             <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-3)', marginBottom: 4 }}>الحالة الوظيفية</div>
@@ -395,7 +395,7 @@ export default function EmployeesListPage() {
       )}
 
       {/* ── DESKTOP & TABLET VIEW (TABLE) ── */}
-      <div className="hide-mobile" style={{ background: 'rgba(15,23,42,0.65)', border: '1px solid rgba(15,23,42,0.06)', borderRadius: 16, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.5)' }}>
+      <div className="hide-mobile" style={{ background: 'var(--surface)', border: '1px solid rgba(15,23,42,0.06)', borderRadius: 16, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.5)' }}>
         <div style={{ width: '100%', overflowX: 'auto' }}>
           <div style={{ minWidth: 1100 }}>
             {/* Table Header */}
@@ -403,7 +403,7 @@ export default function EmployeesListPage() {
               display: 'grid',
               gridTemplateColumns: '120px 2.2fr 2fr 1.7fr 1.6fr 100px 110px 55px',
               padding: '12px 16px',
-              background: 'rgba(15,23,42,0.95)',
+              background: 'var(--surface)',
               borderBottom: '1px solid rgba(15,23,42,0.06)',
               gap: 12,
               alignItems: 'center',
@@ -649,12 +649,12 @@ export default function EmployeesListPage() {
       {/* ── MOBILE VIEW (RESPONSIVE CARDS) ── */}
       <div className="show-mobile" style={{ marginTop: 12 }}>
         {loading ? (
-          <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--ink-4)', background: 'rgba(15,23,42,0.6)', borderRadius: 14, border: '1px solid rgba(15,23,42,0.06)' }}>
+          <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--ink-4)', background: 'var(--surface-2)', borderRadius: 14, border: '1px solid rgba(15,23,42,0.06)' }}>
             <div style={{ width: 28, height: 28, border: '3px solid rgba(79,70,229,0.22)', borderTop: '3px solid #6366f1', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto 10px' }} />
             <span style={{ fontSize: 12 }}>جاري تحميل سجلات الموظفين...</span>
           </div>
         ) : employees.length === 0 ? (
-          <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--ink-4)', background: 'rgba(15,23,42,0.6)', borderRadius: 14, border: '1px solid rgba(15,23,42,0.06)' }}>
+          <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--ink-4)', background: 'var(--surface-2)', borderRadius: 14, border: '1px solid rgba(15,23,42,0.06)' }}>
             <UserX style={{ width: 36, height: 36, opacity: 0.35, margin: '0 auto 10px' }} />
             <div style={{ fontSize: 13, fontWeight: 700 }}>لا يوجد موظفون مطابقون لهذا البحث</div>
           </div>
@@ -668,7 +668,7 @@ export default function EmployeesListPage() {
               <div
                 key={emp.id}
                 style={{
-                  background: 'rgba(15,23,42,0.75)',
+                  background: 'var(--surface-2)',
                   border: '1px solid rgba(15,23,42,0.06)',
                   borderRadius: 14,
                   padding: 14,
