@@ -21,6 +21,15 @@ export default function ReviewCard({ r, statusWord, action }: { r: DetailRow; st
         <dt style={{ fontWeight: 700 }}>في الملف المرفوع</dt><dd style={{ margin: 0 }}>الورقة {r.sheet}، الصف {r.row_number}</dd>
       </dl>
       <p style={{ margin: '0 0 10px', fontSize: 14 }}><strong>الحالة: {statusWord}.</strong> الحساب المقترح: {suggestion}.</p>
+      {res?.flags && res.flags.length > 0 && (
+        <ul aria-label={`تنبيهات ${name}`} style={{ listStyle: 'none', padding: 0, margin: '0 0 10px', display: 'grid', gap: 6 }}>
+          {res.flags.map((f, i) => (
+            <li key={i} style={{ background: '#fee2e2', color: '#991b1b', border: '2px solid #dc2626', borderRadius: 10, padding: '8px 12px', fontWeight: 800, fontSize: 14, lineHeight: 1.6 }}>
+              <span aria-hidden="true">⚠ </span>{f.kind === 'resigned' ? 'تنبيه استقالة' : 'تنبيه غير مؤمن'}. {f.text}.
+            </li>
+          ))}
+        </ul>
+      )}
       <div role="group" aria-label={`قرار ${name}`} style={{ margin: '0 0 12px' }}>{action}</div>
       {sources.length > 0 && (
         <div style={{ overflowX: 'auto', margin: '0 0 8px' }}>

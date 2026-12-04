@@ -46,6 +46,7 @@ export async function resolveUnknownCompany(inputs: InputRow[], accountLabel: (i
   if (dsErr) throw new Error(`تعذرت قراءة الشيتات: ${dsErr.message}`);
   for (const d of (dsRows || []) as unknown as { id: string; sheet_name: string; account_id: number | null }[]) sheetNames.set(String(d.id), { name: d.sheet_name, account_id: d.account_id });
   const extra = new Map<string, SourceLine[]>();
+  const flags = new Map<string, { kind: 'resigned' | 'not_insured'; text: string }[]>();
   const sheetAgg = new Map<string, { nid: string; sheet: string; account_id: number | null; rows: number[]; noRow: number; imported: string | null }>();
   for (let i = 0; i < nids.length; i += 100) {
     const chunk = nids.slice(i, i + 100);
@@ -67,6 +68,8 @@ export async function resolveUnknownCompany(inputs: InputRow[], accountLabel: (i
       for (const r of (data || []) as unknown as { national_id: string; resignation_date: string | null; last_working_day: string | null; resignation_type: string | null }[]) {
         const parts = [r.resignation_date ? `تاريخ الاستقالة ${String(r.resignation_date).slice(0, 10)}` : null, r.last_working_day ? `آخر يوم عمل ${String(r.last_working_day).slice(0, 10)}` : null, r.resignation_type].filter(Boolean);
         const l = extra.get(r.national_id) ?? []; extra.set(r.national_id, l);
+        const fl = flags.get(r.national_id) ?? []; flags.set(r.national_id, fl);
+        fl.push({ kind: 'resigned', text: `استقالة: ${[r.resignation_date ? `تاريخ الاستقالة ${String(r.resignation_date).slice(0, 10)}` : 'لا يوجد تاريخ استقالة مسجل', r.last_working_day ? `آخر يوم عمل ${String(r.last_working_day).slice(0, 10)}` : null, r.resignation_type ? `النوع ${r.resignation_type}` : null].filter(Boolean).join('، ')}` });
         l.push({ source: 'سجل استقالة (للعرض فقط)', account_id: null, file_name: null, sheet_name: null, months: null, imported_at: null, detail: parts.join('، ') || 'بدون تفاصيل', row_text: null });
       }
       if (!data || data.length < 1000) break;
@@ -82,6 +85,11 @@ export async function resolveUnknownCompany(inputs: InputRow[], accountLabel: (i
   for (const inp of inputs) {
     const d = dated.get(inp.nid) || []; const u = undated.get(inp.nid) || [];
     const r = decide(inp, d, u, accountLabel);
+    const fl = [...(flags.get(inp.nid) ?? [])];
+    const byAcc = new Map<number | null, UndatedRec[]>();
+    for (const x of u) if (x.source === 'incoming') { const l = byAcc.get(x.account_id) ?? []; byAcc.set(x.account_id, l); l.push(x); }
+    for (const [acc, l] of byAcc) if (!l.some((x) => x.insured)) fl.push({ kind: 'not_insured', text: `غير مؤمن عليه الآن: حساب ${accountLabel(acc)}${l[0].note ? ` (${l[0].note})` : ''}` });
+    r.flags = fl;
     r.sources = [...buildSources(d, u, logs), ...(extra.get(inp.nid) ?? [])].map((l) => ({ ...l, account_text: accountLabel(l.account_id) }));
     out.set(inp.nid, r);
   }
