@@ -33,7 +33,7 @@ const NAV_GROUPS: NavGroup[] = [
     id: 'employees',
     label: 'الموظفون',
     icon: Users,
-    color: '#818cf8',
+    color: '#4338ca',
     items: [
       {
         href: '/employees',
@@ -41,7 +41,7 @@ const NAV_GROUPS: NavGroup[] = [
         desc: 'استعراض السجلات الشاملة، الفلترة حسب الشركة والحالة، والتصدير',
         icon: Users,
         badge: 'Master',
-        badgeColor: '#818cf8',
+        badgeColor: '#4338ca',
       },
       {
         href: '/lookup',
@@ -65,7 +65,7 @@ const NAV_GROUPS: NavGroup[] = [
     id: 'reports',
     label: 'التقارير',
     icon: FileSpreadsheet,
-    color: '#38bdf8',
+    color: '#075985',
     items: [
       {
         href: '/reports',
@@ -73,7 +73,7 @@ const NAV_GROUPS: NavGroup[] = [
         desc: 'HR Letter، المطابقة الشاملة، الحد الأدنى 7000، الفاتورة، وTCOE',
         icon: FileSpreadsheet,
         badge: '2026',
-        badgeColor: '#38bdf8',
+        badgeColor: '#075985',
       },
       {
         href: '/reports?tab=official_print_audit',
@@ -97,7 +97,7 @@ const NAV_GROUPS: NavGroup[] = [
     id: 'audit',
     label: 'التدقيق والحوكمة',
     icon: ShieldAlert,
-    color: '#f59e0b',
+    color: '#b45309',
     items: [
       {
         href: '/data-quality',
@@ -105,7 +105,7 @@ const NAV_GROUPS: NavGroup[] = [
         desc: 'كشف الحقول التالفة، البطاقات القومية الشاذة، وتضارب التواريخ',
         icon: ShieldAlert,
         badge: 'Audit',
-        badgeColor: '#f59e0b',
+        badgeColor: '#b45309',
       },
       {
         href: '/matching-review',
@@ -121,7 +121,7 @@ const NAV_GROUPS: NavGroup[] = [
         desc: 'مقارنة حقل بحقل — قبول أو رفض أو دمج يدوي لكل تعارض بين الشيتات المختلفة',
         icon: ArrowLeft,
         badge: 'جديد',
-        badgeColor: '#f59e0b',
+        badgeColor: '#b45309',
       },
     ],
   },
@@ -153,7 +153,7 @@ const NAV_GROUPS: NavGroup[] = [
     id: 'history',
     label: 'سجل العمليات',
     icon: History,
-    color: '#94a3b8',
+    color: '#475569',
     href: '/history',
   },
 ];
@@ -611,7 +611,7 @@ export default function Navbar() {
                 background: mobileOpen ? 'rgba(99,102,241,0.15)' : 'rgba(255,255,255,0.05)',
                 border: '1px solid rgba(148,163,184,0.1)',
                 cursor: 'pointer',
-                color: mobileOpen ? '#818cf8' : '#94a3b8',
+                color: mobileOpen ? '#4338ca' : '#94a3b8',
                 transition: 'all 0.2s ease',
                 flexShrink: 0
               }}
@@ -685,7 +685,7 @@ export default function Navbar() {
                   alignItems: 'center',
                   gap: '8px'
                 }}>
-                  <Sparkles style={{ width: 16, height: 16, color: '#818cf8' }} />
+                  <Sparkles style={{ width: 16, height: 16, color: '#4338ca' }} />
                   المراكز والوظائف
                 </span>
                 <button
