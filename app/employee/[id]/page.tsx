@@ -203,13 +203,14 @@ interface EmployeeProfileData {
 // SUB-COMPONENTS
 // ═══════════════════════════════════════════════════════════════════════════
 
-function CopyBtn({ value }: { value: string | null | undefined }) {
+function CopyBtn({ value, label }: { value: string | null | undefined; label?: string }) {
   const [copied, setCopied] = useState(false);
   if (!value) return null;
   return (
     <button
       onClick={() => { navigator.clipboard.writeText(value); setCopied(true); setTimeout(() => setCopied(false), 1800); }}
       title="نسخ"
+      aria-label={`نسخ ${label || ''} ${value}`}
       style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '2px 4px', borderRadius: 4, color: copied ? 'var(--success)' : 'var(--ink-3)', display: 'inline-flex', alignItems: 'center' }}
     >
       {copied ? <CheckCircle2 style={{ width: 12, height: 12 }} /> : <Copy style={{ width: 12, height: 12 }} />}
@@ -235,7 +236,7 @@ function InfoRow({ label, value, mono = false, accent, icon }: {
         }}>
           {str || '—'}
         </span>
-        {str && <CopyBtn value={str} />}
+        {str && <CopyBtn value={str} label={label} />}
       </div>
     </div>
   );
@@ -571,7 +572,7 @@ export default function EmployeeProfilePage({
                 <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'var(--ink-3)' }}>
                   <Hash style={{ width: 12, height: 12 }} />
                   <span style={{ fontFamily: "'JetBrains Mono', monospace", fontWeight: 700, color: 'var(--primary)' }}>{emp.employee_code ?? '—'}</span>
-                  <CopyBtn value={emp.employee_code} />
+                  <CopyBtn value={emp.employee_code} label="كود الموظف" />
                 </span>
                 <span style={{ fontSize: 12, color: 'var(--ink-3)', fontWeight: 700 }}>
                   {emp.company_account === 'E.G' ? '🏢 E.G' : emp.company_account === 'm.g' ? '🏗️ m.g' : emp.company_account}

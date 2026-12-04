@@ -1,4 +1,5 @@
 'use client';
+import CopyValue from '@/components/CopyValue';
 
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
@@ -256,11 +257,11 @@ export default function MatchingReviewPage() {
                         </div>
                         <div>
                           <span style={{ color: 'var(--ink-3)' }}>الكود: </span>
-                          <span style={{ fontFamily: 'monospace', fontWeight: 700, color: 'var(--ink-1)' }}>{c.raw_code || '—'}</span>
+                          <span style={{ fontWeight: 700, color: 'var(--ink-1)' }}><CopyValue value={c.raw_code} label="الكود" /></span>
                         </div>
                         <div>
                           <span style={{ color: 'var(--ink-3)' }}>الرقم القومي: </span>
-                          <span style={{ fontFamily: 'monospace', fontWeight: 700, color: 'var(--ink-1)' }}>{c.raw_national_id || '—'}</span>
+                          <span style={{ fontWeight: 700, color: 'var(--ink-1)' }}><CopyValue value={c.raw_national_id} label="الرقم القومي" /></span>
                         </div>
                       </div>
                     </div>
@@ -297,12 +298,12 @@ export default function MatchingReviewPage() {
                           <div>
                             <span style={{ color: 'var(--ink-3)' }}>الكود والحساب: </span>
                             <span style={{ fontFamily: 'monospace', fontWeight: 700, color: 'var(--success)' }}>
-                              [{emp.company_account}] {emp.employee_code || '—'}
+                              [{emp.company_account}] <CopyValue value={emp.employee_code} label="الكود" />
                             </span>
                           </div>
                           <div>
                             <span style={{ color: 'var(--ink-3)' }}>الرقم القومي: </span>
-                            <span style={{ fontFamily: 'monospace', fontWeight: 700, color: 'var(--ink-1)' }}>{emp.national_id || '—'}</span>
+                            <span style={{ fontWeight: 700, color: 'var(--ink-1)' }}><CopyValue value={emp.national_id} label="الرقم القومي" /></span>
                           </div>
                           <div>
                             <span style={{ color: 'var(--ink-3)' }}>الوظيفة / الحالة: </span>

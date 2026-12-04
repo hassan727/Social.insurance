@@ -1,4 +1,5 @@
 'use client';
+import CopyValue from '@/components/CopyValue';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
@@ -392,7 +393,7 @@ export default function ConflictReviewPage() {
                       {emp && (
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                           <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-0)' }}>{emp.employee_name}</span>
-                          <span style={{ fontSize: 11, color: 'var(--ink-4)', fontFamily: 'monospace' }}>[{emp.company_account}] {emp.employee_code || '—'}</span>
+                          <span style={{ fontSize: 11, color: 'var(--ink-4)', fontFamily: 'monospace' }}>[{emp.company_account}] <CopyValue value={emp.employee_code} label="الكود" /></span>
                         </div>
                       )}
                     </div>

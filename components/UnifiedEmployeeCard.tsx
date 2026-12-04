@@ -55,6 +55,7 @@ function CopyableBadge({ label, value, mono = false, accent }: { label: string; 
               display: 'flex',
             }}
             title="نسخ"
+            aria-label={`نسخ ${label} ${str}`}
           >
             {copied ? <CheckCircle2 style={{ width: 13, height: 13 }} /> : <Copy style={{ width: 13, height: 13 }} />}
           </button>

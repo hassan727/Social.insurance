@@ -1,4 +1,5 @@
 'use client';
+import CopyValue from '@/components/CopyValue';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
@@ -98,6 +99,7 @@ function CopyPill({ text, label }: { text: string; label?: string }) {
     <button
       onClick={handleCopy}
       title={label ? `نسخ ${label}` : 'نسخ'}
+      aria-label={`نسخ ${label || ''} ${text}`}
       style={{
         display: 'inline-flex',
         alignItems: 'center',
@@ -487,7 +489,7 @@ export default function EmployeesListPage() {
                     {/* Code & Account */}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-start' }}>
                       <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 13, fontWeight: 900, color: 'var(--primary)' }}>
-                        {emp.employee_code ?? '—'}
+                        <CopyValue value={emp.employee_code} label={`كود ${emp.employee_name}`} />
                       </span>
                       <span style={{ padding: '2px 7px', borderRadius: 6, fontSize: 11, fontWeight: 800, background: 'rgba(15,23,42,0.05)', color: 'var(--ink-2)', border: '1px solid rgba(15,23,42,0.08)' }}>
                         {emp.company_account}
@@ -707,7 +709,7 @@ export default function EmployeesListPage() {
                     </Link>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4 }}>
                       <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 12, fontWeight: 800, color: 'var(--primary)' }}>
-                        كود: {emp.employee_code ?? '—'}
+                        كود: <CopyValue value={emp.employee_code} label={`كود ${emp.employee_name}`} />
                       </span>
                       <span style={{ padding: '1px 6px', borderRadius: 4, fontSize: 10, fontWeight: 800, background: 'rgba(15,23,42,0.05)', color: 'var(--ink-2)' }}>
                         {emp.company_account}
