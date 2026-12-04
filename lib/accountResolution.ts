@@ -71,7 +71,7 @@ export async function resolveUnknownCompany(inputs: InputRow[], accountLabel: (i
         const parts = [r.resignation_date ? `تاريخ الاستقالة ${String(r.resignation_date).slice(0, 10)}` : null, r.last_working_day ? `آخر يوم عمل ${String(r.last_working_day).slice(0, 10)}` : null, r.resignation_type].filter(Boolean);
         const l = extra.get(r.national_id) ?? []; extra.set(r.national_id, l);
         const fl = flags.get(r.national_id) ?? []; flags.set(r.national_id, fl);
-        fl.push({ kind: 'resigned', text: `استقالة: ${[r.resignation_date ? `تاريخ الاستقالة ${String(r.resignation_date).slice(0, 10)}` : 'لا يوجد تاريخ استقالة مسجل', r.last_working_day ? `آخر يوم عمل ${String(r.last_working_day).slice(0, 10)}` : null, r.resignation_type ? `النوع ${r.resignation_type}` : null].filter(Boolean).join('، ')}` });
+        fl.push({ kind: 'resigned', text: ['استقالة', r.resignation_date ? String(r.resignation_date).slice(0, 10) : null, r.last_working_day ? `آخر يوم عمل ${String(r.last_working_day).slice(0, 10)}` : null].filter(Boolean).join(' ') });
         l.push({ source: 'سجل استقالة (للعرض فقط)', account_id: null, file_name: null, sheet_name: null, months: null, imported_at: null, detail: parts.join('، ') || 'بدون تفاصيل', row_text: null });
       }
       if (!data || data.length < 1000) break;
@@ -91,8 +91,8 @@ export async function resolveUnknownCompany(inputs: InputRow[], accountLabel: (i
     const byAcc = new Map<number | null, UndatedRec[]>();
     for (const x of u) if (x.source === 'incoming') { const l = byAcc.get(x.account_id) ?? []; byAcc.set(x.account_id, l); l.push(x); }
     for (const [acc, l] of byAcc) if (!l.some((x) => x.insured)) fl.push({ kind: 'not_insured', text: `غير مؤمن عليه: حساب ${accountLabel(acc)}${l[0].note ? ` (${l[0].note})` : ''}` });
-    for (const w of notActive.get(inp.nid) ?? []) fl.push({ kind: 'not_active', text: `Not active (${w})` });
-    r.flags = fl;
+    if ((notActive.get(inp.nid) ?? []).length) fl.push({ kind: 'not_active', text: 'Not active' });
+    r.flags = fl.filter((f, i) => fl.findIndex((g) => g.kind === f.kind && g.text === f.text) === i);
     r.sources = [...buildSources(d, u, logs), ...(extra.get(inp.nid) ?? [])].map((l) => ({ ...l, account_text: accountLabel(l.account_id) }));
     out.set(inp.nid, r);
   }

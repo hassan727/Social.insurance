@@ -592,7 +592,8 @@ export default function CrossSheetReportsView() {
 
                         // Badge styling for status
                         if (col === 'current_status') {
-                          const isAct = String(val).toLowerCase().includes('act') || val === 'Active' || val === '0';
+                          const isNotAct = /not\s*active|غير\s*(نشط|مستمر|فعال)/i.test(String(val));
+                          const isAct = !isNotAct && (String(val).toLowerCase().includes('act') || val === 'Active' || val === '0');
                           return (
                             <td key={col} style={{ padding: '10px 14px', whiteSpace: 'nowrap' }}>
                               <span
@@ -602,8 +603,9 @@ export default function CrossSheetReportsView() {
                                   borderRadius: 9999,
                                   fontSize: '0.74rem',
                                   fontWeight: 700,
-                                  background: isAct ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-                                  color: isAct ? '#34d399' : '#f87171',
+                                  background: isAct ? 'rgba(16, 185, 129, 0.15)' : isNotAct ? '#fee2e2' : 'rgba(239, 68, 68, 0.15)',
+                                  color: isAct ? '#34d399' : isNotAct ? '#991b1b' : '#f87171',
+                                  border: isNotAct ? '2px solid #dc2626' : undefined,
                                 }}
                               >
                                 {isAct ? 'نشط' : cellContent}

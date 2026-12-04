@@ -60,6 +60,9 @@ function statusBadge(status: string | null) {
   if (!status) return { text: 'غير محدد', bg: 'rgba(100,116,139,0.15)', color: 'var(--ink-3)', border: 'rgba(100,116,139,0.3)' };
   const s = status.trim();
   const l = s.toLowerCase();
+  if (/not\s*active|غير\s*(نشط|مستمر|فعال)/i.test(s)) {
+    return { text: s, bg: '#fee2e2', color: '#991b1b', border: '#dc2626' };
+  }
   if (l.includes('active') || l.includes('نشط') || l.includes('مستمر')) {
     return { text: s, bg: 'rgba(52,211,153,0.12)', color: 'var(--success)', border: 'rgba(52,211,153,0.3)' };
   }
