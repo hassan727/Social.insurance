@@ -44,6 +44,7 @@ interface EmployeeSummary {
 interface Aggregates {
   by_status: Record<string, number>;
   by_account: Record<string, number>;
+  by_activity?: Record<string, number>;
 }
 
 interface ApiResponse {
@@ -80,7 +81,7 @@ function statusBadge(status: string | null) {
 function completenessColor(score: number | null) {
   if (score == null) return 'var(--ink-3)';
   if (score >= 80) return 'var(--success)';
-  if (score >= 50) return '#38bdf8';
+  if (score >= 50) return 'var(--info)';
   if (score >= 35) return 'var(--warn)';
   return 'var(--danger)';
 }
@@ -145,6 +146,7 @@ export default function EmployeesListPage() {
   const [q, setQ] = useState('');
   const [account, setAccount] = useState('ALL');
   const [status, setStatus] = useState('');
+  const [activityF, setActivityF] = useState('');
   const [hasInsurance, setHasInsurance] = useState('');
   const [completeness, setCompleteness] = useState('');
   const [sortBy, setSortBy] = useState('employee_code');
@@ -172,6 +174,7 @@ export default function EmployeesListPage() {
       if (q) params.set('q', q);
       if (account !== 'ALL') params.set('account', account);
       if (status) params.set('status', status);
+      if (activityF) params.set('activity', activityF);
       if (hasInsurance) params.set('has_insurance', hasInsurance);
       if (completeness) params.set('completeness', completeness);
 
@@ -186,7 +189,7 @@ export default function EmployeesListPage() {
     } finally {
       setLoading(false);
     }
-  }, [q, account, status, hasInsurance, completeness, sortBy, sortOrder, offset]);
+  }, [q, account, status, activityF, hasInsurance, completeness, sortBy, sortOrder, offset]);
 
   // Debounce search
   useEffect(() => {
@@ -196,7 +199,7 @@ export default function EmployeesListPage() {
       load(0);
     }, 300);
     return () => { if (searchTimeout.current) clearTimeout(searchTimeout.current); };
-  }, [q, account, status, hasInsurance, completeness, sortBy, sortOrder]);
+  }, [q, account, status, activityF, hasInsurance, completeness, sortBy, sortOrder]);
 
   useEffect(() => { load(); }, [offset]);
 
@@ -313,15 +316,15 @@ export default function EmployeesListPage() {
           style={{
             display: 'flex', alignItems: 'center', gap: 6,
             padding: '11px 16px', borderRadius: 12,
-            background: (showFilters || status || hasInsurance || completeness) ? 'rgba(99,102,241,0.2)' : 'rgba(15,23,42,0.04)',
-            border: `1px solid ${(showFilters || status || hasInsurance || completeness) ? 'rgba(99,102,241,0.4)' : 'rgba(15,23,42,0.08)'}`,
-            color: (showFilters || status || hasInsurance || completeness) ? 'var(--primary)' : 'var(--ink-3)',
+            background: (showFilters || status || activityF || hasInsurance || completeness) ? 'rgba(99,102,241,0.2)' : 'rgba(15,23,42,0.04)',
+            border: `1px solid ${(showFilters || status || activityF || hasInsurance || completeness) ? 'rgba(99,102,241,0.4)' : 'rgba(15,23,42,0.08)'}`,
+            color: (showFilters || status || activityF || hasInsurance || completeness) ? 'var(--primary)' : 'var(--ink-3)',
             fontSize: 12, fontWeight: 800, cursor: 'pointer',
           }}
         >
           <Filter style={{ width: 14, height: 14 }} />
           <span>تصفية متقدمة</span>
-          {(status || hasInsurance || completeness) && (
+          {(status || activityF || hasInsurance || completeness) && (
             <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--warn)', display: 'inline-block' }} />
           )}
         </button>
@@ -346,9 +349,25 @@ export default function EmployeesListPage() {
       {/* ── Advanced Filter Bar ── */}
       {showFilters && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12, marginBottom: 16, padding: '16px', borderRadius: 14, background: 'var(--surface)', border: '1px solid rgba(148,163,184,0.15)' }}>
+          {/* Computed activity status (fixed rule, last two months) */}
+          <div>
+            <label htmlFor="f-activity" style={{ display: 'block', fontSize: 11, fontWeight: 700, color: 'var(--ink-3)', marginBottom: 4 }}>الحالة (محسوبة من آخر شهرين)</label>
+            <select
+              id="f-activity"
+              value={activityF}
+              onChange={(e) => { setActivityF(e.target.value); setOffset(0); }}
+              style={{ width: '100%', padding: '8px 10px', borderRadius: 8, background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.08)', color: 'var(--ink-0)', fontSize: 12, fontFamily: 'inherit' }}
+            >
+              <option value="">كل الحالات</option>
+              {([['active', 'Active'], ['not_active', 'Not active'], ['resigned', 'استقالة'], ['no_data', 'لا توجد بيانات مرتبات للحساب']] as const).map(([k, label]) => (
+                <option key={k} value={k}>{label}{aggregates.by_activity ? ` (${aggregates.by_activity[k] ?? 0})` : ''}</option>
+              ))}
+            </select>
+          </div>
+
           {/* Status */}
           <div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-3)', marginBottom: 4 }}>الحالة الوظيفية</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-3)', marginBottom: 4 }}>الحالة المخزنة في السجل</div>
             <select
               value={status}
               onChange={(e) => { setStatus(e.target.value); setOffset(0); }}
@@ -392,9 +411,9 @@ export default function EmployeesListPage() {
 
           {/* Clear Filters */}
           <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-            {(status || hasInsurance || completeness) && (
+            {(status || activityF || hasInsurance || completeness) && (
               <button
-                onClick={() => { setStatus(''); setHasInsurance(''); setCompleteness(''); setOffset(0); }}
+                onClick={() => { setStatus(''); setActivityF(''); setHasInsurance(''); setCompleteness(''); setOffset(0); }}
                 style={{ width: '100%', padding: '8px 12px', borderRadius: 8, background: 'rgba(251,113,133,0.12)', border: '1px solid rgba(251,113,133,0.3)', color: 'var(--danger)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
               >
                 مسح جميع الفلاتر
@@ -933,7 +952,7 @@ export default function EmployeesListPage() {
 
                 {/* Category 2 */}
                 <div style={{ padding: 12, borderRadius: 12, background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(15,23,42,0.06)' }}>
-                  <div style={{ fontWeight: 800, color: '#38bdf8', marginBottom: 6, fontSize: 12 }}>2. البيانات الوظيفية (5 حقول = 35.7%)</div>
+                  <div style={{ fontWeight: 800, color: 'var(--info)', marginBottom: 6, fontSize: 12 }}>2. البيانات الوظيفية (5 حقول = 35.7%)</div>
                   <ul style={{ margin: 0, paddingRight: 16, fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.6 }}>
                     <li>الحالة الوظيفية (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>current_status</code>)</li>
                     <li>المسمى الوظيفي (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>current_job_title</code>)</li>
