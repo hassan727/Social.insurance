@@ -577,7 +577,7 @@ export default function ReportsPage() {
               background: activeReportsView === 'payroll_insurance' ? 'rgba(99, 102, 241, 0.35)' : 'rgba(255, 255, 255, 0.06)',
               border: `1px solid ${activeReportsView === 'payroll_insurance' ? 'var(--primary)' : 'rgba(255, 255, 255, 0.1)'}`,
             }}>
-              <FileSpreadsheet style={{ width: 24, height: 24, color: activeReportsView === 'payroll_insurance' ? '#a5b4fc' : 'var(--ink-3)' }} />
+              <FileSpreadsheet style={{ width: 24, height: 24, color: activeReportsView === 'payroll_insurance' ? 'var(--primary-2)' : 'var(--ink-3)' }} />
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 4 }}>
@@ -776,7 +776,7 @@ export default function ReportsPage() {
                   {isSelected && (
                     <span style={{
                       position: 'absolute', top: -7, right: -5,
-                      background: 'var(--info)', color: '#04101e',
+                      background: 'var(--info)', color: '#ffffff',
                       fontSize: '0.62rem', fontWeight: 800, padding: '1px 5px',
                       borderRadius: 9999, boxShadow: '0 2px 6px rgba(0,0,0,0.5)',
                     }}>
@@ -1019,7 +1019,7 @@ export default function ReportsPage() {
                   </option>
                 ))}
               </select>
-              <div style={{ fontSize: '0.72rem', color: '#a5b4fc', marginTop: 4, paddingRight: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <div style={{ fontSize: '0.72rem', color: 'var(--primary-2)', marginTop: 4, paddingRight: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {currentConfig.description}
               </div>
             </div>
@@ -1092,7 +1092,7 @@ export default function ReportsPage() {
                     📊 تقرير سنوي شامل لكامل العام (12 شهراً)
                   </option>
                 </select>
-                <div style={{ fontSize: '0.72rem', color: '#6ee7b7', marginTop: 4, paddingRight: 4 }}>
+                <div style={{ fontSize: '0.72rem', color: 'var(--success)', marginTop: 4, paddingRight: 4 }}>
                   {quarter === 'Q3' ? 'يشمل شهور (يوليو، أغسطس، سبتمبر 2026)' : `الفترة المحددة: ${quarter}`}
                 </div>
               </div>
