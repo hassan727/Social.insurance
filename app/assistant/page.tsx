@@ -1,0 +1,379 @@
+'use client';
+
+import { useCallback, useRef, useState } from 'react';
+import { Bot, Send, Volume2, VolumeX, Loader2, AlertTriangle, Info } from 'lucide-react';
+
+type AssistantRow = Record<string, unknown>;
+
+type AssistantAnswer = {
+  ok: boolean;
+  query_id?: string;
+  params?: Record<string, unknown>;
+  rows?: AssistantRow[];
+  count?: number;
+  message?: string | null;
+  error_code?: string;
+  model?: string;
+};
+
+type Turn = { question: string; answer: AssistantAnswer };
+
+const SUGGESTIONS = [
+  'كام موظف في كل حساب؟',
+  'مين الموظفين اللي مالهمش رقم تأميني؟',
+  'مين استقال الشهر اللي فات؟',
+  'فيه أرقام قومية مكررة؟',
+];
+
+function columnsOf(rows: AssistantRow[]): string[] {
+  const cols = new Set<string>();
+  for (const row of rows.slice(0, 20)) {
+    for (const key of Object.keys(row)) cols.add(key);
+  }
+  return Array.from(cols);
+}
+
+// Column names arrive from the queries as English keys. He reads the page by
+// voice, so each one gets its Arabic name and the raw key stays in the title.
+const COLUMN_LABELS: Record<string, string> = {
+  account: 'الحساب',
+  employees: 'عدد الموظفين',
+  employee_code: 'الكود',
+  employee_name: 'الاسم',
+  company_account: 'الحساب',
+  current_status: 'الحالة',
+  status: 'الحالة',
+  insurance_number: 'رقم التأمين',
+  insurance_status: 'حالة التأمين',
+  insurance_start_date: 'بداية التأمين',
+  national_id: 'الرقم القومي',
+  names: 'الأسماء',
+  resignation_date: 'تاريخ الاستقالة',
+  last_working_day: 'آخر يوم عمل',
+  resignation_type: 'نوع الاستقالة',
+  field_name: 'الحقل',
+  value_a: 'القيمة الأولى',
+  value_b: 'القيمة الثانية',
+  severity: 'الخطورة',
+  first_detected_at: 'أول رصد',
+  department: 'الإدارة',
+  year: 'السنة',
+  month: 'الشهر',
+  current_job_title: 'الوظيفة الحالية',
+  insurance_job_title: 'الوظيفة في التأمينات',
+  subscription_start_date: 'بداية الاشتراك',
+  subscription_end_date: 'نهاية الاشتراك',
+  form_type: 'نوع النموذج',
+};
+
+function cell(value: unknown): string {
+  if (value === null || value === undefined) return '—';
+  if (typeof value === 'boolean') return value ? 'نعم' : 'لا';
+  if (typeof value === 'object') return JSON.stringify(value);
+  return String(value);
+}
+
+// The app's own CSS (globals.css) carries the design system: glass-card,
+// btn-primary, btn-ghost, input-dark, table-dark. Inline styles here only do
+// layout, so nothing depends on a utility framework.
+const card: React.CSSProperties = { padding: '1rem', borderRadius: 16 };
+
+export default function AssistantPage() {
+  const [question, setQuestion] = useState('');
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [speak, setSpeak] = useState(false);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  const say = useCallback(
+    (text: string) => {
+      if (!speak || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'ar-EG';
+      utterance.rate = 0.95;
+      window.speechSynthesis.speak(utterance);
+    },
+    [speak]
+  );
+
+  const send = useCallback(async () => {
+    const text = question.trim();
+    if (text.length < 3 || busy) return;
+    setBusy(true);
+    setQuestion('');
+    try {
+      const response = await fetch('/api/assistant', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: text }),
+      });
+      const answer = (await response.json()) as AssistantAnswer;
+      setTurns((prev) => [{ question: text, answer }, ...prev]);
+      const spoken = answer.ok
+        ? answer.count
+          ? `لقيت ${answer.count} نتيجة`
+          : (answer.message ?? 'مفيش نتائج')
+        : (answer.message ?? 'حصلت مشكلة');
+      say(spoken);
+    } catch {
+      setTurns((prev) => [
+        {
+          question: text,
+          answer: { ok: false, error_code: 'NETWORK', message: 'مش قادر أوصل للسيرفر. جرّب تاني.' },
+        },
+        ...prev,
+      ]);
+    } finally {
+      setBusy(false);
+      inputRef.current?.focus();
+    }
+  }, [busy, question, say]);
+
+  return (
+    <div dir="rtl" style={{ maxWidth: 1000, margin: '0 auto', padding: '2rem 1rem' }}>
+      <header
+        style={{
+          display: 'flex',
+          alignItems: 'flex-start',
+          justifyContent: 'space-between',
+          gap: '1rem',
+          flexWrap: 'wrap',
+          marginBottom: '1.5rem',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <span
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 12,
+              background: '#4338ca',
+              color: '#fff',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <Bot size={22} />
+          </span>
+          <div>
+            <h1 style={{ margin: 0, fontSize: '1.35rem', fontWeight: 800, color: '#f1f5f9' }}>
+              اسأل السيستم
+            </h1>
+            <p style={{ margin: '4px 0 0', fontSize: '0.9rem', color: '#94a3b8' }}>
+              اسأل بالعامية عن بيانات الموظفين والتأمينات.
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setSpeak((value) => !value)}
+          aria-pressed={speak}
+          title={speak ? 'إيقاف القراءة الصوتية' : 'قراءة الإجابة بصوت'}
+          className="btn-ghost"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.5rem',
+            padding: '0.6rem 0.9rem',
+            borderRadius: 10,
+            fontSize: '0.9rem',
+            fontWeight: 700,
+            cursor: 'pointer',
+          }}
+        >
+          {speak ? <Volume2 size={16} /> : <VolumeX size={16} />}
+          {speak ? 'الصوت شغال' : 'الصوت مقفول'}
+        </button>
+      </header>
+
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void send();
+        }}
+        className="glass-card"
+        style={card}
+      >
+        <label
+          htmlFor="assistant-question"
+          style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem', fontWeight: 700, color: '#cbd5e1' }}
+        >
+          سؤالك
+        </label>
+        <textarea
+          id="assistant-question"
+          ref={inputRef}
+          value={question}
+          onChange={(event) => setQuestion(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.shiftKey) {
+              event.preventDefault();
+              void send();
+            }
+          }}
+          rows={3}
+          maxLength={500}
+          placeholder="مثال: كام موظف في مودرن جاز مالهمش رقم تأميني؟"
+          className="input-dark"
+          style={{
+            padding: '0.85rem 1rem',
+            borderRadius: 12,
+            fontSize: '1rem',
+            fontFamily: 'inherit',
+            minHeight: 96,
+            resize: 'vertical',
+          }}
+        />
+
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.75rem',
+            flexWrap: 'wrap',
+            marginTop: '0.9rem',
+          }}
+        >
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+            {SUGGESTIONS.map((suggestion) => (
+              <button
+                key={suggestion}
+                type="button"
+                onClick={() => setQuestion(suggestion)}
+                className="btn-ghost"
+                style={{ padding: '0.45rem 0.75rem', borderRadius: 999, fontSize: '0.8rem', cursor: 'pointer' }}
+              >
+                {suggestion}
+              </button>
+            ))}
+          </div>
+          <button
+            type="submit"
+            disabled={busy || question.trim().length < 3}
+            className="btn-primary"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              padding: '0.7rem 1.15rem',
+              borderRadius: 12,
+              fontSize: '0.95rem',
+              cursor: busy ? 'not-allowed' : 'pointer',
+            }}
+          >
+            {busy ? <Loader2 size={16} className="spin" /> : <Send size={16} />}
+            اسأل
+          </button>
+        </div>
+      </form>
+
+      <div
+        aria-live="polite"
+        style={{ marginTop: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}
+      >
+        {turns.map((turn, index) => {
+          const rows = turn.answer.rows ?? [];
+          const columns = columnsOf(rows);
+          const shown = rows.slice(0, 100);
+          return (
+            <article key={`${turn.question}-${index}`} className="glass-card" style={card}>
+              <p style={{ margin: 0, fontWeight: 700, color: '#e2e8f0' }}>{turn.question}</p>
+
+              {!turn.answer.ok && (
+                <p
+                  className="status-error"
+                  style={{
+                    margin: '0.6rem 0 0',
+                    padding: '0.7rem 0.9rem',
+                    borderRadius: 12,
+                    color: '#fb7185',
+                    fontSize: '0.9rem',
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: '0.5rem',
+                  }}
+                >
+                  <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+                  <span>
+                    {turn.answer.message}
+                    {turn.answer.error_code ? (
+                      <span style={{ marginRight: '0.5rem', fontSize: '0.75rem', opacity: 0.7 }}>
+                        ({turn.answer.error_code})
+                      </span>
+                    ) : null}
+                  </span>
+                </p>
+              )}
+
+              {turn.answer.ok && rows.length === 0 && (
+                <p
+                  style={{
+                    margin: '0.6rem 0 0',
+                    fontSize: '0.9rem',
+                    color: '#94a3b8',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                  }}
+                >
+                  <Info size={16} />
+                  {turn.answer.message ?? 'مفيش نتائج مطابقة.'}
+                </p>
+              )}
+
+              {turn.answer.ok && rows.length > 0 && (
+                <>
+                  <p style={{ margin: '0.6rem 0 0', fontSize: '0.9rem', color: '#94a3b8' }}>
+                    {turn.answer.count} نتيجة
+                    {turn.answer.count && turn.answer.count > shown.length
+                      ? ` (معروض أول ${shown.length})`
+                      : ''}
+                  </p>
+                  <div className="table-scroll" style={{ marginTop: '0.75rem', overflowX: 'auto' }}>
+                    <table className="table-dark" style={{ fontSize: '0.85rem' }}>
+                      <thead>
+                        <tr>
+                          {columns.map((column) => (
+                            <th key={column} scope="col" title={column}>
+                              {COLUMN_LABELS[column] ?? column}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {shown.map((row, rowIndex) => (
+                          <tr key={rowIndex}>
+                            {columns.map((column) => (
+                              <td key={column} style={{ padding: '0.6rem 0.8rem', whiteSpace: 'nowrap' }}>
+                                {cell(row[column])}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+
+              {turn.answer.query_id && (
+                <details style={{ marginTop: '0.75rem', fontSize: '0.78rem', color: '#94a3b8' }}>
+                  <summary style={{ cursor: 'pointer' }}>الاستعلام المستخدم</summary>
+                  <p style={{ margin: '0.35rem 0 0' }}>
+                    {turn.answer.query_id} · {JSON.stringify(turn.answer.params ?? {})}
+                    {turn.answer.model ? ` · ${turn.answer.model}` : ''}
+                  </p>
+                </details>
+              )}
+            </article>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
