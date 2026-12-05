@@ -53,20 +53,20 @@ async function loadWaradRowsFor(nids: string[]): Promise<Map<string, WaradRow[]>
   return out;
 }
 
-async function loadSupplyDatesFor(nids: string[]): Promise<Map<string, string | null>> {
-  const out = new Map<string, string | null>();
+async function loadSupplyDatesFor(nids: string[]): Promise<Map<string, { supplyDate: string | null; date: string | null }>> {
+  const out = new Map<string, { supplyDate: string | null; date: string | null }>();
   if (!nids.length) return out;
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const sb: any = supabaseService;
     const { data, error } = await sb
       .from('resignation_records')
-      .select('national_id, supply_date')
+      .select('national_id, supply_date, resignation_date')
       .in('national_id', nids.slice(0, 300))
       .limit(2000);
     if (error || !data) return out;
-    for (const r of data as Array<{ national_id: string | null; supply_date: string | null }>) {
-      if (r.national_id) out.set(r.national_id, r.supply_date ?? null);
+    for (const r of data as Array<{ national_id: string | null; supply_date: string | null; resignation_date: string | null }>) {
+      if (r.national_id) out.set(r.national_id, { supplyDate: r.supply_date ?? null, date: r.resignation_date ?? null });
     }
   } catch {
     return out;
@@ -128,16 +128,16 @@ export async function GET(request: NextRequest) {
     // One decision function for the whole page: the same rules the employee file uses.
     const nids = pageRows.map((e) => e.national_id).filter((n): n is string => !!n);
     const warad = await loadWaradRowsFor(nids);
-    const supply = await loadSupplyDatesFor(nids);
+    const resignations = await loadSupplyDatesFor(nids);
     const printDate = await getOfficialPrintDate();
     const page = pageRows.map((e) => {
       const resolved = buildResolvedState(
         {
           national_id: e.national_id,
           resignation: {
-            found: !!e.resignation_date,
-            date: e.resignation_date ?? null,
-            supplyDate: (e.national_id ? supply.get(e.national_id) : null) ?? null,
+            found: !!e.resignation_date || (!!e.national_id && resignations.has(e.national_id)),
+            date: e.resignation_date ?? (e.national_id ? (resignations.get(e.national_id)?.date ?? null) : null),
+            supplyDate: e.national_id ? (resignations.get(e.national_id)?.supplyDate ?? null) : null,
           },
           activity: {
             state: ((): 'active' | 'not_active' | 'unknown' => {
