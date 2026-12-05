@@ -683,7 +683,7 @@ export async function generateReportData(
     ];
 
     if (hasInsuranceSheet) {
-      reportTitle = `الفاتورة التأمينية والمطالبة الرسمية - ${monthName} 2026 (${account === 'ALL' ? 'جميع الحسابات' : account})`;
+      reportTitle = `الفاتورة التأمينية والمطالبة الرسمية - ${monthName} ${period.year} (${account === 'ALL' ? 'جميع الحسابات' : account})`;
 
       const monthInsMap = new Map<string, Record<string, unknown>>();
       currentMonthIns.forEach((r) => {
@@ -740,7 +740,7 @@ export async function generateReportData(
         });
       });
     } else {
-      reportTitle = `الفاتورة التأمينية لشهر ${monthName} 2026 (${account}) - ⚠️ شيت التأمينات لم يُرفع بعد`;
+      reportTitle = `الفاتورة التأمينية لشهر ${monthName} ${period.year} (${account}) - ⚠️ شيت التأمينات لم يُرفع بعد`;
 
       empList.forEach((emp) => {
         const salaryInMonth = emp.salariesByMonth[monthNum] || 0;
@@ -780,7 +780,7 @@ export async function generateReportData(
       });
     }
   } else if (reportType === 'compliance_2026') {
-    reportTitle = `تقرير المطابقة القانونية والتأمينية لعام 2026 - ${account}`;
+    reportTitle = `تقرير المطابقة القانونية والتأمينية لعام ${period.year} - ${account}`;
     columns = [
       { key: 'code', label: 'الكود', width: 10 },
       { key: 'name', label: 'الاسم', width: 34 },
@@ -864,7 +864,7 @@ export async function generateReportData(
             ? 'غير مؤمن'
             : insWithinBounds
             ? '✅ ضمن الحدود القانونية'
-            : '⚠️ خارج حدود 2026',
+            : `⚠️ خارج حدود ${period.year}`,
         jobMatchStatus: jobMatches ? 'متطابق' : '⚠️ اختلاف مسمى',
       });
     });
