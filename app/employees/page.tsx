@@ -553,6 +553,7 @@ export default function EmployeesListPage() {
                     {/* Insurance — resolved state only (no stored verdict, no raw dates) */}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                       <span style={{
+                        alignSelf: 'flex-start',
                         display: 'inline-flex', alignItems: 'center', gap: 3, padding: '2px 8px', borderRadius: 5, fontSize: 11, fontWeight: 800,
                         background: emp.insurance_state === 'insured' ? 'rgba(52,211,153,0.12)' : 'rgba(251,113,133,0.12)',
                         color: emp.insurance_state === 'insured' ? 'var(--success)' : 'var(--danger)',
