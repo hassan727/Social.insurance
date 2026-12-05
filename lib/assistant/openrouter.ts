@@ -3,6 +3,7 @@
 // second calls, and the two failure kinds are kept apart —
 // DAILY_CAP (our 50/day budget) is never shown as PROVIDER_BUSY (their pool).
 import { isAssistantQueryId, sanitizeParams, type AssistantParams } from './catalog';
+import { getOpenRouterKey } from './key';
 import { RUN_QUERY_TOOL, type AssistantDecision } from './prompt';
 
 // Primary first, fallback second. OpenRouter walks the array in order.
@@ -35,7 +36,7 @@ export async function askAssistantModel(input: {
   question: string;
   systemPrompt: string;
 }): Promise<AssistantModelResult> {
-  const key = process.env.OPENROUTER_API_KEY;
+  const key = await getOpenRouterKey();
   if (!key) return { ok: false, code: 'NO_KEY' };
 
   let response: Response;

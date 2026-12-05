@@ -1086,6 +1086,24 @@ export type Database = {
         }
         Relationships: []
       }
+      assistant_settings: {
+        Row: {
+          name: string
+          value: string
+          updated_at: string
+        }
+        Insert: {
+          name: string
+          value: string
+          updated_at?: string
+        }
+        Update: {
+          name?: string
+          value?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       field_conflicts: {
         Row: {
           id: string
