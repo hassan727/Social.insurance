@@ -577,7 +577,11 @@ async function enrichPersonDrafts(
 
         // If no joint appearance, check if they appeared in payroll alone
         if (!firstBothMonth) {
-          if (payrolls.length > 0) {
+          if (accountLightsOnEither(companyAccount) && (payrolls.length > 0 || insurances.length > 0)) {
+            // Modern: state the fact neutrally, no blame wording.
+            firstBothMonth = 'لا يوجد حتى الآن شهر ظهر فيه في المرتبات والتأمينات معاً';
+            attendanceDays = payrolls.length > 0 && payrolls[0].attendance_days ? String(payrolls[0].attendance_days).trim() : '—';
+          } else if (payrolls.length > 0) {
             firstBothMonth = 'مرتبات فقط (لم يظهر في التأمينات معاً)';
             attendanceDays = payrolls[0].attendance_days ? String(payrolls[0].attendance_days).trim() : '0';
           } else if (insurances.length > 0) {
