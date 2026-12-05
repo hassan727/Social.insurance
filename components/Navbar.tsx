@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { 
   Search, UploadCloud, History, ShieldCheck, Sparkles, 
   Menu, X, FileSpreadsheet, Users, ShieldAlert, GitMerge, Sliders,
-  ChevronDown, FileUp, Database, Layers, ArrowLeft
+  ChevronDown, FileUp, Database, Layers, ArrowLeft, Bot
 } from 'lucide-react';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -29,6 +29,15 @@ interface NavGroup {
 }
 
 const NAV_GROUPS: NavGroup[] = [
+  {
+    // Gated by its own passcode, so a visible link is fine. First in the bar
+    // because it is the page he asks about employees from.
+    id: 'assistant',
+    label: 'اسأل السيستم',
+    icon: Bot,
+    color: '#7c3aed',
+    href: '/assistant',
+  },
   {
     id: 'employees',
     label: 'الموظفون',

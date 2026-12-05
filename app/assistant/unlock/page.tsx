@@ -18,25 +18,59 @@ export default async function AssistantUnlockPage({
 
   return (
     <div className="page-center">
-      <div className="glass-card w-full max-w-sm rounded-3xl p-6">
-        <div className="mb-5 flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--primary)] text-white">
-            <Lock size={18} />
+      <div
+        className="glass-card"
+        style={{ width: '100%', maxWidth: '440px', padding: '1.75rem', borderRadius: '1.5rem' }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
+          <span
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 12,
+              background: '#4338ca',
+              color: '#fff',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <Lock size={20} />
           </span>
           <div>
-            <h1 className="text-lg font-bold">المساعد محتاج كود</h1>
-            <p className="text-sm text-[var(--muted)]">اكتب كود الدخول عشان تفتح صفحة الأسئلة.</p>
+            <h1 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#f1f5f9' }}>
+              المساعد محتاج كود
+            </h1>
+            <p style={{ margin: '4px 0 0', fontSize: '0.88rem', color: '#94a3b8' }}>
+              اكتب كود الدخول عشان تفتح صفحة الأسئلة.
+            </p>
           </div>
         </div>
 
         {message && (
-          <p role="alert" className="mb-4 rounded-xl bg-red-500/10 p-3 text-sm text-red-300">
+          <p
+            role="alert"
+            className="status-error"
+            style={{
+              margin: '0 0 1rem',
+              padding: '0.7rem 0.9rem',
+              borderRadius: 12,
+              color: '#fb7185',
+              fontSize: '0.9rem',
+              fontWeight: 700,
+            }}
+          >
             {message}
           </p>
         )}
 
-        <form method="post" action="/api/assistant/unlock" className="space-y-3">
-          <label htmlFor="passcode" className="block text-sm font-semibold">
+        <form
+          method="post"
+          action="/api/assistant/unlock"
+          style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}
+        >
+          <label htmlFor="passcode" style={{ fontSize: '0.9rem', fontWeight: 700, color: '#cbd5e1' }}>
             كود الدخول
           </label>
           <input
@@ -46,11 +80,13 @@ export default async function AssistantUnlockPage({
             autoComplete="current-password"
             required
             autoFocus
-            className="w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 text-base text-white"
+            className="input-dark"
+            style={{ padding: '0.85rem 1rem', borderRadius: 12, fontSize: '1rem' }}
           />
           <button
             type="submit"
-            className="w-full rounded-xl bg-[var(--primary)] px-4 py-3 text-base font-semibold text-white"
+            className="btn-primary"
+            style={{ padding: '0.85rem 1rem', borderRadius: 12, fontSize: '1rem', cursor: 'pointer' }}
           >
             دخول
           </button>

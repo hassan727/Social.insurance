@@ -33,12 +33,50 @@ function columnsOf(rows: AssistantRow[]): string[] {
   return Array.from(cols);
 }
 
+// Column names arrive from the queries as English keys. He reads the page by
+// voice, so each one gets its Arabic name and the raw key stays in the title.
+const COLUMN_LABELS: Record<string, string> = {
+  account: 'الحساب',
+  employees: 'عدد الموظفين',
+  employee_code: 'الكود',
+  employee_name: 'الاسم',
+  company_account: 'الحساب',
+  current_status: 'الحالة',
+  status: 'الحالة',
+  insurance_number: 'رقم التأمين',
+  insurance_status: 'حالة التأمين',
+  insurance_start_date: 'بداية التأمين',
+  national_id: 'الرقم القومي',
+  names: 'الأسماء',
+  resignation_date: 'تاريخ الاستقالة',
+  last_working_day: 'آخر يوم عمل',
+  resignation_type: 'نوع الاستقالة',
+  field_name: 'الحقل',
+  value_a: 'القيمة الأولى',
+  value_b: 'القيمة الثانية',
+  severity: 'الخطورة',
+  first_detected_at: 'أول رصد',
+  department: 'الإدارة',
+  year: 'السنة',
+  month: 'الشهر',
+  current_job_title: 'الوظيفة الحالية',
+  insurance_job_title: 'الوظيفة في التأمينات',
+  subscription_start_date: 'بداية الاشتراك',
+  subscription_end_date: 'نهاية الاشتراك',
+  form_type: 'نوع النموذج',
+};
+
 function cell(value: unknown): string {
   if (value === null || value === undefined) return '—';
   if (typeof value === 'boolean') return value ? 'نعم' : 'لا';
   if (typeof value === 'object') return JSON.stringify(value);
   return String(value);
 }
+
+// The app's own CSS (globals.css) carries the design system: glass-card,
+// btn-primary, btn-ghost, input-dark, table-dark. Inline styles here only do
+// layout, so nothing depends on a utility framework.
+const card: React.CSSProperties = { padding: '1rem', borderRadius: 16 };
 
 export default function AssistantPage() {
   const [question, setQuestion] = useState('');
@@ -80,7 +118,10 @@ export default function AssistantPage() {
       say(spoken);
     } catch {
       setTurns((prev) => [
-        { question: text, answer: { ok: false, error_code: 'NETWORK', message: 'مش قادر أوصل للسيرفر. جرّب تاني.' } },
+        {
+          question: text,
+          answer: { ok: false, error_code: 'NETWORK', message: 'مش قادر أوصل للسيرفر. جرّب تاني.' },
+        },
         ...prev,
       ]);
     } finally {
@@ -90,23 +131,59 @@ export default function AssistantPage() {
   }, [busy, question, say]);
 
   return (
-    <div dir="rtl" className="mx-auto w-full max-w-4xl px-4 py-8">
-      <header className="mb-6 flex items-start justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--primary)] text-white">
-            <Bot size={20} />
+    <div dir="rtl" style={{ maxWidth: 1000, margin: '0 auto', padding: '2rem 1rem' }}>
+      <header
+        style={{
+          display: 'flex',
+          alignItems: 'flex-start',
+          justifyContent: 'space-between',
+          gap: '1rem',
+          flexWrap: 'wrap',
+          marginBottom: '1.5rem',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <span
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 12,
+              background: '#4338ca',
+              color: '#fff',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <Bot size={22} />
           </span>
           <div>
-            <h1 className="text-xl font-bold">اسأل السيستم</h1>
-            <p className="text-sm text-[var(--muted)]">اسأل بالعامية عن بيانات الموظفين والتأمينات.</p>
+            <h1 style={{ margin: 0, fontSize: '1.35rem', fontWeight: 800, color: '#f1f5f9' }}>
+              اسأل السيستم
+            </h1>
+            <p style={{ margin: '4px 0 0', fontSize: '0.9rem', color: '#94a3b8' }}>
+              اسأل بالعامية عن بيانات الموظفين والتأمينات.
+            </p>
           </div>
         </div>
+
         <button
           type="button"
-          onClick={() => setSpeak((v) => !v)}
+          onClick={() => setSpeak((value) => !value)}
           aria-pressed={speak}
-          className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm"
           title={speak ? 'إيقاف القراءة الصوتية' : 'قراءة الإجابة بصوت'}
+          className="btn-ghost"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.5rem',
+            padding: '0.6rem 0.9rem',
+            borderRadius: 10,
+            fontSize: '0.9rem',
+            fontWeight: 700,
+            cursor: 'pointer',
+          }}
         >
           {speak ? <Volume2 size={16} /> : <VolumeX size={16} />}
           {speak ? 'الصوت شغال' : 'الصوت مقفول'}
@@ -118,9 +195,13 @@ export default function AssistantPage() {
           event.preventDefault();
           void send();
         }}
-        className="rounded-2xl border p-3"
+        className="glass-card"
+        style={card}
       >
-        <label htmlFor="assistant-question" className="mb-2 block text-sm font-semibold">
+        <label
+          htmlFor="assistant-question"
+          style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem', fontWeight: 700, color: '#cbd5e1' }}
+        >
           سؤالك
         </label>
         <textarea
@@ -137,16 +218,35 @@ export default function AssistantPage() {
           rows={3}
           maxLength={500}
           placeholder="مثال: كام موظف في مودرن جاز مالهمش رقم تأميني؟"
-          className="w-full resize-none rounded-xl border p-3 text-base"
+          className="input-dark"
+          style={{
+            padding: '0.85rem 1rem',
+            borderRadius: 12,
+            fontSize: '1rem',
+            fontFamily: 'inherit',
+            minHeight: 96,
+            resize: 'vertical',
+          }}
         />
-        <div className="mt-3 flex items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-2">
+
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.75rem',
+            flexWrap: 'wrap',
+            marginTop: '0.9rem',
+          }}
+        >
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
             {SUGGESTIONS.map((suggestion) => (
               <button
                 key={suggestion}
                 type="button"
                 onClick={() => setQuestion(suggestion)}
-                className="rounded-full border px-3 py-1 text-xs"
+                className="btn-ghost"
+                style={{ padding: '0.45rem 0.75rem', borderRadius: 999, fontSize: '0.8rem', cursor: 'pointer' }}
               >
                 {suggestion}
               </button>
@@ -155,37 +255,72 @@ export default function AssistantPage() {
           <button
             type="submit"
             disabled={busy || question.trim().length < 3}
-            className="flex items-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-2 text-white disabled:opacity-50"
+            className="btn-primary"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              padding: '0.7rem 1.15rem',
+              borderRadius: 12,
+              fontSize: '0.95rem',
+              cursor: busy ? 'not-allowed' : 'pointer',
+            }}
           >
-            {busy ? <Loader2 className="animate-spin" size={16} /> : <Send size={16} />}
+            {busy ? <Loader2 size={16} className="spin" /> : <Send size={16} />}
             اسأل
           </button>
         </div>
       </form>
 
-      <div aria-live="polite" className="mt-6 space-y-4">
+      <div
+        aria-live="polite"
+        style={{ marginTop: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}
+      >
         {turns.map((turn, index) => {
           const rows = turn.answer.rows ?? [];
           const columns = columnsOf(rows);
           const shown = rows.slice(0, 100);
           return (
-            <article key={`${turn.question}-${index}`} className="rounded-2xl border p-4">
-              <p className="font-semibold">{turn.question}</p>
+            <article key={`${turn.question}-${index}`} className="glass-card" style={card}>
+              <p style={{ margin: 0, fontWeight: 700, color: '#e2e8f0' }}>{turn.question}</p>
 
               {!turn.answer.ok && (
-                <p className="mt-2 flex items-start gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-800">
-                  <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+                <p
+                  className="status-error"
+                  style={{
+                    margin: '0.6rem 0 0',
+                    padding: '0.7rem 0.9rem',
+                    borderRadius: 12,
+                    color: '#fb7185',
+                    fontSize: '0.9rem',
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: '0.5rem',
+                  }}
+                >
+                  <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
                   <span>
                     {turn.answer.message}
                     {turn.answer.error_code ? (
-                      <span className="mr-2 text-xs opacity-70">({turn.answer.error_code})</span>
+                      <span style={{ marginRight: '0.5rem', fontSize: '0.75rem', opacity: 0.7 }}>
+                        ({turn.answer.error_code})
+                      </span>
                     ) : null}
                   </span>
                 </p>
               )}
 
               {turn.answer.ok && rows.length === 0 && (
-                <p className="mt-2 flex items-center gap-2 text-sm text-[var(--muted)]">
+                <p
+                  style={{
+                    margin: '0.6rem 0 0',
+                    fontSize: '0.9rem',
+                    color: '#94a3b8',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                  }}
+                >
                   <Info size={16} />
                   {turn.answer.message ?? 'مفيش نتائج مطابقة.'}
                 </p>
@@ -193,25 +328,28 @@ export default function AssistantPage() {
 
               {turn.answer.ok && rows.length > 0 && (
                 <>
-                  <p className="mt-2 text-sm text-[var(--muted)]">
-                    {turn.answer.count} نتيجة{turn.answer.count && turn.answer.count > shown.length ? ` (معروض أول ${shown.length})` : ''}
+                  <p style={{ margin: '0.6rem 0 0', fontSize: '0.9rem', color: '#94a3b8' }}>
+                    {turn.answer.count} نتيجة
+                    {turn.answer.count && turn.answer.count > shown.length
+                      ? ` (معروض أول ${shown.length})`
+                      : ''}
                   </p>
-                  <div className="mt-3 overflow-x-auto">
-                    <table className="w-full text-right text-sm">
+                  <div className="table-scroll" style={{ marginTop: '0.75rem', overflowX: 'auto' }}>
+                    <table className="table-dark" style={{ fontSize: '0.85rem' }}>
                       <thead>
-                        <tr className="border-b">
+                        <tr>
                           {columns.map((column) => (
-                            <th key={column} scope="col" className="whitespace-nowrap px-2 py-2 font-semibold">
-                              {column}
+                            <th key={column} scope="col" title={column}>
+                              {COLUMN_LABELS[column] ?? column}
                             </th>
                           ))}
                         </tr>
                       </thead>
                       <tbody>
                         {shown.map((row, rowIndex) => (
-                          <tr key={rowIndex} className="border-b last:border-0">
+                          <tr key={rowIndex}>
                             {columns.map((column) => (
-                              <td key={column} className="whitespace-nowrap px-2 py-2">
+                              <td key={column} style={{ padding: '0.6rem 0.8rem', whiteSpace: 'nowrap' }}>
                                 {cell(row[column])}
                               </td>
                             ))}
@@ -224,9 +362,9 @@ export default function AssistantPage() {
               )}
 
               {turn.answer.query_id && (
-                <details className="mt-3 text-xs text-[var(--muted)]">
-                  <summary className="cursor-pointer">الاستعلام المستخدم</summary>
-                  <p className="mt-1">
+                <details style={{ marginTop: '0.75rem', fontSize: '0.78rem', color: '#94a3b8' }}>
+                  <summary style={{ cursor: 'pointer' }}>الاستعلام المستخدم</summary>
+                  <p style={{ margin: '0.35rem 0 0' }}>
                     {turn.answer.query_id} · {JSON.stringify(turn.answer.params ?? {})}
                     {turn.answer.model ? ` · ${turn.answer.model}` : ''}
                   </p>
