@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { buildResolvedState, type WaradRow } from '@/lib/employeeReconciliation';
+import { buildResolvedState, loadSocialS1For, type WaradRow } from '@/lib/employeeReconciliation';
 import { getOfficialPrintDate } from '@/lib/officialPrintRecord';
 import { supabaseService } from '@/lib/supabaseServer';
 import { getSnapshot, type EmpRow } from '@/lib/employeeSnapshot';
@@ -128,12 +128,14 @@ export async function GET(request: NextRequest) {
     // One decision function for the whole page: the same rules the employee file uses.
     const nids = pageRows.map((e) => e.national_id).filter((n): n is string => !!n);
     const warad = await loadWaradRowsFor(nids);
+    const socialS1 = await loadSocialS1For(nids);
     const resignations = await loadSupplyDatesFor(nids);
     const printDate = await getOfficialPrintDate();
     const page = pageRows.map((e) => {
       const resolved = buildResolvedState(
         {
           national_id: e.national_id,
+          s1SocialDate: e.national_id ? socialS1.get(e.national_id) ?? null : null,
           resignation: {
             found: !!e.resignation_date || (!!e.national_id && resignations.has(e.national_id)),
             date: e.resignation_date ?? (e.national_id ? (resignations.get(e.national_id)?.date ?? null) : null),
@@ -156,6 +158,7 @@ export async function GET(request: NextRequest) {
         status_line: resolved.statusLine,
         gap_line: resolved.gapLine,
         s6_date: resolved.s6.date,
+        s1_date: resolved.s1.date,
         insurance_state: resolved.insurance.state,
       };
     });

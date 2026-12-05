@@ -37,6 +37,7 @@ interface EmployeeSummary {
   status_line?: string;
   gap_line?: string;
   s6_date?: string | null;
+  s1_date?: string | null;
   insurance_state?: string;
   last_working_day: string | null;
   data_completeness_score: number | null;
@@ -562,6 +563,11 @@ export default function EmployeesListPage() {
                         {emp.insurance_state === 'insured' ? <CheckCircle2 style={{ width: 11, height: 11 }} /> : <AlertTriangle style={{ width: 11, height: 11 }} />}
                         {emp.insurance_state === 'insured' ? 'مؤمن عليه' : emp.insurance_state === 'not_insured' ? 'غير مؤمن عليه' : 'التأمين غير محدد'}
                       </span>
+                      {emp.s1_date ? (
+                        <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>
+                          بداية الاشتراك: <strong style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>{dmy(emp.s1_date)}</strong>
+                        </div>
+                      ) : null}
                       {emp.insurance_number ? (
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11 }}>
                           <span style={{ color: 'var(--ink-4)', fontWeight: 700 }}>رقم التأمين:</span>

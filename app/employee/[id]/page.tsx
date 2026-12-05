@@ -43,6 +43,12 @@ interface EmployeeMaster {
   has_duplicate_risk: boolean | null;
   last_updated_at: string;
   completeness_score: number;
+  resolved?: {
+    insurance?: { state?: string | null } | null;
+    s1?: { date?: string | null; source?: string | null } | null;
+    statusLine?: string | null;
+    gapLine?: string | null;
+  } | null;
 }
 
 type LinkMethod = 'nid_exact' | 'code_and_name' | 'name_only' | 'unknown';
@@ -701,12 +707,22 @@ export default function EmployeeProfilePage({
 
             {/* Insurance */}
             <SectionCard title="بيانات التأمينات" icon={<Shield style={{ width: 14, height: 14 }} />} color="var(--success)">
+              {(emp.resolved?.statusLine || emp.resolved?.gapLine) ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginBottom: 8, fontSize: 12 }}>
+                  {emp.resolved?.statusLine ? <span style={{ color: 'var(--ink-2)', fontWeight: 700 }}>{emp.resolved.statusLine}</span> : null}
+                  {emp.resolved?.gapLine ? <span style={{ color: 'var(--ink-3)' }}>{emp.resolved.gapLine}</span> : null}
+                </div>
+              ) : null}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 <InfoRow label="الرقم التأميني" value={cv('insurance_number', emp.insurance_number)} mono accent={ca('insurance_number', 'var(--success)')} />
-                <InfoRow label="الحالة التأمينية" value={cv('insurance_status', emp.insurance_status)} accent={ca('insurance_status', 'var(--success)')} />
+                <InfoRow
+                  label="الحالة التأمينية"
+                  value={emp.resolved?.insurance?.state === 'insured' ? 'مؤمن عليه' : emp.resolved?.insurance?.state === 'not_insured' ? 'غير مؤمن عليه' : emp.resolved?.insurance?.state === 'unknown' ? 'غير محدد' : cv('insurance_status', emp.insurance_status)}
+                  accent={emp.resolved?.insurance?.state === 'insured' ? 'var(--success)' : emp.resolved?.insurance?.state === 'not_insured' ? 'var(--danger)' : ca('insurance_status', 'var(--success)')}
+                />
                 <InfoRow label="الأجر التأميني" value={cv('insurance_salary', emp.insurance_salary != null ? formatEgp(emp.insurance_salary) : null)} accent={ca('insurance_salary', '#a3e635')} />
                 <InfoRow label="الوظيفة في التأمينات" value={cv('insurance_job_title', emp.insurance_job_title)} accent={ca('insurance_job_title')} />
-                <InfoRow label="تاريخ بداية الاشتراك" value={cv('insurance_start_date', dmy(emp.insurance_start_date))} icon={<Calendar style={{ width: 9, height: 9 }} />} accent={ca('insurance_start_date')} />
+                <InfoRow label="تاريخ بداية الاشتراك" value={emp.resolved?.s1?.date ? dmy(emp.resolved.s1.date) : '—'} icon={<Calendar style={{ width: 9, height: 9 }} />} accent={ca('insurance_start_date')} />
               </div>
             </SectionCard>
 

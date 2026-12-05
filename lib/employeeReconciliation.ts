@@ -57,7 +57,6 @@ export interface S6Resolution {
   source: string;
   fromResignation: boolean;
 }
-
 export interface Gap {
   code: 's6' | 'crm' | 'supply';
   label: string;
@@ -67,6 +66,8 @@ export interface ResolvedEmployeeState {
   insurance: InsuranceResolution;
   activity: { state: Activity; months: string[] };
   s6: S6Resolution;
+  /** start of subscription (س1): one owner, latest source wins */
+  s1: { date: string | null; source: string };
   gaps: Gap[];
   /** plain Arabic lines the screen can show as facts, never as warnings */
   notes: string[];
@@ -117,6 +118,8 @@ export interface ReconcileInput {
   s1ComputedDate?: string | null;
   /** the س1 date recorded in the source rows, when there is one */
   s1RecordedDate?: string | null;
+  /** the س1 date in the social insurance sheet (شيت التأمينات) */
+  s1SocialDate?: string | null;
   resignation?: {
     found: boolean;
     date?: string | null;
@@ -129,7 +132,48 @@ export interface ReconcileInput {
 export async function resolveEmployeeState(input: ReconcileInput): Promise<ResolvedEmployeeState> {
   const printDate = await getOfficialPrintDate();
   const rows = await loadWaradRows(input.national_id);
-  return buildResolvedState(input, rows, printDate);
+  const social = input.s1SocialDate
+    ? null
+    : await loadSocialS1For(input.national_id ? [input.national_id] : []);
+  return buildResolvedState(
+    {
+      ...input,
+      s1SocialDate: input.s1SocialDate ?? (input.national_id ? social?.get(input.national_id) ?? null : null),
+    },
+    rows,
+    printDate
+  );
+}
+
+/** The س1 date from the Social.insurance sheet rows, batched for a page of people. */
+export async function loadSocialS1For(nids: string[]): Promise<Map<string, string | null>> {
+  const out = new Map<string, string | null>();
+  const clean = nids.filter((n) => /^\d{14}$/.test(String(n)));
+  if (!clean.length) return out;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const sb: any = supabaseService;
+    const { data, error } = await sb
+      .from('sheet_data')
+      .select('row_national_id, row_data, dynamic_sheets!inner(sheet_name)')
+      .in('row_national_id', clean)
+      .eq('is_latest', true)
+      .limit(2000);
+    if (error || !data) return out;
+    for (const r of data as Array<{ row_national_id: string | null; row_data: Record<string, unknown> | null; dynamic_sheets?: { sheet_name?: string | null } | null }>) {
+      const sheet = String(r.dynamic_sheets?.sheet_name || '');
+      if (!/Social/i.test(sheet)) continue;
+      const nid = String(r.row_national_id || '');
+      const raw = r.row_data?.['تاريخ بدايه الاشتراك'] ?? r.row_data?.subscription_start_date ?? '';
+      const value = ymd(raw);
+      if (!nid || !value) continue;
+      const current = out.get(nid);
+      if (!current || String(value) > String(current)) out.set(nid, value);
+    }
+  } catch {
+    /* no sheet row: س1 falls back to the recorded and computed dates */
+  }
+  return out;
 }
 
 /** The decision itself, over rows the caller already loaded (one place, no I/O). */
@@ -218,13 +262,17 @@ export function buildResolvedState(
     }
   }
 
-  // ── س1: latest of the recorded date and the computed one ──────────────────
+  // ── س1: latest of the sheet date, the recorded date and the computed one ──
   const s1Winner = latestFact([
     { value: input.s1RecordedDate || null, date: ymd(input.s1RecordedDate), source: 'وارد التأمين' },
+    { value: input.s1SocialDate || null, date: ymd(input.s1SocialDate), source: 'شيت التأمينات' },
     { value: input.s1ComputedDate || null, date: ymd(input.s1ComputedDate), source: 'شهور المرتبات والتأمينات' },
   ].filter((f) => f.value));
+  const s1 = s1Winner
+    ? { date: ymd(s1Winner.value) || ymd(s1Winner.date), source: s1Winner.source }
+    : { date: null as string | null, source: '' };
   if (s1Winner) {
-    dateNotes.push(`بداية الاشتراك (س1): ${fmtDMY(s1Winner.date)} — من ${s1Winner.source}`);
+    dateNotes.push(`بداية الاشتراك (س1): ${fmtDMY(s1.date)} — من ${s1.source}`);
   }
 
   // ── س6: latest of the movement in وارد التأمين, the computed month, the resignation ──
@@ -290,6 +338,7 @@ export function buildResolvedState(
     insurance,
     activity: input.activity,
     s6,
+    s1,
     gaps,
     notes,
     dateNotes,
