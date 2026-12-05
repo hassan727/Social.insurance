@@ -1794,7 +1794,7 @@ export default function LookupPage() {
                           {
                             icon: '📅',
                             label: 'نهاية الاشتراك (س6)',
-                            value: details.s6_calculation?.calculatedDate || (details.s6_calculation?.status === 'active' ? 'مستمر بالخدمة (Active)' : details.incomingInsurance.record?.subscription_end_date) || (details.s6_calculation?.status === 'insufficient_data' ? 'يحتاج مراجعة' : null),
+                            value: details.s6_calculation?.calculatedDate || (details.s6_calculation?.status === 'active' ? 'مستمر بالخدمة' : details.incomingInsurance.record?.subscription_end_date) || (details.s6_calculation?.status === 'insufficient_data' ? 'يحتاج مراجعة' : null),
                             mono: true,
                             colorFn: (_v?: string) => details.s6_calculation?.status === 'active' ? 'var(--success)' : 'var(--danger)',
                             copy: !!details.s6_calculation?.calculatedDate
@@ -2004,7 +2004,8 @@ export default function LookupPage() {
                                   const hist = details.allMonthsHistory.find((h) => h.year === p.year && h.month === p.month);
                                   const hasPayroll = hist?.payrollRecord != null;
                                   const hasInsurance = hist?.insuranceRecord != null;
-                                  const both = hist?.lit ?? (hasPayroll && hasInsurance);
+                                  const both = hasPayroll && hasInsurance;
+                                  const anyRec = hasPayroll || hasInsurance;
 
                                   let dotColor = 'var(--ink-3)';
                                   if (both) dotColor = 'var(--success)';
@@ -2037,7 +2038,7 @@ export default function LookupPage() {
                                     >
                                       <span style={{ width: 8, height: 8, borderRadius: '50%', background: dotColor }} />
                                       <span className="font-mono-pro">{p.month} / {p.year}</span>
-                                      {both && <span style={{ fontSize: 10, color: 'var(--success)', fontWeight: 900 }}>✓</span>}
+                                      {anyRec && <span style={{ fontSize: 10, color: 'var(--success)', fontWeight: 900 }}>✓</span>}
                                     </button>
                                   );
                                 })}
