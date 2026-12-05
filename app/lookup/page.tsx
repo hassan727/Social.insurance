@@ -1721,8 +1721,8 @@ export default function LookupPage() {
                       position: 'static',
                       borderRadius: 18,
                       overflow: 'hidden',
-                      border: `2px solid ${headerStateOf(details).resigned ? 'rgba(244,63,94,0.55)' : 'rgba(79,70,229,0.30)'}`,
-                      background: headerStateOf(details).resigned ? 'rgba(244,63,94,0.06)' : 'var(--surface)',
+                      border: '2px solid rgba(79,70,229,0.30)',
+                      background: 'var(--surface)',
                       boxShadow: 'none',
                     }}>
                       {/* Top row: name + RES badge */}
