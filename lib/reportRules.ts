@@ -113,8 +113,10 @@ export function describeRules(rules: ReportRules): string[] {
   return [
     `الحد الأدنى للأجر الفعلي: ${rules.minWage}`,
     `نطاق الأجر التأميني: ${rules.insuranceWageMin} إلى ${rules.insuranceWageMax}`,
-    `حصة العامل: ${Math.round(rules.employeeShare * 10000) / 100}%`,
-    `حصة صاحب العمل: ${Math.round(rules.employerShare * 10000) / 100}%`,
+    // the Arabic percent sign keeps the number and the sign in the right order
+    // when the line is read right to left
+    `حصة العامل ${Math.round(rules.employeeShare * 10000) / 100}٪ من الأجر التأميني`,
+    `حصة صاحب العمل ${Math.round(rules.employerShare * 10000) / 100}٪ من الأجر التأميني`,
     `تاريخ مرجع البرنت الرسمي: ${rules.printReferenceDate}`,
     `الأجر الافتراضي لمن ملهوش سجل: ${rules.defaultInsuranceWage}`,
   ];

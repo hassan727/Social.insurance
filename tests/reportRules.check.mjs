@@ -84,7 +84,7 @@ check(monthsOfQuarter('Q4').join(',') === '10,11,12', 'months of quarter', month
 // ---- the settings screen text carries the real numbers ----
 const text = describeRules(DEFAULT_RULES).join(' | ');
 check(text.includes('7000') && text.includes('2700') && text.includes('16700'), 'describe rules numbers', text);
-check(text.includes('11%') && text.includes('18.75%'), 'describe rules shares', text);
+check(text.includes('11٪') && text.includes('18.75٪'), 'describe rules shares', text);
 
 // ---- no rule literal is left in the report engine ----
 const engine = readFileSync(new URL('../lib/reportsEngine.ts', import.meta.url), 'utf8');

@@ -221,7 +221,7 @@ export function buildStatement(input: BuildInput): { rows: StatementRow[]; summa
 export const STATEMENT_COLUMNS: { key: keyof StatementRow; label: string; width?: number }[] = [
   { key: 'operatingNo', label: 'رقم النظام', width: 14 },
   { key: 'employeeCode', label: 'رقم الأداء', width: 12 },
-  { key: 'name', label: 'الاسم', width: 30 },
+  { key: 'name', label: 'الاسم', width: 26 },
   { key: 'nationalId', label: 'الرقم القومي', width: 18 },
   { key: 'insuranceNumber', label: 'الرقم التأميني', width: 14 },
   { key: 'jobTitle', label: 'الوظيفة', width: 18 },
@@ -234,5 +234,5 @@ export const STATEMENT_COLUMNS: { key: keyof StatementRow; label: string; width?
   { key: 'employeeShare', label: 'حصة العامل', width: 12 },
   { key: 'employerShare', label: 'حصة صاحب العمل', width: 12 },
   { key: 'totalContribution', label: 'إجمالي الاشتراك', width: 14 },
-  { key: 'issues', label: 'ملاحظات', width: 40 },
+  { key: 'issues', label: 'ملاحظات', width: 34 },
 ];
