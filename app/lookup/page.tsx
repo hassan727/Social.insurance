@@ -766,7 +766,7 @@ export default function LookupPage() {
               aria-pressed={viewMode === 'operations_log'}
             >
               <History style={{ width: 16, height: 16 }} />
-              <span>سجل العمليات والبحث اليومي (CRUD & Export)</span>
+              <span>سجل العمليات والبحث اليومي</span>
               {todayOpsCount > 0 && (
                 <span className="seg-count">
                   {todayOpsCount} اليوم
@@ -853,7 +853,7 @@ export default function LookupPage() {
                       title="فتح جدول سجل العمليات والتحكم الكامل CRUD وتحديد Checkmarks"
                     >
                       <History style={{ width: 15, height: 15 }} />
-                      <span>جدول سجل العمليات (CRUD)</span>
+                      <span>جدول سجل العمليات</span>
                     </button>
 
                     {/* Export Search History Button — exports ALL ops log, NOT current search */}
@@ -884,9 +884,6 @@ export default function LookupPage() {
                     >
                       <History style={{ width: 16, height: 16 }} />
                       <span>سجل العمليات الكامل ({todayOpsCount})</span>
-                      <span style={{ fontSize: 10, padding: '2px 6px', borderRadius: 4, background: 'rgba(255,255,255,0.2)', color: '#ffffff' }}>
-                        CRUD
-                      </span>
                     </button>
                   </div>
                 </div>
@@ -1560,7 +1557,7 @@ export default function LookupPage() {
                                 );
                               })()}
                             </FieldCard>
-                            <FieldCard label="الشركة (Account)">
+                            <FieldCard label="الشركة">
                               {c.account_display?.status === 'conflict' ? (
                                 <span style={{ display: 'inline-block', fontSize: 11, padding: '3px 8px', borderRadius: 8, fontWeight: 800, lineHeight: 1.5, whiteSpace: 'normal', wordBreak: 'break-word', textAlign: 'center', background: 'rgba(251,191,36,0.15)', border: '1px solid rgba(251,191,36,0.5)', color: 'var(--warn)' }}>
                                   غير محسوم: {c.account_display.masterCode || '—'}/{c.account_display.waradCode || '—'}
@@ -1755,7 +1752,7 @@ export default function LookupPage() {
                                 </span>
                               ) : details.accountDisplay?.status === 'resolved' && details.accountDisplay.code ? (
                                 <span className="badge-emerald font-mono-pro" style={{ fontSize: 11, padding: '2px 9px', borderRadius: 7, fontWeight: 800 }}>
-                                  Account: {details.accountDisplay.code}
+                                  الشركة: {details.accountDisplay.code}
                                 </span>
                               ) : details.incomingInsurance.company_account ? (
                                 <span className="badge-slate font-mono-pro" style={{ fontSize: 11, padding: '2px 9px', borderRadius: 7, fontWeight: 800 }}>
@@ -1901,7 +1898,7 @@ export default function LookupPage() {
                         }}
                       >
                         <Sparkles style={{ width: 18, height: 18, color: activeProfileTab === 'unified' ? '#ffffff' : 'var(--primary)' }} />
-                        <span>الملف الموحد الشامل (360° Profile)</span>
+                        <span>الملف الموحد الشامل</span>
                         <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 9999, background: activeProfileTab === 'unified' ? 'rgba(255,255,255,0.22)' : 'rgba(15,23,42,0.05)', fontWeight: 800 }}>
                           بيانات الـ 13 ورقة
                         </span>
@@ -1932,7 +1929,7 @@ export default function LookupPage() {
                         }}
                       >
                         <Clock style={{ width: 18, height: 18, color: activeProfileTab === 'timeline' ? '#ffffff' : 'var(--info)' }} />
-                        <span>فحص الشهور والجدول الزمني (Timeline)</span>
+                        <span>فحص الشهور والجدول الزمني</span>
                         <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 9999, background: activeProfileTab === 'timeline' ? 'rgba(255,255,255,0.22)' : 'rgba(15,23,42,0.05)', fontWeight: 800 }}>
                           المرتبات والتأمينات
                         </span>

@@ -592,7 +592,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
         ) : (
           <div style={{ padding: '20px 16px', textAlign: 'center', background: 'rgba(16,185,129,0.05)', borderRadius: 12, border: '1px solid rgba(5,150,105,0.08)' }}>
             <CheckCircle2 style={{ width: 28, height: 28, color: 'var(--success)', margin: '0 auto 8px' }} />
-            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--success)' }}>تم فحص شيت المناقضات — لا توجد أي تعارضات أو ملاحظات رقابية نشطة</div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--success)' }}>تم فحص شيت المناقضات — سليم</div>
             <div style={{ fontSize: 11, color: 'var(--ink-4)', marginTop: 2 }}>كارت النقابة والرخص والتأمين سليم ولا يحتاج لتسويات.</div>
           </div>
         )}

@@ -4,7 +4,7 @@ import { Toaster } from 'sonner';
 import AppLayout from '@/components/AppLayout';
 
 export const metadata: Metadata = {
-  title: 'Employee Insurance & Payroll Lookup | استدعاء وفحص بيانات الموظفين',
+  title: 'استدعاء وفحص بيانات الموظفين',
   description: 'منظومة احترافية متقدمة لاستدعاء وتدقيق بيانات الموظفين، التأمينات، المرتبات، وسجلات الاستقالات من ملفات Excel.',
 };
 

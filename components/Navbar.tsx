@@ -46,10 +46,10 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       {
         href: '/employees',
-        label: 'دليل الموظفين Master',
+        label: 'دليل الموظفين',
         desc: 'استعراض السجلات الشاملة، الفلترة حسب الشركة والحالة، والتصدير',
         icon: Users,
-        badge: 'Master',
+        badge: 'الدليل',
         badgeColor: '#4338ca',
       },
       {
@@ -87,7 +87,7 @@ const NAV_GROUPS: NavGroup[] = [
       {
         href: '/reports',
         label: 'التقارير المعتمدة',
-        desc: 'HR Letter، المطابقة الشاملة، الفاتورة، وTCOE',
+        desc: 'خطاب الموارد البشرية، المطابقة الشاملة، الفاتورة، وTCOE',
         icon: FileSpreadsheet,
         badgeColor: '#075985',
       },
@@ -104,7 +104,7 @@ const NAV_GROUPS: NavGroup[] = [
         label: 'مصمم التقارير المخصصة',
         desc: 'بناء استعلام حر باختيار الأعمدة والفلاتر واستخراج شيتات مخصصة',
         icon: Sliders,
-        badge: 'Builder',
+        badge: 'منشئ التقارير',
         badgeColor: '#06b6d4',
       },
     ],
@@ -120,7 +120,7 @@ const NAV_GROUPS: NavGroup[] = [
         label: 'جودة ونقاء البيانات',
         desc: 'كشف الحقول التالفة، البطاقات القومية الشاذة، وتضارب التواريخ',
         icon: ShieldAlert,
-        badge: 'Audit',
+        badge: 'تدقيق',
         badgeColor: '#b45309',
       },
       {
@@ -152,7 +152,7 @@ const NAV_GROUPS: NavGroup[] = [
         label: 'استيراد الشيت الشامل',
         desc: 'رفع شيت غاز مصر المجمع متعدد الأوراق مع التوزيع الذكي والمطابقة',
         icon: Sparkles,
-        badge: 'Multi-Sheet',
+        badge: 'متعدد الشيتات',
         badgeColor: '#34d399',
       },
       {
@@ -349,21 +349,7 @@ export default function Navbar() {
                     color: '#f1f5f9',
                     letterSpacing: '-0.02em'
                   }}>
-                    Employee Lookup
-                  </span>
-                  <span 
-                    className="hide-mobile badge-brand" 
-                    style={{ 
-                      fontSize: '10px',
-                      padding: '1px 7px',
-                      borderRadius: '9999px',
-                      fontWeight: 700,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '3px'
-                    }}
-                  >
-                    <Sparkles style={{ width: 9, height: 9 }} /> PRO
+                    استدعاء الموظفين
                   </span>
                 </div>
                 <span 
@@ -898,7 +884,7 @@ export default function Navbar() {
                   color: 'var(--ink-3)',
                   fontWeight: 600
                 }}>
-                  منظومة تدقيق الموظفين PRO © 2026
+                  منظومة تدقيق الموظفين
                 </span>
               </div>
             </motion.div>
