@@ -1,12 +1,11 @@
-// One state per employee. Resignation wins over everything else.
-export type EmployeeStateKey = 'resigned' | 'uninsured' | 'insured' | 'unknown';
-export interface EmployeeState {
-  key: EmployeeStateKey;
-  label: string;
-  tone: 'danger' | 'warn' | 'success' | 'neutral';
-}
+// Two independent chips, each coloured by its own value.
+//   insurance chip: مؤمن عليه (green) / غير مؤمن عليه (red)
+//   activity chip : أكتيف (green) / نوت أكتيف (red) / استقالة (red)
+export type Tone = 'danger' | 'success' | 'neutral';
+export interface Chip { label: string; tone: Tone }
+export interface EmployeeChips { insurance: Chip | null; activity: Chip | null; resigned: boolean }
 
-const NEG = /غير|ملغ|منته|not|inactive|no\b/i;
+const NEG = /غير|ملغ|منته|not|inactive/i;
 
 export function insuredFromText(v?: string | null): boolean | null {
   const s = (v || '').trim();
@@ -16,23 +15,34 @@ export function insuredFromText(v?: string | null): boolean | null {
   return null;
 }
 
-export function resolveEmployeeState(input: {
-  resigned?: boolean | null;
-  insuranceStatus?: string | null;
-  hasInsuranceNumber?: boolean | null;
-  inInsurance?: boolean | null;
-}): EmployeeState {
-  if (input.resigned) return { key: 'resigned', label: 'استقالة', tone: 'danger' };
-  const t = insuredFromText(input.insuranceStatus);
-  const insured = t ?? (input.inInsurance === true || input.hasInsuranceNumber === true ? true : input.inInsurance === false ? false : null);
-  if (insured === true) return { key: 'insured', label: 'مؤمن عليه', tone: 'success' };
-  if (insured === false) return { key: 'uninsured', label: 'غير مؤمن عليه', tone: 'warn' };
-  return { key: 'unknown', label: '—', tone: 'neutral' };
+/** Activity comes from payroll presence in the account's last imported payroll months. */
+export type Activity = 'active' | 'not_active' | 'unknown';
+
+export function activityFromText(v?: string | null): Activity {
+  const s = (v || '').trim();
+  if (!s || s === '—') return 'unknown';
+  if (/غير|not active|inactive|منته|ملغ/i.test(s)) return 'not_active';
+  if (/active|نشط|مستمر|أكتيف/i.test(s)) return 'active';
+  return 'unknown';
 }
 
-export const stateColors: Record<EmployeeState['tone'], { fg: string; bg: string; border: string }> = {
+export function resolveChips(input: {
+  resigned?: boolean | null;
+  insuranceStatus?: string | null;
+  inBothSelectedMonth?: boolean | null;
+  activity?: Activity | null;
+}): EmployeeChips {
+  const insured = input.inBothSelectedMonth ? true : insuredFromText(input.insuranceStatus);
+  const insurance: Chip | null = insured === null ? null : insured ? { label: 'مؤمن عليه', tone: 'success' } : { label: 'غير مؤمن عليه', tone: 'danger' };
+  let activity: Chip | null = null;
+  if (input.resigned) activity = { label: 'استقالة', tone: 'danger' };
+  else if (input.activity === 'active') activity = { label: 'أكتيف', tone: 'success' };
+  else if (input.activity === 'not_active') activity = { label: 'نوت أكتيف', tone: 'danger' };
+  return { insurance, activity, resigned: !!input.resigned };
+}
+
+export const chipColors: Record<Tone, { fg: string; bg: string; border: string }> = {
   danger: { fg: 'var(--danger)', bg: 'rgba(244,63,94,0.15)', border: 'rgba(244,63,94,0.5)' },
-  warn: { fg: 'var(--warn)', bg: 'rgba(251,191,36,0.15)', border: 'rgba(251,191,36,0.5)' },
   success: { fg: 'var(--success)', bg: 'rgba(16,185,129,0.13)', border: 'rgba(16,185,129,0.4)' },
   neutral: { fg: 'var(--ink-3)', bg: 'rgba(15,23,42,0.05)', border: 'rgba(15,23,42,0.08)' },
 };

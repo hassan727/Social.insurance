@@ -12,15 +12,17 @@ import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
 import * as XLSX from 'xlsx';
 import type { SearchCandidate, EmployeeDetailsResult, MonthAvailability } from '@/lib/lookupService';
-import { resolveEmployeeState, stateColors } from '@/lib/employeeState';
+import { resolveChips, activityFromText } from '@/lib/employeeState';
+import StatusChips from '@/components/StatusChips';
 import UnifiedEmployeeCard from '@/components/UnifiedEmployeeCard';
 import EmployeeChecklistPanel from '@/components/EmployeeChecklistPanel';
 
 function headerStateOf(details: EmployeeDetailsResult) {
-  return resolveEmployeeState({
+  return resolveChips({
     resigned: details.resignation?.found,
-    insuranceStatus: details.selectedMonthStatus?.inBoth ? 'مؤمن' : (details.incomingInsurance?.record?.insurance_status as string | undefined) || (details.masterStatus?.insuranceValue as string | undefined),
-    inInsurance: details.selectedMonthStatus ? details.selectedMonthStatus.inInsurance : null,
+    insuranceStatus: (details.incomingInsurance?.record?.insurance_status as string | undefined) || (details.masterStatus?.insuranceValue as string | undefined),
+    inBothSelectedMonth: details.selectedMonthStatus?.inBoth,
+    activity: details.activity?.state,
   });
 }
 
@@ -637,7 +639,8 @@ export default function LookupPage() {
         'رقم الهاتف': c.phone_number || '—',
         'جاهزية س1': (s1OverrideFor(c) || c.s1_info?.status === 'calculated' || Boolean(c.s1_info?.recordedDate)) ? `جاهز ✓ (${s1OverrideFor(c)?.date || c.s1_info?.calculatedDate || c.s1_info?.recordedDate || ''})` : 'غير جاهز',
         'جاهزية س6': c.s6_info?.status === 'calculated' ? `جاهز س6 (${c.s6_info?.calculatedDate || ''})` : (c.s6_info?.status === 'active' ? 'مستمر' : '—'),
-        'الموقف': resolveEmployeeState({ resigned: c.has_resignation, insuranceStatus: c.insurance_status }).label,
+        'حالة التأمين': resolveChips({ resigned: c.has_resignation, insuranceStatus: c.insurance_status }).insurance?.label || '—',
+        'الحالة': resolveChips({ resigned: c.has_resignation, activity: activityFromText(c.status) }).activity?.label || '—',
       };
     });
 
@@ -1688,13 +1691,7 @@ export default function LookupPage() {
                             )}
 
                             <FieldCard label="الموقف">
-                              {(() => {
-                                const st = resolveEmployeeState({ resigned: c.has_resignation, insuranceStatus: c.insurance_status });
-                                const col = stateColors[st.tone];
-                                return (
-                                  <span style={{ fontSize: 12, padding: '3px 10px', borderRadius: 8, fontWeight: 800, color: col.fg, background: col.bg, border: `1px solid ${col.border}` }}>{st.label}</span>
-                                );
-                              })()}
+                              <StatusChips chips={resolveChips({ resigned: c.has_resignation, insuranceStatus: c.insurance_status, activity: activityFromText(c.status) })} />
                             </FieldCard>
                           </div>
 
@@ -1724,8 +1721,8 @@ export default function LookupPage() {
                       position: 'static',
                       borderRadius: 18,
                       overflow: 'hidden',
-                      border: `2px solid ${headerStateOf(details).key === 'resigned' ? 'rgba(244,63,94,0.55)' : 'rgba(79,70,229,0.30)'}`,
-                      background: headerStateOf(details).key === 'resigned' ? 'rgba(244,63,94,0.06)' : 'var(--surface)',
+                      border: `2px solid ${headerStateOf(details).resigned ? 'rgba(244,63,94,0.55)' : 'rgba(79,70,229,0.30)'}`,
+                      background: headerStateOf(details).resigned ? 'rgba(244,63,94,0.06)' : 'var(--surface)',
                       boxShadow: 'none',
                     }}>
                       {/* Top row: name + RES badge */}
@@ -1769,9 +1766,9 @@ export default function LookupPage() {
                             </div>
                           </div>
                         </div>
-                        {/* single state pill */}
-                        <div style={{ display: 'flex', alignItems: 'center', padding: '8px 18px', borderRadius: 12, background: stateColors[headerStateOf(details).tone].bg, border: `1.5px solid ${stateColors[headerStateOf(details).tone].border}`, flexShrink: 0 }}>
-                          <span style={{ fontSize: 14, fontWeight: 900, color: stateColors[headerStateOf(details).tone].fg }}>{headerStateOf(details).label}</span>
+                        {/* status chips */}
+                        <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                          <StatusChips chips={headerStateOf(details)} size={14} />
                         </div>
                       </div>
 
@@ -2177,9 +2174,9 @@ export default function LookupPage() {
                             )}
                           </div>
 
-                          {/* single employee state */}
-                          <div style={{ margin: '0 2rem 1.25rem', padding: '12px 18px', borderRadius: 14, background: stateColors[headerStateOf(details).tone].bg, border: `2px solid ${stateColors[headerStateOf(details).tone].border}` }}>
-                            <span style={{ fontSize: 15, fontWeight: 900, color: stateColors[headerStateOf(details).tone].fg }}>{headerStateOf(details).label}</span>
+                          {/* status chips */}
+                          <div style={{ margin: '0 2rem 1.25rem' }}>
+                            <StatusChips chips={headerStateOf(details)} size={14} />
                           </div>
 
                           {/* Fields */}

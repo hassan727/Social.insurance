@@ -39,3 +39,16 @@ export async function loadReportRulesWithIssues(): Promise<{ rules: ReportRules;
     return { rules: DEFAULT_RULES, ignored: [], fromTable: false };
   }
 }
+
+/** How many of the account's latest imported payroll months decide whether someone is active. */
+export async function loadActivityWindow(): Promise<number> {
+  try {
+    const { data, error } = await settingsTable.from('report_settings').select('key, value');
+    if (error || !Array.isArray(data)) return 3;
+    const row = (data as { key: string; value: unknown }[]).find((r) => r.key === 'activity_window_months');
+    const n = Number(row?.value);
+    return Number.isInteger(n) && n >= 1 && n <= 12 ? n : 3;
+  } catch {
+    return 3;
+  }
+}

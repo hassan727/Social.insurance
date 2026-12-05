@@ -2,6 +2,7 @@ import { getExactRowsForPerson, type ExactPersonRow } from './exactLookup';
 import { supabaseService } from '@/lib/supabaseServer';
 import { canonicalizeRow, baseSheetName, buildEmployeeSheetViews, displayPhone, type EmployeeSheetView } from './sheetFields';
 import { resolveAccountRecord } from '@/lib/accountResolver';
+import { loadActivityWindow } from '@/lib/reportSettings';
 import { accountNeedsBoth } from '@/lib/monthLighting';
 
 export interface S1CalculationInfo {
@@ -1039,6 +1040,7 @@ export interface EmployeeDetailsResult {
     payrollRecord?: Record<string, unknown> | null;
     insuranceRecord?: Record<string, unknown> | null;
   };
+  activity?: { state: 'active' | 'not_active' | 'unknown'; months: { year: number; month: number }[] };
   lastSalary?: { amount: number; month: number; year: number } | null;
   unifiedProfile?: UnifiedEmployeeProfile;
   masterStatus?: {
@@ -1076,6 +1078,22 @@ export function lastSalaryOf(rows: Record<string, unknown>[]): { amount: number;
     if (!best || y > best.year || (y === best.year && m > best.month)) best = { amount: n, month: m, year: y };
   }
   return best;
+}
+
+
+async function activityOf(
+  periods: { year: number; month: number; hasPayroll: boolean }[],
+  payrollRecords: Record<string, unknown>[]
+): Promise<{ state: 'active' | 'not_active' | 'unknown'; months: { year: number; month: number }[] }> {
+  const n = await loadActivityWindow();
+  const latest = periods
+    .filter((p) => p.hasPayroll)
+    .sort((a, b) => b.year - a.year || b.month - a.month)
+    .slice(0, n)
+    .map((p) => ({ year: p.year, month: p.month }));
+  if (latest.length === 0) return { state: 'unknown', months: [] };
+  const present = latest.some((m) => payrollRecords.some((r) => Number(r.period_year) === m.year && Number(r.period_month) === m.month));
+  return { state: present ? 'active' : 'not_active', months: latest };
 }
 
 export async function getEmployeeFullDetails(params: {
@@ -1891,6 +1909,7 @@ export async function getEmployeeFullDetails(params: {
     allMonthsHistory,
     selectedMonthStatus,
     lastSalary: lastSalaryOf(payrollRecords),
+    activity: await activityOf(availablePeriods, payrollRecords),
     unifiedProfile,
     s1_calculation,
     s6_calculation,

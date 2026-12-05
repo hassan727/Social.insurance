@@ -6,7 +6,8 @@ import {
   ShieldAlert, ShieldCheck, FileText, CheckCircle2, Copy, AlertTriangle,
   User, Clock, Phone, MapPin, FileCheck, Calendar, Sparkles, Building2, HelpCircle
 } from 'lucide-react';
-import { resolveEmployeeState, stateColors } from '@/lib/employeeState';
+import { resolveChips } from '@/lib/employeeState';
+import StatusChips from '@/components/StatusChips';
 import type { EmployeeDetailsResult } from '@/lib/lookupService';
 
 interface Props {
@@ -276,9 +277,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
               </p>
             </div>
           </div>
-          {(() => { const st = resolveEmployeeState({ resigned: details.resignation?.found, insuranceStatus: soc?.insuranceStatus || (details.incomingInsurance.record?.insurance_status as string | undefined) }); const col = stateColors[st.tone]; return (
-            <span style={{ fontSize: 12, padding: '4px 12px', borderRadius: 8, fontWeight: 800, color: col.fg, background: col.bg, border: `1px solid ${col.border}` }}>{st.label}</span>
-          ); })()}
+          <StatusChips chips={resolveChips({ resigned: details.resignation?.found, insuranceStatus: soc?.insuranceStatus || (details.incomingInsurance.record?.insurance_status as string | undefined), inBothSelectedMonth: details.selectedMonthStatus?.inBoth, activity: details.activity?.state })} />
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 12 }}>

@@ -778,7 +778,7 @@ export default function EmployeesListPage() {
                         <span style={{ fontSize: 9, padding: '1px 4px', borderRadius: 3, background: 'rgba(52,211,153,0.15)', color: 'var(--success)' }}>مؤمن</span>
                       </div>
                     ) : (
-                      <span style={{ fontSize: 10, color: 'var(--warn)' }}>غير مؤمن</span>
+                      <span style={{ fontSize: 10, color: 'var(--danger)' }}>غير مؤمن</span>
                     )}
                   </div>
                 </div>
