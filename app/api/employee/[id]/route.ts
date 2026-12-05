@@ -171,12 +171,18 @@ export async function GET(
     }
 
     // One decision function: the same rules the employee file uses.
+    const resRows = await supabaseService
+      .from('resignation_records')
+      .select('supply_date')
+      .eq('national_id', (employee as { national_id?: string | null }).national_id ?? '')
+      .limit(1);
+    const supplyDate = (resRows?.data?.[0] as { supply_date?: string | null } | undefined)?.supply_date ?? null;
     const resolved = await resolveEmployeeState({
       national_id: (employee as { national_id?: string | null }).national_id ?? null,
       resignation: {
         found: !!(employee as { resignation_date?: string | null }).resignation_date,
         date: (employee as { resignation_date?: string | null }).resignation_date ?? null,
-        supplyDate: null,
+        supplyDate,
       },
       activity: {
         state: activity?.state === 'active' ? 'active' : activity?.state === 'not_active' ? 'not_active' : 'unknown',

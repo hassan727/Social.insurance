@@ -53,6 +53,27 @@ async function loadWaradRowsFor(nids: string[]): Promise<Map<string, WaradRow[]>
   return out;
 }
 
+async function loadSupplyDatesFor(nids: string[]): Promise<Map<string, string | null>> {
+  const out = new Map<string, string | null>();
+  if (!nids.length) return out;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const sb: any = supabaseService;
+    const { data, error } = await sb
+      .from('resignation_records')
+      .select('national_id, supply_date')
+      .in('national_id', nids.slice(0, 300))
+      .limit(2000);
+    if (error || !data) return out;
+    for (const r of data as Array<{ national_id: string | null; supply_date: string | null }>) {
+      if (r.national_id) out.set(r.national_id, r.supply_date ?? null);
+    }
+  } catch {
+    return out;
+  }
+  return out;
+}
+
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
@@ -107,12 +128,17 @@ export async function GET(request: NextRequest) {
     // One decision function for the whole page: the same rules the employee file uses.
     const nids = pageRows.map((e) => e.national_id).filter((n): n is string => !!n);
     const warad = await loadWaradRowsFor(nids);
+    const supply = await loadSupplyDatesFor(nids);
     const printDate = await getOfficialPrintDate();
     const page = pageRows.map((e) => {
       const resolved = buildResolvedState(
         {
           national_id: e.national_id,
-          resignation: { found: !!e.resignation_date, date: e.resignation_date ?? null },
+          resignation: {
+            found: !!e.resignation_date,
+            date: e.resignation_date ?? null,
+            supplyDate: (e.national_id ? supply.get(e.national_id) : null) ?? null,
+          },
           activity: {
             state: ((): 'active' | 'not_active' | 'unknown' => {
               const st = snap.activity.get(e.id)?.state;
