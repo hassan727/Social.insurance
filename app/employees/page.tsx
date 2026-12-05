@@ -1,6 +1,5 @@
 'use client';
 import { dmy } from '@/lib/dates';
-import { formatEgp } from '@/lib/money';
 import ActivityBadge, { type ActivityInfo } from '@/components/ActivityBadge';
 import CopyValue from '@/components/CopyValue';
 
@@ -439,7 +438,7 @@ export default function EmployeesListPage() {
             {/* Table Header */}
             <div style={{
               display: 'grid',
-              gridTemplateColumns: '120px 2.2fr 2fr 1.7fr 1.6fr 210px 110px 55px',
+              gridTemplateColumns: '120px 2.2fr 2fr 1.7fr 1.6fr 210px 55px',
               padding: '12px 16px',
               background: 'var(--surface)',
               borderBottom: '1px solid rgba(15,23,42,0.06)',
@@ -453,7 +452,6 @@ export default function EmployeesListPage() {
                 { label: 'الوظيفة والإدارة', field: 'current_job_title' },
                 { label: 'التواصل والتواريخ', field: '' },
                 { label: 'الحالة', field: 'current_status', center: true },
-                { label: 'الاكتمال', field: 'data_completeness_score', center: true },
                 { label: 'فتح', field: '', center: true },
               ].map(({ label, field, center }) => (
                 <button
@@ -501,15 +499,13 @@ export default function EmployeesListPage() {
             ) : (
               employees.map((emp, idx) => {
                 const sb = statusBadge(emp.current_status);
-                const cc = completenessColor(emp.data_completeness_score);
-                const score = emp.data_completeness_score ?? 0;
 
                 return (
                   <div
                     key={emp.id}
                     style={{
                       display: 'grid',
-                      gridTemplateColumns: '120px 2.2fr 2fr 1.7fr 1.6fr 210px 110px 55px',
+                      gridTemplateColumns: '120px 2.2fr 2fr 1.7fr 1.6fr 210px 55px',
                       padding: '14px 16px',
                       borderBottom: idx < employees.length - 1 ? '1px solid rgba(15,23,42,0.04)' : 'none',
                       gap: 12,
@@ -554,43 +550,23 @@ export default function EmployeesListPage() {
                       )}
                     </div>
 
-                    {/* Insurance Details (S1 / S6) */}
+                    {/* Insurance — resolved state only (no stored verdict, no raw dates) */}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      <span style={{
+                        display: 'inline-flex', alignItems: 'center', gap: 3, padding: '2px 8px', borderRadius: 5, fontSize: 11, fontWeight: 800,
+                        background: emp.insurance_state === 'insured' ? 'rgba(52,211,153,0.12)' : 'rgba(251,113,133,0.12)',
+                        color: emp.insurance_state === 'insured' ? 'var(--success)' : 'var(--danger)',
+                        border: `1px solid ${emp.insurance_state === 'insured' ? 'rgba(52,211,153,0.3)' : 'rgba(251,113,133,0.3)'}`,
+                      }}>
+                        {emp.insurance_state === 'insured' ? <CheckCircle2 style={{ width: 11, height: 11 }} /> : <AlertTriangle style={{ width: 11, height: 11 }} />}
+                        {emp.insurance_state === 'insured' ? 'مؤمن عليه' : emp.insurance_state === 'not_insured' ? 'غير مؤمن عليه' : 'التأمين غير محدد'}
+                      </span>
                       {emp.insurance_number ? (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <span style={{ fontSize: 11, color: 'var(--ink-4)', fontWeight: 700 }}>التأمين:</span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11 }}>
+                          <span style={{ color: 'var(--ink-4)', fontWeight: 700 }}>رقم التأمين:</span>
                           <CopyPill text={emp.insurance_number} label="الرقم التأميني" />
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, padding: '2px 6px', borderRadius: 5, fontSize: 10, fontWeight: 800, background: 'rgba(52,211,153,0.12)', color: 'var(--success)', border: '1px solid rgba(52,211,153,0.3)' }}>
-                            <CheckCircle2 style={{ width: 10, height: 10 }} />
-                            مؤمّن
-                          </span>
                         </div>
-                      ) : (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, padding: '2px 8px', borderRadius: 5, fontSize: 11, fontWeight: 800, background: 'rgba(251,113,133,0.12)', color: 'var(--danger)', border: '1px solid rgba(251,113,133,0.3)' }}>
-                            <AlertTriangle style={{ width: 11, height: 11 }} />
-                            غير مؤمن
-                          </span>
-                        </div>
-                      )}
-
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, fontSize: 11, color: 'var(--ink-3)' }}>
-                        {emp.insurance_start_date && (
-                          <span title="تاريخ بداية الاشتراك التأميني (استمارة 1)">
-                            اشتراك: <strong style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>{emp.insurance_start_date}</strong>
-                          </span>
-                        )}
-                        {emp.insurance_salary != null && (
-                          <span title="الأجر التأميني">
-                            أجر: <strong style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>{formatEgp(emp.insurance_salary)}</strong>
-                          </span>
-                        )}
-                        {emp.insurance_job_title && !emp.insurance_start_date && (
-                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 140 }} title="الوظيفة التأمينية">
-                            {emp.insurance_job_title}
-                          </span>
-                        )}
-                      </div>
+                      ) : null}
                     </div>
 
                     {/* Job & Location */}
@@ -655,16 +631,6 @@ export default function EmployeesListPage() {
                       }}>
                         {sb.text}
                       </span>)}
-                    </div>
-
-                    {/* Completeness */}
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-                      <div style={{ width: '100%', height: 6, borderRadius: 3, background: 'rgba(148,163,184,0.15)', overflow: 'hidden' }}>
-                        <div style={{ width: `${score}%`, height: '100%', borderRadius: 3, background: cc, boxShadow: `0 0 6px ${cc}` }} />
-                      </div>
-                      <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11, fontWeight: 900, color: cc }}>
-                        {score}%
-                      </span>
                     </div>
 
                     {/* Actions */}
@@ -782,14 +748,25 @@ export default function EmployeesListPage() {
                   <div style={{ padding: '8px 10px', borderRadius: 8, background: 'rgba(0,0,0,0.25)', border: '1px solid rgba(148,163,184,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <span style={{ fontSize: 11, color: 'var(--ink-3)', fontWeight: 700 }}>رقم التأمين:</span>
                     {emp.insurance_number ? (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                        <CopyPill text={emp.insurance_number} label="الرقم التأميني" />
-                        <span style={{ fontSize: 9, padding: '1px 4px', borderRadius: 3, background: 'rgba(52,211,153,0.15)', color: 'var(--success)' }}>مؤمن</span>
-                      </div>
+                      <CopyPill text={emp.insurance_number} label="الرقم التأميني" />
                     ) : (
-                      <span style={{ fontSize: 10, color: 'var(--danger)' }}>غير مؤمن</span>
+                      <span style={{ fontSize: 10, color: 'var(--ink-4)' }}>—</span>
                     )}
                   </div>
+                </div>
+
+                {/* Card Resolved: one short line + gap */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11 }}>
+                  <span style={{
+                    alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 3, padding: '2px 8px', borderRadius: 5, fontWeight: 800,
+                    background: emp.insurance_state === 'insured' ? 'rgba(52,211,153,0.12)' : 'rgba(251,113,133,0.12)',
+                    color: emp.insurance_state === 'insured' ? 'var(--success)' : 'var(--danger)',
+                    border: `1px solid ${emp.insurance_state === 'insured' ? 'rgba(52,211,153,0.3)' : 'rgba(251,113,133,0.3)'}`,
+                  }}>
+                    {emp.insurance_state === 'insured' ? 'مؤمن عليه' : emp.insurance_state === 'not_insured' ? 'غير مؤمن عليه' : 'التأمين غير محدد'}
+                  </span>
+                  {emp.status_line ? <span style={{ color: 'var(--ink-3)' }}>{emp.status_line}</span> : null}
+                  {emp.gap_line ? <span style={{ color: 'var(--ink-3)' }}>{emp.gap_line}</span> : null}
                 </div>
 
                 {/* Card Job & Contact Strip */}
@@ -826,17 +803,8 @@ export default function EmployeesListPage() {
                   ) : null}
                 </div>
 
-                {/* Card Footer: Completeness & Link */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingTop: 4 }}>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 11, marginBottom: 4 }}>
-                      <span style={{ color: 'var(--ink-3)' }}>اكتمال الملف:</span>
-                      <span style={{ fontFamily: 'monospace', fontWeight: 900, color: cc }}>{score}%</span>
-                    </div>
-                    <div style={{ width: '100%', height: 5, borderRadius: 3, background: 'rgba(148,163,184,0.15)', overflow: 'hidden' }}>
-                      <div style={{ width: `${score}%`, height: '100%', borderRadius: 3, background: cc }} />
-                    </div>
-                  </div>
+                {/* Card Footer: Open link */}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, paddingTop: 4 }}>
                   <Link
                     href={`/employee/${emp.id}`}
                     style={{
