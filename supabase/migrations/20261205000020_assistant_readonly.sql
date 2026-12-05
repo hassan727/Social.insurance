@@ -2,7 +2,17 @@
 -- function, and a question log. Nothing here can write to employee data.
 -- Reversible: see 20261205000020_assistant_readonly.down.sql
 
-create role assistant_reader nologin;
+do $do$
+begin
+  if not exists (select 1 from pg_roles where rolname = 'assistant_reader') then
+    create role assistant_reader nologin;
+  end if;
+end
+$do$;
+
+-- postgres needs membership in the role to own/repair the function below; the
+-- role itself stays NOLOGIN so nothing can connect as it.
+grant assistant_reader to postgres;
 
 grant usage on schema public to assistant_reader;
 grant select on
@@ -16,6 +26,52 @@ grant select on
   public.person_account_numbers,
   public.persons
 to assistant_reader;
+
+-- Date columns in this database are text and hold a mix of shapes:
+-- '2025-07-27', '5/6/2025', 'Fri Jul 01 2022 00:00:00 GMT+0100 (British Summer Time)',
+-- and placeholders like '-' or an empty string. This turns them into a real date
+-- or null, so month/year questions never fail on one bad cell.
+create or replace function public.assistant_parse_date(p_text text)
+returns date
+language plpgsql
+immutable
+set search_path = public
+as $pd$
+declare
+  v text;
+begin
+  if p_text is null then return null; end if;
+  v := btrim(p_text);
+  if v = '' or v = '-' or v ~* '^(null|n/?a)$' then return null; end if;
+
+  if v ~ '^\d{4}-\d{2}-\d{2}' then
+    begin
+      return substr(v, 1, 10)::date;
+    exception when others then return null;
+    end;
+  end if;
+
+  if v ~ '^\d{1,2}/\d{1,2}/\d{4}$' then
+    begin
+      if split_part(v, '/', 1)::int > 12 then
+        return to_date(v, 'DD/MM/YYYY');
+      end if;
+      if split_part(v, '/', 2)::int > 12 then
+        return to_date(v, 'MM/DD/YYYY');
+      end if;
+      return to_date(v, 'DD/MM/YYYY');
+    exception when others then return null;
+    end;
+  end if;
+
+  begin
+    return substr(v, 1, 24)::timestamp::date;
+  exception when others then return null;
+  end;
+end
+$pd$;
+
+grant execute on function public.assistant_parse_date(text) to assistant_reader;
 
 -- Every question is answered by one of these fixed statements. The model only
 -- chooses an id and parameters; it never supplies SQL.
@@ -73,18 +129,18 @@ begin
     select coalesce(jsonb_agg(t),'[]'::jsonb) into r from (
       select employee_code, employee_name, company_account, insurance_start_date
       from employees_master
-      where insurance_start_date is not null
+      where assistant_parse_date(insurance_start_date) is not null
         and (v_acct is null or company_account = v_acct)
-      order by insurance_start_date desc limit v_limit) t;
+      order by assistant_parse_date(insurance_start_date) desc limit v_limit) t;
 
   when 'resignations_in_month' then
     select coalesce(jsonb_agg(t),'[]'::jsonb) into r from (
       select employee_code, employee_name, resignation_date, last_working_day, resignation_type
       from resignation_records
       where v_month is not null and v_year is not null
-        and extract(month from resignation_date) = v_month
-        and extract(year from resignation_date) = v_year
-      order by resignation_date desc limit v_limit) t;
+        and extract(month from assistant_parse_date(resignation_date)) = v_month
+        and extract(year from assistant_parse_date(resignation_date)) = v_year
+      order by assistant_parse_date(resignation_date) desc limit v_limit) t;
 
   when 'resignation_by_person' then
     select coalesce(jsonb_agg(t),'[]'::jsonb) into r from (
@@ -93,7 +149,7 @@ begin
       where (v_nid is not null and national_id = v_nid)
          or (v_code is not null and employee_code = v_code)
          or (v_name is not null and employee_name ilike '%'||v_name||'%')
-      order by resignation_date desc limit v_limit) t;
+      order by assistant_parse_date(resignation_date) desc limit v_limit) t;
 
   when 'duplicate_national_ids' then
     select coalesce(jsonb_agg(t),'[]'::jsonb) into r from (
@@ -160,18 +216,17 @@ begin
     select coalesce(jsonb_agg(t),'[]'::jsonb) into r from (
       select employee_code, employee_name, insurance_number, subscription_end_date, insurance_status
       from incoming_insurance_records
-      where subscription_end_date is not null
-        and subscription_end_date between current_date and current_date + v_days
-      order by subscription_end_date limit v_limit) t;
+      where assistant_parse_date(subscription_end_date) between current_date and current_date + v_days
+      order by assistant_parse_date(subscription_end_date) limit v_limit) t;
 
   when 'new_subscriptions_in_month' then
     select coalesce(jsonb_agg(t),'[]'::jsonb) into r from (
       select employee_code, employee_name, insurance_number, subscription_start_date, form_type
       from incoming_insurance_records
       where v_month is not null and v_year is not null
-        and extract(month from subscription_start_date) = v_month
-        and extract(year from subscription_start_date) = v_year
-      order by subscription_start_date desc limit v_limit) t;
+        and extract(month from assistant_parse_date(subscription_start_date)) = v_month
+        and extract(year from assistant_parse_date(subscription_start_date)) = v_year
+      order by assistant_parse_date(subscription_start_date) desc limit v_limit) t;
 
   when 'missing_national_id' then
     select coalesce(jsonb_agg(t),'[]'::jsonb) into r from (
@@ -216,7 +271,10 @@ begin
 end
 $fn$;
 
+-- ownership transfer needs CREATE on the schema at that moment only.
+grant create on schema public to assistant_reader;
 alter function public.assistant_run_query(text, jsonb) owner to assistant_reader;
+revoke create on schema public from assistant_reader;
 revoke all on function public.assistant_run_query(text, jsonb) from public;
 grant execute on function public.assistant_run_query(text, jsonb) to service_role;
 
