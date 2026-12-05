@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { supabaseService } from '@/lib/supabaseServer';
 import { askAssistantModel, type AssistantErrorCode } from '@/lib/assistant/openrouter';
-import { buildSystemPrompt, type NameCandidate } from '@/lib/assistant/prompt';
+import { buildSystemPrompt, candidateIdFor } from '@/lib/assistant/prompt';
 import { sanitizeParams, type AssistantParams } from '@/lib/assistant/catalog';
 import { ASSISTANT_COOKIE, isValidAssistantToken } from '@/lib/assistant/auth';
 
@@ -64,9 +64,9 @@ function logQuestion(input: {
 // Names are resolved here, in the app, before the model is asked anything.
 // The model gets ids to choose from, so an Arabic name never has to survive a
 // round trip through it.
-async function findNameCandidates(question: string): Promise<NameCandidate[]> {
+async function findNameCandidates(question: string): Promise<{ id: string; name: string }[]> {
   const words = question.split(/[\s،,.؟?!:;()"'«»]+/).filter((w) => w.length > 2);
-  const found: NameCandidate[] = [];
+  const found: { id: string; name: string }[] = [];
   const seen = new Set<string>();
   let lookups = 0;
 
@@ -111,6 +111,14 @@ function todayInCairo(): string {
     timeZone: 'Africa/Cairo',
     dateStyle: 'full',
   }).format(new Date());
+}
+
+// One switch for the only employee data that leaves the app. ASSISTANT_NAME_CANDIDATES=off
+// turns the name lookups off completely: no names and no ids go to the model,
+// and the questions that identify an employee by Arabic name lose their help.
+function nameCandidatesEnabled(): boolean {
+  const value = (process.env.ASSISTANT_NAME_CANDIDATES ?? '').trim().toLowerCase();
+  return !(value === 'off' || value === '0' || value === 'false');
 }
 
 export async function POST(request: Request) {
@@ -179,8 +187,15 @@ export async function POST(request: Request) {
       );
     }
 
-    const candidates = await findNameCandidates(question);
-    const systemPrompt = buildSystemPrompt(todayInCairo(), candidates);
+    const found = nameCandidatesEnabled() ? await findNameCandidates(question) : [];
+    const candidates = found.map((candidate, index) => ({
+      id: candidate.id,
+      ref: String(index + 1),
+    }));
+    const systemPrompt = buildSystemPrompt(
+      todayInCairo(),
+      found.map((candidate, index) => ({ ref: String(index + 1), name: candidate.name }))
+    );
     const result = await askAssistantModel({ question, systemPrompt });
 
     if (!result.ok) {
@@ -219,13 +234,17 @@ export async function POST(request: Request) {
       });
     }
 
-    // An employee picked from the app's own name match becomes an id the
-    // database can use directly.
+    // The model answers with 1..3. The app turns that back into the employee
+    // row it matched itself; a number it did not offer resolves to nothing and
+    // the query runs without an employee, instead of guessing.
     if (params.employee_id) {
-      const resolved = await resolveEmployeeId(params.employee_id);
-      if (resolved.nid) params.nid = resolved.nid;
-      if (resolved.code) params.code = resolved.code;
+      const employeeRowId = candidateIdFor(params.employee_id, candidates);
       delete params.employee_id;
+      if (employeeRowId) {
+        const resolved = await resolveEmployeeId(employeeRowId);
+        if (resolved.nid) params.nid = resolved.nid;
+        if (resolved.code) params.code = resolved.code;
+      }
     }
 
     const { data, error } = await supabaseService.rpc('assistant_run_query', {

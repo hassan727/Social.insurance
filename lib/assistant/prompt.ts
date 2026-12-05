@@ -1,6 +1,9 @@
 import { ACCOUNT_CODES, ASSISTANT_QUERIES, type AssistantParams } from './catalog';
 
-export type NameCandidate = { id: string; name: string };
+// The model is handed an ordinal, not the employee row. It never sees a
+// database id, and whatever it sends back is only useful if it names one of
+// the candidates the app itself put on the list.
+export type NameCandidate = { ref: string; name: string };
 
 export function buildSystemPrompt(today: string, candidates: NameCandidate[]): string {
   const catalog = ASSISTANT_QUERIES.map((q) => `- ${q.id}: ${q.ar} [${q.params}]`).join('\n');
@@ -8,7 +11,7 @@ export function buildSystemPrompt(today: string, candidates: NameCandidate[]): s
   const candidateBlock =
     candidates.length > 0
       ? `\nموظفون محتملون وردت أسماؤهم في السؤال (استخدم employee_id فقط، ولا تكتب الاسم في الباراميترز):\n` +
-        candidates.map((c) => `- employee_id=${c.id} (${c.name})`).join('\n') +
+        candidates.map((c) => `- employee_id=${c.ref} (${c.name})`).join('\n') +
         '\n'
       : '';
 
@@ -44,6 +47,16 @@ export function buildSystemPrompt(today: string, candidates: NameCandidate[]): s
 }
 
 export type AssistantDecision = { queryId: string; params: AssistantParams };
+
+// Turns the model's answer (1..3) back into the employee row the app already
+// has. Anything else, a stray uuid included, resolves to nothing.
+export function candidateIdFor(
+  ref: string | undefined,
+  candidates: { id: string }[]
+): string | undefined {
+  if (!ref || !/^[1-9]$/.test(ref)) return undefined;
+  return candidates[Number(ref) - 1]?.id;
+}
 
 export const RUN_QUERY_TOOL = {
   type: 'function' as const,
