@@ -1772,16 +1772,6 @@ export async function getEmployeeFullDetails(params: {
   const masterStatusStr = String(masterEmp?.current_status || '');
   const masterLooksInactive = /غير|not active|منته|ملغ/i.test(masterStatusStr);
   const masterLooksActive = /مستمر|active|نشط/i.test(masterStatusStr) && !/غير|not/i.test(masterStatusStr);
-  if (resignationRecords.length > 0 && waradLooksActive) {
-    conflicts.push(`تعارض حالة: يوجد ${resignationRecords.length} سجل استقالة بينما حالة وارد التأمين "${waradStatus}" — يحتاج مراجعة`);
-  }
-  if (masterLooksInactive && waradLooksActive) {
-    conflicts.push(`تعارض حالة: حالة الدليل "${masterStatusStr}" بينما حالة وارد التأمين "${waradStatus}" — يحتاج مراجعة`);
-  }
-  if (masterLooksActive && resignationRecords.length > 0) {
-    conflicts.push(`تعارض حالة: حالة الدليل "${masterStatusStr}" بينما يوجد سجل استقالة مسجل — يحتاج مراجعة`);
-  }
-
   // ── S1 Calculation (استمارة س1 - بداية الاشتراك) ──
   const s1Common = findCommonMonth(payrollRecords, monthlyInsRecords, 'first');
   const recordedS1Date = (incomingRecord?.subscription_start_date as string) || (masterEmp?.insurance_start_date as string) || (socialInsData?.subscriptionStartDate as string) || null;

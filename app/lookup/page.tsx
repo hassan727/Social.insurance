@@ -558,7 +558,6 @@ export default function LookupPage() {
       if (data.success) {
         setDetails(data.details);
         if (year === undefined || month === undefined) toast.success(`تم استدعاء: ${c.employee_name || 'الموظف'}`);
-        if (data.details.conflicts?.length) toast.warning('تعارض في المعرفات بين المصادر!', { duration: 6000 });
       }
     } catch { toast.error('خطأ أثناء استدعاء البيانات'); }
     finally { if (reqId === detailsReq.current) setLoadingDetails(false); }
@@ -1864,23 +1863,6 @@ export default function LookupPage() {
                       </div>
                     </div>
 
-                    {/* Review flags stay visible and announced while the file is open (the results card collapses) */}
-                    {selectedCandidate?.review_flags && selectedCandidate.review_flags.length > 0 && (
-                      <div role="alert" style={{ padding: '10px 14px', borderRadius: 12, background: 'rgba(239,68,68,0.14)', border: '1px solid rgba(239,68,68,0.6)', color: 'var(--danger)', fontSize: 13, fontWeight: 800, lineHeight: 1.6, overflowWrap: 'anywhere' }}>
-                        يحتاج مراجعة من المصدر: {selectedCandidate.review_flags.join('، ')}
-                      </div>
-                    )}
-
-                    {/* Conflict alert */}
-                    {details.conflicts.length > 0 && (
-                      <div className="status-warning" style={{ borderRadius: 18, padding: '1.25rem 1.5rem', display: 'flex', gap: 12 }}>
-                        <AlertTriangle style={{ width: 20, height: 20, color: 'var(--warn)', flexShrink: 0, marginTop: 2 }} />
-                        <div>
-                          <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--warn)', marginBottom: 8 }}>تعارض في المعرفات</p>
-                          {details.conflicts.map((c, i) => <p key={i} style={{ fontSize: 12, color: 'var(--warn)', margin: '0 0 4px' }}>• {c}</p>)}
-                        </div>
-                      </div>
-                    )}
 
                     {/* ═══ MASTER PROFILE TABS SWITCHER ═══ */}
                     <div style={{

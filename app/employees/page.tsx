@@ -534,9 +534,6 @@ export default function EmployeesListPage() {
                         >
                           {emp.employee_name}
                         </Link>
-                        {emp.has_duplicate_risk && (
-                          <span title="تنبيه: يوجد سجل مشابه بنفس الرقم القومي" style={{ fontSize: 12, color: 'var(--danger)' }}>⚠️</span>
-                        )}
                       </div>
                       {emp.national_id ? (
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
