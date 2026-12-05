@@ -2,7 +2,7 @@ import { getExactRowsForPerson, type ExactPersonRow } from './exactLookup';
 import { supabaseService } from '@/lib/supabaseServer';
 import { canonicalizeRow, baseSheetName, buildEmployeeSheetViews, displayPhone, type EmployeeSheetView } from './sheetFields';
 import { resolveAccountRecord } from '@/lib/accountResolver';
-import { monthLightsUp, accountNeedsBoth } from '@/lib/monthLighting';
+import { accountNeedsBoth } from '@/lib/monthLighting';
 
 export interface S1CalculationInfo {
   calculatedDate: string | null;
@@ -1039,6 +1039,7 @@ export interface EmployeeDetailsResult {
     payrollRecord?: Record<string, unknown> | null;
     insuranceRecord?: Record<string, unknown> | null;
   };
+  lastSalary?: { amount: number; month: number; year: number } | null;
   unifiedProfile?: UnifiedEmployeeProfile;
   masterStatus?: {
     value: string | null;
@@ -1047,6 +1048,34 @@ export interface EmployeeDetailsResult {
   };
   s1_calculation?: S1CalculationInfo;
   s6_calculation?: S6CalculationInfo;
+}
+
+
+export function plainMonthState(hasPayFile: boolean, hasInsFile: boolean, inPay: boolean, inIns: boolean): string {
+  if (inPay && inIns) return 'في الاتنين';
+  if (inPay) return 'في المرتبات بس';
+  if (inIns) return 'في التأمينات بس';
+  if (!hasPayFile && !hasInsFile) return 'ملفات الشهر غير مستوردة';
+  return 'مش موجود';
+}
+
+export function lastSalaryOf(rows: Record<string, unknown>[]): { amount: number; month: number; year: number } | null {
+  const toNum = (v: unknown): number | null => {
+    const t = String(v ?? '').replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[٫]/g, '.').replace(/[,\s]/g, '');
+    if (!/^\d+(\.\d+)?$/.test(t)) return null;
+    const n = Number(t);
+    return n > 0 ? n : null;
+  };
+  let best: { amount: number; month: number; year: number } | null = null;
+  for (const r of rows) {
+    const raw = (r.raw_data || {}) as Record<string, unknown>;
+    const key = Object.keys(raw).find((k) => /صافى\s*التحويل|صافي\s*التحويل/.test(k));
+    const n = key ? toNum(raw[key]) : null;
+    if (n === null) continue;
+    const y = Number(r.period_year), m = Number(r.period_month);
+    if (!best || y > best.year || (y === best.year && m > best.month)) best = { amount: n, month: m, year: y };
+  }
+  return best;
 }
 
 export async function getEmployeeFullDetails(params: {
@@ -1353,30 +1382,9 @@ export async function getEmployeeFullDetails(params: {
 
     const inPayroll = Boolean(payRec);
     const inInsurance = Boolean(insRec);
-    const lit = monthLightsUp(
-      resolvedAccountId === null ? null : ((allAccounts || []).find((a) => a.id === resolvedAccountId)?.account_code ?? null),
-      inPayroll,
-      inInsurance
-    );
+    const lit = inPayroll || inInsurance;
 
-    let statusSummary = '';
-    if (!period.hasPayroll && !period.hasInsurance) {
-      statusSummary = 'ملفات هذا الشهر غير مستوردة';
-    } else if (!period.hasPayroll) {
-      statusSummary = inInsurance ? 'موجود في التأمينات (ملف المرتبات غير مستورد)' : 'غير موجود في التأمينات (ملف المرتبات غير مستورد)';
-    } else if (!period.hasInsurance) {
-      statusSummary = inPayroll ? 'موجود في المرتبات (ملف التأمينات غير مستورد)' : 'غير موجود في المرتبات (ملف التأمينات غير مستورد)';
-    } else {
-      if (inPayroll && inInsurance) {
-        statusSummary = 'موجود في المرتبات والتأمينات';
-      } else if (inPayroll) {
-        statusSummary = 'موجود في المرتبات فقط';
-      } else if (inInsurance) {
-        statusSummary = 'موجود في التأمينات فقط';
-      } else {
-        statusSummary = 'غير موجود في المصدرين';
-      }
-    }
+    const statusSummary = plainMonthState(period.hasPayroll, period.hasInsurance, inPayroll, inInsurance);
 
     return {
       year: period.year,
@@ -1408,33 +1416,8 @@ export async function getEmployeeFullDetails(params: {
       (m) => m.period_year === selected_year && m.period_month === selected_month
     );
 
-    let status = '';
-    let details = '';
-
-    if (!hasPayFile && !hasInsFile) {
-      status = 'ملفات هذا الشهر غير مستوردة';
-      details = `لم يتم استيراد أي ملفات (مرتبات أو تأمينات) لشهر ${selected_month}/${selected_year}. عدم وجود بيانات لا يعني عدم وجود الموظف في الملف الأصلي.`;
-    } else if (!hasPayFile) {
-      status = insRec ? 'موجود في التأمينات فقط (ملف المرتبات غير مستورد)' : 'غير موجود في التأمينات (ملف المرتبات غير مستورد)';
-      details = `ملف التأمينات لشهر ${selected_month}/${selected_year} تم فحصه (${insRec ? 'تم العثور على الموظف' : 'لم يتم العثور على الموظف'}). ملف المرتبات لهذا الشهر لم يتم استيراده بعد.`;
-    } else if (!hasInsFile) {
-      status = payRec ? 'موجود في المرتبات فقط (ملف التأمينات غير مستورد)' : 'غير موجود في المرتبات (ملف التأمينات غير مستورد)';
-      details = `ملف المرتبات لشهر ${selected_month}/${selected_year} تم فحصه (${payRec ? 'تم العثور على الموظف' : 'لم يتم العثور على الموظف'}). ملف التأمينات لهذا الشهر لم يتم استيراده بعد.`;
-    } else {
-      if (payRec && insRec) {
-        status = 'موجود في المرتبات والتأمينات';
-        details = `تم العثور على سجل مطابق في كلا المصدرين لشهر ${selected_month}/${selected_year}.`;
-      } else if (payRec) {
-        status = 'موجود في المرتبات فقط';
-        details = `تم العثور على سجل في المرتبات، ولم يتم العثور على سجل مطابق في التأمينات لشهر ${selected_month}/${selected_year}.`;
-      } else if (insRec) {
-        status = 'موجود في التأمينات فقط';
-        details = `تم العثور على سجل في التأمينات، ولم يتم العثور على سجل مطابق في المرتبات لشهر ${selected_month}/${selected_year}.`;
-      } else {
-        status = 'غير موجود في المصدرين';
-        details = `تم فحص ملفي المرتبات والتأمينات لشهر ${selected_month}/${selected_year} ولم يُعثر على سجل مطابق.`;
-      }
-    }
+    const status = plainMonthState(hasPayFile, hasInsFile, Boolean(payRec), Boolean(insRec));
+    const details = '';
 
     selectedMonthStatus = {
       year: selected_year,
@@ -1907,6 +1890,7 @@ export async function getEmployeeFullDetails(params: {
     },
     allMonthsHistory,
     selectedMonthStatus,
+    lastSalary: lastSalaryOf(payrollRecords),
     unifiedProfile,
     s1_calculation,
     s6_calculation,

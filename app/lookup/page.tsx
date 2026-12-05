@@ -19,7 +19,7 @@ import EmployeeChecklistPanel from '@/components/EmployeeChecklistPanel';
 function headerStateOf(details: EmployeeDetailsResult) {
   return resolveEmployeeState({
     resigned: details.resignation?.found,
-    insuranceStatus: (details.incomingInsurance?.record?.insurance_status as string | undefined) || (details.masterStatus?.insuranceValue as string | undefined),
+    insuranceStatus: details.selectedMonthStatus?.inBoth ? 'مؤمن' : (details.incomingInsurance?.record?.insurance_status as string | undefined) || (details.masterStatus?.insuranceValue as string | undefined),
     inInsurance: details.selectedMonthStatus ? details.selectedMonthStatus.inInsurance : null,
   });
 }
@@ -28,13 +28,13 @@ import SearchOperationsLogPanel from '@/components/SearchOperationsLogPanel';
 
 /* ─── Status helpers ─── */
 function getStatusCfg(status: string) {
-  if (status === 'موجود في المرتبات والتأمينات')
+  if (status === 'في الاتنين')
     return { cardCls: 'status-success', badgeCls: 'badge-emerald', Icon: CheckCircle2, iconColor: 'var(--success)' };
-  if (status.includes('فقط'))
+  if (status.includes('بس'))
     return { cardCls: 'status-info', badgeCls: 'badge-brand', Icon: FileSpreadsheet, iconColor: 'var(--primary)' };
   if (status.includes('غير مستورد'))
     return { cardCls: 'status-neutral', badgeCls: 'badge-slate', Icon: AlertCircle, iconColor: 'var(--ink-4)' };
-  return { cardCls: 'status-error', badgeCls: 'badge-rose', Icon: XCircle, iconColor: 'var(--danger)' };
+  return { cardCls: 'status-neutral', badgeCls: 'badge-slate', Icon: AlertCircle, iconColor: 'var(--ink-4)' };
 }
 
 /* ─── Copyable data row ─── */
@@ -519,7 +519,9 @@ export default function LookupPage() {
     }
   };
 
+  const detailsReq = useRef(0);
   const loadEmployeeDetails = async (c: SearchCandidate, year?: number, month?: number) => {
+    const reqId = ++detailsReq.current;
     setLoadingDetails(true);
     setSelectedCandidate(c);
     // Keep candidates so the table of search results stays visible and exportable
@@ -550,18 +552,19 @@ export default function LookupPage() {
     try {
       const res = await fetch(`/api/lookup/details?${p.toString()}`);
       const data = await res.json();
+      if (reqId !== detailsReq.current) return;
       if (data.success) {
         setDetails(data.details);
-        toast.success(`تم استدعاء: ${c.employee_name || 'الموظف'}`);
+        if (year === undefined || month === undefined) toast.success(`تم استدعاء: ${c.employee_name || 'الموظف'}`);
         if (data.details.conflicts?.length) toast.warning('تعارض في المعرفات بين المصادر!', { duration: 6000 });
       }
     } catch { toast.error('خطأ أثناء استدعاء البيانات'); }
-    finally { setLoadingDetails(false); }
+    finally { if (reqId === detailsReq.current) setLoadingDetails(false); }
   };
 
   const handlePeriodChange = (y: number, m: number) => {
     setSelectedYear(y); setSelectedMonth(m);
-    if (selectedCandidate) startTransition(() => loadEmployeeDetails(selectedCandidate, y, m));
+    if (selectedCandidate) void loadEmployeeDetails(selectedCandidate, y, m);
   };
 
   const handleClearSearch = () => {
@@ -1985,13 +1988,13 @@ export default function LookupPage() {
                                 </span>
                                 <div style={{ display: 'flex', gap: 10, fontSize: 11, color: 'var(--ink-4)' }}>
                                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--success)' }} /> في كلا الشيتين
+                                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--success)' }} /> في الاتنين
                                   </span>
                                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--primary)' }} /> مرتبات فقط
+                                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--primary)' }} /> في المرتبات بس
                                   </span>
                                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--warn)' }} /> تأمينات فقط
+                                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--warn)' }} /> في التأمينات بس
                                   </span>
                                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                                     <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--ink-3)' }} /> غير مسجل
@@ -2090,6 +2093,11 @@ export default function LookupPage() {
                                   <span className={badgeCls} style={{ fontSize: 12, padding: '4px 12px', borderRadius: 10, fontWeight: 700 }}>
                                     {details.selectedMonthStatus.status}
                                   </span>
+                                  {details.lastSalary && (
+                                    <span className="font-mono-pro" style={{ fontSize: 12, fontWeight: 800, color: 'var(--ink-0)' }}>
+                                      آخر مرتب: {details.lastSalary.amount.toLocaleString('en-US', { maximumFractionDigits: 2 })} ({details.lastSalary.month}/{details.lastSalary.year})
+                                    </span>
+                                  )}
                                 </div>
                                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                                   {/* Payroll status */}
@@ -2097,7 +2105,7 @@ export default function LookupPage() {
                                     className={inPay ? 'badge-emerald font-mono-pro' : details.selectedMonthStatus.payrollImported ? 'badge-rose font-mono-pro' : 'badge-slate font-mono-pro'}
                                     style={{ fontSize: 11, padding: '4px 10px', borderRadius: 8, fontWeight: 700 }}
                                   >
-                                    مرتبات: {inPay ? 'مسجل ✓' : details.selectedMonthStatus.payrollImported ? 'غير مسجل ✗' : 'ملف غير مستورد'}
+                                    مرتبات: {inPay ? 'موجود' : details.selectedMonthStatus.payrollImported ? 'مش موجود' : 'ملف غير مستورد'}
                                   </span>
 
                                   {/* Insurance status */}
@@ -2105,22 +2113,12 @@ export default function LookupPage() {
                                     className={inIns ? 'badge-emerald font-mono-pro' : details.selectedMonthStatus.insuranceImported ? 'badge-rose font-mono-pro' : 'badge-slate font-mono-pro'}
                                     style={{ fontSize: 11, padding: '4px 10px', borderRadius: 8, fontWeight: 700 }}
                                   >
-                                    تأمينات: {inIns ? 'مسجل ✓' : details.selectedMonthStatus.insuranceImported ? 'غير مسجل ✗' : 'ملف غير مستورد'}
+                                    تأمينات: {inIns ? 'موجود' : details.selectedMonthStatus.insuranceImported ? 'مش موجود' : 'ملف غير مستورد'}
                                   </span>
 
-                                  {/* Joint match */}
-                                  {isBoth ? (
-                                    <span className="badge-emerald font-mono-pro" style={{ fontSize: 11, padding: '4px 10px', borderRadius: 8, fontWeight: 800, background: 'rgba(16,185,129,0.2)', border: '1px solid rgba(16,185,129,0.4)' }}>
-                                      مسجل في كلا الشيتين معاً ✓
-                                    </span>
-                                  ) : (
-                                    <span className="badge-amber font-mono-pro" style={{ fontSize: 11, padding: '4px 10px', borderRadius: 8, fontWeight: 700, background: 'rgba(245,158,11,0.15)', border: '1px solid rgba(245,158,11,0.3)' }}>
-                                      غير مسجل في كلا الشيتين معاً
-                                    </span>
-                                  )}
-                                </div>
+                                  </div>
                               </div>
-                              <p style={{ fontSize: 13, color: 'var(--ink-4)', marginBottom: 12 }}>{details.selectedMonthStatus.details}</p>
+                              
                               {(details.selectedMonthStatus.payrollRecord || details.selectedMonthStatus.insuranceRecord) && (
                                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12, paddingTop: 16, borderTop: '1px solid rgba(15,23,42,0.05)' }}>
                                   {details.selectedMonthStatus.payrollRecord && (
