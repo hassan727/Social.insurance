@@ -1120,11 +1120,11 @@ async function insuranceStateOf(nid: string | null): Promise<InsuranceResolution
     const sb: any = supabaseService;
     const { data, error } = await sb
       .from('incoming_insurance_records')
-      .select('form_type, insurance_status, record_date')
+      .select('form_type, insurance_status, record_date, subscription_start_date, subscription_end_date')
       .eq('national_id', nid)
       .limit(50);
     if (error || !data?.length) return empty;
-    const rows = data as Array<{ form_type: string | null; insurance_status: string | null; record_date: string | null }>;
+    const rows = data as Array<{ form_type: string | null; insurance_status: string | null; record_date: string | null; subscription_start_date: string | null; subscription_end_date: string | null }>;
 
     const isPrint = (f: string | null) => String(f || '').includes('برنت');
     if (rows.some((r) => isPrint(r.form_type))) {
@@ -1139,13 +1139,23 @@ async function insuranceStateOf(nid: string | null): Promise<InsuranceResolution
     }
 
     const normForm = (f: string | null) => String(f || '').replace(/\s+/g, '').replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
-    const dated = rows
-      .map((r) => ({ form: normForm(r.form_type), status: r.insurance_status, date: r.record_date ? String(r.record_date).slice(0, 10) : null }))
+    const ymd = (v: string | null) => (v ? String(v).slice(0, 10) : null);
+    const movements = rows
+      .map((r) => {
+        const form = normForm(r.form_type);
+        const date = form === 'س6'
+          ? (ymd(r.subscription_end_date) || ymd(r.record_date))
+          : (ymd(r.subscription_start_date) || ymd(r.record_date));
+        return { form, date };
+      })
       .filter((r) => /^س[16]$/.test(r.form))
       .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
 
-    if (dated.length) {
-      const last = dated[0];
+    if (movements.length) {
+      const types = new Set(movements.map((m) => m.form));
+      const last = movements[0];
+      // Both movements with no date on either: their order is unknown, so no verdict.
+      if (!last.date && types.size > 1) return empty;
       const movement = last.form === 'س6' ? 'س6' : 'س1';
       const state: InsuranceState = movement === 'س6' ? 'not_insured' : 'insured';
       const d = fmtDMY(last.date);
