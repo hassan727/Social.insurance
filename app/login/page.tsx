@@ -257,7 +257,7 @@ export default function LoginPage() {
         className="font-mono-pro"
         style={{ position: 'absolute', bottom: 20, fontSize: 10, color: '#334155', zIndex: 10 }}
       >
-        v2.0 PRO — Employee Lookup System © 2026
+        نظام استدعاء الموظفين
       </motion.p>
 
     </div>

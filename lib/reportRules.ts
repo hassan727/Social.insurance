@@ -37,7 +37,7 @@ export const DEFAULT_RULES: ReportRules = {
   insuranceWageMax: 16700,
   employeeShare: 0.11,
   employerShare: 0.1875,
-  printReferenceDate: '2026-09-22',
+  printReferenceDate: '',
   defaultInsuranceWage: 5385,
 };
 
@@ -117,7 +117,7 @@ export function describeRules(rules: ReportRules): string[] {
     // when the line is read right to left
     `حصة العامل ${Math.round(rules.employeeShare * 10000) / 100}٪ من الأجر التأميني`,
     `حصة صاحب العمل ${Math.round(rules.employerShare * 10000) / 100}٪ من الأجر التأميني`,
-    `تاريخ مرجع البرنت الرسمي: ${rules.printReferenceDate}`,
+    ...(rules.printReferenceDate ? [`تاريخ مرجع البرنت الرسمي: ${rules.printReferenceDate}`] : []),
     `الأجر الافتراضي لمن ملهوش سجل: ${rules.defaultInsuranceWage}`,
   ];
 }

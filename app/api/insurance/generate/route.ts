@@ -13,7 +13,7 @@ import { loadReportRules } from '@/lib/reportSettings';
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const period_year = Number(body.period_year) || 2026;
+    const period_year = Number(body.period_year) || new Date().getFullYear();
     const period_month = Number(body.period_month);
     const rules = await loadReportRules();
     const default_wage = Number(body.default_wage) || rules.defaultInsuranceWage;

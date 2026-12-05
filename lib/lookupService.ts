@@ -1041,6 +1041,7 @@ export interface EmployeeDetailsResult {
     insuranceRecord?: Record<string, unknown> | null;
   };
   activity?: { state: 'active' | 'not_active' | 'unknown'; months: string[] };
+  insuredByPrint?: boolean | null;
   lastSalary?: { amount: number; month: number; year: number } | null;
   unifiedProfile?: UnifiedEmployeeProfile;
   masterStatus?: {
@@ -1080,6 +1081,25 @@ export function lastSalaryOf(rows: Record<string, unknown>[]): { amount: number;
   return best;
 }
 
+
+const normAcc = (v: unknown) => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+/** Insured = this person is in the imported official insurance print (برنت). null when no print was imported yet. */
+async function insuredByPrintOf(nid: string | null, accountCode: string | null): Promise<boolean | null> {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const sb: any = supabaseService;
+    const any = await sb.from('incoming_insurance_records').select('id').like('form_type', '%برنت%').limit(1);
+    if (any.error || !any.data?.length) return null;
+    if (!nid) return null;
+    const { data, error } = await sb.from('incoming_insurance_records').select('company_account').like('form_type', '%برنت%').eq('national_id', nid).limit(20);
+    if (error) return null;
+    const want = normAcc(accountCode);
+    return (data || []).some((r: { company_account: string | null }) => !want || !normAcc(r.company_account) || normAcc(r.company_account) === want);
+  } catch {
+    return null;
+  }
+}
 
 async function activityOf(person: ActivityInput): Promise<{ state: 'active' | 'not_active' | 'unknown'; months: string[] }> {
   try {
@@ -1779,7 +1799,7 @@ export async function getEmployeeFullDetails(params: {
 
   // ── S6 Calculation (استمارة س6 - نهاية الاشتراك): last month in both payroll and insurance ──
   const hasResignation = resignationRecords.length > 0;
-  const empStatusStr = (masterEmp?.current_status as string) || (incomingRecord?.status as string) || 'Active';
+  const empStatusStr = (masterEmp?.current_status as string) || (incomingRecord?.status as string) || '';
   const isActive = !hasResignation && !/استق|منته|resign/i.test(empStatusStr);
   // When monthly inputs are withheld (unresolved account conflict) there is
   // NO basis for an affirmative employment/termination claim: absence of
@@ -1893,6 +1913,7 @@ export async function getEmployeeFullDetails(params: {
     allMonthsHistory,
     selectedMonthStatus,
     lastSalary: lastSalaryOf(payrollRecords),
+    insuredByPrint: await insuredByPrintOf(hasValidNid ? cleanNid : (national_id || null), (resolvedAccountId === null ? null : ((allAccounts || []).find((a) => a.id === resolvedAccountId)?.account_code ?? null)) ?? (requestedAccount || null)),
     activity: await activityOf({
       company_account: (resolvedAccountId === null ? null : ((allAccounts || []).find((a) => a.id === resolvedAccountId)?.account_code ?? null)) ?? (requestedAccount || null),
       employee_code: employee_code || null,

@@ -94,7 +94,7 @@ const NAV_GROUPS: NavGroup[] = [
       {
         href: '/reports?tab=official_print_audit',
         label: '🔍 التدقيق الجنائي لبرنت التأمينات',
-        desc: 'مطابقة برنت 22/09/2026 مع المرتبات، كشف التعارض الوظيفي، وتعديل المهن',
+        desc: 'مطابقة البرنت الرسمي مع المرتبات، كشف التعارض الوظيفي، وتعديل المهن',
         icon: ShieldCheck,
         badge: 'جديد 22/9',
         badgeColor: '#f43f5e',

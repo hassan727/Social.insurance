@@ -1,14 +1,14 @@
 /**
  * Official Print Matching & Multi-Sheet Forensic Audit Service
  *
- * المنظومة الرقابية المتكاملة لمطابقة برنت التأمينات الاجتماعية (مرجع 22/09/2026)
+ * المنظومة الرقابية المتكاملة لمطابقة برنت التأمينات الاجتماعية
  * مع شيتات المرتبات، وارد التأمين (س1 ورقم CRM)، الاستقالات (س6)، والتأمينات الشهرية.
  *
  * القواعد الصارمة:
  * 1. المطابقة بالمرحلة الأولى: الرقم القومي (14 رقم) كمفتاح أساسي لا يتكرر.
  * 2. المطابقة بالمرحلة الثانية: فحص الاسم الرباعي وتحديد تباين الهوية.
  * 3. فحص كافة الشيتات: عدم اتهام أي موظف بمخالفة إذا كان له س1 في "وارد التأمين" برقم CRM ومكتب توريد،
- *    أو كان له استقالة في شيت "الاستقالات"، أو كان تعيينه بعد 22/09/2026.
+ *    أو كان له استقالة في شيت "الاستقالات"، أو كان تعيينه بعد تاريخ البرنت.
  * 4. إدارة الأكونتات: ربط كل شركة بكود ومعرف فريد مركب يمنع خلط الموظفين بين الشركات.
  */
 
@@ -299,7 +299,7 @@ export interface MatchedForensicRecord {
   // التصنيف النهائي الدقيق
   finalForensicStatus:
     | 'مطابق ومعتمد'
-    | 'تعيين جديد بعد تاريخ البرنت (22/09/2026)'
+    | 'تعيين جديد بعد تاريخ البرنت'
     | 'تم توريد س1 بوارد التأمين وجارٍ الاعتماد'
     | 'مستقيل في شيت الاستقالات (RES)'
     | 'مخالفة تأمينية مؤكدة (غير مؤمن عليه ولم يُرصد له توريد س1)'
@@ -312,13 +312,13 @@ export interface MatchedForensicRecord {
 
 export interface ForensicAuditSummary {
   auditDate: string;
-  printReferenceDate: string; // 22/09/2026
+  printReferenceDate: string; // latest record_date among the imported official print rows, '' when none
   totalUniqueEmployeesAnalyzed: number;
   matchedCount: number;
   jobTitleConflictCount: number;
   missingInPrintCount: number;
   suppliedS1Count: number;        // تم توريد س1 بوارد التأمين ولم يظهر بالبرنت بعد
-  hiredAfterPrintDateCount: number; // معينين بعد 22/09/2026
+  hiredAfterPrintDateCount: number; // معينين بعد تاريخ البرنت
   confirmedUninsuredCount: number;  // مخالفة مؤكدة تستلزم س1
   missingInPayrollCount: number;    // مسجلين بالتأمينات ولا رواتب لهم
   dataDiscrepancyCount: number;
@@ -381,7 +381,6 @@ export async function runOfficialPrintForensicAudit(
     return cached.data;
   }
 
-  const PRINT_CUTOFF_DATE = new Date('2026-09-22');
 
   // جلب كافة مصادر البيانات بالتوازي مع جلب كامل السجلات دون اقتطاع
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -392,6 +391,16 @@ export async function runOfficialPrintForensicAudit(
     fetchAllRows<Record<string, any>>('resignation_records'),
     fetchAllRows<Record<string, any>>('employees_master'),
   ]);
+
+  // The print reference date is read from the data: the latest record_date on the
+  // imported official-print rows. No date is typed into the code.
+  const printReferenceISO = incomingRecords
+    .filter((r) => String(r.form_type || '').includes('برنت'))
+    .map((r) => String(r.record_date || '').slice(0, 10))
+    .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+    .sort()
+    .pop() || '';
+  const PRINT_CUTOFF_DATE: Date | null = printReferenceISO ? new Date(printReferenceISO) : null;
 
   // 1. فهرسة برنت العمالة الرسمي
   const officialPrintMap = new Map<string, OfficialInsurancePrintRow>();
@@ -650,7 +659,7 @@ export async function runOfficialPrintForensicAudit(
     let isHiredAfterCutoff = false;
     let formattedHireDate = rawHire ? String(rawHire).trim() : '—';
     if (parsedHire) {
-      isHiredAfterCutoff = parsedHire.getTime() > PRINT_CUTOFF_DATE.getTime();
+      isHiredAfterCutoff = !!PRINT_CUTOFF_DATE && parsedHire.getTime() > PRINT_CUTOFF_DATE.getTime();
       formattedHireDate = `${parsedHire.getFullYear()}-${String(parsedHire.getMonth() + 1).padStart(2, '0')}-${String(parsedHire.getDate()).padStart(2, '0')}`;
     }
 
@@ -711,7 +720,7 @@ export async function runOfficialPrintForensicAudit(
     } else if (!inPrint && inPay) {
       missingInPrintCount++;
       if (isHiredAfterCutoff) {
-        finalStatus = 'تعيين جديد بعد تاريخ البرنت (22/09/2026)';
+        finalStatus = 'تعيين جديد بعد تاريخ البرنت';
         actionRequired = 'الموظف عُين بعد تاريخ تحديث البرنت - متابعة ظهوره في برنت الدورة القادمة';
         hiredAfterPrintDateCount++;
       } else if (hasIncomingS1) {
@@ -788,7 +797,7 @@ export async function runOfficialPrintForensicAudit(
 
   const summary: ForensicAuditSummary = {
     auditDate: new Date().toLocaleDateString('ar-EG'),
-    printReferenceDate: '2026-09-22',
+    printReferenceDate: printReferenceISO,
     totalUniqueEmployeesAnalyzed: records.length,
     matchedCount,
     jobTitleConflictCount,
@@ -878,7 +887,7 @@ export async function generateOfficialPrintForensicWorkbook(
     }));
   const ws3 = XLSX.utils.json_to_sheet(discrepancyRows.length > 0 ? discrepancyRows : [{ 'ملاحظة': 'لا توجد تناقضات بيانات' }]);
 
-  // ── Sheet 4: بالمرتبات وغير مسجل بالبرنت (مع بيان وارد التأمين وتاريخ 22/09/2026) ──
+  // ── Sheet 4: بالمرتبات وغير مسجل بالبرنت (مع بيان وارد التأمين) ──
   const missingInPrintRows = records
     .filter((r) => !r.foundInPrint && r.foundInPayroll)
     .map((r, i) => ({

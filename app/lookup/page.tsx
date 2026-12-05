@@ -22,6 +22,7 @@ function headerStateOf(details: EmployeeDetailsResult) {
     resigned: details.resignation?.found,
     insuranceStatus: (details.incomingInsurance?.record?.insurance_status as string | undefined) || (details.masterStatus?.insuranceValue as string | undefined),
     inBothSelectedMonth: details.selectedMonthStatus?.inBoth,
+    insuredByPrint: details.insuredByPrint,
     activity: details.activity?.state,
   });
 }
@@ -2034,7 +2035,7 @@ export default function LookupPage() {
                             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                               {[
                                 { label: 'الشهر', val: selectedMonth, onChange: (v: number) => handlePeriodChange(selectedYear, v), opts: Array.from({ length: 12 }, (_, i) => ({ v: i + 1, l: `${i + 1} · ${new Date(2026, i).toLocaleString('ar-EG', { month: 'long' })}` })) },
-                                { label: 'السنة', val: selectedYear, onChange: (v: number) => handlePeriodChange(v, selectedMonth), opts: [2024, 2025, 2026, 2027].map(y => ({ v: y, l: String(y) })) },
+                                { label: 'السنة', val: selectedYear, onChange: (v: number) => handlePeriodChange(v, selectedMonth), opts: Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - 3 + i).map(y => ({ v: y, l: String(y) })) },
                               ].map((sel) => (
                                 <div key={sel.label} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 10, background: 'rgba(15,23,42,0.04)', border: '1px solid rgba(148,163,184,0.1)' }}>
                                   <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-4)' }}>{sel.label}:</label>

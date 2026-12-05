@@ -30,9 +30,11 @@ export function resolveChips(input: {
   resigned?: boolean | null;
   insuranceStatus?: string | null;
   inBothSelectedMonth?: boolean | null;
+  /** from the imported official print; wins when known */
+  insuredByPrint?: boolean | null;
   activity?: Activity | null;
 }): EmployeeChips {
-  const insured = input.inBothSelectedMonth ? true : insuredFromText(input.insuranceStatus);
+  const insured = typeof input.insuredByPrint === 'boolean' ? input.insuredByPrint : input.inBothSelectedMonth ? true : insuredFromText(input.insuranceStatus);
   const insurance: Chip | null = insured === null ? null : insured ? { label: 'مؤمن عليه', tone: 'success' } : { label: 'غير مؤمن عليه', tone: 'danger' };
   let activity: Chip | null = null;
   if (input.resigned) activity = { label: 'استقالة', tone: 'danger' };

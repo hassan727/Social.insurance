@@ -102,6 +102,8 @@ interface ImportLog {
 /** prints a rate only when the server sent it */
 const pctLabel = (v?: number) => (v === undefined ? '' : ` (${Math.round(v * 10000) / 100}%)`);
 
+// the year comes from today's date, never typed in
+const REPORT_YEAR = new Date().getFullYear();
 const MONTH_NAMES: Record<number, string> = {
   1: 'يناير', 2: 'فبراير', 3: 'مارس', 4: 'أبريل', 5: 'مايو', 6: 'يونيو',
   7: 'يوليو', 8: 'أغسطس', 9: 'سبتمبر', 10: 'أكتوبر', 11: 'نوفمبر', 12: 'ديسمبر',
@@ -348,7 +350,7 @@ export default function ReportsPage() {
       const res = await fetch('/api/insurance/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ period_year: 2026, period_month: targetMonth, default_wage: 5385 }),
+        body: JSON.stringify({ period_year: REPORT_YEAR, period_month: targetMonth }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'فشل توليد التأمينات');
@@ -514,7 +516,7 @@ export default function ReportsPage() {
                     مركز التقارير والاستدعاء وقوالب الشيتات الذكية
                   </h1>
                   <span style={{ fontSize: '0.85rem', color: 'var(--ink-3)' }}>
-                    استخراج وتحليل وتصدير تقارير الأجور والـ HR Letter والمطابقة القانونية لعام 2026
+                    استخراج وتحليل وتصدير تقارير الأجور والـ HR Letter والمطابقة القانونية
                   </span>
                 </div>
               </div>
@@ -529,7 +531,7 @@ export default function ReportsPage() {
                 color: 'var(--success)', fontSize: '0.82rem', fontWeight: 700,
               }}>
                 <ShieldCheck style={{ width: 16, height: 16 }} />
-                مطابق لقانون العمل والتأمينات 2026
+                مطابق لقانون العمل والتأمينات
               </div>
 
               <div style={{
@@ -692,7 +694,7 @@ export default function ReportsPage() {
                   color: activeReportsView === 'official_print_audit' ? '#ffffff' : '#9f1239',
                   border: '1px solid rgba(255, 255, 255, 0.2)',
                 }}>
-                  {activeReportsView === 'official_print_audit' ? 'نشط الآن ✓' : '22/09/2026'}
+                  {activeReportsView === 'official_print_audit' ? 'نشط الآن ✓' : 'برنت رسمي'}
                 </span>
               </div>
               <p style={{ margin: 0, fontSize: 12, color: activeReportsView === 'official_print_audit' ? 'var(--danger)' : 'var(--ink-3)' }}>
@@ -727,7 +729,7 @@ export default function ReportsPage() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: '1rem' }}>
             <DatabaseZap style={{ width: 18, height: 18, color: 'var(--info)' }} />
             <span style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--ink-0)' }}>
-              حالة الشيتات المتوفرة في قاعدة البيانات (2026)
+              حالة الشيتات المتوفرة في قاعدة البيانات
             </span>
             <span style={{ fontSize: '0.75rem', color: 'var(--ink-4)', marginRight: 4 }}>
               {logsLoading ? 'جاري التحميل...' : ''}
@@ -818,8 +820,8 @@ export default function ReportsPage() {
                         <button
                           onClick={() => setDeleteModal({
                             open: true, sourceType: 'monthly_payroll',
-                            month: mNum, year: 2026,
-                            label: `مرتبات ${MONTH_NAMES[mNum]} 2026`,
+                            month: mNum, year: REPORT_YEAR,
+                            label: `مرتبات ${MONTH_NAMES[mNum]} ${REPORT_YEAR}`,
                           })}
                           title={`حذف شيت مرتبات ${MONTH_NAMES[mNum]}`}
                           style={{
@@ -837,8 +839,8 @@ export default function ReportsPage() {
                         <button
                           onClick={() => setDeleteModal({
                             open: true, sourceType: 'monthly_insurance',
-                            month: mNum, year: 2026,
-                            label: `تأمينات ${MONTH_NAMES[mNum]} 2026`,
+                            month: mNum, year: REPORT_YEAR,
+                            label: `تأمينات ${MONTH_NAMES[mNum]} ${REPORT_YEAR}`,
                           })}
                           title={`حذف شيت تأمينات ${MONTH_NAMES[mNum]}`}
                           style={{
@@ -1052,7 +1054,7 @@ export default function ReportsPage() {
                     const stateText = hasBoth ? 'مكتمل (مرتبات وتأمينات)' : hasOnly ? 'مرتبات فقط' : 'لم يُرفع بعد';
                     return (
                       <option key={m} value={m}>
-                        {icon} شهر {m} ({MONTH_NAMES[m]} 2026) — {stateText}
+                        {icon} شهر {m} ({MONTH_NAMES[m]} {REPORT_YEAR}) — {stateText}
                       </option>
                     );
                   })}
@@ -1095,7 +1097,7 @@ export default function ReportsPage() {
                   </option>
                 </select>
                 <div style={{ fontSize: '0.72rem', color: 'var(--success)', marginTop: 4, paddingRight: 4 }}>
-                  {quarter === 'Q3' ? 'يشمل شهور (يوليو، أغسطس، سبتمبر 2026)' : `الفترة المحددة: ${quarter}`}
+                  {quarter === 'Q3' ? `يشمل شهور (يوليو، أغسطس، سبتمبر ${REPORT_YEAR})` : `الفترة المحددة: ${quarter}`}
                 </div>
               </div>
             ) : (
@@ -1533,7 +1535,7 @@ export default function ReportsPage() {
                       </span>
                     </h3>
                     <p style={{ margin: '3px 0 0', fontSize: '0.8rem', color: 'var(--ink-3)' }}>
-                      مقارنة حركة عمالة وتأمينات شهر {data.monthComparison.currentMonthName} 2026 مع شهر {data.monthComparison.previousMonthName} 2026
+                      مقارنة حركة عمالة وتأمينات شهر {data.monthComparison.currentMonthName} {REPORT_YEAR} مع شهر {data.monthComparison.previousMonthName} {REPORT_YEAR}
                     </p>
                   </div>
                 </div>

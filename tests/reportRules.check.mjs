@@ -26,7 +26,7 @@ const check = (ok, label, detail) => {
 check(DEFAULT_RULES.minWage === 7000, 'default min wage', String(DEFAULT_RULES.minWage));
 check(DEFAULT_RULES.insuranceWageMin === 2700 && DEFAULT_RULES.insuranceWageMax === 16700, 'default wage range', JSON.stringify(DEFAULT_RULES));
 check(DEFAULT_RULES.employeeShare === 0.11 && DEFAULT_RULES.employerShare === 0.1875, 'default shares', JSON.stringify(DEFAULT_RULES));
-check(DEFAULT_RULES.printReferenceDate === '2026-09-22', 'default print date', DEFAULT_RULES.printReferenceDate);
+check(DEFAULT_RULES.printReferenceDate === '', 'default print date', DEFAULT_RULES.printReferenceDate);
 check(DEFAULT_RULES.defaultInsuranceWage === 5385, 'default fallback wage', String(DEFAULT_RULES.defaultInsuranceWage));
 check(Object.keys(RULE_KEYS).length === Object.keys(DEFAULT_RULES).length, 'every rule has a settings key', `${Object.keys(RULE_KEYS).length} keys`);
 

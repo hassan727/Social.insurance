@@ -48,7 +48,7 @@ function getStatusBadge(status: MatchedForensicRecord['finalForensicStatus']): {
   switch (status) {
     case 'مطابق ومعتمد':
       return { bg: 'rgba(16,185,129,0.12)', border: 'rgba(16,185,129,0.4)', color: '#34d399', icon: <CheckCircle2 size={13} />, label: 'مطابق ✓' };
-    case 'تعيين جديد بعد تاريخ البرنت (22/09/2026)':
+    case 'تعيين جديد بعد تاريخ البرنت':
       return { bg: 'rgba(234,179,8,0.12)', border: 'rgba(234,179,8,0.4)', color: '#fbbf24', icon: <Clock size={13} />, label: 'تعيين جديد 🆕' };
     case 'تم توريد س1 بوارد التأمين وجارٍ الاعتماد':
       return { bg: 'rgba(59,130,246,0.12)', border: 'rgba(59,130,246,0.4)', color: '#60a5fa', icon: <FileText size={13} />, label: 'تم توريد س1 📋' };
@@ -253,7 +253,7 @@ export default function OfficialPrintAuditPanel() {
                 التدقيق الجنائي لبرنت التأمينات الاجتماعية
               </h2>
               <span style={{ fontSize: '0.82rem', color: '#94a3b8' }}>
-                مرجع البرنت الرسمي: 22/09/2026 — مطابقة شاملة بجميع الشيتات (6 مصادر بيانات)
+                مطابقة شاملة بجميع الشيتات
               </span>
             </div>
           </div>
@@ -448,7 +448,7 @@ export default function OfficialPrintAuditPanel() {
               value={summary.hiredAfterPrintDateCount}
               color="#fbbf24" bg="rgba(234,179,8,0.1)" border="rgba(234,179,8,0.3)"
               icon={<Clock size={16} />}
-              subtitle="بعد 22/09/2026"
+              subtitle="بعد تاريخ البرنت"
               onClick={() => handleFilterClick('new_hires')}
               isActive={selectedFilter === 'new_hires'}
             />
@@ -491,7 +491,7 @@ export default function OfficialPrintAuditPanel() {
             fontSize: '0.8rem', color: '#64748b',
           }}>
             <span>📅 تاريخ التدقيق: <strong style={{ color: '#94a3b8' }}>{summary.auditDate}</strong></span>
-            <span>📋 مرجع البرنت: <strong style={{ color: '#f87171' }}>{summary.printReferenceDate}</strong></span>
+            {summary.printReferenceDate ? <span>📋 مرجع البرنت: <strong style={{ color: '#f87171' }}>{summary.printReferenceDate}</strong></span> : null}
             <span>👥 إجمالي السجلات المحللة: <strong style={{ color: '#38bdf8', fontFamily: 'IBM Plex Mono, monospace' }}>{recordsCount}</strong></span>
             <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
               <Building2 size={12} />
@@ -541,7 +541,7 @@ export default function OfficialPrintAuditPanel() {
                   {selectedFilter === 'matched' && '👥 السجلات المطابقة والمعتمدة ✓'}
                   {selectedFilter === 'uninsured' && '⚠️ مخالفات تأمينية مؤكدة (غير مؤمن عليهم)'}
                   {selectedFilter === 'supplied_s1' && '📋 تم توريد س1 بوارد التأمين'}
-                  {selectedFilter === 'new_hires' && '🆕 تعيينات جديدة بعد 22/09/2026'}
+                  {selectedFilter === 'new_hires' && '🆕 تعيينات جديدة بعد تاريخ البرنت'}
                   {selectedFilter === 'job_conflicts' && '💼 تعارض مسميات وظيفية رسمي'}
                   {selectedFilter === 'missing_payroll' && '🔍 مسجلون بالتأمينات بلا مرتبات'}
                   {selectedFilter === 'discrepancy' && '🔴 تناقض أرقام تأمينية وأسماء'}

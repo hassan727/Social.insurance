@@ -65,6 +65,7 @@ async function runImport(request: Request, progress: Progress) {
     const formData = await request.formData();
     const inlineFile = formData.get('file') as File | null;
     const hasFile = !!inlineFile || !!formData.get('storage_path');
+    const importDateISO = new Date().toISOString().slice(0, 10); // the real import day, never typed in
     const uploadedName = inlineFile?.name || String(formData.get('file_name') || 'upload.xlsx');
     const sourceType = formData.get('source_type') as SourceType | null;
     const sheetName = formData.get('sheet_name') as string | null;
@@ -238,7 +239,7 @@ async function runImport(request: Request, progress: Progress) {
         const isOfficialPrint = (sourceType as string) === 'official_insurance_print';
         const insWage = getVal(row, 'insurance_salary') || rawRowObj['قيمة الاجر'] || rawRowObj['الاجر التأمينى'] || '';
         const insJob = getVal(row, 'insurance_job_title') || rawRowObj['المهنة'] || rawRowObj['المهنه'] || null;
-        const formT = isOfficialPrint ? 'برنت تأمينات رسمي (22/09/2026)' : (getVal(row, 'form_type') || null);
+        const formT = getVal(row, 'form_type') || (isOfficialPrint ? 'برنت تأمينات رسمي' : null);
 
         // The row always belongs to the account the operator chose. A row whose own company cell names a
         // DIFFERENT account is not loaded: it goes to the review list (never silently moved or overridden).
@@ -277,7 +278,7 @@ async function runImport(request: Request, progress: Progress) {
           // unresolved (review) or when the sheet has no company column.
           company_account: rowAccountCode,
           insurance_number: getVal(row, 'insurance_number') || rawRowObj['الرقم التأميني للمؤمن علية'] || rawRowObj['الرقم التاميني للمؤمن علية'] || null,
-          insurance_status: getVal(row, 'insurance_status') || 'مؤمن عليه',
+          insurance_status: getVal(row, 'insurance_status') || (isOfficialPrint ? 'مؤمن عليه' : null), // the print itself says the person is insured
           termination_reason: getVal(row, 'termination_reason') || null,
           form_type: formT,
           insurance_job_title: insJob,
@@ -285,7 +286,7 @@ async function runImport(request: Request, progress: Progress) {
           subscription_end_date: getVal(row, 'subscription_end_date') || null,
           supply_method: getVal(row, 'supply_method') || (isOfficialPrint ? 'سيستم التأمينات الاجتماعية' : null),
           crm_number: getVal(row, 'crm_number') || null,
-          record_date: getVal(row, 'record_date') || (isOfficialPrint ? '2026-09-22' : null),
+          record_date: getVal(row, 'record_date') || (isOfficialPrint ? importDateISO : null),
           note: insWage ? `الأجر التأميني: ${insWage}` : (getVal(row, 'note') || null),
           raw_data: rawRowObj,
         };
@@ -572,7 +573,7 @@ async function runImport(request: Request, progress: Progress) {
                 consolidated_data: {
                   ...newConsolidated,
                   official_print_data: raw,
-                  last_official_print_update: '2026-09-22',
+                  last_official_print_update: now.slice(0, 10),
                 },
               },
             });
@@ -697,7 +698,7 @@ async function runImport(request: Request, progress: Progress) {
             employee_code: code || null,
             national_id: nid || null,
             employee_name: name || 'بدون اسم',
-            current_status: 'Active',
+            current_status: null,
             current_job_title: (rec.job_title as string) || null,
             current_department: (rec.department as string) || null,
             current_region: (rec.region as string) || null,

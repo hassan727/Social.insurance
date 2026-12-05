@@ -428,7 +428,7 @@ export async function rejectCandidateMatch(
       employee_code: candidate.raw_code,
       national_id: candidate.raw_national_id,
       employee_name: candidate.raw_name || 'موظف جديد',
-      current_status: (rawRow.status as string) || 'Active',
+      current_status: (rawRow.status as string) || null,
       consolidated_data: { [candidate.sheet_name]: rawRow } as any,
     })
     .select('id')
