@@ -2,7 +2,7 @@ import { getExactRowsForPerson, type ExactPersonRow } from './exactLookup';
 import { supabaseService } from '@/lib/supabaseServer';
 import { canonicalizeRow, baseSheetName, buildEmployeeSheetViews, displayPhone, type EmployeeSheetView } from './sheetFields';
 import { resolveAccountRecord } from '@/lib/accountResolver';
-import { monthLightsUp, accountNeedsBoth } from '@/lib/monthLighting';
+import { monthLightsUp, accountLightsOnEither, monthSourceLabel, accountNeedsBoth } from '@/lib/monthLighting';
 
 export interface S1CalculationInfo {
   calculatedDate: string | null;
@@ -1343,6 +1343,7 @@ export async function getEmployeeFullDetails(params: {
   }
 
   // Build complete history across all imported periods
+  const accCodeForMonths = resolvedAccountId === null ? null : ((allAccounts || []).find((a) => a.id === resolvedAccountId)?.account_code ?? null);
   const allMonthsHistory = availablePeriods.map((period) => {
     const payRec = payrollRecords.find(
       (p) => p.period_year === period.year && p.period_month === period.month
@@ -1376,6 +1377,10 @@ export async function getEmployeeFullDetails(params: {
       } else {
         statusSummary = 'غير موجود في المصدرين';
       }
+    }
+
+    if (accountLightsOnEither(accCodeForMonths) && (inPayroll || inInsurance)) {
+      statusSummary = monthSourceLabel(inPayroll, inInsurance);
     }
 
     return {

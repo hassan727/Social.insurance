@@ -18,7 +18,7 @@ import SearchOperationsLogPanel from '@/components/SearchOperationsLogPanel';
 
 /* ─── Status helpers ─── */
 function getStatusCfg(status: string) {
-  if (status === 'موجود في المرتبات والتأمينات')
+  if (status === 'موجود في المرتبات والتأمينات' || status === 'الاثنين')
     return { cardCls: 'status-success', badgeCls: 'badge-emerald', Icon: CheckCircle2, iconColor: 'var(--success)' };
   if (status.includes('فقط'))
     return { cardCls: 'status-info', badgeCls: 'badge-brand', Icon: FileSpreadsheet, iconColor: 'var(--primary)' };
