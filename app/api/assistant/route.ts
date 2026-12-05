@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
 import { supabaseService } from '@/lib/supabaseServer';
 import { askAssistantModel, type AssistantErrorCode } from '@/lib/assistant/openrouter';
 import { buildSystemPrompt, type NameCandidate } from '@/lib/assistant/prompt';
 import { sanitizeParams, type AssistantParams } from '@/lib/assistant/catalog';
+import { ASSISTANT_COOKIE, isValidAssistantToken } from '@/lib/assistant/auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -92,6 +94,22 @@ export async function POST(request: Request) {
   let model: string | null = null;
 
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'local';
+
+  // The passcode gate again, here on the data path. The layout redirect is not
+  // enough on its own: this route reads employee rows and must refuse any
+  // caller without the signed cookie, whatever page they came from.
+  const cookieStore = await cookies();
+  if (!(await isValidAssistantToken(cookieStore.get(ASSISTANT_COOKIE)?.value))) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error_code: 'LOCKED',
+        message: 'المساعد مقفول. ادخل الكود الأول من صفحة المساعد.',
+      },
+      { status: 401 }
+    );
+  }
+
   if (localRateLimited(ip)) {
     return NextResponse.json(
       { ok: false, error_code: 'RATE_LOCAL', message: MESSAGES.RATE_LOCAL },

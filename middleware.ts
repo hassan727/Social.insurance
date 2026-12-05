@@ -14,8 +14,10 @@ const PREVIEW_READ_ONLY_POSTS = [
   '/api/reports/query',
   '/api/dynamic-reports/query',
   // Arabic assistant: reads through a SELECT-only database function and only
-  // writes its own question log, never employee data.
+  // writes its own question log, never employee data. /api/assistant/unlock is
+  // the passcode form post; it only sets a signed cookie.
   '/api/assistant',
+  '/api/assistant/unlock',
 ];
 
 function isPreviewEnvironment() {
