@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bot, Send, Volume2, VolumeX, Loader2, AlertTriangle, Info } from 'lucide-react';
 
 type AssistantRow = Record<string, unknown>;
@@ -73,6 +73,21 @@ function cell(value: unknown): string {
   return String(value);
 }
 
+// What he hears. A bare "10 results" says nothing, so small answers are read
+// out row by row with the Arabic column names; long ones give the count and the
+// first three rows.
+function spokenAnswer(answer: AssistantAnswer): string {
+  if (!answer.ok) return answer.message ?? 'حصلت مشكلة';
+  const rows = answer.rows ?? [];
+  if (rows.length === 0) return answer.message ?? 'مفيش نتائج';
+  const columns = columnsOf(rows);
+  const readRow = (row: AssistantRow) =>
+    columns.map((column) => `${COLUMN_LABELS[column] ?? column} ${cell(row[column])}`).join('، ');
+  const total = answer.count ?? rows.length;
+  if (rows.length <= 8) return `${total} نتيجة. ${rows.map(readRow).join('. ')}.`;
+  return `${total} نتيجة. أول ثلاثة: ${rows.slice(0, 3).map(readRow).join('. ')}.`;
+}
+
 // The app's own CSS (globals.css) carries the design system: glass-card,
 // btn-primary, btn-ghost, input-dark, table-dark. Inline styles here only do
 // layout, so nothing depends on a utility framework.
@@ -82,8 +97,36 @@ export default function AssistantPage() {
   const [question, setQuestion] = useState('');
   const [turns, setTurns] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
-  const [speak, setSpeak] = useState(false);
+  // Voice is on unless he turned it off himself on this device.
+  const [speak, setSpeak] = useState(true);
+  const [quota, setQuota] = useState<{ limit: number; remaining: number } | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem('assistant-voice') === 'off') setSpeak(false);
+    } catch {
+      // storage unavailable: keep the default (on)
+    }
+  }, []);
+
+  const loadQuota = useCallback(async (fresh: boolean) => {
+    try {
+      const response = await fetch(`/api/assistant/quota${fresh ? '?fresh=1' : ''}`, { cache: 'no-store' });
+      const data = (await response.json()) as { ok: boolean; limit?: number; remaining?: number };
+      if (data.ok && typeof data.limit === 'number' && typeof data.remaining === 'number') {
+        setQuota({ limit: data.limit, remaining: data.remaining });
+        return data.remaining;
+      }
+    } catch {
+      // no number is better than a made-up one
+    }
+    return null;
+  }, []);
+
+  useEffect(() => {
+    void loadQuota(false);
+  }, [loadQuota]);
 
   const say = useCallback(
     (text: string) => {
@@ -110,12 +153,14 @@ export default function AssistantPage() {
       });
       const answer = (await response.json()) as AssistantAnswer;
       setTurns((prev) => [{ question: text, answer }, ...prev]);
-      const spoken = answer.ok
-        ? answer.count
-          ? `لقيت ${answer.count} نتيجة`
-          : (answer.message ?? 'مفيش نتائج')
-        : (answer.message ?? 'حصلت مشكلة');
-      say(spoken);
+      const remaining = await loadQuota(true);
+      const tail =
+        remaining === null
+          ? ''
+          : remaining === 0
+            ? ' خلصت الأسئلة المجانية النهارده، وبترجع بكرة.'
+            : ` فاضل ${remaining} سؤال النهارده.`;
+      say(spokenAnswer(answer) + tail);
     } catch {
       setTurns((prev) => [
         {
@@ -128,7 +173,7 @@ export default function AssistantPage() {
       setBusy(false);
       inputRef.current?.focus();
     }
-  }, [busy, question, say]);
+  }, [busy, question, say, loadQuota]);
 
   return (
     <div dir="rtl" style={{ maxWidth: 1000, margin: '0 auto', padding: '2rem 1rem' }}>
@@ -170,7 +215,18 @@ export default function AssistantPage() {
 
         <button
           type="button"
-          onClick={() => setSpeak((value) => !value)}
+          onClick={() => {
+            setSpeak((value) => {
+              const next = !value;
+              try {
+                window.localStorage.setItem('assistant-voice', next ? 'on' : 'off');
+              } catch {
+                // ignore
+              }
+              if (!next && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+              return next;
+            });
+          }}
           aria-pressed={speak}
           title={speak ? 'إيقاف القراءة الصوتية' : 'قراءة الإجابة بصوت'}
           className="btn-ghost"
@@ -189,6 +245,19 @@ export default function AssistantPage() {
           {speak ? 'الصوت شغال' : 'الصوت مقفول'}
         </button>
       </header>
+
+      <p
+        role="status"
+        aria-live="polite"
+        className="glass-card"
+        style={{ ...card, margin: '0 0 1rem', fontSize: '1rem', fontWeight: 700, color: quota && quota.remaining === 0 ? '#fb7185' : '#e2e8f0' }}
+      >
+        {quota === null
+          ? 'عدد الأسئلة المتبقية النهارده مش ظاهر دلوقتي.'
+          : quota.remaining === 0
+            ? `خلصت الأسئلة المجانية النهارده (${quota.limit} سؤال). بترجع بكرة.`
+            : `فاضل ${quota.remaining} سؤال من ${quota.limit} النهارده.`}
+      </p>
 
       <form
         onSubmit={(event) => {
