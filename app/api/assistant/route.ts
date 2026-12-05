@@ -34,6 +34,33 @@ function localRateLimited(ip: string): boolean {
   return recent.length > 12;
 }
 
+// The log holds the shape of a question, never the question. A question can
+// carry an employee name, a national id, a code or an insurance number, and a
+// log is a second copy nobody asked for: it keeps which query ran, the names of
+// the parameters (not their values), the length of the question, the row count,
+// the model and the error code.
+function logQuestion(input: {
+  questionChars: number;
+  queryId?: string | null;
+  params?: AssistantParams;
+  rowCount?: number | null;
+  ok: boolean;
+  errorCode?: string | null;
+  durationMs: number;
+  model?: string | null;
+}) {
+  return supabaseService.from('assistant_questions').insert({
+    question_chars: input.questionChars,
+    query_id: input.queryId ?? null,
+    params_used: input.params ? Object.keys(input.params).sort() : [],
+    row_count: input.rowCount ?? null,
+    ok: input.ok,
+    error_code: input.errorCode ?? null,
+    duration_ms: input.durationMs,
+    model: input.model ?? null,
+  });
+}
+
 // Names are resolved here, in the app, before the model is asked anything.
 // The model gets ids to choose from, so an Arabic name never has to survive a
 // round trip through it.
@@ -140,11 +167,11 @@ export async function POST(request: Request) {
       .gte('asked_at', startOfDay.toISOString());
 
     if ((count ?? 0) >= FREE_DAILY_LIMIT) {
-      await supabaseService.from('assistant_questions').insert({
-        question,
+      await logQuestion({
+        questionChars: question.length,
         ok: false,
-        error_code: 'DAILY_CAP',
-        duration_ms: Date.now() - startedAt,
+        errorCode: 'DAILY_CAP',
+        durationMs: Date.now() - startedAt,
       });
       return NextResponse.json(
         { ok: false, error_code: 'DAILY_CAP', message: MESSAGES.DAILY_CAP },
@@ -157,11 +184,11 @@ export async function POST(request: Request) {
     const result = await askAssistantModel({ question, systemPrompt });
 
     if (!result.ok) {
-      await supabaseService.from('assistant_questions').insert({
-        question,
+      await logQuestion({
+        questionChars: question.length,
         ok: false,
-        error_code: result.code,
-        duration_ms: Date.now() - startedAt,
+        errorCode: result.code,
+        durationMs: Date.now() - startedAt,
       });
       return NextResponse.json(
         { ok: false, error_code: result.code, message: MESSAGES[result.code] },
@@ -174,13 +201,13 @@ export async function POST(request: Request) {
     params = result.decision.params;
 
     if (queryId === 'none') {
-      await supabaseService.from('assistant_questions').insert({
-        question,
-        query_id: 'none',
+      await logQuestion({
+        questionChars: question.length,
+        queryId: 'none',
         params,
         ok: true,
-        row_count: 0,
-        duration_ms: Date.now() - startedAt,
+        rowCount: 0,
+        durationMs: Date.now() - startedAt,
         model,
       });
       return NextResponse.json({
@@ -207,13 +234,13 @@ export async function POST(request: Request) {
     });
 
     if (error) {
-      await supabaseService.from('assistant_questions').insert({
-        question,
-        query_id: queryId,
+      await logQuestion({
+        questionChars: question.length,
+        queryId,
         params,
         ok: false,
-        error_code: 'DB_ERROR',
-        duration_ms: Date.now() - startedAt,
+        errorCode: 'DB_ERROR',
+        durationMs: Date.now() - startedAt,
         model,
       });
       return NextResponse.json(
@@ -223,13 +250,13 @@ export async function POST(request: Request) {
     }
 
     const rows = Array.isArray(data) ? data : [];
-    await supabaseService.from('assistant_questions').insert({
-      question,
-      query_id: queryId,
+    await logQuestion({
+      questionChars: question.length,
+      queryId,
       params,
-      row_count: rows.length,
+      rowCount: rows.length,
       ok: true,
-      duration_ms: Date.now() - startedAt,
+      durationMs: Date.now() - startedAt,
       model,
     });
 
@@ -245,10 +272,14 @@ export async function POST(request: Request) {
   } catch (error: unknown) {
     const detail = error instanceof Error ? error.message : 'unknown';
     console.error('assistant route failed:', detail);
-    await supabaseService
-      .from('assistant_questions')
-      .insert({ question, query_id: queryId, params, ok: false, error_code: 'ROUTE_ERROR', duration_ms: Date.now() - startedAt })
-      .then(() => undefined, () => undefined);
+    await logQuestion({
+      questionChars: question.length,
+      queryId,
+      params,
+      ok: false,
+      errorCode: 'ROUTE_ERROR',
+      durationMs: Date.now() - startedAt,
+    }).then(() => undefined, () => undefined);
     return NextResponse.json(
       { ok: false, error_code: 'ROUTE_ERROR', message: 'حصلت مشكلة غير متوقعة. جرّب تاني.' },
       { status: 500 }

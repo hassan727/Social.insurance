@@ -1051,9 +1051,9 @@ export type Database = {
         Row: {
           id: string
           asked_at: string
-          question: string
           query_id: string | null
-          params: Json | null
+          params_used: string[] | null
+          question_chars: number | null
           row_count: number | null
           ok: boolean
           error_code: string | null
@@ -1063,9 +1063,9 @@ export type Database = {
         Insert: {
           id?: string
           asked_at?: string
-          question: string
           query_id?: string | null
-          params?: Json | null
+          params_used?: string[] | null
+          question_chars?: number | null
           row_count?: number | null
           ok?: boolean
           error_code?: string | null
@@ -1075,9 +1075,9 @@ export type Database = {
         Update: {
           id?: string
           asked_at?: string
-          question?: string
           query_id?: string | null
-          params?: Json | null
+          params_used?: string[] | null
+          question_chars?: number | null
           row_count?: number | null
           ok?: boolean
           error_code?: string | null
