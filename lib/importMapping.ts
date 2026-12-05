@@ -415,6 +415,51 @@ export function findHeaderRow(rows: unknown[][]): number {
   return bestScore > 0 ? best : 0;
 }
 
+/**
+ * Reads one field out of a stored row, whatever spelling its header had.
+ *
+ * The monthly tables keep the file's own header text as the key, and the same
+ * figure arrives written several ways («الاجر التأميني», «الأجر الشهرى التأميني»,
+ * «حصة الموظف 11%» ...). Resolving the key through the same synonym table that
+ * maps the import means the reports stop depending on one exact spelling.
+ */
+export function readFieldValue(raw: Record<string, unknown> | null | undefined, field: FieldKey): unknown {
+  if (!raw) return undefined;
+  const folded = new Map<string, unknown>();
+  for (const [k, v] of Object.entries(raw)) {
+    if (v === null || v === undefined || String(v).trim() === '') continue;
+    const f = foldHeader(k);
+    if (f && !folded.has(f)) folded.set(f, v);
+  }
+  const names = SYNONYMS[field] ?? [];
+  for (const name of names) {
+    const f = foldHeader(name);
+    if (f && folded.has(f)) return folded.get(f);
+  }
+  const ordered = names.map((n) => foldHeader(n)).filter((f) => f.length >= 4).sort((a, b) => b.length - a.length);
+  for (const key of ordered) {
+    for (const [f, v] of folded) {
+      if (f.startsWith(key)) return v;
+    }
+  }
+  return undefined;
+}
+
+/** The same read, as a number, with Arabic digits, commas and stray text removed. */
+export function readNumberField(raw: Record<string, unknown> | null | undefined, field: FieldKey): number | null {
+  const v = readFieldValue(raw, field);
+  if (v === undefined || v === null) return null;
+  const text = String(v)
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/,/g, '')
+    .replace(/[^0-9.\-]/g, '')
+    .trim();
+  if (!text || text === '-' || text === '.') return null;
+  const n = Number(text);
+  return Number.isFinite(n) ? n : null;
+}
+
 /** One line per column, for the preview screen. */
 export function describeMapping(result: MappingResult): string[] {
   return result.columns.map((c) => {
