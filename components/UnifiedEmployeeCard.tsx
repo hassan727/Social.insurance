@@ -627,7 +627,6 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
           {workIns && (
             <>
               <CopyableBadge label="الأجر الشامل (شغل تأمينات)" value={workIns.totalSalary !== undefined && workIns.totalSalary !== null && workIns.totalSalary !== '' && workIns.totalSalary !== '—' ? `${Number(workIns.totalSalary).toLocaleString('ar-EG')} ج.م` : '—'} mono accent="var(--warn)" />
-              <CopyableBadge label="أيام عمل شهور (5 - 6 - 7)" value={`ش5: ${workIns.month5} | ش6: ${workIns.month6} | ش7: ${workIns.month7}`} mono accent="var(--success)" />
             </>
           )}
         </div>
