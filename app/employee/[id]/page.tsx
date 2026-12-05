@@ -1,5 +1,6 @@
 'use client';
 import { formatEgp } from '@/lib/money';
+import { dmy } from '@/lib/dates';
 
 import ActivityBadge from '@/components/ActivityBadge';
 import React, { useState, useEffect, use } from 'react';
@@ -688,9 +689,9 @@ export default function EmployeeProfilePage({
                 <InfoRow label="الوظيفة" value={cv('current_job_title', emp.current_job_title)} accent={ca('current_job_title')} />
                 <InfoRow label="الإدارة" value={cv('current_department', emp.current_department)} accent={ca('current_department')} />
                 <InfoRow label="المنطقة" value={cv('current_region', emp.current_region)} accent={ca('current_region')} />
-                <InfoRow label="تاريخ الاستلام" value={cv('hire_date', emp.hire_date)} icon={<Calendar style={{ width: 9, height: 9 }} />} accent={ca('hire_date', '#38bdf8')} />
+                <InfoRow label="تاريخ الاستلام" value={cv('hire_date', dmy(emp.hire_date))} icon={<Calendar style={{ width: 9, height: 9 }} />} accent={ca('hire_date', '#38bdf8')} />
                 {emp.resignation_date && (
-                  <InfoRow label="تاريخ الاستقالة" value={emp.resignation_date} accent="var(--danger)" />
+                  <InfoRow label="تاريخ الاستقالة" value={dmy(emp.resignation_date)} accent="var(--danger)" />
                 )}
                 {emp.last_working_day && (
                   <InfoRow label="آخر يوم عمل" value={emp.last_working_day} accent="var(--danger)" />
@@ -705,7 +706,7 @@ export default function EmployeeProfilePage({
                 <InfoRow label="الحالة التأمينية" value={cv('insurance_status', emp.insurance_status)} accent={ca('insurance_status', 'var(--success)')} />
                 <InfoRow label="الأجر التأميني" value={cv('insurance_salary', emp.insurance_salary != null ? formatEgp(emp.insurance_salary) : null)} accent={ca('insurance_salary', '#a3e635')} />
                 <InfoRow label="الوظيفة في التأمينات" value={cv('insurance_job_title', emp.insurance_job_title)} accent={ca('insurance_job_title')} />
-                <InfoRow label="تاريخ بداية الاشتراك" value={cv('insurance_start_date', emp.insurance_start_date)} icon={<Calendar style={{ width: 9, height: 9 }} />} accent={ca('insurance_start_date')} />
+                <InfoRow label="تاريخ بداية الاشتراك" value={cv('insurance_start_date', dmy(emp.insurance_start_date))} icon={<Calendar style={{ width: 9, height: 9 }} />} accent={ca('insurance_start_date')} />
               </div>
             </SectionCard>
 

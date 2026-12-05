@@ -9,6 +9,7 @@ import {
   Phone, MapPin, Building, Award, ShieldAlert, BadgeCheck, Stethoscope, Landmark
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { dmy } from '@/lib/dates';
 import { motion, AnimatePresence } from 'framer-motion';
 import * as XLSX from 'xlsx';
 import type { SearchCandidate, EmployeeDetailsResult, MonthAvailability } from '@/lib/lookupService';
@@ -1766,14 +1767,11 @@ export default function LookupPage() {
                         {/* status chips */}
                         <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
                           <StatusChips chips={headerStateOf(details)} size={14} />
-                          {details.insurance?.sourceLabel ? (
-                            <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>مصدر التأمين: {details.insurance.sourceLabel}</span>
+                          {details.resolved?.statusLine ? (
+                            <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>{details.resolved.statusLine}</span>
                           ) : null}
-                          {details.resolved?.s6?.date ? (
-                            <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>س6: {details.resolved.s6.date} — {details.resolved.s6.source}</span>
-                          ) : null}
-                          {details.resolved?.notes?.length ? (
-                            <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>{details.resolved.notes.join(' · ')}</span>
+                          {details.resolved?.gapLine ? (
+                            <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>{details.resolved.gapLine}</span>
                           ) : null}
                         </div>
                       </div>
@@ -1800,7 +1798,7 @@ export default function LookupPage() {
                           {
                             icon: '📅',
                             label: 'نهاية الاشتراك (س6)',
-                            value: details.resolved?.s6?.date || (details.resignation?.found ? 'استقالة' : details.s6_calculation?.status === 'active' ? 'مستمر بالخدمة' : details.incomingInsurance.record?.subscription_end_date) || null,
+                            value: details.resolved?.s6?.date ? dmy(details.resolved.s6.date) : (details.resignation?.found ? 'استقالة' : details.s6_calculation?.status === 'active' ? 'مستمر بالخدمة' : dmy(details.incomingInsurance.record?.subscription_end_date)),
                             mono: true,
                             colorFn: (_v?: string) => details.resignation?.found || details.s6_calculation?.calculatedDate ? 'var(--danger)' : details.s6_calculation?.status === 'active' ? 'var(--success)' : 'var(--ink-3)',
                             copy: !!details.s6_calculation?.calculatedDate

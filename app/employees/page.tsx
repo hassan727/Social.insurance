@@ -1,4 +1,5 @@
 'use client';
+import { dmy } from '@/lib/dates';
 import { formatEgp } from '@/lib/money';
 import ActivityBadge, { type ActivityInfo } from '@/components/ActivityBadge';
 import CopyValue from '@/components/CopyValue';
@@ -34,6 +35,10 @@ interface EmployeeSummary {
   insurance_start_date: string | null;
   hire_date: string | null;
   resignation_date: string | null;
+  status_line?: string;
+  gap_line?: string;
+  s6_date?: string | null;
+  insurance_state?: string;
   last_working_day: string | null;
   data_completeness_score: number | null;
   has_duplicate_risk: boolean | null;
@@ -621,13 +626,19 @@ export default function EmployeesListPage() {
                       {emp.resignation_date ? (
                         <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--danger)', fontFamily: 'monospace' }} title="تاريخ الاستقالة (استمارة 6)">
                           <Calendar style={{ width: 12, height: 12 }} />
-                          <span>استقالة: {emp.resignation_date}</span>
+                          <span>استقالة: {dmy(emp.resignation_date)}</span>
                         </div>
                       ) : emp.hire_date ? (
                         <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--ink-3)', fontFamily: 'monospace' }} title="تاريخ التعيين (استمارة 1)">
                           <Calendar style={{ width: 12, height: 12, color: 'var(--ink-4)' }} />
-                          <span>تعيين: {emp.hire_date}</span>
+                          <span>تعيين: {dmy(emp.hire_date)}</span>
                         </div>
+                      ) : null}
+                      {emp.status_line ? (
+                        <div style={{ fontSize: 11, color: 'var(--ink-3)', marginTop: 2 }}>{emp.status_line}</div>
+                      ) : null}
+                      {emp.gap_line ? (
+                        <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>{emp.gap_line}</div>
                       ) : null}
                     </div>
 
@@ -805,12 +816,12 @@ export default function EmployeesListPage() {
                   {emp.resignation_date ? (
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4, borderTop: '1px solid rgba(15,23,42,0.04)', color: 'var(--danger)', fontSize: 11 }}>
                       <span>تاريخ الاستقالة (س6):</span>
-                      <span style={{ fontFamily: 'monospace' }}>{emp.resignation_date}</span>
+                      <span style={{ fontFamily: 'monospace' }}>{dmy(emp.resignation_date)}</span>
                     </div>
                   ) : emp.hire_date ? (
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4, borderTop: '1px solid rgba(15,23,42,0.04)', color: 'var(--ink-3)', fontSize: 11 }}>
                       <span>تاريخ التعيين (س1):</span>
-                      <span style={{ fontFamily: 'monospace', color: 'var(--ink-1)' }}>{emp.hire_date}</span>
+                      <span style={{ fontFamily: 'monospace', color: 'var(--ink-1)' }}>{dmy(emp.hire_date)}</span>
                     </div>
                   ) : null}
                 </div>

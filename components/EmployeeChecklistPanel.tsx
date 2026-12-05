@@ -1,4 +1,5 @@
 'use client';
+import { dmy } from '@/lib/dates';
 
 import React, { useState, useCallback } from 'react';
 import {
@@ -618,10 +619,10 @@ export default function EmployeeChecklistPanel({ details }: Props) {
               <div style={{ padding: '10px 14px', borderRadius: 10, background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(15,23,42,0.06)', fontSize: 12 }}>
                 <div style={{ color: 'var(--ink-4)', marginBottom: 4, fontWeight: 700 }}>نهاية الاشتراك (س6):</div>
                 <div style={{ color: (details.resolved?.s6?.date || details.s6_calculation.calculatedDate) ? 'var(--danger)' : 'var(--ink-3)', fontFamily: 'monospace', fontWeight: 800 }}>
-                  {details.resolved?.s6?.date || details.s6_calculation.calculatedDate || (details.s6_calculation.status === 'active' ? 'مستمر بالخدمة' : '—')}
+                  {details.resolved?.s6?.date ? dmy(details.resolved.s6.date) : (details.s6_calculation.calculatedDate ? dmy(details.s6_calculation.calculatedDate) : (details.s6_calculation.status === 'active' ? 'مستمر بالخدمة' : '—'))}
                 </div>
-                {details.resolved?.s6?.source ? (
-                  <div style={{ fontSize: 11, color: 'var(--ink-4)', marginTop: 2 }}>المصدر: {details.resolved.s6.source}</div>
+                {details.resolved?.statusLine ? (
+                  <div style={{ fontSize: 11, color: 'var(--ink-4)', marginTop: 2 }}>{details.resolved.statusLine}</div>
                 ) : null}
               </div>
             )}

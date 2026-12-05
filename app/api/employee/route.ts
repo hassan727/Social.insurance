@@ -1,4 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { buildResolvedState, type WaradRow } from '@/lib/employeeReconciliation';
+import { getOfficialPrintDate } from '@/lib/officialPrintRecord';
+import { supabaseService } from '@/lib/supabaseServer';
 import { getSnapshot, type EmpRow } from '@/lib/employeeSnapshot';
 
 /**
@@ -26,6 +29,29 @@ import { getSnapshot, type EmpRow } from '@/lib/employeeSnapshot';
  */
 const has = (v: unknown) => v !== null && v !== undefined && String(v).trim() !== '';
 const norm = (v: unknown) => String(v ?? '').toLowerCase();
+
+async function loadWaradRowsFor(nids: string[]): Promise<Map<string, WaradRow[]>> {
+  const out = new Map<string, WaradRow[]>();
+  if (!nids.length) return out;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const sb: any = supabaseService;
+    const { data, error } = await sb
+      .from('incoming_insurance_records')
+      .select('national_id, form_type, insurance_status, record_date, subscription_start_date, subscription_end_date, crm_number')
+      .in('national_id', nids.slice(0, 300))
+      .limit(2000);
+    if (error || !data) return out;
+    for (const r of data as Array<WaradRow & { national_id: string }>) {
+      const list = out.get(r.national_id) || [];
+      list.push(r);
+      out.set(r.national_id, list);
+    }
+  } catch {
+    return out;
+  }
+  return out;
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -77,7 +103,36 @@ export async function GET(request: NextRequest) {
       return c * sortOrder;
     });
 
-    const page = rows.slice(offset, offset + limit).map((e) => ({ ...e, activity: snap.activity.get(e.id) }));
+    const pageRows = rows.slice(offset, offset + limit);
+    // One decision function for the whole page: the same rules the employee file uses.
+    const nids = pageRows.map((e) => e.national_id).filter((n): n is string => !!n);
+    const warad = await loadWaradRowsFor(nids);
+    const printDate = await getOfficialPrintDate();
+    const page = pageRows.map((e) => {
+      const resolved = buildResolvedState(
+        {
+          national_id: e.national_id,
+          resignation: { found: !!e.resignation_date, date: e.resignation_date ?? null },
+          activity: {
+            state: ((): 'active' | 'not_active' | 'unknown' => {
+              const st = snap.activity.get(e.id)?.state;
+              return st === 'active' ? 'active' : st === 'not_active' ? 'not_active' : 'unknown';
+            })(),
+            months: [],
+          },
+        },
+        e.national_id ? (warad.get(e.national_id) || []) : [],
+        printDate
+      );
+      return {
+        ...e,
+        activity: snap.activity.get(e.id),
+        status_line: resolved.statusLine,
+        gap_line: resolved.gapLine,
+        s6_date: resolved.s6.date,
+        insurance_state: resolved.insurance.state,
+      };
+    });
 
     return NextResponse.json({
       employees: page,

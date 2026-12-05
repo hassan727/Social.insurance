@@ -2,6 +2,7 @@ import * as XLSX from 'xlsx';
 import { supabaseService } from './supabaseServer';
 import type { Database } from '@/types/supabase';
 import { loadReportRules } from './reportSettings';
+import { dmy } from './dates';
 import { resolvePeriod, DEFAULT_RULES } from './reportRules';
 import { readNumberField, readFieldValue } from './importMapping';
 
@@ -87,17 +88,9 @@ export interface ReportResult {
 
 // Format clean date
 function formatDate(val: unknown): string {
-  if (!val) return '';
-  const str = String(val).trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
-  const d = new Date(str);
-  if (!isNaN(d.getTime())) {
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  }
-  return str;
+  // One date format on every screen: DD/MM/YYYY, read from any source format.
+  const d = dmy(val);
+  return d === '—' ? '' : d;
 }
 
 function parseAmount(val: unknown): number {

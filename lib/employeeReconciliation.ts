@@ -91,9 +91,13 @@ export interface ResolvedEmployeeState {
   notes: string[];
   /** every date conflict the resolver settled, with the winner */
   dateNotes: string[];
+  /** one short sentence: source — fact date */
+  statusLine: string;
+  /** only when something is missing: «ناقص: …» */
+  gapLine: string;
 }
 
-interface WaradRow {
+export interface WaradRow {
   form_type: string | null;
   insurance_status: string | null;
   record_date: string | null;
@@ -144,6 +148,15 @@ export interface ReconcileInput {
 export async function resolveEmployeeState(input: ReconcileInput): Promise<ResolvedEmployeeState> {
   const printDate = await getOfficialPrintDate();
   const rows = await loadWaradRows(input.national_id);
+  return buildResolvedState(input, rows, printDate);
+}
+
+/** The decision itself, over rows the caller already loaded (one place, no I/O). */
+export function buildResolvedState(
+  input: ReconcileInput,
+  rows: WaradRow[],
+  printDate: string
+): ResolvedEmployeeState {
   const dateNotes: string[] = [];
 
   // ── insurance ─────────────────────────────────────────────────────────────
@@ -265,8 +278,8 @@ export async function resolveEmployeeState(input: ReconcileInput): Promise<Resol
     if (!waradS6) gaps.push({ code: 's6', label: 'س6 مش في وارد التأمين' });
     const crm = String(input.resignation?.crm || '').trim() ||
       String(rows.map((r) => r.crm_number).find((c) => c && String(c).trim()) || '').trim();
-    if (!crm) gaps.push({ code: 'crm', label: 'رقم CRM ناقص' });
-    if (!input.resignation?.supplyDate) gaps.push({ code: 'supply', label: 'تاريخ التوريد ناقص' });
+    if (!crm) gaps.push({ code: 'crm', label: 'رقم CRM' });
+    if (!input.resignation?.supplyDate) gaps.push({ code: 'supply', label: 'تاريخ التوريد' });
   }
 
   const notes: string[] = [];
@@ -279,6 +292,19 @@ export async function resolveEmployeeState(input: ReconcileInput): Promise<Resol
     );
   }
 
+  const factDate = insurance.state === 'unknown' ? s6.date : (insurance.asOf || s6.date);
+  const sourceName = insurance.state === 'unknown'
+    ? (s6.source || '')
+    : insurance.source === 'print'
+      ? 'برنت العمالة'
+      : insurance.movement === 'س6'
+        ? 'وارد التأمين — س6'
+        : insurance.movement === 'س1'
+          ? 'وارد التأمين — س1'
+          : 'وارد التأمين';
+  const statusLine = factDate ? `${sourceName} ${fmtDMY(factDate)}` : sourceName;
+  const gapLine = gaps.length ? `ناقص: ${gaps.map((g) => g.label).join('، ')}` : '';
+
   return {
     insurance,
     activity: input.activity,
@@ -286,5 +312,7 @@ export async function resolveEmployeeState(input: ReconcileInput): Promise<Resol
     gaps,
     notes,
     dateNotes,
+    statusLine,
+    gapLine,
   };
 }

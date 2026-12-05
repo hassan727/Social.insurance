@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { resolveEmployeeState } from '@/lib/employeeReconciliation';
 import { supabaseService } from '@/lib/supabaseServer';
 import { computeActivity, loadActivityContext } from '@/lib/activityStatus';
 import { getDiscrepancies } from '@/lib/dataQualityEngine';
@@ -169,11 +170,26 @@ export async function GET(
       console.error('activity compute failed:', e);
     }
 
+    // One decision function: the same rules the employee file uses.
+    const resolved = await resolveEmployeeState({
+      national_id: (employee as { national_id?: string | null }).national_id ?? null,
+      resignation: {
+        found: !!(employee as { resignation_date?: string | null }).resignation_date,
+        date: (employee as { resignation_date?: string | null }).resignation_date ?? null,
+        supplyDate: null,
+      },
+      activity: {
+        state: activity?.state === 'active' ? 'active' : activity?.state === 'not_active' ? 'not_active' : 'unknown',
+        months: [],
+      },
+    });
+
     // Compile response
     const response = {
       employee: {
         ...employee,
         activity,
+        resolved,
         completeness_score: completenessScore,
       },
       sheet_data: sheetDataMap,
