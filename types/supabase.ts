@@ -1047,6 +1047,45 @@ export type Database = {
         }
         Relationships: []
       }
+      assistant_questions: {
+        Row: {
+          id: string
+          asked_at: string
+          question: string
+          query_id: string | null
+          params: Json | null
+          row_count: number | null
+          ok: boolean
+          error_code: string | null
+          duration_ms: number | null
+          model: string | null
+        }
+        Insert: {
+          id?: string
+          asked_at?: string
+          question: string
+          query_id?: string | null
+          params?: Json | null
+          row_count?: number | null
+          ok?: boolean
+          error_code?: string | null
+          duration_ms?: number | null
+          model?: string | null
+        }
+        Update: {
+          id?: string
+          asked_at?: string
+          question?: string
+          query_id?: string | null
+          params?: Json | null
+          row_count?: number | null
+          ok?: boolean
+          error_code?: string | null
+          duration_ms?: number | null
+          model?: string | null
+        }
+        Relationships: []
+      }
       field_conflicts: {
         Row: {
           id: string
@@ -1114,6 +1153,13 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      assistant_run_query: {
+        Args: {
+          p_query: string
+          p_params?: Json
+        }
+        Returns: Json
+      }
       deduplicate_sheet_data: {
         Args: {
           target_sheet_name?: string | null

@@ -13,6 +13,9 @@ import type { NextRequest } from 'next/server';
 const PREVIEW_READ_ONLY_POSTS = [
   '/api/reports/query',
   '/api/dynamic-reports/query',
+  // Arabic assistant: reads through a SELECT-only database function and only
+  // writes its own question log, never employee data.
+  '/api/assistant',
 ];
 
 function isPreviewEnvironment() {
