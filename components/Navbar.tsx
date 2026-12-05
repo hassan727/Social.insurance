@@ -77,11 +77,18 @@ const NAV_GROUPS: NavGroup[] = [
     color: '#075985',
     items: [
       {
+        href: '/reports/statement',
+        label: 'الكشف الشهري (حساب وشهر)',
+        desc: 'حساب واحد وشهر واحد، كل رقم من الداتابيز، وتصدير Excel',
+        icon: FileSpreadsheet,
+        badge: 'جديد',
+        badgeColor: '#0f766e',
+      },
+      {
         href: '/reports',
         label: 'التقارير المعتمدة',
-        desc: 'HR Letter، المطابقة الشاملة، الحد الأدنى 7000، الفاتورة، وTCOE',
+        desc: 'HR Letter، المطابقة الشاملة، الفاتورة، وTCOE',
         icon: FileSpreadsheet,
-        badge: '2026',
         badgeColor: '#075985',
       },
       {
