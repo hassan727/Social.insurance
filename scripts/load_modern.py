@@ -57,7 +57,7 @@ def build(kind, spec, path):
         insn = hdr(h, 'الرقم التأمينى', 'الرقم التأميني')
 
         seen = {}          # code -> source row of the first row carrying it
-        sr = 0
+        sr = 1
         for r in rows[1:]:
             sr += 1
             g = lambda j: (str(r[j]).strip() if j is not None and r[j] is not None and str(r[j]).strip() != '' else '')
