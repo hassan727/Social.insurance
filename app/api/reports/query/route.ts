@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { loadReportRules } from '@/lib/reportSettings';
 import {
   generateReportData,
   CompanyAccount,
@@ -18,8 +19,10 @@ export async function POST(request: Request) {
     const month = body.month ? Number(body.month) : undefined;
 
     const result = await generateReportData(account, reportType, quarter, method, month);
+    // the rules travel with the answer so the screen never prints a fixed rate
+    const rules = await loadReportRules();
 
-    return NextResponse.json(result);
+    return NextResponse.json({ ...result, rules });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     console.error('Error generating report:', error);

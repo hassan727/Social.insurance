@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { quarterOfMonth, type ReportRules } from '@/lib/reportRules';
 import CrossSheetReportsView from '@/components/CrossSheetReportsView';
 import OfficialPrintAuditPanel from '@/components/OfficialPrintAuditPanel';
 import {
@@ -98,6 +99,9 @@ interface ImportLog {
   rows_accepted: number;
 }
 
+/** prints a rate only when the server sent it */
+const pctLabel = (v?: number) => (v === undefined ? '' : ` (${Math.round(v * 10000) / 100}%)`);
+
 const MONTH_NAMES: Record<number, string> = {
   1: 'يناير', 2: 'فبراير', 3: 'مارس', 4: 'أبريل', 5: 'مايو', 6: 'يونيو',
   7: 'يوليو', 8: 'أغسطس', 9: 'سبتمبر', 10: 'أكتوبر', 11: 'نوفمبر', 12: 'ديسمبر',
@@ -109,35 +113,36 @@ const REPORT_CONFIGS: Record<string, {
   description: string;
   periodType: 'quarter' | 'month' | 'none';
   showMethod: boolean;
-  recommendedPeriod?: string | number;
+  /** where the period starts when this report is chosen; today, never a fixed quarter */
+  periodPreset?: 'current_quarter' | 'current_month' | 'current_year';
 }> = {
   hr_letter: {
-    label: '📄 تقرير HR Letter ومتوسطات الأجور (Q1, Q2, Q3, Q4)',
+    label: '📄 تقرير HR Letter ومتوسطات الأجور',
     description: 'حساب متوسط الأجور بدقة وفقاً لشهور العمل الفعلية أو القسمة الصارمة للمطابقة البنكية والرسمية',
     periodType: 'quarter',
     showMethod: true,
-    recommendedPeriod: 'Q3',
+    periodPreset: 'current_quarter',
   },
   insurance_invoice: {
     label: '🧾 الفاتورة التأمينية والمطالبة الشهرية (المطابقة والرقابة)',
-    description: 'مطابقة استقطاعات 11% للعامل و18.75% لحصة صاحب العمل شهرياً ورصد الفروقات',
+    description: 'مطابقة حصة العامل وحصة صاحب العمل شهرياً ورصد الفروقات',
     periodType: 'month',
     showMethod: false,
-    recommendedPeriod: 9,
+    periodPreset: 'current_month',
   },
   compliance_2026: {
-    label: '⚖️ مراجعة ومطابقة قوانين 2026 (الحد الأدنى 7,000 + التأمينات)',
-    description: 'فحص التزام الرواتب بالحد الأدنى 7,000 ج.م والحدود التأمينية (2,700 - 16,700 ج.م)',
+    label: '⚖️ مراجعة ومطابقة قوانين الأجور والتأمينات',
+    description: 'فحص التزام الرواتب بالحد الأدنى للأجر وبحدود الأجر التأميني المعتمدة في الإعدادات',
     periodType: 'quarter',
     showMethod: false,
-    recommendedPeriod: 'Q3',
+    periodPreset: 'current_quarter',
   },
   tcoe_costs: {
     label: '💼 التكلفة الشاملة للعمالة والموازنة (TCOE)',
-    description: 'حساب التكلفة الإجمالية للشركة (الراتب الفعلي + حصة التأمينات 18.75%) للربع أو السنة',
+    description: 'حساب التكلفة الإجمالية للشركة (الراتب الفعلي + حصة صاحب العمل) للربع أو السنة',
     periodType: 'quarter',
     showMethod: false,
-    recommendedPeriod: 'Q3',
+    periodPreset: 'current_quarter',
   },
   resignation_audit: {
     label: '🚪 حركة الاستقالات وتوريد استمارة 6',
@@ -150,7 +155,7 @@ const REPORT_CONFIGS: Record<string, {
     description: 'كشف مجمع لكل الموظفين والرواتب والبيانات التأمينية والإدارية للحساب',
     periodType: 'quarter',
     showMethod: false,
-    recommendedPeriod: 'ANNUAL',
+    periodPreset: 'current_year',
   },
 };
 
@@ -169,8 +174,11 @@ export default function ReportsPage() {
   }, []);
   const [account, setAccount] = useState<'E.G' | 'm.g' | 'ALL'>('ALL'); // no silent single-company default
   const [reportType, setReportType] = useState<string>('hr_letter');
-  const [quarter, setQuarter] = useState<string>('Q3');
-  const [month, setMonth] = useState<number>(9);
+  // the period starts from today: no fixed quarter, no fixed month
+  const [quarter, setQuarter] = useState<string>(() => quarterOfMonth(new Date().getMonth() + 1));
+  const [month, setMonth] = useState<number>(() => new Date().getMonth() + 1);
+  // the rules come from the server, so no rate or threshold is printed from code
+  const [rules, setRules] = useState<ReportRules | null>(null);
   const [method, setMethod] = useState<string>('actual');
 
   const [loading, setLoading] = useState<boolean>(false);
@@ -312,9 +320,10 @@ export default function ReportsPage() {
         throw new Error(errJson.error || 'فشل استدعاء التقرير');
       }
 
-      const json: ReportData = await res.json();
+      const json = (await res.json()) as ReportData & { rules?: ReportRules };
       cacheRef.current.set(cacheKey, json);
       setData(json);
+      if (json.rules) setRules(json.rules);
       setCurrentPage(1);
     } catch (err: unknown) {
       if (err instanceof Error && err.name === 'AbortError') {
@@ -359,10 +368,7 @@ export default function ReportsPage() {
   const handleSelectMonthQuick = (mNum: number) => {
     setMonth(mNum);
     // If current report is quarter-based, also switch quarter to match
-    if (mNum >= 1 && mNum <= 3) setQuarter('Q1');
-    else if (mNum >= 4 && mNum <= 6) setQuarter('Q2');
-    else if (mNum >= 7 && mNum <= 9) setQuarter('Q3');
-    else if (mNum >= 10 && mNum <= 12) setQuarter('Q4');
+    setQuarter(quarterOfMonth(mNum));
   };
 
   const [exportingData, setExportingData] = useState(false);
@@ -997,14 +1003,10 @@ export default function ReportsPage() {
                   const newType = e.target.value;
                   setReportType(newType);
                   // Contextual Smart Defaulting for Period if needed
-                  const cfg = REPORT_CONFIGS[newType];
-                  if (cfg?.recommendedPeriod) {
-                    if (typeof cfg.recommendedPeriod === 'string') {
-                      setQuarter(cfg.recommendedPeriod);
-                    } else if (typeof cfg.recommendedPeriod === 'number') {
-                      setMonth(cfg.recommendedPeriod);
-                    }
-                  }
+                  const preset = REPORT_CONFIGS[newType]?.periodPreset;
+                  if (preset === 'current_quarter') setQuarter(quarterOfMonth(new Date().getMonth() + 1));
+                  else if (preset === 'current_month') setMonth(new Date().getMonth() + 1);
+                  else if (preset === 'current_year') setQuarter('ANNUAL');
                 }}
                 style={{
                   width: '100%', padding: '11px 14px', borderRadius: 12,
@@ -1259,9 +1261,9 @@ export default function ReportsPage() {
               </div>
             </div>
 
-            {/* Employer Insurance Contribution (18.75%) */}
+            {/* Employer Insurance Contribution (rate from settings) */}
             <div style={{ padding: '1.25rem', borderRadius: 16, background: 'var(--surface)', border: '1px solid rgba(148, 163, 184, 0.1)' }}>
-              <div style={{ fontSize: '0.82rem', color: 'var(--ink-3)', fontWeight: 600, marginBottom: 6 }}>حصة الشركة في التأمينات (18.75%)</div>
+              <div style={{ fontSize: '0.82rem', color: 'var(--ink-3)', fontWeight: 600, marginBottom: 6 }}>حصة الشركة في التأمينات{pctLabel(rules?.employerShare)}</div>
               <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--primary)' }}>
                 {data.summary.totalEmployerInsurance.toLocaleString('en-US')} ج.م
               </div>
@@ -1270,9 +1272,9 @@ export default function ReportsPage() {
               </div>
             </div>
 
-            {/* Min Wage Compliance (7,000 EGP) */}
+            {/* Min Wage Compliance (floor from settings) */}
             <div style={{ padding: '1.25rem', borderRadius: 16, background: 'var(--surface)', border: '1px solid rgba(148, 163, 184, 0.1)' }}>
-              <div style={{ fontSize: '0.82rem', color: 'var(--ink-3)', fontWeight: 600, marginBottom: 6 }}>الالتزام بالحد الأدنى (7,000 ج.م)</div>
+              <div style={{ fontSize: '0.82rem', color: 'var(--ink-3)', fontWeight: 600, marginBottom: 6 }}>الالتزام بالحد الأدنى{rules?.minWage ? ` (${rules.minWage} ج.م)` : ''}</div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--success)' }}>
                   {data.summary.minWageComplianceCount.toLocaleString('en-US')}
@@ -1612,7 +1614,7 @@ export default function ReportsPage() {
                     </tr>
 
                     <tr style={{ borderBottom: '1px solid rgba(148, 163, 184, 0.08)' }}>
-                      <td style={{ padding: '10px 14px', color: 'var(--ink-0)', fontWeight: 600 }}>حصة صاحب العمل (18.75%)</td>
+                      <td style={{ padding: '10px 14px', color: 'var(--ink-0)', fontWeight: 600 }}>حصة صاحب العمل{pctLabel(rules?.employerShare)}</td>
                       <td style={{ padding: '10px 14px', color: 'var(--ink-3)' }}>
                         {data.monthComparison.hasPreviousData ? `${data.monthComparison.previousEmployer1875.toLocaleString('en-US')} ج.م` : '—'}
                       </td>

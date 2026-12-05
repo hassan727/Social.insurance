@@ -78,7 +78,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       {
         href: '/reports',
-        label: 'التقارير المعتمدة 2026',
+        label: 'التقارير المعتمدة',
         desc: 'HR Letter، المطابقة الشاملة، الحد الأدنى 7000، الفاتورة، وTCOE',
         icon: FileSpreadsheet,
         badge: '2026',

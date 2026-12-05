@@ -98,6 +98,13 @@ const insuranceRoute = readFileSync(new URL('../app/api/insurance/generate/route
 check(!insuranceRoute.includes('0.11') && !insuranceRoute.includes('0.1875'), 'insurance route uses the rules', 'literal rate left');
 check(!insuranceRoute.includes('|| 5385'), 'insurance route fallback from settings', 'literal 5385 left');
 
+// ---- the reports screen has no fixed period and no rule numbers in its text ----
+const reportsPage = readFileSync(new URL('../app/reports/page.tsx', import.meta.url), 'utf8');
+check(!reportsPage.includes('recommendedPeriod'), 'reports screen: no fixed recommended period', 'recommendedPeriod still there');
+check(!/useState<string>\('Q3'\)/.test(reportsPage), 'reports screen: no fixed quarter state', "useState('Q3') still there");
+check(!/useState<number>\(9\)/.test(reportsPage), 'reports screen: no fixed month state', 'useState(9) still there');
+check(!reportsPage.includes('7,000') && !reportsPage.includes('18.75') && !reportsPage.includes('16,700'), 'reports screen: rule numbers gone from labels', 'a rule number is still printed in the screen text');
+
 console.log(`RESULT pass=${pass} fail=${fail}`);
 if (fail) {
   console.log('\nFAILURES:');
