@@ -1785,7 +1785,7 @@ export default function LookupPage() {
                           {
                             icon: '📅',
                             label: 'بداية الاشتراك (س1)',
-                            value: details.s1_calculation?.calculatedDate || details.incomingInsurance.record?.subscription_start_date || (details.s1_calculation?.status === 'insufficient_data' ? 'يحتاج مراجعة' : null),
+                            value: details.s1_calculation?.calculatedDate || details.incomingInsurance.record?.subscription_start_date || (details.s1_calculation?.status === 'insufficient_data' ? '—' : null),
                             mono: true,
                             colorFn: (_v?: string) => 'var(--info)',
                             copy: !!(details.s1_calculation?.calculatedDate || details.incomingInsurance.record?.subscription_start_date)
@@ -1793,9 +1793,9 @@ export default function LookupPage() {
                           {
                             icon: '📅',
                             label: 'نهاية الاشتراك (س6)',
-                            value: details.s6_calculation?.calculatedDate || (details.s6_calculation?.status === 'active' ? 'مستمر بالخدمة' : details.incomingInsurance.record?.subscription_end_date) || (details.s6_calculation?.status === 'insufficient_data' ? 'يحتاج مراجعة' : null),
+                            value: details.s6_calculation?.calculatedDate || (details.resignation?.found ? 'استقالة' : details.s6_calculation?.status === 'active' ? 'مستمر بالخدمة' : details.incomingInsurance.record?.subscription_end_date) || null,
                             mono: true,
-                            colorFn: (_v?: string) => details.s6_calculation?.status === 'active' ? 'var(--success)' : 'var(--danger)',
+                            colorFn: (_v?: string) => details.resignation?.found || details.s6_calculation?.calculatedDate ? 'var(--danger)' : details.s6_calculation?.status === 'active' ? 'var(--success)' : 'var(--ink-3)',
                             copy: !!details.s6_calculation?.calculatedDate
                           },
                           {

@@ -148,7 +148,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                 </span>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 4 }}>
                   <span className="font-mono-pro" style={{ fontSize: 24, fontWeight: 900, color: s1?.calculatedDate ? 'var(--info)' : s1?.recordedDate ? 'var(--ink-0)' : 'var(--warn)' }}>
-                    {s1?.calculatedDate || s1?.recordedDate || 'يحتاج مراجعة يدوية'}
+                    {s1?.calculatedDate || s1?.recordedDate || '—'}
                   </span>
                 </div>
               </div>
@@ -197,8 +197,8 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                   استمارة س6 · تاريخ نهاية الاشتراك
                 </span>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 4 }}>
-                  <span className="font-mono-pro" style={{ fontSize: 24, fontWeight: 900, color: s6?.calculatedDate ? 'var(--danger)' : s6?.status === 'active' ? 'var(--success)' : 'var(--warn)' }}>
-                    {s6?.calculatedDate || (s6?.status === 'active' ? 'مستمر بالخدمة' : 'يحتاج مراجعة')}
+                  <span className="font-mono-pro" style={{ fontSize: 24, fontWeight: 900, color: s6?.calculatedDate || details.resignation?.found ? 'var(--danger)' : s6?.status === 'active' ? 'var(--success)' : 'var(--ink-3)' }}>
+                    {s6?.calculatedDate || (details.resignation?.found ? 'استقالة' : s6?.status === 'active' ? 'مستمر بالخدمة' : '—')}
                   </span>
                 </div>
               </div>
@@ -239,14 +239,14 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             بيانات الموظف للاستمارات
           </h4>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10 }}>
-            <CopyableBadge label="اسم الموظف رباعي" value={details.identifiers.employee_name} accent="var(--ink-0)" />
-            <CopyableBadge label="الرقم القومي (14 رقم)" value={details.identifiers.national_id} mono accent="var(--info)" />
+            <CopyableBadge label="الاسم" value={details.identifiers.employee_name} accent="var(--ink-0)" />
+            <CopyableBadge label="الرقم القومي" value={details.identifiers.national_id} mono accent="var(--info)" />
             <CopyableBadge label="كود الموظف" value={details.identifiers.employee_code} mono accent="var(--primary)" />
             <CopyableBadge label="الرقم التأميني الموحد" value={soc?.insuranceNumber || (details.incomingInsurance.record?.insurance_number as string)} mono accent="var(--success)" />
             <CopyableBadge label="الوظيفة الفعلية (بالشركة)" value={u?.jobTitle || (details.incomingInsurance.record?.job_title as string)} />
             <CopyableBadge label="الوظيفة في التأمينات (س1)" value={soc?.insuranceJobTitle || (details.incomingInsurance.record?.insurance_job_title as string) || '—'} accent="var(--violet)" />
             <CopyableBadge label="الأجر التأميني" value={soc?.insuranceSalary !== undefined && soc?.insuranceSalary !== null && soc?.insuranceSalary !== '' && soc?.insuranceSalary !== '—' ? `${Number(soc.insuranceSalary).toLocaleString('ar-EG')} ج.م` : '—'} mono accent="var(--warn)" />
-            <CopyableBadge label="الشركة (Account)" value={u?.companyAccount || details.incomingInsurance.company_account} mono accent="var(--success)" />
+            <CopyableBadge label="الشركة" value={u?.companyAccount || details.incomingInsurance.company_account} mono accent="var(--success)" />
             <CopyableBadge label="تاريخ استلام العمل" value={u?.hireDate || (details.incomingInsurance.record?.hire_date as string) || '—'} mono />
             <CopyableBadge label="المنطقة / الفرع" value={u?.region || (details.incomingInsurance.record?.region as string) || '—'} />
             <CopyableBadge label="الإدارة التابع لها" value={u?.department || (details.incomingInsurance.record?.department as string) || '—'} />
@@ -254,8 +254,13 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             <CopyableBadge label="العنوان" value={u?.address || '—'} />
             <CopyableBadge label="طريقة التوريد ومكتب التأمينات" value={soc?.supplyMethod || (details.incomingInsurance.record?.supply_method as string) || '—'} />
             <CopyableBadge label="رقم الـ CRM" value={soc?.crmNumber || (details.incomingInsurance.record?.crm_number as string) || '—'} mono />
-            <CopyableBadge label="سبب انتهاء الخدمة (س6)" value={(details.resignation?.records[0]?.resignation_type as string) || (details.incomingInsurance.record?.termination_reason as string) || 'مستمر بالخدمة'} accent="var(--danger)" />
-            <CopyableBadge label="نوع الاستمارة الموردة" value={(details.resignation?.records[0]?.insurance_supply_type as string) || (details.incomingInsurance.record?.form_type as string) || 'استمارة 1 / 6'} />
+            {(() => {
+              const res = details.resignation?.records?.[0];
+              const term = (details.incomingInsurance.record?.termination_reason as string) || '';
+              const resDate = res ? String(res.resignation_date ?? '') : '';
+              const value = res ? `استقالة${resDate ? ` (${resDate})` : ''}` : term || 'مستمر بالخدمة';
+              return <CopyableBadge label="سبب انتهاء الخدمة (س6)" value={value} accent={res || term ? 'var(--danger)' : 'var(--success)'} />;
+            })()}
           </div>
         </div>
 
@@ -284,7 +289,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
           <CopyableBadge label="كود الموظف" value={u?.employeeCode || details.identifiers.employee_code} mono accent="var(--primary)" />
           <CopyableBadge label="الرقم القومي" value={u?.nationalId || details.identifiers.national_id} mono accent="var(--info)" />
           <CopyableBadge label="الوظيفة الفعلية" value={u?.jobTitle || details.incomingInsurance.record?.job_title} accent="var(--ink-0)" />
-          <CopyableBadge label="الشركة (Account)" value={u?.companyAccount || details.incomingInsurance.company_account} mono accent="var(--success)" />
+          <CopyableBadge label="الشركة" value={u?.companyAccount || details.incomingInsurance.company_account} mono accent="var(--success)" />
           <CopyableBadge label="المنطقة / الفرع" value={u?.region || details.incomingInsurance.record?.region || '—'} />
           <CopyableBadge label="الإدارة" value={u?.department || details.incomingInsurance.record?.department || '—'} />
           <CopyableBadge label="تاريخ استلام العمل" value={u?.hireDate || details.incomingInsurance.record?.hire_date || '—'} mono />
