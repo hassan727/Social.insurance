@@ -2,7 +2,7 @@ import { getExactRowsForPerson, type ExactPersonRow } from './exactLookup';
 import { supabaseService } from '@/lib/supabaseServer';
 import { canonicalizeRow, baseSheetName, buildEmployeeSheetViews, displayPhone, type EmployeeSheetView } from './sheetFields';
 import { resolveAccountRecord } from '@/lib/accountResolver';
-import { loadActivityWindow } from '@/lib/reportSettings';
+import { computeActivity, loadActivityContext, type ActivityInput } from '@/lib/activityStatus';
 import { accountNeedsBoth } from '@/lib/monthLighting';
 
 export interface S1CalculationInfo {
@@ -1040,7 +1040,7 @@ export interface EmployeeDetailsResult {
     payrollRecord?: Record<string, unknown> | null;
     insuranceRecord?: Record<string, unknown> | null;
   };
-  activity?: { state: 'active' | 'not_active' | 'unknown'; months: { year: number; month: number }[] };
+  activity?: { state: 'active' | 'not_active' | 'unknown'; months: string[] };
   lastSalary?: { amount: number; month: number; year: number } | null;
   unifiedProfile?: UnifiedEmployeeProfile;
   masterStatus?: {
@@ -1081,19 +1081,13 @@ export function lastSalaryOf(rows: Record<string, unknown>[]): { amount: number;
 }
 
 
-async function activityOf(
-  periods: { year: number; month: number; hasPayroll: boolean }[],
-  payrollRecords: Record<string, unknown>[]
-): Promise<{ state: 'active' | 'not_active' | 'unknown'; months: { year: number; month: number }[] }> {
-  const n = await loadActivityWindow();
-  const latest = periods
-    .filter((p) => p.hasPayroll)
-    .sort((a, b) => b.year - a.year || b.month - a.month)
-    .slice(0, n)
-    .map((p) => ({ year: p.year, month: p.month }));
-  if (latest.length === 0) return { state: 'unknown', months: [] };
-  const present = latest.some((m) => payrollRecords.some((r) => Number(r.period_year) === m.year && Number(r.period_month) === m.month));
-  return { state: present ? 'active' : 'not_active', months: latest };
+async function activityOf(person: ActivityInput): Promise<{ state: 'active' | 'not_active' | 'unknown'; months: string[] }> {
+  try {
+    const r = computeActivity(person, await loadActivityContext());
+    return { state: r.state === 'active' ? 'active' : r.state === 'not_active' ? 'not_active' : 'unknown', months: r.months };
+  } catch {
+    return { state: 'unknown', months: [] };
+  }
 }
 
 export async function getEmployeeFullDetails(params: {
@@ -1909,7 +1903,12 @@ export async function getEmployeeFullDetails(params: {
     allMonthsHistory,
     selectedMonthStatus,
     lastSalary: lastSalaryOf(payrollRecords),
-    activity: await activityOf(availablePeriods, payrollRecords),
+    activity: await activityOf({
+      company_account: (resolvedAccountId === null ? null : ((allAccounts || []).find((a) => a.id === resolvedAccountId)?.account_code ?? null)) ?? (requestedAccount || null),
+      employee_code: employee_code || null,
+      national_id: hasValidNid ? cleanNid : (national_id || null),
+      employee_name: employee_name || null,
+    }),
     unifiedProfile,
     s1_calculation,
     s6_calculation,

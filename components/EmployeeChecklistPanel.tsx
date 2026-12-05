@@ -77,14 +77,13 @@ interface Props {
 // ══════════════════════════════════════════════════════════════════
 // HELPERS
 // ══════════════════════════════════════════════════════════════════
-const INSURANCE_OPTIONS: { value: InsuranceStatusOption; label: string; color: string; bg: string; border: string; desc: string }[] = [
+const INSURANCE_OPTIONS: { value: InsuranceStatusOption; label: string; color: string; bg: string; border: string }[] = [
   {
     value: 'تم التجهيز',
     label: '✅ تم التجهيز',
     color: 'var(--success)',
     bg: 'rgba(52,211,153,0.1)',
     border: 'rgba(52,211,153,0.4)',
-    desc: 'الديفولت — الاستمارة موجودة ومجهزة',
   },
   {
     value: 'جاري التأمين',
@@ -92,7 +91,6 @@ const INSURANCE_OPTIONS: { value: InsuranceStatusOption; label: string; color: s
     color: 'var(--info)',
     bg: 'rgba(2,132,199,0.06)',
     border: 'rgba(56,189,248,0.4)',
-    desc: 'الاستمارة اتبعتت وشغالة',
   },
   {
     value: 'مؤمن عليه',
@@ -100,7 +98,6 @@ const INSURANCE_OPTIONS: { value: InsuranceStatusOption; label: string; color: s
     color: 'var(--violet)',
     bg: 'rgba(167,139,250,0.1)',
     border: 'rgba(167,139,250,0.4)',
-    desc: 'لديه رقم تأميني فعلاً — بناءً على برنت العمالة',
   },
   {
     value: 'مناقضة',
@@ -108,7 +105,6 @@ const INSURANCE_OPTIONS: { value: InsuranceStatusOption; label: string; color: s
     color: 'var(--warn)',
     bg: 'rgba(251,191,36,0.1)',
     border: 'rgba(251,191,36,0.4)',
-    desc: 'فيه مشكلة — يضاف لشيت المناقضات',
   },
   {
     value: 'تم التوريد',
@@ -116,7 +112,6 @@ const INSURANCE_OPTIONS: { value: InsuranceStatusOption; label: string; color: s
     color: 'var(--primary)',
     bg: 'rgba(129,140,248,0.1)',
     border: 'rgba(129,140,248,0.4)',
-    desc: 'تم التوريد الفعلي — يحدث شيت أرقام وارد التأمين',
   },
 ];
 
@@ -425,9 +420,6 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                     <div style={{ fontSize: 13, fontWeight: 800, color: isSelected ? opt.color : 'var(--ink-4)' }}>
                       {opt.label}
                     </div>
-                    <div style={{ fontSize: 10, color: isSelected ? opt.color : 'var(--ink-3)', marginTop: 3, opacity: 0.8 }}>
-                      {opt.desc}
-                    </div>
                     {isSelected && (
                       <CheckCircle2 style={{ width: 14, height: 14, color: opt.color, marginTop: 6 }} />
                     )}
@@ -468,26 +460,6 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                     boxSizing: 'border-box',
                   }}
                 />
-                <div style={{ fontSize: 11, color: 'var(--warn)', marginTop: 6 }}>
-                  <Info style={{ width: 12, height: 12, display: 'inline', marginLeft: 4 }} />
-                  سيتم إضافة الموظف تلقائياً إلى شيت المناقضات
-                </div>
-              </div>
-            )}
-
-            {/* تم التوريد info */}
-            {state.insurance_status === 'تم التوريد' && (
-              <div style={{ padding: '10px 14px', borderRadius: 10, background: 'rgba(129,140,248,0.08)', border: '1px solid rgba(129,140,248,0.3)', fontSize: 11, color: 'var(--primary)' }}>
-                <Info style={{ width: 12, height: 12, display: 'inline', marginLeft: 4 }} />
-                سيتم تحديث شيت أرقام وارد التأمين تلقائياً عند الحفظ
-              </div>
-            )}
-
-            {/* مؤمن عليه info */}
-            {state.insurance_status === 'مؤمن عليه' && (
-              <div style={{ padding: '10px 14px', borderRadius: 10, background: 'rgba(167,139,250,0.08)', border: '1px solid rgba(167,139,250,0.3)', fontSize: 11, color: 'var(--violet)' }}>
-                <Info style={{ width: 12, height: 12, display: 'inline', marginLeft: 4 }} />
-                مؤمن عليه = موجود فعلاً في سجلات برنت العمالة
               </div>
             )}
           </div>
@@ -526,10 +498,6 @@ export default function EmployeeChecklistPanel({ details }: Props) {
 
             {openSections.archives && (
               <div style={{ padding: '16px', background: 'rgba(0,0,0,0.2)', display: 'flex', flexDirection: 'column', gap: 14 }}>
-                <div style={{ fontSize: 11, color: 'var(--ink-4)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Info style={{ width: 13, height: 13, color: 'var(--info)' }} />
-                  <span>انقر على أي مستند لتبديل حالة الاستيفاء (تشيك مارك ديناميكي لتحديث ورقة الأرشيف):</span>
-                </div>
 
                 {/* Interactive documents grid */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8 }}>
@@ -681,9 +649,6 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                   <div style={{ fontSize: 13, fontWeight: 800, color: state.res_ready_for_s6 ? 'var(--danger)' : 'var(--ink-2)' }}>
                     جاهز لتوريد س6 (تم التجهيز)
                   </div>
-                  <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>
-                    تجهيز استمارة س6 بناءً على شيت RES
-                  </div>
                 </div>
               </label>
 
@@ -710,9 +675,6 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                 <div>
                   <div style={{ fontSize: 13, fontWeight: 800, color: state.res_supplied_s6 ? 'var(--primary)' : 'var(--ink-2)' }}>
                     تم توريد س6 فعلياً
-                  </div>
-                  <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>
-                    تسجيل التوريد وتاريخه في شيت RES
                   </div>
                 </div>
               </label>
@@ -799,9 +761,6 @@ export default function EmployeeChecklistPanel({ details }: Props) {
               <div>
                 <div style={{ fontSize: 13, fontWeight: 800, color: state.add_to_new_sheet ? 'var(--info)' : 'var(--ink-2)' }}>
                   تأشير لإضافة / تحديث الموظف في شيت New للموظفين الجدد
-                </div>
-                <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>
-                  حفظ البيانات مباشرة بالأعمدة الثمانية المعتمدة لورقة New في غاز مصر
                 </div>
               </div>
             </label>
