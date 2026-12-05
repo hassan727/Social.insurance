@@ -706,7 +706,7 @@ export async function generateReportData(
         const insWage = readNumberField(rawIns, 'insured_wage') ?? 0;
         const employer1875 = readNumberField(rawIns, 'employer_share') ?? Math.round(insWage * rules.employerShare * 100) / 100;
         const worker11 = readNumberField(rawIns, 'employee_share') ?? Math.round(insWage * rules.employeeShare * 100) / 100;
-        const total2975 = readNumberField(rawIns, 'total_contribution') ?? Math.round((worker11 + employer1875) * 100) / 100;
+        const total2975 = readNumberField(rawIns, 'total_contribution') ?? readNumberField(rawIns, 'gross_total') ?? Math.round((worker11 + employer1875) * 100) / 100;
 
         const salaryInMonth = emp.salariesByMonth[monthNum] || 0;
 
@@ -1160,7 +1160,7 @@ export async function generateReportData(
       const wage = readNumberField(raw, 'insured_wage') ?? 0;
       const emp1875 = readNumberField(raw, 'employer_share') ?? Math.round(wage * rules.employerShare * 100) / 100;
       const wrk11 = readNumberField(raw, 'employee_share') ?? Math.round(wage * rules.employeeShare * 100) / 100;
-      const tot2975 = readNumberField(raw, 'total_contribution') ?? Math.round((wrk11 + emp1875) * 100) / 100;
+      const tot2975 = readNumberField(raw, 'total_contribution') ?? readNumberField(raw, 'gross_total') ?? Math.round((wrk11 + emp1875) * 100) / 100;
 
       prevInsWage += wage;
       prevEmployer1875 += emp1875;
