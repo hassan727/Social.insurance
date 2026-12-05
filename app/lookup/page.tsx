@@ -1769,6 +1769,12 @@ export default function LookupPage() {
                           {details.insurance?.sourceLabel ? (
                             <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>مصدر التأمين: {details.insurance.sourceLabel}</span>
                           ) : null}
+                          {details.resolved?.s6?.date ? (
+                            <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>س6: {details.resolved.s6.date} — {details.resolved.s6.source}</span>
+                          ) : null}
+                          {details.resolved?.notes?.length ? (
+                            <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>{details.resolved.notes.join(' · ')}</span>
+                          ) : null}
                         </div>
                       </div>
 
@@ -1794,7 +1800,7 @@ export default function LookupPage() {
                           {
                             icon: '📅',
                             label: 'نهاية الاشتراك (س6)',
-                            value: details.s6_calculation?.calculatedDate || (details.resignation?.found ? 'استقالة' : details.s6_calculation?.status === 'active' ? 'مستمر بالخدمة' : details.incomingInsurance.record?.subscription_end_date) || null,
+                            value: details.resolved?.s6?.date || (details.resignation?.found ? 'استقالة' : details.s6_calculation?.status === 'active' ? 'مستمر بالخدمة' : details.incomingInsurance.record?.subscription_end_date) || null,
                             mono: true,
                             colorFn: (_v?: string) => details.resignation?.found || details.s6_calculation?.calculatedDate ? 'var(--danger)' : details.s6_calculation?.status === 'active' ? 'var(--success)' : 'var(--ink-3)',
                             copy: !!details.s6_calculation?.calculatedDate

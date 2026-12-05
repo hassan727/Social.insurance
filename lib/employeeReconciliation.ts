@@ -1,0 +1,290 @@
+import { supabaseService } from '@/lib/supabaseServer';
+import { getOfficialPrintDate } from '@/lib/officialPrintRecord';
+import type { Activity } from '@/lib/employeeState';
+
+/**
+ * One place that resolves a person's insurance, activity, س6 and resignation facts
+ * from the sources. Every screen reads what this returns; no screen decides for itself.
+ *
+ * Rules:
+ *  - The print comes first: a person in برنت العمالة is مؤمن عليه as of the print's date.
+ *  - Absent from the print, شيت وارد التأمين decides: his movement there, س6 exit or س1 entry.
+ *  - Absence from the print alone is never «غير مؤمن عليه».
+ *  - When two dates exist for the same fact, the latest date wins.
+ *  - A resignation implies a س6 in وارد التأمين, a CRM number and a توريد date.
+ *    A missing one is a gap the program reports, and the resignation's own date is used.
+ */
+
+export interface DatedFact<T> {
+  value: T;
+  date: string | null;
+  source: string;
+}
+
+/** The latest date wins; a fact with no date loses to one that has a date. */
+export function latestFact<T>(facts: Array<DatedFact<T>>): DatedFact<T> | null {
+  const normalized = facts.map((f) => ({ ...f, date: parseAnyDate(f.date) }));
+  const usable = normalized.filter((f) => f.date);
+  if (usable.length) {
+    return usable.sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
+  }
+  return normalized.length ? normalized[0] : null;
+}
+
+const fmtDMY = (iso: string | null): string => {
+  if (!iso) return '';
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso));
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
+};
+
+const pad2 = (v: string) => String(v).padStart(2, '0');
+
+/**
+ * Any date the sources carry, as yyyy-mm-dd: 2026-09-22, 22-09-2026, 22/9/2026,
+ * or an Excel serial number. '' when it cannot be read.
+ */
+export function parseAnyDate(v: unknown): string | null {
+  const s = String(v ?? '').trim();
+  if (!s || s === '—') return null;
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
+  if (m) return `${m[1]}-${pad2(m[2])}-${pad2(m[3])}`;
+  m = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/.exec(s);
+  if (m) return `${m[3]}-${pad2(m[2])}-${pad2(m[1])}`;
+  const n = Number(s);
+  if (Number.isFinite(n) && n > 20000 && n < 60000) {
+    return new Date(Date.UTC(1899, 11, 30) + n * 86400000).toISOString().slice(0, 10);
+  }
+  return null;
+}
+
+const ymd = (v: unknown): string | null => parseAnyDate(v);
+
+export type InsuranceState = 'insured' | 'not_insured' | 'unknown';
+export type Movement = 'س1' | 'س6';
+
+export interface InsuranceResolution {
+  state: InsuranceState;
+  source: 'print' | 'warad' | null;
+  asOf: string | null;
+  movement: Movement | null;
+  sourceLabel: string;
+  printAvailable: boolean;
+}
+
+export interface S6Resolution {
+  date: string | null;
+  source: string;
+  fromResignation: boolean;
+}
+
+export interface Gap {
+  code: 's6' | 'crm' | 'supply';
+  label: string;
+}
+
+export interface ResolvedEmployeeState {
+  insurance: InsuranceResolution;
+  activity: { state: Activity; months: string[] };
+  s6: S6Resolution;
+  gaps: Gap[];
+  /** plain Arabic lines the screen can show as facts, never as warnings */
+  notes: string[];
+  /** every date conflict the resolver settled, with the winner */
+  dateNotes: string[];
+}
+
+interface WaradRow {
+  form_type: string | null;
+  insurance_status: string | null;
+  record_date: string | null;
+  subscription_start_date: string | null;
+  subscription_end_date: string | null;
+  crm_number: string | null;
+}
+
+const normForm = (f: string | null) =>
+  String(f || '')
+    .replace(/\s+/g, '')
+    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+
+async function loadWaradRows(nid: string | null): Promise<WaradRow[]> {
+  if (!nid) return [];
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const sb: any = supabaseService;
+    const { data, error } = await sb
+      .from('incoming_insurance_records')
+      .select('form_type, insurance_status, record_date, subscription_start_date, subscription_end_date, crm_number')
+      .eq('national_id', nid)
+      .limit(50);
+    if (error || !data) return [];
+    return data as WaradRow[];
+  } catch {
+    return [];
+  }
+}
+
+export interface ReconcileInput {
+  national_id: string | null;
+  /** the computed س6 end date from the monthly sheets, when one was computed */
+  s6ComputedDate?: string | null;
+  /** the computed س1 start date from the monthly sheets, when one was computed */
+  s1ComputedDate?: string | null;
+  /** the س1 date recorded in the source rows, when there is one */
+  s1RecordedDate?: string | null;
+  resignation?: {
+    found: boolean;
+    date?: string | null;
+    supplyDate?: string | null;
+    crm?: string | null;
+  } | null;
+  activity: { state: Activity; months: string[] };
+}
+
+export async function resolveEmployeeState(input: ReconcileInput): Promise<ResolvedEmployeeState> {
+  const printDate = await getOfficialPrintDate();
+  const rows = await loadWaradRows(input.national_id);
+  const dateNotes: string[] = [];
+
+  // ── insurance ─────────────────────────────────────────────────────────────
+  let insurance: InsuranceResolution = {
+    state: 'unknown',
+    source: null,
+    asOf: null,
+    movement: null,
+    sourceLabel: '',
+    printAvailable: !!printDate,
+  };
+
+  const printRows = rows.filter((r) => String(r.form_type || '').includes('برنت'));
+  if (printRows.length) {
+    insurance = {
+      state: 'insured',
+      source: 'print',
+      asOf: ymd(printDate),
+      movement: null,
+      sourceLabel: printDate ? `برنت العمالة (${fmtDMY(printDate)})` : 'برنت العمالة',
+      printAvailable: !!printDate,
+    };
+  } else {
+    const movements = rows
+      .map((r) => {
+        const form = normForm(r.form_type);
+        if (!/^س[16]$/.test(form)) return null;
+        const date =
+          form === 'س6'
+            ? ymd(r.subscription_end_date) || ymd(r.record_date)
+            : ymd(r.subscription_start_date) || ymd(r.record_date);
+        return { movement: (form === 'س6' ? 'س6' : 'س1') as Movement, date };
+      })
+      .filter((m): m is { movement: Movement; date: string | null } => !!m);
+
+    if (movements.length) {
+      const types = new Set(movements.map((m) => m.movement));
+      const winner = latestFact(
+        movements.map((m) => ({ value: m.movement, date: m.date, source: m.movement }))
+      );
+      // Both movements with no date on either: their order is unknown, so no verdict.
+      if (winner && (winner.date || types.size === 1)) {
+        const movement = winner.value;
+        const d = fmtDMY(winner.date);
+        insurance = {
+          state: movement === 'س6' ? 'not_insured' : 'insured',
+          source: 'warad',
+          asOf: winner.date,
+          movement,
+          sourceLabel: d ? `وارد التأمين — ${movement} (${d})` : `وارد التأمين — ${movement}`,
+          printAvailable: !!printDate,
+        };
+      }
+    } else {
+      const statuses = rows
+        .map((r) => ({ status: String(r.insurance_status || '').trim(), date: ymd(r.record_date) }))
+        .filter((r) => r.status && r.status !== '—');
+      const winner = latestFact(statuses.map((s) => ({ value: s.status, date: s.date, source: 'وارد التأمين' })));
+      if (winner) {
+        const s = winner.value;
+        const state: InsuranceState = /غير|ملغ|منته|not|inactive/i.test(s)
+          ? 'not_insured'
+          : /مؤمن|مشترك|نشط|مستمر/i.test(s)
+            ? 'insured'
+            : 'unknown';
+        if (state !== 'unknown') {
+          const d = fmtDMY(winner.date);
+          insurance = {
+            state,
+            source: 'warad',
+            asOf: winner.date,
+            movement: null,
+            sourceLabel: d ? `وارد التأمين (${d})` : 'وارد التأمين',
+            printAvailable: !!printDate,
+          };
+        }
+      }
+    }
+  }
+
+  // ── س1: latest of the recorded date and the computed one ──────────────────
+  const s1Winner = latestFact([
+    { value: input.s1RecordedDate || null, date: ymd(input.s1RecordedDate), source: 'وارد التأمين' },
+    { value: input.s1ComputedDate || null, date: ymd(input.s1ComputedDate), source: 'شهور المرتبات والتأمينات' },
+  ].filter((f) => f.value));
+  if (s1Winner) {
+    dateNotes.push(`بداية الاشتراك (س1): ${fmtDMY(s1Winner.date)} — من ${s1Winner.source}`);
+  }
+
+  // ── س6: latest of the movement in وارد التأمين, the computed month, the resignation ──
+  const waradS6 = latestFact(
+    rows
+      .filter((r) => normForm(r.form_type) === 'س6')
+      .map((r) => ({ value: 'س6', date: ymd(r.subscription_end_date) || ymd(r.record_date), source: 'وارد التأمين' }))
+  );
+  const resignationFound = !!input.resignation?.found;
+  const resignationDate = ymd(input.resignation?.date);
+
+  const s6Candidates: Array<DatedFact<string>> = [];
+  if (waradS6?.date) s6Candidates.push({ value: waradS6.date, date: waradS6.date, source: 'وارد التأمين (س6)' });
+  if (input.s6ComputedDate) {
+    s6Candidates.push({ value: input.s6ComputedDate, date: ymd(input.s6ComputedDate), source: 'شهور المرتبات والتأمينات' });
+  }
+  if (resignationFound && resignationDate) {
+    s6Candidates.push({ value: resignationDate, date: resignationDate, source: 'الاستقالة' });
+  }
+
+  const s6Winner = latestFact(s6Candidates);
+  const s6: S6Resolution = s6Winner
+    ? { date: ymd(s6Winner.value), source: s6Winner.source, fromResignation: s6Winner.source === 'الاستقالة' }
+    : { date: null, source: '', fromResignation: false };
+  if (s6Candidates.length > 1 && s6Winner) {
+    dateNotes.push(`نهاية الاشتراك (س6): ${fmtDMY(s6Winner.date)} — الأحدث، من ${s6Winner.source}`);
+  }
+
+  // ── a resignation implies س6, a CRM number and a توريد date ───────────────
+  const gaps: Gap[] = [];
+  if (resignationFound) {
+    if (!waradS6) gaps.push({ code: 's6', label: 'س6 مش في وارد التأمين' });
+    const crm = String(input.resignation?.crm || '').trim() ||
+      String(rows.map((r) => r.crm_number).find((c) => c && String(c).trim()) || '').trim();
+    if (!crm) gaps.push({ code: 'crm', label: 'رقم CRM ناقص' });
+    if (!input.resignation?.supplyDate) gaps.push({ code: 'supply', label: 'تاريخ التوريد ناقص' });
+  }
+
+  const notes: string[] = [];
+  if (gaps.length) {
+    const d = fmtDMY(s6.date);
+    notes.push(
+      `استقالة${d ? ` بتاريخ ${d}` : ''} — ناقص: ${gaps.map((g) => g.label).join('، ')}${
+        s6.fromResignation ? ' — استُخدم تاريخ الاستقالة' : ''
+      }`
+    );
+  }
+
+  return {
+    insurance,
+    activity: input.activity,
+    s6,
+    gaps,
+    notes,
+    dateNotes,
+  };
+}

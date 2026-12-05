@@ -4,7 +4,7 @@ import { canonicalizeRow, baseSheetName, buildEmployeeSheetViews, displayPhone, 
 import { resolveAccountRecord } from '@/lib/accountResolver';
 import { computeActivity, loadActivityContext, type ActivityInput } from '@/lib/activityStatus';
 import { accountNeedsBoth } from '@/lib/monthLighting';
-import { getOfficialPrintDate } from '@/lib/officialPrintRecord';
+import { resolveEmployeeState, type ResolvedEmployeeState } from '@/lib/employeeReconciliation';
 
 export interface S1CalculationInfo {
   calculatedDate: string | null;
@@ -1042,7 +1042,8 @@ export interface EmployeeDetailsResult {
     insuranceRecord?: Record<string, unknown> | null;
   };
   activity?: { state: 'active' | 'not_active' | 'unknown'; months: string[] };
-  insurance?: InsuranceResolution;
+  insurance?: _InsuranceResolution;
+  resolved?: ResolvedEmployeeState;
   lastSalary?: { amount: number; month: number; year: number } | null;
   unifiedProfile?: UnifiedEmployeeProfile;
   masterStatus?: {
@@ -1083,110 +1084,8 @@ export function lastSalaryOf(rows: Record<string, unknown>[]): { amount: number;
 }
 
 
-const normAcc = (v: unknown) => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-
-/**
- * Insurance state, resolved from the sources in order — never from absence alone.
- *   1) the official print (برنت العمالة): he is in it → مؤمن عليه, as of the print's own date.
- *   2) otherwise شيت وارد التأمين and his movement there: س1 (entry) or س6 (exit).
- *   3) otherwise unknown — no verdict.
- */
-export type InsuranceState = 'insured' | 'not_insured' | 'unknown';
-
-export interface InsuranceResolution {
-  state: InsuranceState;
-  source: 'print' | 'warad' | null;
-  /** the print's own date, or the movement date from وارد التأمين */
-  asOf: string | null;
-  movement: 'س1' | 'س6' | null;
-  /** one plain Arabic line naming the source, '' when there is none */
-  sourceLabel: string;
-  /** whether any official print record exists at all */
-  printAvailable: boolean;
-}
-
-const fmtDMY = (iso: string | null): string => {
-  if (!iso) return '';
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
-};
-
-async function insuranceStateOf(nid: string | null): Promise<InsuranceResolution> {
-  const printDate = await getOfficialPrintDate();
-  const empty: InsuranceResolution = { state: 'unknown', source: null, asOf: null, movement: null, sourceLabel: '', printAvailable: !!printDate };
-  if (!nid) return empty;
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const sb: any = supabaseService;
-    const { data, error } = await sb
-      .from('incoming_insurance_records')
-      .select('form_type, insurance_status, record_date, subscription_start_date, subscription_end_date')
-      .eq('national_id', nid)
-      .limit(50);
-    if (error || !data?.length) return empty;
-    const rows = data as Array<{ form_type: string | null; insurance_status: string | null; record_date: string | null; subscription_start_date: string | null; subscription_end_date: string | null }>;
-
-    const isPrint = (f: string | null) => String(f || '').includes('برنت');
-    if (rows.some((r) => isPrint(r.form_type))) {
-      return {
-        state: 'insured',
-        source: 'print',
-        asOf: printDate || null,
-        movement: null,
-        sourceLabel: printDate ? `برنت العمالة (${fmtDMY(printDate)})` : 'برنت العمالة',
-        printAvailable: !!printDate,
-      };
-    }
-
-    const normForm = (f: string | null) => String(f || '').replace(/\s+/g, '').replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
-    const ymd = (v: string | null) => (v ? String(v).slice(0, 10) : null);
-    const movements = rows
-      .map((r) => {
-        const form = normForm(r.form_type);
-        const date = form === 'س6'
-          ? (ymd(r.subscription_end_date) || ymd(r.record_date))
-          : (ymd(r.subscription_start_date) || ymd(r.record_date));
-        return { form, date };
-      })
-      .filter((r) => /^س[16]$/.test(r.form))
-      .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
-
-    if (movements.length) {
-      const types = new Set(movements.map((m) => m.form));
-      const last = movements[0];
-      // Both movements with no date on either: their order is unknown, so no verdict.
-      if (!last.date && types.size > 1) return empty;
-      const movement = last.form === 'س6' ? 'س6' : 'س1';
-      const state: InsuranceState = movement === 'س6' ? 'not_insured' : 'insured';
-      const d = fmtDMY(last.date);
-      return {
-        state,
-        source: 'warad',
-        asOf: last.date,
-        movement,
-        sourceLabel: d ? `وارد التأمين — ${movement} (${d})` : `وارد التأمين — ${movement}`,
-        printAvailable: !!printDate,
-      };
-    }
-
-    // A warad row with a status but no movement form: the status text is the fact.
-    const withStatus = rows
-      .map((r) => ({ status: String(r.insurance_status || '').trim(), date: r.record_date ? String(r.record_date).slice(0, 10) : null }))
-      .filter((r) => r.status && r.status !== '—')
-      .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
-    if (withStatus.length) {
-      const s = withStatus[0].status;
-      const state: InsuranceState = /غير|ملغ|منته|not|inactive/i.test(s) ? 'not_insured' : /مؤمن|مشترك|نشط|مستمر/i.test(s) ? 'insured' : 'unknown';
-      if (state !== 'unknown') {
-        const d = fmtDMY(withStatus[0].date);
-        return { state, source: 'warad', asOf: withStatus[0].date, movement: null, sourceLabel: d ? `وارد التأمين (${d})` : 'وارد التأمين', printAvailable: !!printDate };
-      }
-    }
-    return empty;
-  } catch {
-    return empty;
-  }
-}
+export type { InsuranceResolution, InsuranceState } from './employeeReconciliation';
+import type { InsuranceResolution as _InsuranceResolution } from './employeeReconciliation';
 
 async function activityOf(person: ActivityInput): Promise<{ state: 'active' | 'not_active' | 'unknown'; months: string[] }> {
   try {
@@ -1505,7 +1404,8 @@ export async function getEmployeeFullDetails(params: {
 
     const statusSummary = plainMonthState(period.hasPayroll, period.hasInsurance, inPayroll, inInsurance);
 
-    return {
+
+  return {
       year: period.year,
       month: period.month,
       payrollImported: period.hasPayroll,
@@ -1949,6 +1849,26 @@ export async function getEmployeeFullDetails(params: {
 
   const exactRows = masterEmp?.person_uid ? await getExactRowsForPerson(String(masterEmp.person_uid)) : [];
 
+    const resolvedActivity = await activityOf({
+    company_account: (resolvedAccountId === null ? null : ((allAccounts || []).find((a) => a.id === resolvedAccountId)?.account_code ?? null)) ?? (requestedAccount || null),
+    employee_code: employee_code || null,
+    national_id: hasValidNid ? cleanNid : (national_id || null),
+    employee_name: employee_name || null,
+  });
+  const resignationRow = resignationRecords[0] as { resignation_date?: string | null; supply_date?: string | null } | undefined;
+  const resolvedState = await resolveEmployeeState({
+    national_id: hasValidNid ? cleanNid : (national_id || null),
+    s6ComputedDate: s6_calculation?.calculatedDate ?? null,
+    s1ComputedDate: s1_calculation?.calculatedDate ?? null,
+    s1RecordedDate: s1_calculation?.recordedDate ?? null,
+    resignation: {
+      found: hasResignation,
+      date: resignationRow?.resignation_date ?? null,
+      supplyDate: resignationRow?.supply_date ?? null,
+      crm: (incomingRecord?.crm_number as string | undefined) ?? null,
+    },
+    activity: resolvedActivity,
+  });
   return {
     exact_rows: exactRows,
     field_conflicts: fieldConflicts,
@@ -2000,13 +1920,9 @@ export async function getEmployeeFullDetails(params: {
     allMonthsHistory,
     selectedMonthStatus,
     lastSalary: lastSalaryOf(payrollRecords),
-    insurance: await insuranceStateOf(hasValidNid ? cleanNid : (national_id || null)),
-    activity: await activityOf({
-      company_account: (resolvedAccountId === null ? null : ((allAccounts || []).find((a) => a.id === resolvedAccountId)?.account_code ?? null)) ?? (requestedAccount || null),
-      employee_code: employee_code || null,
-      national_id: hasValidNid ? cleanNid : (national_id || null),
-      employee_name: employee_name || null,
-    }),
+    insurance: resolvedState.insurance,
+    activity: resolvedState.activity,
+    resolved: resolvedState,
     unifiedProfile,
     s1_calculation,
     s6_calculation,
