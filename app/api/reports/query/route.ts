@@ -12,9 +12,10 @@ export async function POST(request: Request) {
     const body = await request.json();
     const account = (body.account || 'ALL') as CompanyAccount;
     const reportType = (body.reportType || 'hr_letter') as ReportType;
-    const quarter = (body.quarter || 'Q3') as QuarterSelection;
+    // no default quarter: the engine resolves it from the month or from today
+    const quarter = (body.quarter || undefined) as QuarterSelection | undefined;
     const method = (body.method || 'actual') as CalculationMethod;
-    const month = body.month ? Number(body.month) : 9;
+    const month = body.month ? Number(body.month) : undefined;
 
     const result = await generateReportData(account, reportType, quarter, method, month);
 

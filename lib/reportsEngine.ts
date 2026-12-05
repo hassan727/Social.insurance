@@ -1,6 +1,8 @@
 import * as XLSX from 'xlsx';
 import { supabaseService } from './supabaseServer';
 import type { Database } from '@/types/supabase';
+import { loadReportRules } from './reportSettings';
+import { resolvePeriod, DEFAULT_RULES } from './reportRules';
 
 // Type-safe table name — only tables that actually exist in Supabase
 type PublicTableName = keyof Database['public']['Tables'];
@@ -169,10 +171,19 @@ async function getCachedRawData() {
 export async function generateReportData(
   account: CompanyAccount,
   reportType: ReportType,
-  quarter: QuarterSelection = 'Q3',
+  quarter?: QuarterSelection,
   method: CalculationMethod = 'actual',
-  targetMonth: number = 9
+  targetMonth?: number
 ): Promise<ReportResult> {
+  // The period comes from what was picked, or from today. No fixed year, quarter
+  // or month, and the rules come from the settings table, not from this file.
+  const period = resolvePeriod({ month: targetMonth, quarter: quarter as never }, new Date());
+  quarter = period.quarter as QuarterSelection;
+  targetMonth = period.month;
+  const rules = await loadReportRules();
+  const insWageHeader = `الأجر التأميني (${rules.insuranceWageMin}-${rules.insuranceWageMax})`;
+  const minWageHeader = `الراتب الفعلي الشامل (≥ ${rules.minWage})`;
+
   const { incomingIns, monthlyIns, payrollRecords, resignationRecords, masterEmployees } = await getCachedRawData();
 
   // 1. Build Global Reference Maps
@@ -607,11 +618,11 @@ export async function generateReportData(
         const numericAvg = typeof targetQuarterAvg === 'number' ? targetQuarterAvg : 0;
         sumAvgWages += numericAvg;
         totalPayroll += currentTargetSals.reduce((a, b) => a + b, 0);
-        if (numericAvg >= 7000) minWageComplianceCount++;
+        if (numericAvg >= rules.minWage) minWageComplianceCount++;
         else warningsCount++;
       }
 
-      totalEmployerInsurance += insWage * 0.1875;
+      totalEmployerInsurance += insWage * rules.employerShare;
 
       // Human-readable worked months label
       const workedMonthsLabel =
@@ -690,8 +701,8 @@ export async function generateReportData(
         const insNumber = (rawIns ? rawIns['الرقم التأميني'] : '') || (g.insNum as string) || '0';
 
         const insWage = rawIns ? parseAmount(rawIns['الأجر التأميني'] || rawIns['الاجر التاميني'] || rawIns['الاجر التامينى'] || 0) : 0;
-        const employer1875 = rawIns ? parseAmount(rawIns['حصة صاحب العمل'] || insWage * 0.1875) : Math.round(insWage * 0.1875 * 100) / 100;
-        const worker11 = rawIns ? parseAmount(rawIns['حصة العامل'] || insWage * 0.11) : Math.round(insWage * 0.11 * 100) / 100;
+        const employer1875 = rawIns ? parseAmount(rawIns['حصة صاحب العمل'] || insWage * rules.employerShare) : Math.round(insWage * rules.employerShare * 100) / 100;
+        const worker11 = rawIns ? parseAmount(rawIns['حصة العامل'] || insWage * rules.employeeShare) : Math.round(insWage * rules.employeeShare * 100) / 100;
         const total2975 = rawIns ? parseAmount(rawIns['الاجمالي'] || rawIns['الإجمالي'] || (worker11 + employer1875)) : Math.round((worker11 + employer1875) * 100) / 100;
 
         const salaryInMonth = emp.salariesByMonth[monthNum] || 0;
@@ -745,8 +756,8 @@ export async function generateReportData(
           if (!insWage) {
             insWage = parseAmount(g.insSalary || (g.raw as Record<string, unknown>)?.['الاجر التاميني'] || 0);
           }
-          const employer1875 = Math.round(insWage * 0.1875 * 100) / 100;
-          const worker11 = Math.round(insWage * 0.11 * 100) / 100;
+          const employer1875 = Math.round(insWage * rules.employerShare * 100) / 100;
+          const worker11 = Math.round(insWage * rules.employeeShare * 100) / 100;
           const total2975 = Math.round((worker11 + employer1875) * 100) / 100;
 
           rows.push({
@@ -814,16 +825,16 @@ export async function generateReportData(
       sumAvgWages += actualWage;
       totalPayroll += actualWage;
 
-      const worker11 = Math.round(insWage * 0.11 * 100) / 100;
-      const employer1875 = Math.round(insWage * 0.1875 * 100) / 100;
+      const worker11 = Math.round(insWage * rules.employeeShare * 100) / 100;
+      const employer1875 = Math.round(insWage * rules.employerShare * 100) / 100;
       totalEmployerInsurance += employer1875;
 
-      const minWageCompliant = actualWage >= 7000;
+      const minWageCompliant = actualWage >= rules.minWage;
       if (minWageCompliant && actualWage > 0) minWageComplianceCount++;
       else if (actualWage > 0) warningsCount++;
 
       const insWithinBounds =
-        insWage >= 2700 && insWage <= 16700;
+        insWage >= rules.insuranceWageMin && insWage <= rules.insuranceWageMax;
       const jobMatches =
         !g.insJob ||
         !emp.jobTitle ||
@@ -897,7 +908,7 @@ export async function generateReportData(
           : 0;
 
       if (actualWage > 0) activeInPeriodCount++;
-      const employerIns = Math.round(insWage * 0.1875 * 100) / 100;
+      const employerIns = Math.round(insWage * rules.employerShare * 100) / 100;
       const totalCost = actualWage + employerIns;
 
       totalPayroll += actualWage;
@@ -1144,8 +1155,8 @@ export async function generateReportData(
       if (code) prevCodeSet.add(code);
 
       const wage = parseAmount(raw['الأجر التأميني'] || raw['الاجر التاميني'] || raw['الاجر التامينى'] || 0);
-      const emp1875 = parseAmount(raw['حصة صاحب العمل'] || wage * 0.1875);
-      const wrk11 = parseAmount(raw['حصة العامل'] || wage * 0.11);
+      const emp1875 = parseAmount(raw['حصة صاحب العمل'] || wage * rules.employerShare);
+      const wrk11 = parseAmount(raw['حصة العامل'] || wage * rules.employeeShare);
       const tot2975 = parseAmount(raw['الاجمالي'] || raw['الإجمالي'] || (wrk11 + emp1875));
 
       prevInsWage += wage;
@@ -1231,6 +1242,13 @@ export async function generateReportData(
 
 // Generate Blank Template with Sample Row
 export function generateBlankTemplate(reportType: ReportType, account: CompanyAccount) {
+  // a blank template only needs the labels, so the defaults are enough here
+  const insWageHeader = `الأجر التأميني (${DEFAULT_RULES.insuranceWageMin}-${DEFAULT_RULES.insuranceWageMax})`;
+  const minWageHeader = `الراتب الفعلي الشامل (≥ ${DEFAULT_RULES.minWage})`;
+  // the example row in a blank template follows the same rules
+  const sampleWage = DEFAULT_RULES.defaultInsuranceWage;
+  const sampleEmployer = Math.round(sampleWage * DEFAULT_RULES.employerShare * 100) / 100;
+  const sampleWorker = Math.round(sampleWage * DEFAULT_RULES.employeeShare * 100) / 100;
   const wb = XLSX.utils.book_new();
 
   let headers: string[] = [];
@@ -1290,13 +1308,13 @@ export function generateBlankTemplate(reportType: ReportType, account: CompanyAc
       'المنطقة': 'العين السخنة',
       'الإدارة': 'المصنع',
       'الرقم التأميني': '0',
-      'الأجر التأميني': '5385.00',
-      'حصة صاحب العمل': '1009.69',
-      'حصة العامل': '592.35',
-      'الاجمالي': '1602.04',
+      'الأجر التأميني': sampleWage.toFixed(2),
+      'حصة صاحب العمل': sampleEmployer.toFixed(2),
+      'حصة العامل': sampleWorker.toFixed(2),
+      'الاجمالي': (sampleEmployer + sampleWorker).toFixed(2),
     };
   } else if (reportType === 'compliance_2026') {
-    sheetName = 'قالب التدقيق التأميني 2026';
+    sheetName = `قالب التدقيق التأميني ${new Date().getFullYear()}`;
     headers = [
       'الكود',
       'الاسم',
@@ -1304,8 +1322,8 @@ export function generateBlankTemplate(reportType: ReportType, account: CompanyAc
       'الشركة (Account)',
       'الوظيفة الفعلية',
       'الوظيفة في التأمينات',
-      'الأجر التأميني (2700-16700)',
-      'الراتب الفعلي الشامل (≥ 7000)',
+      insWageHeader,
+      minWageHeader,
       'أيام الحضور',
       'ملاحظات المراجعة',
     ];
@@ -1316,8 +1334,8 @@ export function generateBlankTemplate(reportType: ReportType, account: CompanyAc
       'الشركة (Account)': account === 'ALL' ? 'الكل' : account,
       'الوظيفة الفعلية': 'مهندس شبكات',
       'الوظيفة في التأمينات': 'مهندس',
-      'الأجر التأميني (2700-16700)': '7500',
-      'الراتب الفعلي الشامل (≥ 7000)': '11200',
+      [insWageHeader]: '7500',
+      [minWageHeader]: '11200',
       'أيام الحضور': '26',
       'ملاحظات المراجعة': 'مثال لقيد صحيح',
     };

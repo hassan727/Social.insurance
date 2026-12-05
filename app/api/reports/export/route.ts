@@ -15,9 +15,10 @@ export async function GET(request: Request) {
     const action = searchParams.get('action') || 'data'; // 'data' | 'template'
     const account = (searchParams.get('account') || 'ALL') as CompanyAccount;
     const reportType = (searchParams.get('reportType') || 'hr_letter') as ReportType;
-    const quarter = (searchParams.get('quarter') || 'Q3') as QuarterSelection;
+    // no default quarter: the engine resolves it from the month or from today
+    const quarter = (searchParams.get('quarter') || undefined) as QuarterSelection | undefined;
     const method = (searchParams.get('method') || 'actual') as CalculationMethod;
-    const month = searchParams.get('month') ? Number(searchParams.get('month')) : 9;
+    const month = searchParams.get('month') ? Number(searchParams.get('month')) : undefined;
 
     if (action === 'template') {
       const buffer = generateBlankTemplate(reportType, account);
