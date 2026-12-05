@@ -1,4 +1,5 @@
 'use client';
+import { formatEgp } from '@/lib/money';
 
 import ActivityBadge from '@/components/ActivityBadge';
 import React, { useState, useEffect, use } from 'react';
@@ -702,7 +703,7 @@ export default function EmployeeProfilePage({
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 <InfoRow label="الرقم التأميني" value={cv('insurance_number', emp.insurance_number)} mono accent={ca('insurance_number', 'var(--success)')} />
                 <InfoRow label="الحالة التأمينية" value={cv('insurance_status', emp.insurance_status)} accent={ca('insurance_status', 'var(--success)')} />
-                <InfoRow label="الأجر التأميني" value={cv('insurance_salary', emp.insurance_salary != null ? `${emp.insurance_salary.toLocaleString('ar-EG')} ج.م` : null)} accent={ca('insurance_salary', '#a3e635')} />
+                <InfoRow label="الأجر التأميني" value={cv('insurance_salary', emp.insurance_salary != null ? formatEgp(emp.insurance_salary) : null)} accent={ca('insurance_salary', '#a3e635')} />
                 <InfoRow label="الوظيفة في التأمينات" value={cv('insurance_job_title', emp.insurance_job_title)} accent={ca('insurance_job_title')} />
                 <InfoRow label="تاريخ بداية الاشتراك" value={cv('insurance_start_date', emp.insurance_start_date)} icon={<Calendar style={{ width: 9, height: 9 }} />} accent={ca('insurance_start_date')} />
               </div>

@@ -22,7 +22,7 @@ function headerStateOf(details: EmployeeDetailsResult) {
     resigned: details.resignation?.found,
     insuranceStatus: (details.incomingInsurance?.record?.insurance_status as string | undefined) || (details.masterStatus?.insuranceValue as string | undefined),
     inBothSelectedMonth: details.selectedMonthStatus?.inBoth,
-    insuredByPrint: details.insuredByPrint,
+    insurance: details.insurance,
     activity: details.activity?.state,
   });
 }
@@ -1766,6 +1766,9 @@ export default function LookupPage() {
                         {/* status chips */}
                         <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
                           <StatusChips chips={headerStateOf(details)} size={14} />
+                          {details.insurance?.sourceLabel ? (
+                            <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>مصدر التأمين: {details.insurance.sourceLabel}</span>
+                          ) : null}
                         </div>
                       </div>
 

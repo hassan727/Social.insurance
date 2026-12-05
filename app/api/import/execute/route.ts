@@ -1,3 +1,4 @@
+import { getOfficialPrintRecord } from '@/lib/officialPrintRecord';
 import { NextResponse } from 'next/server';
 import * as XLSX from 'xlsx';
 import { SourceType } from '@/lib/excelParser';
@@ -66,6 +67,8 @@ async function runImport(request: Request, progress: Progress) {
     const inlineFile = formData.get('file') as File | null;
     const hasFile = !!inlineFile || !!formData.get('storage_path');
     const importDateISO = new Date().toISOString().slice(0, 10); // the real import day, never typed in
+    // The print's own date comes from the print record (the file and the date printed on it).
+    const printDateISO = (await getOfficialPrintRecord())?.print_date || '';
     const uploadedName = inlineFile?.name || String(formData.get('file_name') || 'upload.xlsx');
     const sourceType = formData.get('source_type') as SourceType | null;
     const sheetName = formData.get('sheet_name') as string | null;
@@ -286,7 +289,7 @@ async function runImport(request: Request, progress: Progress) {
           subscription_end_date: getVal(row, 'subscription_end_date') || null,
           supply_method: getVal(row, 'supply_method') || (isOfficialPrint ? 'سيستم التأمينات الاجتماعية' : null),
           crm_number: getVal(row, 'crm_number') || null,
-          record_date: getVal(row, 'record_date') || (isOfficialPrint ? importDateISO : null),
+          record_date: getVal(row, 'record_date') || (isOfficialPrint ? (printDateISO || importDateISO) : null),
           note: insWage ? `الأجر التأميني: ${insWage}` : (getVal(row, 'note') || null),
           raw_data: rawRowObj,
         };
@@ -573,7 +576,7 @@ async function runImport(request: Request, progress: Progress) {
                 consolidated_data: {
                   ...newConsolidated,
                   official_print_data: raw,
-                  last_official_print_update: now.slice(0, 10),
+                  last_official_print_update: printDateISO || now.slice(0, 10),
                 },
               },
             });

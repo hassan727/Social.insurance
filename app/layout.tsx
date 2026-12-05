@@ -31,7 +31,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         style={{ fontFamily: "'Cairo', 'Inter', system-ui, sans-serif" }}
       >
         <Toaster
-          position="top-center"
+          position="bottom-left"
+          offset={24}
           richColors
           dir="rtl"
           closeButton

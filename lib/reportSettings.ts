@@ -1,6 +1,7 @@
 import 'server-only';
 import { supabaseService } from './supabaseServer';
 import { DEFAULT_RULES, parseRules, type ReportRules, type RuleRow } from './reportRules';
+import { getOfficialPrintDate } from './officialPrintRecord';
 
 /**
  * report_settings is newer than the generated database types, so it is read
@@ -21,21 +22,28 @@ const settingsTable = supabaseService as unknown as {
 export async function loadReportRules(): Promise<ReportRules> {
   try {
     const { data, error } = await settingsTable.from('report_settings').select('key, value');
-    if (error || !data) return DEFAULT_RULES;
-    return parseRules(data as RuleRow[]).rules;
+    if (error || !data) return withPrintDate(DEFAULT_RULES);
+    return withPrintDate(parseRules(data as RuleRow[]).rules);
   } catch {
-    return DEFAULT_RULES;
+    return withPrintDate(DEFAULT_RULES);
   }
+}
+
+/** The print's as-of date belongs to the print record, so it fills in when the settings table is silent. */
+async function withPrintDate(rules: ReportRules): Promise<ReportRules> {
+  if (rules.printReferenceDate) return rules;
+  const d = await getOfficialPrintDate();
+  return d ? { ...rules, printReferenceDate: d } : rules;
 }
 
 /** Same read, but also returns the keys that were present and unusable. */
 export async function loadReportRulesWithIssues(): Promise<{ rules: ReportRules; ignored: { key: string; value: unknown; why: string }[]; fromTable: boolean }> {
   try {
     const { data, error } = await settingsTable.from('report_settings').select('key, value');
-    if (error || !data) return { rules: DEFAULT_RULES, ignored: [], fromTable: false };
+    if (error || !data) return { rules: await withPrintDate(DEFAULT_RULES), ignored: [], fromTable: false };
     const parsed = parseRules(data as RuleRow[]);
-    return { ...parsed, fromTable: true };
+    return { ...parsed, rules: await withPrintDate(parsed.rules), fromTable: true };
   } catch {
-    return { rules: DEFAULT_RULES, ignored: [], fromTable: false };
+    return { rules: await withPrintDate(DEFAULT_RULES), ignored: [], fromTable: false };
   }
 }

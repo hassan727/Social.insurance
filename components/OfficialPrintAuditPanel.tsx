@@ -31,6 +31,7 @@ interface AuditApiResponse {
   account: AccountFilter;
   summary: ForensicAuditSummary;
   recordsCount: number;
+  printRecord?: { id: string; file_name: string; print_date: string } | null;
   sampleRecords: MatchedForensicRecord[];
   error?: string;
 }
@@ -138,6 +139,9 @@ export default function OfficialPrintAuditPanel() {
   const [searchQuery, setSearchQuery] = useState('');
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [exportingSubset, setExportingSubset] = useState<string | null>(null);
+  const [printRecord, setPrintRecord] = useState<{ id: string; file_name: string; print_date: string } | null>(null);
+  const [printDateDraft, setPrintDateDraft] = useState('');
+  const [savingPrintDate, setSavingPrintDate] = useState(false);
   const rowsPerPage = 15;
 
   // ── Fetch summary & filtered records ───────────────────────────────────────
@@ -149,6 +153,8 @@ export default function OfficialPrintAuditPanel() {
       const json: AuditApiResponse = await res.json();
       if (!json.success) throw new Error(json.error || 'فشل التدقيق الجنائي');
       setSummary(json.summary);
+      setPrintRecord(json.printRecord ?? null);
+      setPrintDateDraft(json.printRecord?.print_date || '');
       setSampleRecords(json.sampleRecords || []);
       setRecordsCount(json.recordsCount || 0);
       setCurrentPage(1);
@@ -162,6 +168,25 @@ export default function OfficialPrintAuditPanel() {
   useEffect(() => {
     fetchSummary(account, selectedFilter);
   }, [account, selectedFilter, fetchSummary]);
+
+  const savePrintDate = async () => {
+    setSavingPrintDate(true);
+    try {
+      const res = await fetch('/api/official-print-audit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ print_date: printDateDraft, file_name: printRecord?.file_name }),
+      });
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error || 'تعذر حفظ تاريخ البرنت');
+      setPrintRecord(json.printRecord ?? null);
+      fetchSummary(account, selectedFilter, true);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'تعذر حفظ تاريخ البرنت');
+    } finally {
+      setSavingPrintDate(false);
+    }
+  };
 
   const handleFilterClick = (filt: typeof selectedFilter) => {
     setSelectedFilter(filt);
@@ -497,6 +522,43 @@ export default function OfficialPrintAuditPanel() {
               <Building2 size={12} />
               {account === 'ALL' ? 'جميع الحسابات (E.G + m.g)' : `حساب: ${account}`}
             </span>
+          </div>
+
+          {/* ── The print record: the file and the date printed on it ────── */}
+          <div style={{
+            background: 'rgba(15,23,42,0.5)',
+            border: '1px solid rgba(148,163,184,0.12)',
+            borderRadius: 12,
+            padding: '0.85rem 1.25rem',
+            display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '1rem',
+            fontSize: '0.8rem', color: '#94a3b8',
+          }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <FileText size={14} />
+              ملف البرنت: <strong style={{ color: '#e2e8f0' }}>{printRecord?.file_name || '—'}</strong>
+            </span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              تاريخ البرنت:
+              <input
+                type="date"
+                value={printDateDraft}
+                onChange={(e) => setPrintDateDraft(e.target.value)}
+                aria-label="تاريخ البرنت"
+                style={{ padding: '4px 8px', borderRadius: 8, background: '#0f172a', border: '1px solid rgba(148,163,184,0.25)', color: '#e2e8f0', fontSize: '0.8rem' }}
+              />
+            </span>
+            <button
+              onClick={savePrintDate}
+              disabled={savingPrintDate || !printDateDraft || printDateDraft === (printRecord?.print_date || '')}
+              style={{
+                padding: '5px 14px', borderRadius: 8, border: 'none', cursor: 'pointer',
+                background: savingPrintDate || !printDateDraft || printDateDraft === (printRecord?.print_date || '') ? 'rgba(148,163,184,0.2)' : '#6366f1',
+                color: '#fff', fontSize: '0.78rem', fontWeight: 800,
+              }}
+            >
+              {savingPrintDate ? 'جارٍ الحفظ…' : 'حفظ تاريخ البرنت'}
+            </button>
+            <span style={{ fontSize: '0.72rem', color: '#64748b' }}>كل القواعد اللي بتقرأ تاريخ البرنت بتاخده من هنا.</span>
           </div>
 
           {/* ── Violation Alert Banner (if any) ──────────────────────────── */}

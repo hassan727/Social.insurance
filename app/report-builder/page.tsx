@@ -239,7 +239,7 @@ export default function ReportBuilderPage() {
             </div>
             <div>
               <h1 style={{ fontSize: 24, fontWeight: 900, margin: 0, color: 'var(--ink-0)' }}>
-                مصنع ومصمم التقارير الديناميكي (Dynamic Report Builder)
+                مصنع ومصمم التقارير الديناميكي
               </h1>
               <p style={{ fontSize: 13, color: 'var(--ink-3)', margin: '4px 0 0' }}>
                 بناء وتخصيص استعلامات وتقارير مركبة بدون أكواد مع تصدير مباشر لإكسيل وحفظ التكوينات

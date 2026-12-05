@@ -7,6 +7,7 @@ import {
   User, Clock, Phone, MapPin, FileCheck, Calendar, Sparkles, Building2, HelpCircle
 } from 'lucide-react';
 import { resolveChips } from '@/lib/employeeState';
+import { formatEgp } from '@/lib/money';
 import StatusChips from '@/components/StatusChips';
 import type { EmployeeDetailsResult } from '@/lib/lookupService';
 
@@ -245,7 +246,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             <CopyableBadge label="الرقم التأميني الموحد" value={soc?.insuranceNumber || (details.incomingInsurance.record?.insurance_number as string)} mono accent="var(--success)" />
             <CopyableBadge label="الوظيفة الفعلية (بالشركة)" value={u?.jobTitle || (details.incomingInsurance.record?.job_title as string)} />
             <CopyableBadge label="الوظيفة في التأمينات (س1)" value={soc?.insuranceJobTitle || (details.incomingInsurance.record?.insurance_job_title as string) || '—'} accent="var(--violet)" />
-            <CopyableBadge label="الأجر التأميني" value={soc?.insuranceSalary !== undefined && soc?.insuranceSalary !== null && soc?.insuranceSalary !== '' && soc?.insuranceSalary !== '—' ? `${Number(soc.insuranceSalary).toLocaleString('ar-EG')} ج.م` : '—'} mono accent="var(--warn)" />
+            <CopyableBadge label="الأجر التأميني" value={formatEgp(soc?.insuranceSalary)} mono accent="var(--warn)" />
             <CopyableBadge label="الشركة" value={u?.companyAccount || details.incomingInsurance.company_account} mono accent="var(--success)" />
             <CopyableBadge label="تاريخ استلام العمل" value={u?.hireDate || (details.incomingInsurance.record?.hire_date as string) || '—'} mono />
             <CopyableBadge label="المنطقة / الفرع" value={u?.region || (details.incomingInsurance.record?.region as string) || '—'} />
@@ -282,7 +283,10 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
               </p>
             </div>
           </div>
-          <StatusChips chips={resolveChips({ resigned: details.resignation?.found, insuredByPrint: details.insuredByPrint, insuranceStatus: soc?.insuranceStatus || (details.incomingInsurance.record?.insurance_status as string | undefined), inBothSelectedMonth: details.selectedMonthStatus?.inBoth, activity: details.activity?.state })} />
+          <StatusChips chips={resolveChips({ resigned: details.resignation?.found, insurance: details.insurance, insuranceStatus: soc?.insuranceStatus || (details.incomingInsurance.record?.insurance_status as string | undefined), inBothSelectedMonth: details.selectedMonthStatus?.inBoth, activity: details.activity?.state })} />
+          {details.insurance?.sourceLabel ? (
+            <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>مصدر التأمين: {details.insurance.sourceLabel}</span>
+          ) : null}
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 12 }}>
@@ -531,7 +535,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                     {d.department && <div style={{ fontSize: 10, color: 'var(--ink-4)' }}>الإدارة: {d.department}</div>}
                   </div>
                   <div className="font-mono-pro" style={{ fontSize: 16, fontWeight: 900, color: 'var(--danger)' }}>
-                    {Number(d.amount).toLocaleString('ar-EG')} ج.م
+                    {formatEgp(d.amount)}
                   </div>
                 </div>
               ))}
@@ -619,14 +623,14 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 12 }}>
           <CopyableBadge label="الرقم التأميني" value={soc?.insuranceNumber || details.incomingInsurance.record?.insurance_number} mono accent="var(--violet)" />
           <CopyableBadge label="الحالة التأمينية" value={soc?.insuranceStatus || details.incomingInsurance.record?.insurance_status} accent="var(--success)" />
-          <CopyableBadge label="الأجر التأميني" value={soc?.insuranceSalary !== undefined && soc?.insuranceSalary !== null && soc?.insuranceSalary !== '' && soc?.insuranceSalary !== '—' ? `${Number(soc.insuranceSalary).toLocaleString('ar-EG')} ج.م` : '—'} mono accent="var(--info)" />
+          <CopyableBadge label="الأجر التأميني" value={formatEgp(soc?.insuranceSalary)} mono accent="var(--info)" />
           <CopyableBadge label="الوظيفة في التأمينات" value={soc?.insuranceJobTitle || details.incomingInsurance.record?.insurance_job_title} />
           <CopyableBadge label="تاريخ بداية الاشتراك" value={soc?.subscriptionStartDate || details.incomingInsurance.record?.subscription_start_date} mono />
           <CopyableBadge label="طريقة التوريد ومكتب التأمين" value={soc?.supplyMethod || details.incomingInsurance.record?.supply_method || '—'} />
           <CopyableBadge label="رقم الـ CRM" value={soc?.crmNumber || details.incomingInsurance.record?.crm_number || '—'} mono />
           {workIns && (
             <>
-              <CopyableBadge label="الأجر الشامل (شغل تأمينات)" value={workIns.totalSalary !== undefined && workIns.totalSalary !== null && workIns.totalSalary !== '' && workIns.totalSalary !== '—' ? `${Number(workIns.totalSalary).toLocaleString('ar-EG')} ج.م` : '—'} mono accent="var(--warn)" />
+              <CopyableBadge label="الأجر الشامل (شغل تأمينات)" value={formatEgp(workIns.totalSalary)} mono accent="var(--warn)" />
             </>
           )}
         </div>

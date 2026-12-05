@@ -17,6 +17,7 @@ import * as XLSX from 'xlsx';
 import { supabaseService } from './supabaseServer';
 import { normalizeArabicText } from './matchingEngine';
 import { cleanNationalId } from './smartImportService';
+import { getOfficialPrintDate } from './officialPrintRecord';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 1. معمارية الحسابات والشركات الفريدة (Company Accounts Architecture)
@@ -312,7 +313,7 @@ export interface MatchedForensicRecord {
 
 export interface ForensicAuditSummary {
   auditDate: string;
-  printReferenceDate: string; // latest record_date among the imported official print rows, '' when none
+  printReferenceDate: string; // the date printed on the official print record, '' when none
   totalUniqueEmployeesAnalyzed: number;
   matchedCount: number;
   jobTitleConflictCount: number;
@@ -392,14 +393,9 @@ export async function runOfficialPrintForensicAudit(
     fetchAllRows<Record<string, any>>('employees_master'),
   ]);
 
-  // The print reference date is read from the data: the latest record_date on the
-  // imported official-print rows. No date is typed into the code.
-  const printReferenceISO = incomingRecords
-    .filter((r) => String(r.form_type || '').includes('برنت'))
-    .map((r) => String(r.record_date || '').slice(0, 10))
-    .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
-    .sort()
-    .pop() || '';
+  // The print's as-of date is read from the print record (the file and the date
+  // printed on it), never typed into the code.
+  const printReferenceISO = await getOfficialPrintDate();
   const PRINT_CUTOFF_DATE: Date | null = printReferenceISO ? new Date(printReferenceISO) : null;
 
   // 1. فهرسة برنت العمالة الرسمي

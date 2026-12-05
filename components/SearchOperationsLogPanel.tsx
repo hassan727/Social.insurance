@@ -1431,7 +1431,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                       onChange={(e) => setEditForm((p) => ({ ...p, status: e.target.value }))}
                       style={{ width: '100%', padding: '8px 10px', borderRadius: 8, background: 'var(--surface)', border: '1px solid rgba(15,23,42,0.1)', color: 'var(--ink-0)', fontSize: 12, outline: 'none' }}
                     >
-                      <option value="Active" style={{ background: 'var(--surface)' }}>✅ نشط (Active)</option>
+                      <option value="Active" style={{ background: 'var(--surface)' }}>✅ نشط</option>
                       <option value="Inactive" style={{ background: 'var(--surface)' }}>⛔ غير نشط</option>
                       <option value="منتهي" style={{ background: 'var(--surface)' }}>🔴 منتهية الخدمة</option>
                       <option value="إجازة" style={{ background: 'var(--surface)' }}>🟡 إجازة</option>

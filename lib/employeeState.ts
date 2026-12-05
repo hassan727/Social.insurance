@@ -1,5 +1,5 @@
 // Two independent chips, each coloured by its own value.
-//   insurance chip: مؤمن عليه (green) / غير مؤمن عليه (red)
+//   insurance chip: مؤمن عليه (green) / غير مؤمن عليه (red) / مش موجود في البرنت (neutral)
 //   activity chip : أكتيف (green) / نوت أكتيف (red) / استقالة (red)
 export type Tone = 'danger' | 'success' | 'neutral';
 export interface Chip { label: string; tone: Tone }
@@ -26,16 +26,33 @@ export function activityFromText(v?: string | null): Activity {
   return 'unknown';
 }
 
+export type InsuranceState = 'insured' | 'not_insured' | 'unknown';
+
+export interface InsuranceInput {
+  state: InsuranceState;
+  source?: 'print' | 'warad' | null;
+  sourceLabel?: string;
+  printAvailable?: boolean;
+}
+
 export function resolveChips(input: {
   resigned?: boolean | null;
   insuranceStatus?: string | null;
   inBothSelectedMonth?: boolean | null;
-  /** from the imported official print; wins when known */
-  insuredByPrint?: boolean | null;
+  /** resolved from the print, then وارد التأمين — wins when present */
+  insurance?: InsuranceInput | null;
   activity?: Activity | null;
 }): EmployeeChips {
-  const insured = typeof input.insuredByPrint === 'boolean' ? input.insuredByPrint : input.inBothSelectedMonth ? true : insuredFromText(input.insuranceStatus);
-  const insurance: Chip | null = insured === null ? null : insured ? { label: 'مؤمن عليه', tone: 'success' } : { label: 'غير مؤمن عليه', tone: 'danger' };
+  let insurance: Chip | null;
+  if (input.insurance) {
+    if (input.insurance.state === 'insured') insurance = { label: 'مؤمن عليه', tone: 'success' };
+    else if (input.insurance.state === 'not_insured') insurance = { label: 'غير مؤمن عليه', tone: 'danger' };
+    // No print row and nothing in وارد التأمين: never a verdict.
+    else insurance = input.insurance.printAvailable === false ? { label: 'مش موجود في البرنت', tone: 'neutral' } : null;
+  } else {
+    const insured = input.inBothSelectedMonth ? true : insuredFromText(input.insuranceStatus);
+    insurance = insured === null ? null : insured ? { label: 'مؤمن عليه', tone: 'success' } : { label: 'غير مؤمن عليه', tone: 'danger' };
+  }
   let activity: Chip | null = null;
   if (input.resigned) activity = { label: 'استقالة', tone: 'danger' };
   else if (input.activity === 'active') activity = { label: 'أكتيف', tone: 'success' };

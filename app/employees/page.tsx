@@ -1,4 +1,5 @@
 'use client';
+import { formatEgp } from '@/lib/money';
 import ActivityBadge, { type ActivityInfo } from '@/components/ActivityBadge';
 import CopyValue from '@/components/CopyValue';
 
@@ -576,7 +577,7 @@ export default function EmployeesListPage() {
                         )}
                         {emp.insurance_salary != null && (
                           <span title="الأجر التأميني">
-                            أجر: <strong style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>{Number(emp.insurance_salary).toLocaleString('ar-EG')} ج.م</strong>
+                            أجر: <strong style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>{formatEgp(emp.insurance_salary)}</strong>
                           </span>
                         )}
                         {emp.insurance_job_title && !emp.insurance_start_date && (

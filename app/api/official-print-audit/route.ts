@@ -4,6 +4,7 @@ import {
   generateOfficialPrintForensicWorkbook,
   REGISTERED_ACCOUNTS,
 } from '@/lib/officialPrintMatchingService';
+import { getOfficialPrintRecord, updateOfficialPrintRecord } from '@/lib/officialPrintRecord';
 
 /**
  * GET /api/official-print-audit
@@ -68,10 +69,12 @@ export async function GET(request: Request) {
       filteredRecords = records.filter((r) => r.finalForensicStatus === 'مطابق ومعتمد');
     }
 
+    const printRecord = await getOfficialPrintRecord();
     return NextResponse.json({
       success: true,
       account,
       registeredAccounts: REGISTERED_ACCOUNTS,
+      printRecord,
       summary,
       recordsCount: records.length,
       filteredCount: filteredRecords.length,
@@ -81,5 +84,27 @@ export async function GET(request: Request) {
     console.error('Error running official print forensic audit:', error);
     const message = error instanceof Error ? error.message : 'حدث خطأ أثناء إجراء التدقيق الجنائي لبرنت التأمينات';
     return NextResponse.json({ success: false, error: message }, { status: 500 });
+  }
+}
+
+/**
+ * POST /api/official-print-audit
+ * Body: { print_date: 'yyyy-mm-dd', file_name?: string }
+ * Updates the print record — the file and the date printed on it.
+ */
+export async function POST(request: Request) {
+  try {
+    const body = await request.json().catch(() => ({}));
+    const printDate = String(body?.print_date || '').trim();
+    const fileName = body?.file_name ? String(body.file_name).trim() : null;
+    const current = await getOfficialPrintRecord();
+    const result = await updateOfficialPrintRecord({ id: current?.id ?? null, print_date: printDate, file_name: fileName });
+    if (!result.ok) {
+      return NextResponse.json({ success: false, error: result.error || 'تعذر حفظ تاريخ البرنت' }, { status: 400 });
+    }
+    const saved = await getOfficialPrintRecord();
+    return NextResponse.json({ success: true, printRecord: saved });
+  } catch {
+    return NextResponse.json({ success: false, error: 'تعذر حفظ تاريخ البرنت' }, { status: 500 });
   }
 }
