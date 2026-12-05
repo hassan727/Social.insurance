@@ -548,6 +548,14 @@ async function enrichPersonDrafts(
           }
         }
 
+        // Modern (MG), owner decision 2026-12-05: insurance-only months light too.
+        if (accountLightsOnEither(companyAccount)) {
+          for (const mi of insurances) {
+            const iKey = `${mi.period_year}-${mi.period_month}`;
+            if (!jointPeriods.includes(iKey)) jointPeriods.push(iKey);
+          }
+        }
+
         // Calculate all joint appearance periods (both payroll and insurance together)
         for (const pr of payrolls) {
           const matchedMi = insurances.find(
@@ -1379,8 +1387,8 @@ export async function getEmployeeFullDetails(params: {
       }
     }
 
-    if (accountLightsOnEither(accCodeForMonths) && (inPayroll || inInsurance)) {
-      statusSummary = monthSourceLabel(inPayroll, inInsurance);
+    if (accountLightsOnEither(accCodeForMonths) && (period.hasPayroll || period.hasInsurance)) {
+      statusSummary = monthSourceLabel(inPayroll, inInsurance) || 'غير موجود في هذا الشهر';
     }
 
     return {
@@ -1439,6 +1447,10 @@ export async function getEmployeeFullDetails(params: {
         status = 'غير موجود في المصدرين';
         details = `تم فحص ملفي المرتبات والتأمينات لشهر ${selected_month}/${selected_year} ولم يُعثر على سجل مطابق.`;
       }
+    }
+
+    if (accountLightsOnEither(accCodeForMonths) && (hasPayFile || hasInsFile)) {
+      status = monthSourceLabel(Boolean(payRec), Boolean(insRec)) || 'غير موجود في هذا الشهر';
     }
 
     selectedMonthStatus = {

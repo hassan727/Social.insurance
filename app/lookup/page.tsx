@@ -1590,7 +1590,7 @@ export default function LookupPage() {
                                 c.target_month_status!.inBoth ? (
                                   <span className="badge-emerald font-mono-pro" style={{ fontSize: 12, padding: '4px 12px', borderRadius: 8, fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--ink-0)' }}>
                                     <CheckCircle2 style={{ width: 13, height: 13, color: 'var(--success)' }} />
-                                    {targetMonthLabel}
+                                    {targetMonthLabel}{c.account_code === 'MG' ? ' (الاثنين)' : ''}
                                   </span>
                                 ) : c.target_month_status!.inPayroll ? (
                                   <span className="badge-brand font-mono-pro" style={{ fontSize: 12, padding: '4px 12px', borderRadius: 8, fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--ink-0)' }}>
