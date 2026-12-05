@@ -3,6 +3,7 @@ import { supabaseService } from './supabaseServer';
 import type { Database } from '@/types/supabase';
 import { loadReportRules } from './reportSettings';
 import { resolvePeriod, DEFAULT_RULES } from './reportRules';
+import { readNumberField, readFieldValue } from './importMapping';
 
 // Type-safe table name — only tables that actually exist in Supabase
 type PublicTableName = keyof Database['public']['Tables'];
@@ -698,12 +699,14 @@ export async function generateReportData(
         const rawIns = insRec ? ((insRec.raw_data as Record<string, string>) || {}) : null;
 
         const g = getGlobal(emp.nid, emp.code);
-        const insNumber = (rawIns ? rawIns['الرقم التأميني'] : '') || (g.insNum as string) || '0';
+        // Field names come from the shared import mapping, so a sheet whose header is
+        // written differently (الأجر الشهرى التأميني and the like) still reads its wage.
+        const insNumber = String(readFieldValue(rawIns, 'insurance_number') ?? '') || (g.insNum as string) || '0';
 
-        const insWage = rawIns ? parseAmount(rawIns['الأجر التأميني'] || rawIns['الاجر التاميني'] || rawIns['الاجر التامينى'] || 0) : 0;
-        const employer1875 = rawIns ? parseAmount(rawIns['حصة صاحب العمل'] || insWage * rules.employerShare) : Math.round(insWage * rules.employerShare * 100) / 100;
-        const worker11 = rawIns ? parseAmount(rawIns['حصة العامل'] || insWage * rules.employeeShare) : Math.round(insWage * rules.employeeShare * 100) / 100;
-        const total2975 = rawIns ? parseAmount(rawIns['الاجمالي'] || rawIns['الإجمالي'] || (worker11 + employer1875)) : Math.round((worker11 + employer1875) * 100) / 100;
+        const insWage = readNumberField(rawIns, 'insured_wage') ?? 0;
+        const employer1875 = readNumberField(rawIns, 'employer_share') ?? Math.round(insWage * rules.employerShare * 100) / 100;
+        const worker11 = readNumberField(rawIns, 'employee_share') ?? Math.round(insWage * rules.employeeShare * 100) / 100;
+        const total2975 = readNumberField(rawIns, 'total_contribution') ?? Math.round((worker11 + employer1875) * 100) / 100;
 
         const salaryInMonth = emp.salariesByMonth[monthNum] || 0;
 
@@ -726,9 +729,9 @@ export async function generateReportData(
           code: emp.code,
           name: emp.name,
           nid: emp.nid,
-          jobTitle: (rawIns ? rawIns['الوظيفة'] || rawIns['الوظيفة نهائي'] : '') || emp.jobTitle || (g.job as string) || '',
-          region: (rawIns ? rawIns['المنطقة'] || rawIns['المنطقة نهائي'] : '') || emp.region || '',
-          department: (rawIns ? rawIns['الإدارة'] || rawIns['الادارة نهائي'] : '') || emp.department || '',
+          jobTitle: String(readFieldValue(rawIns, 'job_title') ?? '') || emp.jobTitle || (g.job as string) || '',
+          region: String(readFieldValue(rawIns, 'region') ?? '') || emp.region || '',
+          department: String(readFieldValue(rawIns, 'department') ?? '') || emp.department || '',
           insNumber,
           insWage: Number(insWage).toFixed(2),
           employerContribution: Number(employer1875).toFixed(2),
@@ -1154,10 +1157,10 @@ export async function generateReportData(
       if (nid) prevNidSet.add(nid);
       if (code) prevCodeSet.add(code);
 
-      const wage = parseAmount(raw['الأجر التأميني'] || raw['الاجر التاميني'] || raw['الاجر التامينى'] || 0);
-      const emp1875 = parseAmount(raw['حصة صاحب العمل'] || wage * rules.employerShare);
-      const wrk11 = parseAmount(raw['حصة العامل'] || wage * rules.employeeShare);
-      const tot2975 = parseAmount(raw['الاجمالي'] || raw['الإجمالي'] || (wrk11 + emp1875));
+      const wage = readNumberField(raw, 'insured_wage') ?? 0;
+      const emp1875 = readNumberField(raw, 'employer_share') ?? Math.round(wage * rules.employerShare * 100) / 100;
+      const wrk11 = readNumberField(raw, 'employee_share') ?? Math.round(wage * rules.employeeShare * 100) / 100;
+      const tot2975 = readNumberField(raw, 'total_contribution') ?? Math.round((wrk11 + emp1875) * 100) / 100;
 
       prevInsWage += wage;
       prevEmployer1875 += emp1875;
