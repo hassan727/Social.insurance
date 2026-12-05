@@ -431,9 +431,6 @@ async function runImport(request: Request, progress: Progress) {
           if (emp.account_id !== null && emp.account_id !== undefined) {
             byCodeAccountDetect.set(`${emp.account_id}:${c}`, emp);
           }
-          if (emp.company_account) {
-            byCodeAccountDetect.set(`txt:${emp.company_account.trim().toLowerCase()}:${c}`, emp);
-          }
         }
       });
 
@@ -613,10 +610,10 @@ async function runImport(request: Request, progress: Progress) {
             continue;
           }
           if (code) {
-            const codeHolder =
-              byCodeAccountDetect.get(`${rowAccountId}:${code}`) ||
-              byCodeAccountDetect.get(`txt:${acc.toLowerCase()}:${code}`) ||
-              null;
+            // Contradiction detection inside the row's own account only. The
+            // company cell is free text and never decides which account a code
+            // belongs to, so it is not used as a key here.
+            const codeHolder = rowAccountId === null ? null : byCodeAccountDetect.get(`${rowAccountId}:${code}`) || null;
             if (codeHolder && codeHolder.national_id && String(codeHolder.national_id).trim() !== nid) {
               // Same account+code but a DIFFERENT national ID: identity
               // contradiction (schema also forbids two masters on the same
