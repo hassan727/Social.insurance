@@ -612,12 +612,12 @@ export default function EmployeeChecklistPanel({ details }: Props) {
       })()}
 
       {/* ════════════════════════════════════════════════════════
-          SECTION 3 — RES / سن 6
+          SECTION 3 — RES / س6
       ════════════════════════════════════════════════════════ */}
       <div style={{ borderRadius: 14, overflow: 'hidden', border: `1px solid ${hasResignation ? 'rgba(251,113,133,0.4)' : 'rgba(15,23,42,0.06)'}` }}>
         <SectionHeader
           icon={FileCheck}
-          title="شيت الاستقالات (RES.) — استمارة سن 6 والتوريد"
+          title="شيت الاستقالات (RES.) — استمارة س6 والتوريد"
           badge={hasResignation ? 'مسجل في RES' : state.res_ready_for_s6 ? 'جاهز للتوريد' : 'مستمر'}
           badgeColor={hasResignation || state.res_ready_for_s6 ? 'var(--danger)' : 'var(--success)'}
           expanded={openSections.res}
@@ -629,7 +629,6 @@ export default function EmployeeChecklistPanel({ details }: Props) {
             {/* Resignation summary from loaded data */}
             {details.resignation?.found && (
               <div style={{ padding: '10px 14px', borderRadius: 10, background: 'rgba(251,113,133,0.08)', border: '1px solid rgba(251,113,133,0.3)', fontSize: 12, color: 'var(--danger)' }}>
-                📋 {details.resignation.message}
                 {details.resignation.records?.[0] && (
                   <div style={{ marginTop: 4, fontSize: 11, color: 'var(--ink-4)' }}>
                     تاريخ الاستقالة: {String(details.resignation.records[0].resignation_date ?? '—')} |
@@ -642,18 +641,17 @@ export default function EmployeeChecklistPanel({ details }: Props) {
 
             {!details.resignation?.found && (
               <div style={{ padding: '10px 14px', borderRadius: 10, background: 'rgba(52,211,153,0.06)', border: '1px solid rgba(52,211,153,0.2)', fontSize: 12, color: 'var(--success)' }}>
-                ✅ الموظف مستمر — لا يوجد سجل استقالة سابق في شيت RES
+                مستمر
               </div>
             )}
 
             {/* S6 calculation summary */}
             {details.s6_calculation && (
               <div style={{ padding: '10px 14px', borderRadius: 10, background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(15,23,42,0.06)', fontSize: 12 }}>
-                <div style={{ color: 'var(--ink-4)', marginBottom: 4, fontWeight: 700 }}>حساب تاريخ نهاية الاشتراك (سن 6):</div>
+                <div style={{ color: 'var(--ink-4)', marginBottom: 4, fontWeight: 700 }}>حساب تاريخ نهاية الاشتراك (س6):</div>
                 <div style={{ color: details.s6_calculation.calculatedDate ? 'var(--danger)' : 'var(--ink-3)', fontFamily: 'monospace', fontWeight: 800 }}>
                   {details.s6_calculation.calculatedDate || (details.s6_calculation.status === 'active' ? 'مستمر بالخدمة — لا تنطبق' : 'يحتاج مراجعة')}
                 </div>
-                <div style={{ color: 'var(--ink-3)', fontSize: 11, marginTop: 4 }}>{details.s6_calculation.message}</div>
               </div>
             )}
 
@@ -681,10 +679,10 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                 </div>
                 <div>
                   <div style={{ fontSize: 13, fontWeight: 800, color: state.res_ready_for_s6 ? 'var(--danger)' : 'var(--ink-2)' }}>
-                    جاهز لتوريد سن 6 (تم التجهيز)
+                    جاهز لتوريد س6 (تم التجهيز)
                   </div>
                   <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>
-                    تجهيز استمارة سن 6 بناءً على شيت RES
+                    تجهيز استمارة س6 بناءً على شيت RES
                   </div>
                 </div>
               </label>
@@ -711,7 +709,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                 </div>
                 <div>
                   <div style={{ fontSize: 13, fontWeight: 800, color: state.res_supplied_s6 ? 'var(--primary)' : 'var(--ink-2)' }}>
-                    تم توريد سن 6 فعلياً
+                    تم توريد س6 فعلياً
                   </div>
                   <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>
                     تسجيل التوريد وتاريخه في شيت RES
@@ -743,7 +741,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                 </div>
                 <div>
                   <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-4)', display: 'block', marginBottom: 6 }}>
-                    تاريخ توريد سن 6
+                    تاريخ توريد س6
                   </label>
                   <input
                     type="date"

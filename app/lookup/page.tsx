@@ -12,8 +12,18 @@ import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
 import * as XLSX from 'xlsx';
 import type { SearchCandidate, EmployeeDetailsResult, MonthAvailability } from '@/lib/lookupService';
+import { resolveEmployeeState, stateColors } from '@/lib/employeeState';
 import UnifiedEmployeeCard from '@/components/UnifiedEmployeeCard';
 import EmployeeChecklistPanel from '@/components/EmployeeChecklistPanel';
+
+function headerStateOf(details: EmployeeDetailsResult) {
+  return resolveEmployeeState({
+    resigned: details.resignation?.found,
+    insuranceStatus: (details.incomingInsurance?.record?.insurance_status as string | undefined) || (details.masterStatus?.insuranceValue as string | undefined),
+    inInsurance: details.selectedMonthStatus ? details.selectedMonthStatus.inInsurance : null,
+  });
+}
+
 import SearchOperationsLogPanel from '@/components/SearchOperationsLogPanel';
 
 /* ─── Status helpers ─── */
@@ -624,9 +634,7 @@ export default function LookupPage() {
         'رقم الهاتف': c.phone_number || '—',
         'جاهزية س1': (s1OverrideFor(c) || c.s1_info?.status === 'calculated' || Boolean(c.s1_info?.recordedDate)) ? `جاهز ✓ (${s1OverrideFor(c)?.date || c.s1_info?.calculatedDate || c.s1_info?.recordedDate || ''})` : 'غير جاهز',
         'جاهزية س6': c.s6_info?.status === 'calculated' ? `جاهز س6 (${c.s6_info?.calculatedDate || ''})` : (c.s6_info?.status === 'active' ? 'مستمر' : '—'),
-        'حالة التأمين': c.insurance_status || '—',
-        'الحالة الوظيفية': c.status || 'Active',
-        'موقف الاستقالات (RES)': c.has_resignation ? `مستقيل (${c.resignation_summary || ''})` : 'لا يوجد استقالة',
+        'الموقف': resolveEmployeeState({ resigned: c.has_resignation, insuranceStatus: c.insurance_status }).label,
       };
     });
 
@@ -1009,31 +1017,6 @@ export default function LookupPage() {
                       {searchPurpose === p.key && <CheckCircle2 style={{ width: 12, height: 12, color: p.border }} />}
                     </button>
                   ))}
-                  {searchPurpose === 's1' && (
-                    <span style={{ fontSize: 11, color: 'var(--info)', background: 'rgba(2,132,199,0.06)', border: '1px solid rgba(2,132,199,0.22)', borderRadius: 8, padding: '3px 10px', marginRight: 'auto' }}>
-                      📌 سيظهر مؤشر جاهزية س1 في النتائج والتقرير
-                    </span>
-                  )}
-                  {searchPurpose === 's6' && (
-                    <span style={{ fontSize: 11, color: 'var(--danger)', background: 'rgba(253,164,175,0.1)', border: '1px solid rgba(253,164,175,0.3)', borderRadius: 8, padding: '3px 10px', marginRight: 'auto' }}>
-                      📌 سيظهر مؤشر جاهزية س6 في النتائج والتقرير
-                    </span>
-                  )}
-                  {searchPurpose === 'discrepancy' && (
-                    <span style={{ fontSize: 11, color: 'var(--warn)', background: 'rgba(251,191,36,0.1)', border: '1px solid rgba(251,191,36,0.3)', borderRadius: 8, padding: '3px 10px', marginRight: 'auto' }}>
-                      ⚠️ سيتم فحص المناقضات والنواقص وتوثيقها في شيت المناقضات
-                    </span>
-                  )}
-                  {searchPurpose === 'supplied' && (
-                    <span style={{ fontSize: 11, color: 'var(--primary)', background: 'rgba(129,140,248,0.1)', border: '1px solid rgba(129,140,248,0.3)', borderRadius: 8, padding: '3px 10px', marginRight: 'auto' }}>
-                      📤 سيتم فحص وتوثيق أرقام وارد التأمين وتاريخ التوريد
-                    </span>
-                  )}
-                  {searchPurpose === 'archives' && (
-                    <span style={{ fontSize: 11, color: 'var(--success)', background: 'rgba(52,211,153,0.1)', border: '1px solid rgba(52,211,153,0.3)', borderRadius: 8, padding: '3px 10px', marginRight: 'auto' }}>
-                      📁 سيتم فحص استيفاء ملف أصول مسوغات التعيين والأرشيف
-                    </span>
-                  )}
                 </div>
 
                 {/* National ID Exclusive Search Banner & Live Digit Counter */}
@@ -1627,7 +1610,7 @@ export default function LookupPage() {
                             {/* S1 card: date; recomputes from the green month button picked at the top of the page */}
                             <div style={{ gridColumn: '1 / -1', background: 'rgba(56,189,248,0.04)', border: '1px solid rgba(56,189,248,0.18)', borderRadius: 12, padding: '8px 12px', minWidth: 0 }}>
                               <div style={{ fontSize: 10, color: 'var(--info)', marginBottom: 4, fontWeight: 700 }}>بداية الاشتراك (س1)</div>
-                              <div className="font-mono-pro" style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-0)' }} title={s1Ov?.formula || c.s1_info?.formula}>
+                              <div className="font-mono-pro" style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-0)' }}>
                                 <CopyableCellNumber value={s1Date} label="تاريخ بداية الاشتراك (س1)" />
                                 {s1Ov && <span style={{ fontSize: 9, color: 'var(--info)', marginRight: 6, fontWeight: 700 }}>(محسوب من شهر {s1Ov.monthLabel})</span>}
                               </div>
@@ -1701,46 +1684,14 @@ export default function LookupPage() {
                               </FieldCard>
                             )}
 
-                            <FieldCard label="حالة التأمين">
+                            <FieldCard label="الموقف">
                               {(() => {
-                                const ins = c.insurance_status || '';
-                                const isInsured = /مؤمن|active|مشترك/i.test(ins) && !/غير|ملغ|منته/i.test(ins);
-                                const isUninsured = /غير مؤمن|ملغ|منته|not/i.test(ins);
+                                const st = resolveEmployeeState({ resigned: c.has_resignation, insuranceStatus: c.insurance_status });
+                                const col = stateColors[st.tone];
                                 return (
-                                  <span style={{
-                                    fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700,
-                                    color: 'var(--ink-0)',
-                                    background: isInsured ? 'rgba(139,92,246,0.18)' : isUninsured ? 'rgba(244,63,94,0.15)' : 'rgba(15,23,42,0.05)',
-                                    border: `1px solid ${isInsured ? 'rgba(139,92,246,0.4)' : isUninsured ? 'rgba(244,63,94,0.35)' : 'rgba(15,23,42,0.08)'}`,
-                                  }}>{ins || '—'}</span>
+                                  <span style={{ fontSize: 12, padding: '3px 10px', borderRadius: 8, fontWeight: 800, color: col.fg, background: col.bg, border: `1px solid ${col.border}` }}>{st.label}</span>
                                 );
                               })()}
-                            </FieldCard>
-                            <FieldCard label="الحالة">
-                              {(() => {
-                                const st = c.status || '—'; // unknown stays unknown — never defaulted to مستمر
-                                const isActive = /مستمر|active|نشط/i.test(st) && !/غير|not/i.test(st);
-                                const isInactive = /غير|not active|منته|ملغ/i.test(st);
-                                return (
-                                  <span style={{
-                                    fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700,
-                                    color: 'var(--ink-0)',
-                                    background: isInactive ? 'rgba(244,63,94,0.15)' : isActive ? 'rgba(5,150,105,0.08)' : 'rgba(15,23,42,0.05)',
-                                    border: `1px solid ${isInactive ? 'rgba(244,63,94,0.35)' : isActive ? 'rgba(16,185,129,0.35)' : 'rgba(15,23,42,0.08)'}`,
-                                  }}>{st}</span>
-                                );
-                              })()}
-                            </FieldCard>
-                            <FieldCard label="الاستقالات (RES)">
-                              {c.has_resignation ? (
-                                <span className="badge-rose" style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, color: 'var(--ink-0)' }}>
-                                  {c.resignation_summary}
-                                </span>
-                              ) : (
-                                <span className="badge-emerald" style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, color: 'var(--ink-0)' }}>
-                                  لا توجد استقالة (مستمر)
-                                </span>
-                              )}
                             </FieldCard>
                           </div>
 
@@ -1770,8 +1721,8 @@ export default function LookupPage() {
                       position: 'static',
                       borderRadius: 18,
                       overflow: 'hidden',
-                      background: 'var(--surface)',
-                      border: `2px solid ${details.resignation.found ? 'rgba(244,63,94,0.55)' : 'rgba(79,70,229,0.30)'}`,
+                      border: `2px solid ${headerStateOf(details).key === 'resigned' ? 'rgba(244,63,94,0.55)' : 'rgba(79,70,229,0.30)'}`,
+                      background: headerStateOf(details).key === 'resigned' ? 'rgba(244,63,94,0.06)' : 'var(--surface)',
                       boxShadow: 'none',
                     }}>
                       {/* Top row: name + RES badge */}
@@ -1815,26 +1766,9 @@ export default function LookupPage() {
                             </div>
                           </div>
                         </div>
-                        {/* RES. Check pill */}
-                        <div style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 8,
-                          padding: '8px 14px',
-                          borderRadius: 12,
-                          background: details.resignation.found ? 'rgba(244,63,94,0.18)' : 'rgba(16,185,129,0.13)',
-                          border: `1.5px solid ${details.resignation.found ? 'rgba(244,63,94,0.5)' : 'rgba(16,185,129,0.4)'}`,
-                          flexShrink: 0,
-                        }}>
-                          <span style={{ fontSize: 18 }}>{details.resignation.found ? '⚠️' : '✅'}</span>
-                          <div>
-                            <div style={{ fontSize: 10, color: 'var(--ink-4)', fontWeight: 700, marginBottom: 2 }}>شيت الرزاين</div>
-                            <div style={{ fontSize: 12, fontWeight: 900, color: details.resignation.found ? 'var(--danger)' : 'var(--success)' }}>
-                              {details.resignation.found
-                                ? `مسجل (${details.resignation.records.length} سجل) ⚠`
-                                : 'لا توجد استقالة ✓'}
-                            </div>
-                          </div>
+                        {/* single state pill */}
+                        <div style={{ display: 'flex', alignItems: 'center', padding: '8px 18px', borderRadius: 12, background: stateColors[headerStateOf(details).tone].bg, border: `1.5px solid ${stateColors[headerStateOf(details).tone].border}`, flexShrink: 0 }}>
+                          <span style={{ fontSize: 14, fontWeight: 900, color: stateColors[headerStateOf(details).tone].fg }}>{headerStateOf(details).label}</span>
                         </div>
                       </div>
 
@@ -1842,10 +1776,6 @@ export default function LookupPage() {
                       <div style={{ padding: '10px 18px', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 8 }}>
                         {[
                           { icon: '💼', label: 'الوظيفة', value: details.incomingInsurance.record?.job_title },
-                          { icon: '🗂️', label: 'حالة وارد التأمين (مصدره)', value: details.incomingInsurance.record?.status, colorFn: (v: string) => /غير|not active|منته|ملغ/i.test(v) ? 'var(--danger)' : 'var(--ink-1)' },
-                          { icon: '🛡️', label: 'الحالة التأمينية (وارد)', value: details.incomingInsurance.record?.insurance_status, colorFn: (v: string) => /غير مؤمن|ملغ|منته|not/i.test(v) ? 'var(--danger)' : /مؤمن|active|مشترك/i.test(v) ? 'var(--violet)' : 'var(--ink-1)' },
-                          { icon: '📇', label: 'حالة الدليل (Database)', value: details.masterStatus?.value, colorFn: (v: string) => /غير|not active|منته|ملغ/i.test(v) ? 'var(--danger)' : 'var(--ink-1)' },
-                          { icon: '📇', label: 'التأمين في الدليل', value: details.masterStatus?.insuranceValue, colorFn: (v: string) => /غير مؤمن|ملغ|منته|not/i.test(v) ? 'var(--danger)' : 'var(--ink-1)' },
                           {
                             icon: '🔢',
                             label: 'الرقم التأميني',
@@ -1858,8 +1788,7 @@ export default function LookupPage() {
                             label: 'بداية الاشتراك (س1)',
                             value: details.s1_calculation?.calculatedDate || details.incomingInsurance.record?.subscription_start_date || (details.s1_calculation?.status === 'insufficient_data' ? 'يحتاج مراجعة' : null),
                             mono: true,
-                            colorFn: () => 'var(--info)',
-                            tooltip: details.s1_calculation?.formula,
+                            colorFn: (_v?: string) => 'var(--info)',
                             copy: !!(details.s1_calculation?.calculatedDate || details.incomingInsurance.record?.subscription_start_date)
                           },
                           {
@@ -1867,8 +1796,7 @@ export default function LookupPage() {
                             label: 'نهاية الاشتراك (س6)',
                             value: details.s6_calculation?.calculatedDate || (details.s6_calculation?.status === 'active' ? 'مستمر بالخدمة (Active)' : details.incomingInsurance.record?.subscription_end_date) || (details.s6_calculation?.status === 'insufficient_data' ? 'يحتاج مراجعة' : null),
                             mono: true,
-                            colorFn: () => details.s6_calculation?.status === 'active' ? 'var(--success)' : 'var(--danger)',
-                            tooltip: details.s6_calculation?.formula || details.s6_calculation?.message,
+                            colorFn: (_v?: string) => details.s6_calculation?.status === 'active' ? 'var(--success)' : 'var(--danger)',
                             copy: !!details.s6_calculation?.calculatedDate
                           },
                           {
@@ -1880,8 +1808,7 @@ export default function LookupPage() {
                                 ? `${details.latest_evidence.payroll.month}/${details.latest_evidence.payroll.year} (${details.latest_evidence.payroll.accountCode || '—'})`
                                 : null,
                             mono: true,
-                            colorFn: () => details.latest_evidence?.withheld ? 'var(--warn)' : 'var(--ink-1)',
-                            tooltip: 'الشهر الفعلي للدليل، وليس تاريخ رفع الملف'
+                            colorFn: (_v?: string) => details.latest_evidence?.withheld ? 'var(--warn)' : 'var(--ink-1)',
                           },
                           {
                             icon: '🧾',
@@ -1892,11 +1819,10 @@ export default function LookupPage() {
                                 ? `${details.latest_evidence.insurance.month}/${details.latest_evidence.insurance.year} (${details.latest_evidence.insurance.accountCode || '—'})`
                                 : null,
                             mono: true,
-                            colorFn: () => details.latest_evidence?.withheld ? 'var(--warn)' : 'var(--ink-1)',
-                            tooltip: 'الشهر الفعلي للدليل، وليس تاريخ رفع الملف'
+                            colorFn: (_v?: string) => details.latest_evidence?.withheld ? 'var(--warn)' : 'var(--ink-1)',
                           },
                         ].filter(f => f.value).map((f, i) => (
-                          <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 7, padding: '6px 10px', borderRadius: 10, background: 'rgba(15,23,42,0.03)', border: '1px solid rgba(15,23,42,0.05)' }} title={f.tooltip}>
+                          <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 7, padding: '6px 10px', borderRadius: 10, background: 'rgba(15,23,42,0.03)', border: '1px solid rgba(15,23,42,0.05)' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
                               <span style={{ fontSize: 13 }}>{f.icon}</span>
                               <div style={{ minWidth: 0 }}>
@@ -2253,40 +2179,9 @@ export default function LookupPage() {
                             )}
                           </div>
 
-                          {/* ═══ Resignation RES. Banner ═══ */}
-                          <div style={{
-                            margin: '0 2rem 1.25rem',
-                            padding: '14px 18px',
-                            borderRadius: 14,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            gap: 12,
-                            background: details.resignation.found
-                              ? 'rgba(244, 63, 94, 0.14)'
-                              : 'rgba(16, 185, 129, 0.1)',
-                            border: `2px solid ${details.resignation.found ? 'rgba(244,63,94,0.55)' : 'rgba(16,185,129,0.4)'}`,
-                          }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                              <span style={{ fontSize: 22 }}>{details.resignation.found ? '⚠️' : '✅'}</span>
-                              <div>
-                                <div style={{ fontSize: 12, fontWeight: 900, color: 'var(--ink-1)', letterSpacing: '0.03em' }}>فحص شيت الرزاين</div>
-                                <div style={{ fontSize: 10, color: 'var(--ink-4)', marginTop: 2 }}>تم البحث في resignation_records</div>
-                              </div>
-                            </div>
-                            <span style={{
-                              fontSize: 12,
-                              fontWeight: 900,
-                              padding: '6px 16px',
-                              borderRadius: 10,
-                              color: details.resignation.found ? 'var(--danger)' : 'var(--success)',
-                              background: details.resignation.found ? 'rgba(244,63,94,0.2)' : 'rgba(16,185,129,0.2)',
-                              border: `1px solid ${details.resignation.found ? 'rgba(244,63,94,0.4)' : 'rgba(16,185,129,0.4)'}`,
-                            }}>
-                              {details.resignation.found
-                                ? `⚠ مسجل في الاستقالات (${details.resignation.records.length} سجل)`
-                                : '✓ لا توجد استقالة مسجلة'}
-                            </span>
+                          {/* single employee state */}
+                          <div style={{ margin: '0 2rem 1.25rem', padding: '12px 18px', borderRadius: 14, background: stateColors[headerStateOf(details).tone].bg, border: `2px solid ${stateColors[headerStateOf(details).tone].border}` }}>
+                            <span style={{ fontSize: 15, fontWeight: 900, color: stateColors[headerStateOf(details).tone].fg }}>{headerStateOf(details).label}</span>
                           </div>
 
                           {/* Fields */}
@@ -2303,9 +2198,6 @@ export default function LookupPage() {
                                 { label: 'Account (الشركة)', value: details.incomingInsurance.company_account, accent: 'var(--success)' },
                                 { label: 'الوظيفة', value: details.incomingInsurance.record?.job_title },
                                 { label: 'الرقم التأميني', value: details.incomingInsurance.record?.insurance_number, mono: true, accent: 'var(--primary)' },
-                                { label: 'حالة وارد التأمين (مصدره)', value: details.incomingInsurance.record?.status },
-                                { label: 'الحالة التأمينية (وارد)', value: details.incomingInsurance.record?.insurance_status },
-                                { label: 'حالة الدليل (Database)', value: details.masterStatus?.value },
                                 { label: 'التأمين في الدليل', value: details.masterStatus?.insuranceValue },
                                 { label: 'بداية الاشتراك', value: details.incomingInsurance.record?.subscription_start_date, mono: true },
                                 { label: 'نهاية الاشتراك', value: details.incomingInsurance.record?.subscription_end_date, mono: true },
@@ -2385,7 +2277,6 @@ export default function LookupPage() {
                                 </div>
                                 <div>
                                   <p style={{ fontSize: 14, fontWeight: 900, color: 'var(--success)', marginBottom: 6 }}>تم الفحص — لا توجد استقالة مسجلة</p>
-                                  <span style={{ fontSize: 11, color: 'var(--ink-3)' }}>{details.resignation.message}</span>
                                 </div>
                                 <div style={{ padding: '8px 16px', borderRadius: 10, background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.2)', fontSize: 11, color: 'var(--success)', fontWeight: 700 }}>
                                   ✓ تم البحث في resignation_records ولم يُعثر على سجل

@@ -778,7 +778,7 @@ export default function EmployeesListPage() {
                         <span style={{ fontSize: 9, padding: '1px 4px', borderRadius: 3, background: 'rgba(52,211,153,0.15)', color: 'var(--success)' }}>مؤمن</span>
                       </div>
                     ) : (
-                      <span style={{ fontSize: 10, color: 'var(--danger)' }}>غير مؤمن</span>
+                      <span style={{ fontSize: 10, color: 'var(--warn)' }}>غير مؤمن</span>
                     )}
                   </div>
                 </div>
@@ -986,16 +986,6 @@ export default function EmployeesListPage() {
                 </div>
               </div>
 
-              {/* Mathematical Equation */}
-              <div style={{ padding: 12, borderRadius: 12, background: 'rgba(79,70,229,0.08)', border: '1px solid rgba(79,70,229,0.22)', textAlign: 'center' }}>
-                <div style={{ fontSize: 11, color: 'var(--primary)', fontWeight: 700, marginBottom: 4 }}>المعادلة الرياضية الدقيقة:</div>
-                <div style={{ fontFamily: 'monospace', fontSize: 14, fontWeight: 900, color: '#e0e7ff', marginBottom: 4 }}>
-                  النسبة = (عدد الحقول الممتلئة ÷ 14) × 100
-                </div>
-                <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>
-                  كل حقل مكتمل يرفع النسبة بمقدار <strong style={{ color: '#ffffff' }}>7.14%</strong> تماماً (مثال: 8 حقول = 57.14%).
-                </div>
-              </div>
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 18 }}>

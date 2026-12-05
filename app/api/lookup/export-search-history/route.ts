@@ -467,7 +467,7 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
       { wch: 18 }, { wch: 18 }, { wch: 16 }, { wch: 24 }, { wch: 30 },
       { wch: 22 }
     ];
-    XLSX.utils.book_append_sheet(workbook, sheet, 'استمارات سن 6 - إنهاء اشتراك');
+    XLSX.utils.book_append_sheet(workbook, sheet, 'استمارات س6 - إنهاء اشتراك');
   }
 
   // ── Mode 3: شيت المناقضات ──

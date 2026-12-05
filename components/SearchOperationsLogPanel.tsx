@@ -233,7 +233,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
     const labelMap: Record<string, string> = {
       all: 'سجل العمليات الشامل',
       s1: 'استمارات سن 1 - تسجيل جديد',
-      s6: 'استمارات سن 6 - إنهاء اشتراك',
+      s6: 'استمارات س6 - إنهاء اشتراك',
       discrepancy: 'شيت المناقضات',
       supplied: 'أرقام وارد التأمين - تم التوريد',
       archives: 'سجل الأرشيف والمستندات',
