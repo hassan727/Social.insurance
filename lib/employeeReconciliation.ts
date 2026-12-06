@@ -189,7 +189,8 @@ export async function loadJobTitleFor(nids: string[]): Promise<Map<string, strin
       .select('row_national_id, row_data, dynamic_sheets!inner(sheet_name)')
       .in('row_national_id', clean)
       .eq('is_latest', true)
-      .limit(3000);
+      .ilike('dynamic_sheets.sheet_name', 'Database%')
+      .limit(500);
     if (error || !data) return out;
     for (const r of data as Array<{ row_national_id: string | null; row_data: Record<string, unknown> | null; dynamic_sheets?: { sheet_name?: string | null } | null }>) {
       const sheet = String(r.dynamic_sheets?.sheet_name || '');
@@ -218,7 +219,8 @@ export async function loadSocialS1For(nids: string[]): Promise<Map<string, strin
       .select('row_national_id, row_data, dynamic_sheets!inner(sheet_name)')
       .in('row_national_id', clean)
       .eq('is_latest', true)
-      .limit(2000);
+      .ilike('dynamic_sheets.sheet_name', 'Social%')
+      .limit(500);
     if (error || !data) return out;
     for (const r of data as Array<{ row_national_id: string | null; row_data: Record<string, unknown> | null; dynamic_sheets?: { sheet_name?: string | null } | null }>) {
       const sheet = String(r.dynamic_sheets?.sheet_name || '');
