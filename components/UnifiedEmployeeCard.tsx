@@ -623,10 +623,10 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 12 }}>
           <CopyableBadge label="الرقم التأميني" value={soc?.insuranceNumber || details.incomingInsurance.record?.insurance_number} mono accent="var(--violet)" />
-          <CopyableBadge label="الحالة التأمينية" value={soc?.insuranceStatus || details.incomingInsurance.record?.insurance_status} accent="var(--success)" />
+          <CopyableBadge label="الحالة التأمينية" value={details.resolved?.insurance?.state === 'insured' ? 'مؤمن عليه' : details.resolved?.insurance?.state === 'not_insured' ? 'غير مؤمن عليه' : 'غير محدد'} accent="var(--success)" />
           <CopyableBadge label="الأجر التأميني" value={formatEgp(soc?.insuranceSalary)} mono accent="var(--info)" />
           <CopyableBadge label="الوظيفة في التأمينات" value={soc?.insuranceJobTitle || details.incomingInsurance.record?.insurance_job_title} />
-          <CopyableBadge label="تاريخ بداية الاشتراك" value={soc?.subscriptionStartDate || details.incomingInsurance.record?.subscription_start_date} mono />
+          <CopyableBadge label="تاريخ بداية الاشتراك" value={details.resolved?.s1?.date ? dmy(details.resolved.s1.date) : '—'} mono />
           <CopyableBadge label="طريقة التوريد ومكتب التأمين" value={soc?.supplyMethod || details.incomingInsurance.record?.supply_method || '—'} />
           <CopyableBadge label="رقم الـ CRM" value={soc?.crmNumber || details.incomingInsurance.record?.crm_number || '—'} mono />
           {workIns && (
