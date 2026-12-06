@@ -238,7 +238,7 @@ export default function EmployeesListPage() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <h1 style={{ fontSize: 22, fontWeight: 900, color: 'var(--ink-0)', margin: 0 }}>الدليل الموحد للموظفين</h1>
             <span style={{ padding: '3px 10px', borderRadius: 9999, fontSize: 12, fontFamily: "'JetBrains Mono', monospace", fontWeight: 700, background: 'rgba(79,70,229,0.08)', color: 'var(--primary)', border: '1px solid rgba(79,70,229,0.22)' }}>
-              {loadError ? '—' : total.toLocaleString('ar-EG')} سجل موحد
+              {loadError ? '—' : total.toLocaleString('en-US')} سجل موحد
             </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 6, flexWrap: 'wrap' }}>
@@ -259,7 +259,7 @@ export default function EmployeesListPage() {
               transition: 'all 0.15s ease',
             }}
           >
-            الكل ({total.toLocaleString('ar-EG')})
+            الكل ({total.toLocaleString('en-US')})
           </button>
           {Object.entries(aggregates.by_account).map(([acc, cnt]) => (
             <button
@@ -274,7 +274,7 @@ export default function EmployeesListPage() {
                 transition: 'all 0.15s ease',
               }}
             >
-              {acc}: {cnt.toLocaleString('ar-EG')}
+              {acc}: {cnt.toLocaleString('en-US')}
             </button>
           ))}
         </div>
