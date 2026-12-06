@@ -89,6 +89,15 @@ function getStatusBadge(status: MatchedForensicRecord['finalForensicStatus']): {
 // ─────────────────────────────────────────────────────────────────────────────
 // Summary Card
 // ─────────────────────────────────────────────────────────────────────────────
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 6, fontSize: '0.78rem', lineHeight: 1.6 }}>
+      <span style={{ color: 'var(--ink-4)' }}>{label}</span>
+      <span style={{ color: 'var(--ink-0)', fontWeight: 700 }}>{value}</span>
+    </span>
+  );
+}
+
 function SummaryCard({
   label, value, color, bg, border, icon, subtitle, onClick, isActive,
 }: {
@@ -168,6 +177,12 @@ export default function OfficialPrintAuditPanel() {
   const [printRecord, setPrintRecord] = useState<{ id: string; file_name: string; print_date: string } | null>(null);
   const [printSource, setPrintSource] = useState<AuditApiResponse['printSource']>(null);
   const [inputCounts, setInputCounts] = useState<Record<string, number> | null>(null);
+  const [showRunDetails, setShowRunDetails] = useState(false);
+  const [editing, setEditing] = useState<MatchedForensicRecord | null>(null);
+  const [editValue, setEditValue] = useState('');
+  const [editField, setEditField] = useState<'current_job_title' | 'insurance_job_title'>('current_job_title');
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
   const [printDateDraft, setPrintDateDraft] = useState('');
   const [savingPrintDate, setSavingPrintDate] = useState(false);
   const rowsPerPage = 15;
@@ -313,46 +328,44 @@ export default function OfficialPrintAuditPanel() {
             </div>
           </div>
 
-          {/* Where these numbers came from */}
+          {/* Where these numbers came from: labelled facts, details on demand */}
           {!loading && (
             <div style={{
-              background: 'var(--surface)', borderRadius: 14,
-              border: '1px solid rgba(148,163,184,0.15)', padding: '0.8rem 1rem',
-              display: 'flex', flexDirection: 'column', gap: 5, color: 'var(--ink-2)',
+              background: 'var(--surface-2)', border: '1px solid var(--border)',
+              borderRadius: 12, padding: '0.75rem 1rem',
+              display: 'flex', flexDirection: 'column', gap: 8, minWidth: 280,
             }}>
               {printSource ? (
                 <>
-                  <span style={{ fontSize: '0.84rem', fontWeight: 700 }}>
-                    الأرقام دي محسوبة على برنت التأمينات المرفوع: {printSource.fileName}
-                  </span>
-                  <span style={{ fontSize: '0.78rem', color: 'var(--ink-3)' }}>
-                    تاريخ البرنت المستخدم: {printSource.printReferenceDate || printSource.printDateUsed || '—'}
-                    {printSource.printReferenceSource === 'recorded'
-                      ? ' (التاريخ المسجل للبرنت)'
-                      : printSource.printReferenceSource === 'file'
-                        ? ' (أحدث بداية مدة في الملف — مفيش تاريخ برنت مسجل)'
-                        : ''}
-                    {' · '}
-                    {printSource.rows} صف في الملف، منهم {printSource.rowsWithNationalId} برقم قومي
-                    {printSource.duplicateNationalIds > 0
-                      ? ` · ${printSource.duplicateNationalIds} رقم قومي مكرر`
-                      : ''}
-                  </span>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--ink-4)' }}>
-                    أحدث بداية مدة داخل الملف: {printSource.latestPeriodStart || '—'}
-                    {' · '}
-                    حركات س1 اللي تاريخها بعد البرنت: {summary?.suppliedS1AfterPrintCount ?? 0}
-                  </span>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--ink-4)' }}>
-                    قاموس المهن: {summary?.unclassifiedJobCount ?? 0} مسمى مش مصنف (بيتعرض لوحده، مش بيتحسب تعارض)
-                  </span>
-                  {inputCounts && (
-                    <span style={{ fontSize: '0.75rem', color: 'var(--ink-4)' }}>
-                      صفوف المصادر: مرتبات {inputCounts.monthly_payroll_records ?? 0} · تأمينات شهرية{' '}
-                      {inputCounts.monthly_insurance_records ?? 0} · وارد التأمين{' '}
-                      {inputCounts.incoming_insurance_records ?? 0} · استقالات{' '}
-                      {inputCounts.resignation_records ?? 0} · ماستر {inputCounts.employees_master ?? 0}
-                    </span>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem 1.25rem', alignItems: 'baseline' }}>
+                    <Fact label="الملف" value={printSource.fileName} />
+                    <Fact label="تاريخ البرنت" value={printSource.printReferenceDate || printSource.printDateUsed || '—'} />
+                    <Fact label="تاريخ التشغيل" value={summary?.auditDate || '—'} />
+                    <Fact label="صفوف البرنت" value={String(printSource.rows)} />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowRunDetails((v) => !v)}
+                    style={{
+                      alignSelf: 'flex-start', background: 'transparent', border: 'none', padding: 0,
+                      color: 'var(--primary)', fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer',
+                    }}
+                  >
+                    {showRunDetails ? 'إخفاء تفاصيل التشغيل' : 'تفاصيل التشغيل'}
+                  </button>
+                  {showRunDetails && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem 1.25rem', borderTop: '1px solid var(--border)', paddingTop: 8 }}>
+                      <Fact label="أحدث بداية مدة في الملف" value={printSource.latestPeriodStart || '—'} />
+                      <Fact label="أرقام قومية" value={String(printSource.rowsWithNationalId)} />
+                      <Fact label="مكررة" value={String(printSource.duplicateNationalIds)} />
+                      <Fact label="مرتبات" value={String(inputCounts?.monthly_payroll_records ?? 0)} />
+                      <Fact label="تأمينات شهرية" value={String(inputCounts?.monthly_insurance_records ?? 0)} />
+                      <Fact label="وارد التأمين" value={String(inputCounts?.incoming_insurance_records ?? 0)} />
+                      <Fact label="استقالات" value={String(inputCounts?.resignation_records ?? 0)} />
+                      <Fact label="ماستر" value={String(inputCounts?.employees_master ?? 0)} />
+                      <Fact label="حركات س1 بعد البرنت" value={String(summary?.suppliedS1AfterPrintCount ?? 0)} />
+                      <Fact label="مسميات غير مصنفة" value={String(summary?.unclassifiedJobCount ?? 0)} />
+                    </div>
                   )}
                 </>
               ) : (
