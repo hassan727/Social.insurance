@@ -6,6 +6,10 @@ import {
 } from '@/lib/officialPrintMatchingService';
 import { getOfficialPrintRecord, updateOfficialPrintRecord } from '@/lib/officialPrintRecord';
 
+// The audit reads every row of five tables before it can answer, so the route
+// gets the room to finish instead of being cut off mid-read.
+export const maxDuration = 300;
+
 /**
  * GET /api/official-print-audit
  * Query parameters:

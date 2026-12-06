@@ -331,23 +331,59 @@ export interface ForensicAuditSummary {
 // ═══════════════════════════════════════════════════════════════════════════
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
+const FETCH_PAGE_SIZE = 1000;
+const FETCH_CONCURRENCY = 8;
+
 async function fetchAllRows<T = Record<string, any>>(tableName: string, selectFields = '*'): Promise<T[]> {
-  const all: T[] = [];
-  let from = 0;
-  const step = 1000;
-  while (true) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data, error } = await (supabaseService.from(tableName as any) as any)
-      .select(selectFields)
-      .range(from, from + step - 1);
-    if (error) {
-      console.error(`Error querying ${tableName}:`, error.message);
-      break;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const client = supabaseService.from(tableName as any) as any;
+  // The old loop asked for one page, waited for it, then asked for the next:
+  // about 155 round trips for the five tables, which is why the audit screen
+  // sat on its spinner. Ask the table how many rows it holds once, then fetch
+  // the pages in parallel and keep them in the same order as before.
+  const { count, error: countError } = await client.select(selectFields, { count: 'exact', head: true });
+  const total: number | null = countError || typeof count !== 'number' ? null : count;
+
+  const firstPage = await client.select(selectFields).range(0, FETCH_PAGE_SIZE - 1);
+  if (firstPage.error) {
+    console.error(`Error querying ${tableName}:`, firstPage.error.message);
+    return [];
+  }
+  const all: T[] = [...((firstPage.data ?? []) as T[])];
+
+  if (total === null) {
+    // No count to work from: walk the pages one at a time, as before.
+    let from = all.length;
+    while (all.length > 0 && all.length % FETCH_PAGE_SIZE === 0) {
+      const { data, error } = await client.select(selectFields).range(from, from + FETCH_PAGE_SIZE - 1);
+      if (error) {
+        console.error(`Error querying ${tableName}:`, error.message);
+        break;
+      }
+      if (!data || data.length === 0) break;
+      all.push(...(data as T[]));
+      from += FETCH_PAGE_SIZE;
     }
-    if (!data || data.length === 0) break;
-    all.push(...data);
-    if (data.length < step) break;
-    from += step;
+    return all;
+  }
+
+  if (all.length >= total) return all;
+
+  const starts: number[] = [];
+  for (let from = FETCH_PAGE_SIZE; from < total; from += FETCH_PAGE_SIZE) starts.push(from);
+
+  for (let i = 0; i < starts.length; i += FETCH_CONCURRENCY) {
+    const batch = starts.slice(i, i + FETCH_CONCURRENCY);
+    const pages = await Promise.all(
+      batch.map((from) => client.select(selectFields).range(from, from + FETCH_PAGE_SIZE - 1))
+    );
+    for (const page of pages) {
+      if (page.error) {
+        console.error(`Error querying ${tableName}:`, page.error.message);
+        return all;
+      }
+      all.push(...((page.data ?? []) as T[]));
+    }
   }
   return all;
 }
