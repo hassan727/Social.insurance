@@ -70,6 +70,8 @@ export interface ResolvedEmployeeState {
   s1: { date: string | null; source: string };
   /** the job he actually does, from the sheets or the warad row — never «—» when a source has it */
   jobTitle: string | null;
+  /** the state the file shows next to his name: a resignation record wins over the stored flag */
+  activityLabel: string;
   gaps: Gap[];
   /** plain Arabic lines the screen can show as facts, never as warnings */
   notes: string[];
@@ -398,6 +400,13 @@ export function buildResolvedState(
     s6,
     s1,
     jobTitle: resolveJobTitle(input, rows),
+    activityLabel: resignationFound
+      ? 'استقالة'
+      : input.activity.state === 'active'
+        ? 'أكتيف'
+        : input.activity.state === 'not_active'
+          ? 'نوت أكتيف'
+          : 'غير محدد',
     gaps,
     notes,
     dateNotes,

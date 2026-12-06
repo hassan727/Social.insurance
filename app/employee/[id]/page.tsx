@@ -47,6 +47,7 @@ interface EmployeeMaster {
     insurance?: { state?: string | null } | null;
     s1?: { date?: string | null; source?: string | null } | null;
     jobTitle?: string | null;
+    activityLabel?: string | null;
     statusLine?: string | null;
     gapLine?: string | null;
   } | null;
@@ -601,7 +602,16 @@ export default function EmployeeProfilePage({
                 <h1 style={{ fontSize: 22, fontWeight: 900, color: 'var(--ink-0)', margin: 0 }}>
                   {emp.employee_name}
                 </h1>
-                {(emp as any).activity ? <ActivityBadge activity={(emp as any).activity} stored={emp.current_status} /> : <StatusBadge status={emp.current_status} />}
+                {(emp.resolved?.activityLabel) ? (
+                  <span style={{
+                    display: 'inline-flex', alignItems: 'center', padding: '3px 10px', borderRadius: 8, fontSize: 11, fontWeight: 800, whiteSpace: 'nowrap',
+                    color: emp.resolved.activityLabel === 'أكتيف' ? 'var(--success)' : 'var(--danger)',
+                    background: emp.resolved.activityLabel === 'أكتيف' ? 'rgba(52,211,153,0.12)' : 'rgba(251,113,133,0.12)',
+                    border: `1px solid ${emp.resolved.activityLabel === 'أكتيف' ? 'rgba(52,211,153,0.3)' : 'rgba(251,113,133,0.3)'}`,
+                  }}>
+                    {emp.resolved.activityLabel}
+                  </span>
+                ) : (emp as any).activity ? <ActivityBadge activity={(emp as any).activity} stored={emp.current_status} /> : <StatusBadge status={emp.current_status} />}
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'var(--ink-3)' }}>
@@ -705,7 +715,7 @@ export default function EmployeeProfilePage({
                 <InfoRow label="الرقم القومي" value={cv('national_id', emp.national_id)} mono icon={<Hash style={{ width: 9, height: 9 }} />} accent={ca('national_id', 'var(--primary)')} />
                 <InfoRow label="كود الموظف" value={cv('employee_code', emp.employee_code)} mono accent={ca('employee_code', 'var(--primary)')} />
                 <InfoRow label="الحساب" value={emp.company_account} />
-                <InfoRow label={(emp as any).activity ? "الحالة المخزنة في السجل" : "الحالة"} value={arStoredStatus(emp.current_status)} accent={ca('current_status')} />
+                <InfoRow label="الحالة" value={emp.resolved?.activityLabel ?? arStoredStatus(emp.current_status)} accent={ca('current_status')} />
               </div>
             </SectionCard>
 
