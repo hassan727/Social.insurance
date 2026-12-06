@@ -272,7 +272,7 @@ export async function generateDynamicReport(
   if (include_summary) {
     const summaryData = [
       { 'البند': 'عنوان التقرير', 'القيمة': report_title },
-      { 'البند': 'تاريخ الإنشاء', 'القيمة': new Date().toLocaleString('ar-EG') },
+      { 'البند': 'تاريخ الإنشاء', 'القيمة': new Date().toLocaleString('en-GB') },
       { 'البند': 'الحساب', 'القيمة': queryResult.query_info.company_account },
       { 'البند': 'عدد السجلات', 'القيمة': queryResult.total_count },
       { 'البند': 'عدد الأعمدة', 'القيمة': queryResult.columns.length },

@@ -269,14 +269,14 @@ export default function CrossSheetReportsView() {
             <div style={{ padding: '10px 16px', background: 'rgba(15, 23, 42, 0.6)', border: '1px solid rgba(148, 163, 184, 0.15)', borderRadius: 12, textAlign: 'center' }}>
               <div style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600 }}>إجمالي السجلات المستدعاة</div>
               <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#38bdf8' }}>
-                {reportResult?.total_count ? reportResult.total_count.toLocaleString('ar-EG') : '0'}
+                {reportResult?.total_count ? reportResult.total_count.toLocaleString('en-GB') : '0'}
               </div>
             </div>
 
             <div style={{ padding: '10px 16px', background: 'rgba(15, 23, 42, 0.6)', border: '1px solid rgba(148, 163, 184, 0.15)', borderRadius: 12, textAlign: 'center' }}>
               <div style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600 }}>نتائج البحث الحالي</div>
               <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#10b981' }}>
-                {filteredRows.length.toLocaleString('ar-EG')}
+                {filteredRows.length.toLocaleString('en-GB')}
               </div>
             </div>
           </div>

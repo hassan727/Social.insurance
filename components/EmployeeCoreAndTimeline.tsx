@@ -116,7 +116,7 @@ export function EmployeeTimeline({ id }: { id: string }) {
             <div key={i} style={{ borderTop: i ? '1px solid rgba(15,23,42,0.06)' : 'none', padding: '8px 0' }}>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', fontSize: 12 }}>
                 <b style={{ color: 'var(--primary)' }}>{KIND[e.kind] || e.kind}</b>
-                <span style={{ color: 'var(--ink-4)' }}>{new Date(e.at).toLocaleString('ar-EG')}</span>
+                <span style={{ color: 'var(--ink-4)' }}>{new Date(e.at).toLocaleString('en-GB')}</span>
                 {e.by && <span style={{ color: 'var(--ink-3)' }}>بواسطة: {e.by}</span>}
                 {e.source && <span style={{ color: 'var(--ink-3)' }}>الملف: {e.source}</span>}
               </div>

@@ -317,7 +317,7 @@ export default function HistoryPage() {
                       </div>
                     </div>
                     <span style={{ fontSize: 24, fontWeight: 900, color: 'var(--primary)', fontFamily: 'monospace' }}>
-                      {stats ? stats.incoming_insurance.total.toLocaleString('ar-EG') : '...'}
+                      {stats ? stats.incoming_insurance.total.toLocaleString('en-GB') : '...'}
                     </span>
                   </div>
 
@@ -325,13 +325,13 @@ export default function HistoryPage() {
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span style={{ color: 'var(--ink-3)' }}>سجلات بأرقام تأمينية صالحة:</span>
                       <strong style={{ color: 'var(--success)', fontFamily: 'monospace' }}>
-                        {stats ? stats.incoming_insurance.valid_insurance_number.toLocaleString('ar-EG') : '—'}
+                        {stats ? stats.incoming_insurance.valid_insurance_number.toLocaleString('en-GB') : '—'}
                       </strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span style={{ color: 'var(--ink-3)' }}>سجلات بدون أرقام تأمينية:</span>
                       <strong style={{ color: 'var(--danger)', fontFamily: 'monospace' }}>
-                        {stats ? stats.incoming_insurance.null_insurance_number.toLocaleString('ar-EG') : '—'}
+                        {stats ? stats.incoming_insurance.null_insurance_number.toLocaleString('en-GB') : '—'}
                       </strong>
                     </div>
                   </div>
@@ -371,7 +371,7 @@ export default function HistoryPage() {
                       </div>
                     </div>
                     <span style={{ fontSize: 24, fontWeight: 900, color: 'var(--danger)', fontFamily: 'monospace' }}>
-                      {stats ? stats.resignation.total.toLocaleString('ar-EG') : '...'}
+                      {stats ? stats.resignation.total.toLocaleString('en-GB') : '...'}
                     </span>
                   </div>
 
@@ -379,13 +379,13 @@ export default function HistoryPage() {
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span style={{ color: 'var(--ink-3)' }}>استقالات مسجل بها تاريخ فعلي:</span>
                       <strong style={{ color: 'var(--warn)', fontFamily: 'monospace' }}>
-                        {stats ? stats.resignation.with_date.toLocaleString('ar-EG') : '—'}
+                        {stats ? stats.resignation.with_date.toLocaleString('en-GB') : '—'}
                       </strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span style={{ color: 'var(--ink-3)' }}>موظفون مسجلون كمستقيلين في Master:</span>
                       <strong style={{ color: '#f43f5e', fontFamily: 'monospace' }}>
-                        {stats ? stats.employees_master.resigned_count.toLocaleString('ar-EG') : '—'}
+                        {stats ? stats.employees_master.resigned_count.toLocaleString('en-GB') : '—'}
                       </strong>
                     </div>
                   </div>
@@ -425,7 +425,7 @@ export default function HistoryPage() {
                       </div>
                     </div>
                     <span style={{ fontSize: 24, fontWeight: 900, color: 'var(--info)', fontFamily: 'monospace' }}>
-                      {stats ? stats.sheet_data.total.toLocaleString('ar-EG') : '...'}
+                      {stats ? stats.sheet_data.total.toLocaleString('en-GB') : '...'}
                     </span>
                   </div>
 
@@ -433,13 +433,13 @@ export default function HistoryPage() {
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span style={{ color: 'var(--ink-3)' }}>الصفوف النشطة المفعلة (أحدث رفع):</span>
                       <strong style={{ color: 'var(--info)', fontFamily: 'monospace' }}>
-                        {stats ? stats.sheet_data.active_latest.toLocaleString('ar-EG') : '—'}
+                        {stats ? stats.sheet_data.active_latest.toLocaleString('en-GB') : '—'}
                       </strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span style={{ color: 'var(--ink-3)' }}>الصفوف المكررة السابقة (غير نشطة):</span>
                       <strong style={{ color: stats && stats.sheet_data.duplicates_inactive > 0 ? 'var(--danger)' : 'var(--success)', fontFamily: 'monospace' }}>
-                        {stats ? stats.sheet_data.duplicates_inactive.toLocaleString('ar-EG') : '—'}
+                        {stats ? stats.sheet_data.duplicates_inactive.toLocaleString('en-GB') : '—'}
                       </strong>
                     </div>
                   </div>
@@ -479,7 +479,7 @@ export default function HistoryPage() {
                       </div>
                     </div>
                     <span style={{ fontSize: 24, fontWeight: 900, color: 'var(--success)', fontFamily: 'monospace' }}>
-                      {stats ? stats.employees_master.total.toLocaleString('ar-EG') : '...'}
+                      {stats ? stats.employees_master.total.toLocaleString('en-GB') : '...'}
                     </span>
                   </div>
 
@@ -487,13 +487,13 @@ export default function HistoryPage() {
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span style={{ color: 'var(--ink-3)' }}>موظفون برقم تأميني مكتمل:</span>
                       <strong style={{ color: 'var(--success)', fontFamily: 'monospace' }}>
-                        {stats ? stats.employees_master.with_insurance_number.toLocaleString('ar-EG') : '—'}
+                        {stats ? stats.employees_master.with_insurance_number.toLocaleString('en-GB') : '—'}
                       </strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span style={{ color: 'var(--ink-3)' }}>موظفون بدون رقم تأميني:</span>
                       <strong style={{ color: stats && stats.employees_master.null_insurance_number > 0 ? 'var(--danger)' : 'var(--success)', fontFamily: 'monospace' }}>
-                        {stats ? stats.employees_master.null_insurance_number.toLocaleString('ar-EG') : '—'}
+                        {stats ? stats.employees_master.null_insurance_number.toLocaleString('en-GB') : '—'}
                       </strong>
                     </div>
                   </div>
@@ -543,10 +543,10 @@ export default function HistoryPage() {
                         </span>
                       </td>
                       <td style={{ padding: '16px 20px', color: 'var(--ink-3)', fontSize: 12 }}>
-                        {new Date(log.created_at).toLocaleString('ar-EG')}
+                        {new Date(log.created_at).toLocaleString('en-GB')}
                       </td>
                       <td style={{ padding: '16px 20px', fontFamily: 'monospace', fontWeight: 800, color: 'var(--success)' }}>
-                        {(log.rows_accepted || 0).toLocaleString('ar-EG')}
+                        {(log.rows_accepted || 0).toLocaleString('en-GB')}
                       </td>
                       <td style={{ padding: '16px 20px', color: 'var(--ink-4)', fontSize: 12, maxWidth: 300 }}>
                         {log.notes || '—'}
@@ -582,7 +582,7 @@ export default function HistoryPage() {
               تأكيد مسح {confirmClear.label}
             </h3>
             <p style={{ fontSize: 13, color: 'var(--ink-3)', lineHeight: 1.6, margin: '0 0 20px' }}>
-              أنت على وشك مسح <strong>{confirmClear.count.toLocaleString('ar-EG')} سجل</strong> من {confirmClear.label}.
+              أنت على وشك مسح <strong>{confirmClear.count.toLocaleString('en-GB')} سجل</strong> من {confirmClear.label}.
               هذه العملية نهائية ولا يمكن التراجع عنها. هل أنت متأكد تماماً من رغبتك في المتابعة؟
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>

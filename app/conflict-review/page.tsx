@@ -399,7 +399,7 @@ export default function ConflictReviewPage() {
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <span style={{ fontSize: 11, color: 'var(--ink-3)' }}>
-                        {new Date(c.created_at).toLocaleDateString('ar-EG')}
+                        {new Date(c.created_at).toLocaleDateString('en-GB')}
                       </span>
                       {emp && (
                         <Link href={`/employee/${emp.id}`} target="_blank" style={{ color: 'var(--primary)', fontSize: 11, display: 'flex', alignItems: 'center', gap: 3, textDecoration: 'none' }}>

@@ -792,7 +792,7 @@ export async function runOfficialPrintForensicAudit(
   });
 
   const summary: ForensicAuditSummary = {
-    auditDate: new Date().toLocaleDateString('ar-EG'),
+    auditDate: new Date().toLocaleDateString('en-GB'),
     printReferenceDate: printReferenceISO,
     totalUniqueEmployeesAnalyzed: records.length,
     matchedCount,

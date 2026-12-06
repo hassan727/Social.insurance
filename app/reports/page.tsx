@@ -119,7 +119,7 @@ const REPORT_CONFIGS: Record<string, {
   periodPreset?: 'current_quarter' | 'current_month' | 'current_year';
 }> = {
   hr_letter: {
-    label: '📄 تقرير HR Letter ومتوسطات الأجور',
+    label: '📄 تقرير خطاب الموارد البشرية ومتوسطات الأجور',
     description: 'حساب متوسط الأجور بدقة وفقاً لشهور العمل الفعلية أو القسمة الصارمة للمطابقة البنكية والرسمية',
     periodType: 'quarter',
     showMethod: true,
@@ -516,7 +516,7 @@ export default function ReportsPage() {
                     مركز التقارير والاستدعاء وقوالب الشيتات الذكية
                   </h1>
                   <span style={{ fontSize: '0.85rem', color: 'var(--ink-3)' }}>
-                    استخراج وتحليل وتصدير تقارير الأجور والـ HR Letter والمطابقة القانونية
+                    استخراج وتحليل وتصدير تقارير الأجور والـ خطاب الموارد البشرية والمطابقة القانونية
                   </span>
                 </div>
               </div>
@@ -597,7 +597,7 @@ export default function ReportsPage() {
                 )}
               </div>
               <p style={{ margin: 0, fontSize: 12, color: activeReportsView === 'payroll_insurance' ? 'var(--ink-2)' : 'var(--ink-4)' }}>
-                HR Letter، الحد الأدنى 7000، والفاتورة الربع سنوية
+                خطاب الموارد البشرية، الحد الأدنى 7000، والفاتورة الربع سنوية
               </p>
             </div>
           </button>
@@ -1116,7 +1116,7 @@ export default function ReportsPage() {
               </div>
             )}
 
-            {/* 4. Adaptive Calculation Method (Only visible for HR Letter & wage average reports!) */}
+            {/* 4. Adaptive Calculation Method (Only visible for خطاب الموارد البشرية & wage average reports!) */}
             {currentConfig.showMethod && (
               <div>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem', fontWeight: 700, color: 'var(--ink-2)', marginBottom: 8 }}>
@@ -1133,7 +1133,7 @@ export default function ReportsPage() {
                     cursor: 'pointer',
                   }}
                 >
-                  <option value="actual">شهور العمل الفعلية (موصى به للـ HR Letter لمنع ظلم الموظف)</option>
+                  <option value="actual">شهور العمل الفعلية (موصى به للـ خطاب الموارد البشرية لمنع ظلم الموظف)</option>
                   <option value="divided_by_3">قسمة صارمة على 3 (موازنة الربع المحاسبية)</option>
                 </select>
                 <div style={{ fontSize: '0.72rem', color: 'var(--warn)', marginTop: 4, paddingRight: 4 }}>

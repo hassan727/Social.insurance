@@ -105,7 +105,7 @@ async function resolveEmployeeId(employeeId: string): Promise<{ nid?: string; co
 }
 
 function todayInCairo(): string {
-  return new Intl.DateTimeFormat('ar-EG', {
+  return new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
     timeZone: 'Africa/Cairo',
     dateStyle: 'full',
   }).format(new Date());

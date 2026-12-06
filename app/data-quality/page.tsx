@@ -99,7 +99,7 @@ function StatCard({ label, value, color, icon }: {
         {icon}
       </div>
       <div>
-        <div style={{ fontSize: 24, fontWeight: 900, color, lineHeight: 1 }}>{value.toLocaleString('ar-EG')}</div>
+        <div style={{ fontSize: 24, fontWeight: 900, color, lineHeight: 1 }}>{value.toLocaleString('en-GB')}</div>
         <div style={{ fontSize: 11, color: 'var(--ink-4)', fontWeight: 700, marginTop: 2 }}>{label}</div>
       </div>
     </div>
@@ -195,7 +195,7 @@ export default function DataQualityPage() {
               اكتشاف وتتبع التعارضات والبيانات الناقصة والأخطاء عبر جميع المصادر
               {stats?.last_run_at && (
                 <span style={{ marginRight: 8, color: 'var(--ink-4)' }}>
-                  · آخر فحص: {new Date(stats.last_run_at).toLocaleString('ar-EG')}
+                  · آخر فحص: {new Date(stats.last_run_at).toLocaleString('en-GB')}
                 </span>
               )}
             </p>
@@ -357,7 +357,7 @@ export default function DataQualityPage() {
 
                     {/* Meta */}
                     <div style={{ display: 'flex', gap: 12, marginTop: 10, fontSize: 10, color: 'var(--ink-4)', flexWrap: 'wrap' }}>
-                      <span><Clock style={{ width: 9, height: 9, display: 'inline', marginLeft: 2 }} />اكتشف: {new Date(d.first_detected_at).toLocaleDateString('ar-EG')}</span>
+                      <span><Clock style={{ width: 9, height: 9, display: 'inline', marginLeft: 2 }} />اكتشف: {new Date(d.first_detected_at).toLocaleDateString('en-GB')}</span>
                       {d.field_name && <span>الحقل: {d.field_name}</span>}
                     </div>
 

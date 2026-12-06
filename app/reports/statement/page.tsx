@@ -95,9 +95,9 @@ export default function MonthlyStatementPage() {
         { label: 'مش مربوطين بشخص', value: data.summary.unlinked },
         { label: 'تحت الحد الأدنى', value: data.summary.belowFloor },
         { label: 'خارج نطاق التأميني', value: data.summary.outOfBounds },
-        { label: 'إجمالي المرتبات', value: data.summary.totalSalary.toLocaleString('ar-EG') },
-        { label: 'إجمالي الأجور التأمينية', value: data.summary.totalInsuredWage.toLocaleString('ar-EG') },
-        { label: 'إجمالي الاشتراك', value: data.summary.totalContribution.toLocaleString('ar-EG') },
+        { label: 'إجمالي المرتبات', value: data.summary.totalSalary.toLocaleString('en-GB') },
+        { label: 'إجمالي الأجور التأمينية', value: data.summary.totalInsuredWage.toLocaleString('en-GB') },
+        { label: 'إجمالي الاشتراك', value: data.summary.totalContribution.toLocaleString('en-GB') },
       ]
     : [];
 
