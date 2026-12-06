@@ -1000,7 +1000,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
 
                 const dateObj = new Date(r.search_timestamp);
                 const formattedTime = dateObj.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
-                const formattedDate = dateObj.toLocaleDateString('ar-EG', { month: '2-digit', day: '2-digit' });
+                const formattedDate = dateObj.toLocaleDateString('en-GB', { month: '2-digit', day: '2-digit' });
 
                 return (
                   <tr

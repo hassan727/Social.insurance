@@ -601,7 +601,7 @@ export default function ImportPage() {
                     {isDragging ? 'أفلت الملف هنا...' : 'اسحب وأفلت ملف Excel أو اضغط للتصفح'}
                   </p>
                   <p style={{ fontSize: 12, color: 'var(--ink-3)', margin: 0, maxWidth: 380, marginInline: 'auto', lineHeight: 1.6 }}>
-                    يدعم .xlsx و .xls — الحد الأقصى 50 MB
+                    يدعم .xlsx و .xls — الحد الأقصى 50 ميجابايت
                   </p>
                   <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginTop: 14 }}>
                     {['.xlsx', '.xls', '.csv'].map((ext) => (

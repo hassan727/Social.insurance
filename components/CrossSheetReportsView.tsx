@@ -254,7 +254,7 @@ export default function CrossSheetReportsView() {
           <div>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 9999, background: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', fontSize: '0.75rem', fontWeight: 800, marginBottom: 8 }}>
               <Database style={{ width: 14, height: 14 }} />
-              منظومة الـ 13 شيت الموحدة (Cross-Sheet Intelligence)
+              منظومة الـ 13 شيت الموحدة
             </div>
             <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#f8fafc', margin: '0 0 6px 0' }}>
               تقارير الربط الذكي والرادار الرقابي الموحد

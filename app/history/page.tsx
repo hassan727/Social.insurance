@@ -241,7 +241,7 @@ export default function HistoryPage() {
               </div>
               <div>
                 <h1 style={{ fontSize: 26, fontWeight: 900, color: 'var(--ink-0)', margin: 0 }}>
-                  مركز التحكم في قاعدة البيانات وعمليات الرفع (CRUD Dashboard)
+                  مركز التحكم في قاعدة البيانات وعمليات الرفع
                 </h1>
                 <p style={{ fontSize: 13, color: 'var(--ink-3)', margin: '4px 0 0' }}>
                   تحكم كامل ومباشر من واجهة البرنامج: مسح الجداول القديمة، مزامنة الأرقام التأمينية، تنظيف المكررات، وحذف الملفات
@@ -267,7 +267,7 @@ export default function HistoryPage() {
                   transition: 'all 0.2s',
                 }}
               >
-                إدارة الجداول والبيانات (CRUD)
+                إدارة الجداول والبيانات
               </button>
               <button
                 onClick={() => setActiveTab('logs')}
@@ -344,7 +344,7 @@ export default function HistoryPage() {
                     style={{ width: '100%', padding: '10px 16px', borderRadius: 10, background: 'rgba(99,102,241,0.18)', border: '1px solid rgba(79,70,229,0.28)', color: 'var(--primary-2)', fontWeight: 800, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
                   >
                     <ArrowRightLeft style={{ width: 16, height: 16 }} />
-                    مزامنة الأرقام التأمينية مع Master الآن
+                    مزامنة الأرقام التأمينية مع الماستر الآن
                   </button>
 
                   <button
@@ -366,7 +366,7 @@ export default function HistoryPage() {
                         <ShieldAlert style={{ width: 20, height: 20 }} />
                       </div>
                       <div>
-                        <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>جدول ملف الاستقالات (RES.)</h3>
+                        <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>جدول ملف الاستقالات</h3>
                         <span style={{ fontSize: 11, color: 'var(--ink-4)', fontFamily: 'monospace' }}>resignation_records</span>
                       </div>
                     </div>
@@ -383,7 +383,7 @@ export default function HistoryPage() {
                       </strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span style={{ color: 'var(--ink-3)' }}>موظفون مسجلون كمستقيلين في Master:</span>
+                      <span style={{ color: 'var(--ink-3)' }}>موظفون مسجلون كمستقيلين في الماستر:</span>
                       <strong style={{ color: '#f43f5e', fontFamily: 'monospace' }}>
                         {stats ? stats.employees_master.resigned_count.toLocaleString('en-GB') : '—'}
                       </strong>
@@ -398,7 +398,7 @@ export default function HistoryPage() {
                     style={{ width: '100%', padding: '10px 16px', borderRadius: 10, background: 'rgba(245,158,11,0.18)', border: '1px solid rgba(245,158,11,0.4)', color: 'var(--warn)', fontWeight: 800, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
                   >
                     <ArrowRightLeft style={{ width: 16, height: 16 }} />
-                    مزامنة وتحديث حالة المستقيلين في Master
+                    مزامنة وتحديث حالة المستقيلين في الماستر
                   </button>
 
                   <button
@@ -474,7 +474,7 @@ export default function HistoryPage() {
                         <ShieldCheck style={{ width: 20, height: 20 }} />
                       </div>
                       <div>
-                        <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>الدليل الموحد الشامل Master</h3>
+                        <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>الدليل الموحد الشامل (الماستر)</h3>
                         <span style={{ fontSize: 11, color: 'var(--ink-4)', fontFamily: 'monospace' }}>employees_master</span>
                       </div>
                     </div>

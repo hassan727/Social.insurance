@@ -257,7 +257,7 @@ export default function ConflictReviewPage() {
               style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 10, background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(220,38,38,0.25)', color: 'var(--danger)', cursor: runningDedup ? 'not-allowed' : 'pointer', fontSize: 13, fontWeight: 700 }}
             >
               <Trash2 style={{ width: 14, height: 14 }} className={runningDedup ? 'spin' : ''} />
-              تنظيف مكررات sheet_data
+              تنظيف مكررات صفوف الشيتات
             </button>
             <button
               onClick={runDetection}
