@@ -79,14 +79,19 @@ export async function GET(request: NextRequest) {
     const status = searchParams.get('status') || 'open';
     const limit = Math.min(parseInt(searchParams.get('limit') || '200', 10), 500);
 
-    const { data, error } = await supabaseService
-      .from('matching_conflicts')
-      .select('id, conflict_type, conflict_data, resolved, resolution_notes, resolution_action, resolved_at, created_at')
-      .order('created_at', { ascending: false })
-      .limit(2000);
-    if (error) throw new Error(error.message);
-
-    const all = (data || []) as ConflictRow[];
+    // Read every row: the client caps a single response at 1,000, so page through it.
+    const all: ConflictRow[] = [];
+    for (let from = 0; from < 20000; from += 1000) {
+      const { data, error } = await supabaseService
+        .from('matching_conflicts')
+        .select('id, conflict_type, conflict_data, resolved, resolution_notes, resolution_action, resolved_at, created_at')
+        .order('created_at', { ascending: false })
+        .range(from, from + 999);
+      if (error) throw new Error(error.message);
+      const page = (data || []) as ConflictRow[];
+      all.push(...page);
+      if (page.length < 1000) break;
+    }
     const counts = {
       open: all.filter((c) => !c.resolved).length,
       resolved: all.filter((c) => c.resolved).length,
