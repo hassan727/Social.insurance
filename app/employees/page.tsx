@@ -38,6 +38,7 @@ interface EmployeeSummary {
   gap_line?: string;
   s6_date?: string | null;
   s1_date?: string | null;
+  job_title_resolved?: string | null;
   insurance_state?: string;
   last_working_day: string | null;
   data_completeness_score: number | null;
@@ -579,7 +580,7 @@ export default function EmployeesListPage() {
                     {/* Job & Location */}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                       <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {emp.current_job_title ?? '—'}
+                        {emp.job_title_resolved ?? emp.current_job_title ?? '—'}
                       </span>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--ink-4)' }}>
                         {emp.current_department && (

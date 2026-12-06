@@ -8,5 +8,5 @@ export function formatEgp(value: unknown): string {
   s = s.replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d))).replace(/[,\s]/g, '');
   const n = Number(s);
   if (!Number.isFinite(n)) return '—';
-  return `${n.toLocaleString('ar-EG')} ج.م`;
+  return `${n.toLocaleString('en-US')} ج.م`;
 }

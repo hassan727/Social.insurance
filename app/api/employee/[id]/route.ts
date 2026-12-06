@@ -182,6 +182,7 @@ export async function GET(
     const resignationDate = masterResignation ?? resRow?.resignation_date ?? null;
     const resolved = await resolveEmployeeState({
       national_id: (employee as { national_id?: string | null }).national_id ?? null,
+      jobTitleMaster: (employee as { current_job_title?: string | null }).current_job_title ?? null,
       resignation: {
         found: !!resignationDate,
         date: resignationDate,

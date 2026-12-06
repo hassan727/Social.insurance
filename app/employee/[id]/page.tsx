@@ -46,6 +46,7 @@ interface EmployeeMaster {
   resolved?: {
     insurance?: { state?: string | null } | null;
     s1?: { date?: string | null; source?: string | null } | null;
+    jobTitle?: string | null;
     statusLine?: string | null;
     gapLine?: string | null;
   } | null;
@@ -317,22 +318,52 @@ const normSheet = (s: string) =>
     .trim();
 
 const SHEET_GROUPS: { label: string; aliases: string[] }[] = [
-  { label: 'Database', aliases: ['database', 'داتا بيس'] },
-  { label: 'Archives', aliases: ['archives', 'archive', 'ارشيف'] },
-  { label: 'Social Insurance', aliases: ['social insurance', 'socialinsurance', 'تامينات اجتماعيه'] },
-  { label: 'Incoming Insurance', aliases: ['incoming insurance'] },
-  { label: 'Medical', aliases: ['medical'] },
-  { label: 'Bank ACC', aliases: ['bank acc', 'bank'] },
-  { label: 'RES', aliases: ['res'] },
-  { label: 'New', aliases: ['new'] },
-  { label: 'HR Letter', aliases: ['hr letter', 'hr'] },
-  { label: 'Deductions', aliases: ['deductions'] },
-  { label: 'Requests', aliases: ['requests'] },
+  { label: 'البيانات الأساسية', aliases: ['database', 'داتا بيس'] },
+  { label: 'الأرشيف', aliases: ['archives', 'archive', 'ارشيف'] },
+  { label: 'التأمينات الاجتماعية', aliases: ['social insurance', 'socialinsurance', 'تامينات اجتماعيه'] },
+  { label: 'وارد التأمين', aliases: ['incoming insurance'] },
+  { label: 'الكشف الطبي', aliases: ['medical'] },
+  { label: 'الحساب البنكي', aliases: ['bank acc', 'bank'] },
+  { label: 'الاستقالات', aliases: ['res'] },
+  { label: 'الجديد', aliases: ['new'] },
+  { label: 'خطاب الموارد البشرية', aliases: ['hr letter', 'hr'] },
+  { label: 'الاستقطاعات', aliases: ['deductions'] },
+  { label: 'الطلبات', aliases: ['requests'] },
   { label: 'شغل تأمينات', aliases: ['شغل تامينات'] },
   { label: 'أرقام وارد التأمين', aliases: ['ارقام وارد التامين', 'وارد التامين'] },
 ];
 
 /* How each linked sheet row was tied to the employee record. */
+/* A stored status is a flag, not a verdict: it shows in Arabic, never as «Active». */
+const AR_STORED_STATUS: Record<string, string> = {
+  active: 'نشط',
+  'not active': 'نوت أكتيف',
+  not_active: 'نوت أكتيف',
+  inactive: 'غير نشط',
+  resigned: 'استقالة',
+  new: 'جديد',
+};
+function arStoredStatus(v: string | null | undefined): string | null {
+  const s = String(v ?? '').trim();
+  if (!s) return null;
+  return AR_STORED_STATUS[s.toLowerCase()] ?? s;
+}
+
+/* Real sheet names in the database, shown in Arabic. */
+const SHEET_NAME_AR: Record<string, string> = {
+  database: 'البيانات الأساسية',
+  archives: 'الأرشيف',
+  'social insurance': 'التأمينات الاجتماعية',
+  'incoming insurance': 'وارد التأمين',
+  medical: 'الكشف الطبي',
+  'bank acc': 'الحساب البنكي',
+  res: 'الاستقالات',
+  new: 'الجديد',
+  'hr letter': 'خطاب الموارد البشرية',
+  deductions: 'الاستقطاعات',
+  requests: 'الطلبات',
+};
+
 const LINK_META: Record<string, { label: string; color: string; bg: string; border: string }> = {
   nid_exact: { label: 'مطابقة بالرقم القومي', color: 'var(--success)', bg: 'rgba(5,150,105,0.08)', border: 'rgba(5,150,105,0.25)' },
   code_and_name: { label: 'مطابقة بالكود والاسم', color: 'var(--warn)', bg: 'rgba(180,83,9,0.08)', border: 'rgba(180,83,9,0.25)' },
@@ -516,7 +547,7 @@ export default function EmployeeProfilePage({
   // A real sheet no group covers still shows, so nothing is hidden.
   const extraPills = sources_found
     .filter((real) => !matchedReal.has(real))
-    .map((real) => ({ label: real, found: true }));
+    .map((real) => ({ label: SHEET_NAME_AR[real.trim().toLowerCase()] ?? real, found: true }));
   const sheetPillList = [...sheetPills, ...extraPills];
   const EXPECTED_SHEETS = SHEET_GROUPS.length;
 
@@ -594,13 +625,7 @@ export default function EmployeeProfilePage({
             </div>
 
             {/* Completeness + actions */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 180 }}>
-              <div>
-                <div style={{ fontSize: 10, color: 'var(--ink-4)', fontWeight: 700, marginBottom: 4 }} title="يُحسب من بيانات الماستر ومن صفوف الشيتات المربوطة">
-                  اكتمال البيانات (ماستر + شيتات)
-                </div>
-                <CompletenessBar score={emp.completeness_score} />
-              </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 120 }}>
               <div style={{ display: 'flex', gap: 8 }}>
                 <button
                   onClick={load}
@@ -674,25 +699,20 @@ export default function EmployeeProfilePage({
         {activeTab === 'overview' && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 16 }}>
 
-            {/* Stamp correction — distinct from a real transfer */}
-            <div style={{ gridColumn: '1 / -1' }}>
-              <StampCorrectionCard employeeId={id} currentCompany={emp.company_account} onDone={load} />
-            </div>
-
             {/* Identity */}
             <SectionCard title="بيانات الهوية" icon={<User style={{ width: 14, height: 14 }} />} color="var(--primary)">
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 <InfoRow label="الرقم القومي" value={cv('national_id', emp.national_id)} mono icon={<Hash style={{ width: 9, height: 9 }} />} accent={ca('national_id', 'var(--primary)')} />
                 <InfoRow label="كود الموظف" value={cv('employee_code', emp.employee_code)} mono accent={ca('employee_code', 'var(--primary)')} />
                 <InfoRow label="الحساب" value={emp.company_account} />
-                <InfoRow label={(emp as any).activity ? "الحالة المخزنة في السجل" : "الحالة"} value={cv('current_status', emp.current_status)} accent={ca('current_status')} />
+                <InfoRow label={(emp as any).activity ? "الحالة المخزنة في السجل" : "الحالة"} value={arStoredStatus(emp.current_status)} accent={ca('current_status')} />
               </div>
             </SectionCard>
 
             {/* Employment */}
             <SectionCard title="البيانات الوظيفية" icon={<Briefcase style={{ width: 14, height: 14 }} />} color="#38bdf8">
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                <InfoRow label="الوظيفة" value={cv('current_job_title', emp.current_job_title)} accent={ca('current_job_title')} />
+                <InfoRow label="الوظيفة" value={emp.resolved?.jobTitle ?? emp.current_job_title} accent={ca('current_job_title')} />
                 <InfoRow label="الإدارة" value={cv('current_department', emp.current_department)} accent={ca('current_department')} />
                 <InfoRow label="المنطقة" value={cv('current_region', emp.current_region)} accent={ca('current_region')} />
                 <InfoRow label="تاريخ الاستلام" value={cv('hire_date', dmy(emp.hire_date))} icon={<Calendar style={{ width: 9, height: 9 }} />} accent={ca('hire_date', '#38bdf8')} />

@@ -68,6 +68,8 @@ export interface ResolvedEmployeeState {
   s6: S6Resolution;
   /** start of subscription (س1): one owner, latest source wins */
   s1: { date: string | null; source: string };
+  /** the job he actually does, from the sheets or the warad row — never «—» when a source has it */
+  jobTitle: string | null;
   gaps: Gap[];
   /** plain Arabic lines the screen can show as facts, never as warnings */
   notes: string[];
@@ -86,6 +88,7 @@ export interface WaradRow {
   subscription_start_date: string | null;
   subscription_end_date: string | null;
   crm_number: string | null;
+  job_title?: string | null;
 }
 
 const normForm = (f: string | null) =>
@@ -100,7 +103,7 @@ async function loadWaradRows(nid: string | null): Promise<WaradRow[]> {
     const sb: any = supabaseService;
     const { data, error } = await sb
       .from('incoming_insurance_records')
-      .select('form_type, insurance_status, record_date, subscription_start_date, subscription_end_date, crm_number')
+      .select('form_type, insurance_status, record_date, subscription_start_date, subscription_end_date, crm_number, job_title')
       .eq('national_id', nid)
       .limit(50);
     if (error || !data) return [];
@@ -120,6 +123,10 @@ export interface ReconcileInput {
   s1RecordedDate?: string | null;
   /** the س1 date in the social insurance sheet (شيت التأمينات) */
   s1SocialDate?: string | null;
+  /** the job title recorded in the sheets (Database sheet, الوظيفة) */
+  jobTitleSheet?: string | null;
+  /** the job title stored on the master record */
+  jobTitleMaster?: string | null;
   resignation?: {
     found: boolean;
     date?: string | null;
@@ -135,14 +142,65 @@ export async function resolveEmployeeState(input: ReconcileInput): Promise<Resol
   const social = input.s1SocialDate
     ? null
     : await loadSocialS1For(input.national_id ? [input.national_id] : []);
+  const titles = input.jobTitleSheet
+    ? null
+    : await loadJobTitleFor(input.national_id ? [input.national_id] : []);
   return buildResolvedState(
     {
       ...input,
       s1SocialDate: input.s1SocialDate ?? (input.national_id ? social?.get(input.national_id) ?? null : null),
+      jobTitleSheet: input.jobTitleSheet ?? (input.national_id ? titles?.get(input.national_id) ?? null : null),
     },
     rows,
     printDate
   );
+}
+
+const cleanText = (v: unknown): string => {
+  const s = String(v ?? '').trim();
+  return s && s !== '—' && s !== '-' ? s : '';
+};
+
+/** The job he actually does: the Database sheet first, then the latest وارد row, then the master. */
+export function resolveJobTitle(input: ReconcileInput, rows: WaradRow[]): string | null {
+  const sheet = cleanText(input.jobTitleSheet);
+  if (sheet) return sheet;
+  const warad = latestFact(
+    rows
+      .filter((r) => cleanText(r.job_title))
+      .map((r) => ({ value: cleanText(r.job_title), date: ymd(r.record_date), source: 'وارد التأمين' }))
+  );
+  if (warad) return warad.value;
+  return cleanText(input.jobTitleMaster) || null;
+}
+
+/** The «الوظيفة» value from the Database sheet rows, batched for a page of people. */
+export async function loadJobTitleFor(nids: string[]): Promise<Map<string, string | null>> {
+  const out = new Map<string, string | null>();
+  const clean = nids.filter((n) => /^\d{14}$/.test(String(n)));
+  if (!clean.length) return out;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const sb: any = supabaseService;
+    const { data, error } = await sb
+      .from('sheet_data')
+      .select('row_national_id, row_data, dynamic_sheets!inner(sheet_name)')
+      .in('row_national_id', clean)
+      .eq('is_latest', true)
+      .limit(3000);
+    if (error || !data) return out;
+    for (const r of data as Array<{ row_national_id: string | null; row_data: Record<string, unknown> | null; dynamic_sheets?: { sheet_name?: string | null } | null }>) {
+      const sheet = String(r.dynamic_sheets?.sheet_name || '');
+      if (!/Database/i.test(sheet)) continue;
+      const nid = String(r.row_national_id || '');
+      const value = cleanText(r.row_data?.['الوظيفه'] ?? r.row_data?.job_title);
+      if (!nid || !value) continue;
+      if (!out.get(nid)) out.set(nid, value);
+    }
+  } catch {
+    /* no Database row: the warad row and the master still answer */
+  }
+  return out;
 }
 
 /** The س1 date from the Social.insurance sheet rows, batched for a page of people. */
@@ -339,6 +397,7 @@ export function buildResolvedState(
     activity: input.activity,
     s6,
     s1,
+    jobTitle: resolveJobTitle(input, rows),
     gaps,
     notes,
     dateNotes,
