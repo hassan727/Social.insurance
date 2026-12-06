@@ -53,7 +53,7 @@ function getStatusBadge(status: MatchedForensicRecord['finalForensicStatus']): {
       return { bg: 'rgba(234,179,8,0.12)', border: 'rgba(234,179,8,0.4)', color: '#fbbf24', icon: <Clock size={13} />, label: 'تعيين جديد 🆕' };
     case 'تم توريد س1 بوارد التأمين وجارٍ الاعتماد':
       return { bg: 'rgba(59,130,246,0.12)', border: 'rgba(59,130,246,0.4)', color: '#60a5fa', icon: <FileText size={13} />, label: 'تم توريد س1 📋' };
-    case 'مستقيل في شيت الاستقالات':
+    case 'مستقيل في شيت الاستقالات (RES)':
       return { bg: 'rgba(148,163,184,0.12)', border: 'rgba(148,163,184,0.4)', color: '#94a3b8', icon: <UserX size={13} />, label: 'مستقيل' };
     case 'مخالفة تأمينية مؤكدة (غير مؤمن عليه ولم يُرصد له توريد س1)':
       return { bg: 'rgba(239,68,68,0.15)', border: 'rgba(239,68,68,0.5)', color: '#f87171', icon: <AlertTriangle size={13} />, label: 'مخالفة مؤكدة ⚠️' };
