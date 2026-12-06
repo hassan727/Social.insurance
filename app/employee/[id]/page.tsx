@@ -280,7 +280,7 @@ function StatusBadge({ status }: { status: string | null | undefined }) {
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 12px', borderRadius: 999, background: `${color}18`, border: `1px solid ${color}40`, fontSize: 12, fontWeight: 700, color }}>
       <span style={{ width: 6, height: 6, borderRadius: '50%', background: color, display: 'inline-block' }} />
-      {status}
+      {arStoredStatus(status) ?? status}
     </span>
   );
 }
