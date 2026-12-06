@@ -389,7 +389,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
       <div style={{ borderRadius: 14, overflow: 'hidden', border: '1px solid rgba(15,23,42,0.06)' }}>
         <SectionHeader
           icon={Shield}
-          title="الحالة التأمينية (Social Insurance)"
+          title="الحالة التأمينية"
           badge="الأهم"
           badgeColor="var(--info)"
           expanded={openSections.social}
@@ -586,7 +586,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
       <div style={{ borderRadius: 14, overflow: 'hidden', border: `1px solid ${hasResignation ? 'rgba(251,113,133,0.4)' : 'rgba(15,23,42,0.06)'}` }}>
         <SectionHeader
           icon={FileCheck}
-          title="شيت الاستقالات (RES.) — استمارة س6 والتوريد"
+          title="شيت الاستقالات — استمارة س6 والتوريد"
           badge={hasResignation ? 'مسجل في RES' : state.res_ready_for_s6 ? 'جاهز للتوريد' : 'مستمر'}
           badgeColor={hasResignation || state.res_ready_for_s6 ? 'var(--danger)' : 'var(--success)'}
           expanded={openSections.res}
@@ -689,7 +689,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 4 }}>
                 <div>
                   <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-4)', display: 'block', marginBottom: 6 }}>
-                    نوع توريد تأمينات (RES)
+                    نوع توريد تأمينات
                   </label>
                   <select
                     value={state.res_supply_type}
@@ -732,7 +732,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
       <div style={{ borderRadius: 14, overflow: 'hidden', border: `1px solid ${state.add_to_new_sheet ? 'rgba(56,189,248,0.5)' : 'rgba(15,23,42,0.06)'}` }}>
         <SectionHeader
           icon={UserPlus}
-          title="شيت الموظفين الجدد (New) — إضافة / تحديث"
+          title="شيت الموظفين الجدد — إضافة / تحديث"
           badge={state.add_to_new_sheet ? 'مؤشر للإضافة' : undefined}
           badgeColor="var(--info)"
           expanded={openSections.newEmp}
@@ -764,7 +764,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
               </div>
               <div>
                 <div style={{ fontSize: 13, fontWeight: 800, color: state.add_to_new_sheet ? 'var(--info)' : 'var(--ink-2)' }}>
-                  تأشير لإضافة / تحديث الموظف في شيت New للموظفين الجدد
+                  تأشير لإضافة / تحديث الموظف في شيت الجدد للموظفين الجدد
                 </div>
               </div>
             </label>
@@ -854,7 +854,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
       <div style={{ borderRadius: 14, overflow: 'hidden', border: '1px solid rgba(15,23,42,0.06)' }}>
         <SectionHeader
           icon={FileText}
-          title="إضافة طلب — شيت Requests"
+          title="إضافة طلب — شيت الطلبات"
           badge={details.unifiedProfile?.requests?.length ? `${details.unifiedProfile.requests.length} طلب موجود` : undefined}
           badgeColor="var(--warn)"
           expanded={openSections.requests}

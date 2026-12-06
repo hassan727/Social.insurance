@@ -321,7 +321,7 @@ export default function ReportBuilderPage() {
 
             <div style={{ marginBottom: 18 }}>
               <label style={{ fontSize: 12, fontWeight: 800, color: 'var(--ink-2)', display: 'block', marginBottom: 6 }}>
-                الحساب المستهدف (Account)
+                الحساب المستهدف
               </label>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
                 {(['ALL', 'E.G', 'm.g'] as const).map((acc) => (
@@ -484,7 +484,7 @@ export default function ReportBuilderPage() {
                         <option value="like">يحتوي على</option>
                         <option value="gt">أكبر من (&gt;)</option>
                         <option value="lt">أصغر من (&lt;)</option>
-                        <option value="is_null">فارغ (Null)</option>
+                        <option value="is_null">فارغ</option>
                         <option value="is_not_null">غير فارغ</option>
                       </select>
 

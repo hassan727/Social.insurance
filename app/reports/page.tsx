@@ -934,7 +934,7 @@ export default function ReportsPage() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <Sparkles style={{ width: 18, height: 18, color: 'var(--info)' }} />
               <span style={{ fontWeight: 800, fontSize: '0.98rem', color: 'var(--ink-0)' }}>
-                محددات ومعايير الاستدعاء الحي (Smart Adaptive Filters)
+                محددات ومعايير الاستدعاء الحي
               </span>
             </div>
 
@@ -946,7 +946,7 @@ export default function ReportsPage() {
                   background: 'rgba(16, 185, 129, 0.15)', border: '1px solid rgba(16, 185, 129, 0.35)',
                   color: 'var(--success)', display: 'flex', alignItems: 'center', gap: 4,
                 }}>
-                  ⚡ معاينة لحظية فورية (Instant 0ms Cache)
+                  ⚡ معاينة لحظية فورية
                 </span>
               )}
               {loading && (
@@ -972,7 +972,7 @@ export default function ReportsPage() {
             <div>
               <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem', fontWeight: 700, color: 'var(--ink-2)', marginBottom: 8 }}>
                 <Building2 style={{ width: 16, height: 16, color: 'var(--info)' }} />
-                الشركة / الأكونت (Account)
+                الشركة / الأكونت
               </label>
               <select
                 value={account}
@@ -986,7 +986,7 @@ export default function ReportsPage() {
               >
                 <option value="E.G">🏢 Egypt Gas (E.G) - غاز مصر</option>
                 <option value="m.g">🏢 Modern Gas (m.g) - مودرن جاز</option>
-                <option value="ALL">🌐 جميع الحسابات المدمجة (ALL Accounts)</option>
+                <option value="ALL">🌐 جميع الحسابات المدمجة</option>
               </select>
               <div style={{ fontSize: '0.72rem', color: 'var(--ink-3)', marginTop: 4, paddingRight: 4 }}>
                 عزل تام وتصفية مخصصة لسجلات موظفي الشركة

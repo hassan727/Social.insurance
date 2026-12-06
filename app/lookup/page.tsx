@@ -630,7 +630,7 @@ export default function LookupPage() {
         'الرقم التأميني': c.insurance_number || '—',
         'الوظيفة الحالية': c.job_title || '—',
         'الوظيفة في التأمينات': c.insurance_job_title || '—',
-        'الشركة (Account)': c.account_display?.status === 'conflict'
+        'الشركة': c.account_display?.status === 'conflict'
           ? `غير محسوم (دليل: ${c.account_display.masterCode || '—'} / وارد: ${c.account_display.waradCode || '—'})`
           : (c.company_account && c.company_account !== '—' ? c.company_account : '—'),
         'أول ظهور مشترك': c.first_both_month || 'غير متوفر',
@@ -1299,7 +1299,7 @@ export default function LookupPage() {
                     <div style={{ position: 'absolute', inset: 20, borderRadius: '50%', background: 'rgba(79,70,229,0.06)', animation: 'orb-pulse 2s ease-in-out infinite' }} />
                   </div>
                   <h3 style={{ fontSize: 15, fontWeight: 700, color: 'var(--ink-0)', marginBottom: 8 }}>جارٍ استدعاء وتدقيق بيانات الموظف...</h3>
-                  <p style={{ fontSize: 12, color: 'var(--ink-3)' }}>فحص أرقام وارد التأمين · ملف RES · ملفات المرتبات والتأمينات</p>
+                  <p style={{ fontSize: 12, color: 'var(--ink-3)' }}>فحص أرقام وارد التأمين · ملف الاستقالات · ملفات المرتبات والتأمينات</p>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -2230,7 +2230,7 @@ export default function LookupPage() {
                                 <Briefcase style={{ width: 18, height: 18, color: 'var(--danger)' }} />
                               </div>
                               <div>
-                                <h4 style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink-0)', margin: 0 }}>سجل الاستقالات (RES.)</h4>
+                                <h4 style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink-0)', margin: 0 }}>سجل الاستقالات</h4>
                                 <p style={{ fontSize: 11, color: 'var(--ink-3)', margin: 0 }}>التحقق من وجود قيد استقالة أو إخلاء طرف</p>
                               </div>
                             </div>
@@ -2262,7 +2262,7 @@ export default function LookupPage() {
                                   <p style={{ fontSize: 14, fontWeight: 900, color: 'var(--success)', marginBottom: 6 }}>تم الفحص — لا توجد استقالة مسجلة</p>
                                 </div>
                                 <div style={{ padding: '8px 16px', borderRadius: 10, background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.2)', fontSize: 11, color: 'var(--success)', fontWeight: 700 }}>
-                                  ✓ تم البحث في resignation_records ولم يُعثر على سجل
+                                  ✓ تم البحث في سجل الاستقالات ولم يُعثر على سجل
                                 </div>
                               </div>
                             )}

@@ -277,7 +277,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             </div>
             <div>
               <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>
-                البيانات الوظيفية والأساسية (ورقة Database & New)
+                البيانات الوظيفية والأساسية (ورقة البيانات الأساسية والجدد)
               </h3>
               <p style={{ fontSize: 11, color: 'var(--ink-4)', margin: '2px 0 0' }}>
                 المصدر الأساسي لبيانات التعاقد والموقع الإداري
@@ -313,7 +313,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             </div>
             <div>
               <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>
-                أرشيف المستندات واكتمال مسوغات التعيين (ورقة Archives)
+                أرشيف المستندات واكتمال مسوغات التعيين (ورقة الأرشيف)
               </h3>
               <p style={{ fontSize: 11, color: 'var(--ink-4)', margin: '2px 0 0' }}>
                 تدقيق العقد، الفيش، الجيش، المؤهل، ونواقص ملف الموظف
@@ -335,7 +335,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             </div>
           ) : (
             <span className="badge-slate" style={{ fontSize: 12, padding: '4px 10px', borderRadius: 8 }}>
-              بانتظار استيراد ورقة Archives
+              بانتظار استيراد ورقة الأرشيف
             </span>
           )}
         </div>
@@ -405,7 +405,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             </div>
             <div>
               <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>
-                الكشف الطبي ونماذج 111 والبطاقات العلاجية (ورقة Medical)
+                الكشف الطبي ونماذج 111 والبطاقات العلاجية (ورقة الكشف الطبي)
               </h3>
               <p style={{ fontSize: 11, color: 'var(--ink-4)', margin: '2px 0 0' }}>
                 حالة نموذج 111 والتأمين الطبي وإصدار وتجديد البطاقات العلاجية
@@ -437,7 +437,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
           </div>
         ) : (
           <div style={{ padding: '20px', textAlign: 'center', color: 'var(--ink-4)', fontSize: 13, background: 'rgba(15,23,42,0.02)', borderRadius: 12 }}>
-            لا توجد بيانات كشف طبي مسجلة في ورقة Medical لهذا الموظف بعد.
+            لا توجد بيانات كشف طبي مسجلة في ورقة الكشف الطبي لهذا الموظف بعد.
           </div>
         )}
       </div>
@@ -452,7 +452,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             </div>
             <div>
               <h3 style={{ fontSize: 15, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>
-                الحساب البنكي وتحويل الرواتب (ورقة Bank ACC.)
+                الحساب البنكي وتحويل الرواتب (ورقة الحساب البنكي)
               </h3>
               <p style={{ fontSize: 11, color: 'var(--ink-4)', margin: '2px 0 0' }}>
                 مصرف تحويل الراتب المعتمد
@@ -494,7 +494,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             </div>
           ) : (
             <div style={{ padding: '20px', textAlign: 'center', color: 'var(--ink-4)', fontSize: 12, background: 'rgba(15,23,42,0.02)', borderRadius: 12 }}>
-              لم يتم تسجيل بيانات حساب بنكي للموظف في شيت Bank ACC.
+              لم يتم تسجيل بيانات حساب بنكي للموظف في شيت الحساب البنكي
             </div>
           )}
         </div>
@@ -508,7 +508,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
               </div>
               <div>
                 <h3 style={{ fontSize: 15, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>
-                  استقطاعات النفقات والأحكام (ورقة Deductions)
+                  استقطاعات النفقات والأحكام (ورقة الاستقطاعات)
                 </h3>
                 <p style={{ fontSize: 11, color: 'var(--ink-4)', margin: '2px 0 0' }}>
                   الاستقطاعات القضائية وأسماء المستفيدين
@@ -643,7 +643,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
             <FileText style={{ width: 18, height: 18, color: 'var(--primary)' }} />
             <h3 style={{ fontSize: 15, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>
-              سجل طلبات الموظف (ورقة Requests)
+              سجل طلبات الموظف (ورقة الطلبات)
             </h3>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

@@ -67,15 +67,15 @@ const SEVERITY_LABELS: Record<string, string> = {
 };
 
 const TYPE_LABELS: Record<string, string> = {
-  active_in_db_resigned_in_res: 'Active في DB ومستقيل في RES',
-  active_no_insurance_number: 'Active بلا رقم تأميني',
+  active_in_db_resigned_in_res: 'أكتيف في الماستر ومستقيل في الاستقالات',
+  active_no_insurance_number: 'أكتيف بلا رقم تأميني',
   national_id_multiple_codes: 'رقم قومي متكرر في أكثر من كود',
   insurance_number_multiple_employees: 'رقم تأميني لأكثر من موظف',
-  in_insurance_not_in_db: 'في التأمينات وغير موجود في DB',
-  in_db_not_in_insurance: 'في DB وغير موجود في التأمينات',
+  in_insurance_not_in_db: 'في التأمينات وغير موجود في الماستر',
+  in_db_not_in_insurance: 'في الماستر وغير موجود في التأمينات',
   duplicate_bank_account: 'حساب بنكي مكرر',
   multiple_job_titles: 'أكثر من وظيفة بين الملفات',
-  insurance_ended_still_active: 'انتهى التأمين والموظف لا يزال Active',
+  insurance_ended_still_active: 'انتهى التأمين والموظف لا يزال أكتيف',
   job_title_mismatch_insurance: 'اختلاف الوظيفة في التأمينات',
   salary_mismatch: 'اختلاف الأجر بين المصادر',
   missing_national_id: 'بلا رقم قومي',
@@ -83,7 +83,7 @@ const TYPE_LABELS: Record<string, string> = {
   missing_hire_date: 'بلا تاريخ استلام عمل',
   missing_insurance_number: 'بلا رقم تأميني',
   name_variation_same_code: 'تغيير اسم لنفس الكود',
-  code_in_insurance_not_in_master: 'كود في التأمينات غير موجود في Master',
+  code_in_insurance_not_in_master: 'كود في التأمينات غير موجود في الماستر',
 };
 
 // ═══════════════════════════════════════════════════════════════════════════
