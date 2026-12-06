@@ -18,6 +18,7 @@ import { supabaseService } from './supabaseServer';
 import { normalizeArabicText } from './matchingEngine';
 import { cleanNationalId } from './smartImportService';
 import { getOfficialPrintDate } from './officialPrintRecord';
+import { loadJobDictionary, compareTitles, familiesFromDictionary } from './jobDictionary';
 import { latestPrintImport, printRowsOf } from './printStore';
 import { printAccountAliases } from './printParser';
 
@@ -260,7 +261,7 @@ export interface MatchedForensicRecord {
   // الوظائف
   actualJobTitle: string;
   insuranceJobTitle: string;
-  jobConflictStatus: 'متطابق' | 'تعارض مسميات' | 'غير محدد';
+  jobConflictStatus: 'متطابق' | 'تعارض مسميات' | 'غير محدد' | 'غير مصنف';
   jobConflictDetails: string;
 
   // التأمينات والأجور
@@ -325,6 +326,7 @@ export interface ForensicAuditSummary {
   missingInPrintCount: number;
   suppliedS1Count: number;        // تم توريد س1 بوارد التأمين ولم يظهر بالبرنت بعد
   suppliedS1AfterPrintCount: number; // توريد س1 بتاريخ بعد تاريخ البرنت نفسه
+  unclassifiedJobCount: number; // مسميات الوظائف اللي قاموس المهن ما عرفهاش
   printReferenceSource: 'recorded' | 'file' | 'none'; // من فين جه تاريخ البرنت
   fileLatestPeriodStart: string | null; // أحدث بداية مدة داخل الملف (دليل، مش التاريخ)
   hiredAfterPrintDateCount: number; // معينين بعد تاريخ البرنت
@@ -461,6 +463,10 @@ export async function runOfficialPrintForensicAudit(
       'id, national_id, employee_code, employee_name, company_account, current_status, current_job_title, insurance_number, insurance_job_title, insurance_start_date, hire_date, consolidated_data'
     ),
   ]);
+
+  // قاموس المهن: مبنى من عناوين الوظائف اللي في المرتبات والماستر والبرنت نفسهم،
+  // ومحفوظ في بيانات البرنامج مش في الكود.
+  const jobDictionary = await loadJobDictionary();
 
   // 1. فهرسة برنت العمالة الرسمي — من الملف اللي اترفع فعلاً.
   //    مش من وارد التأمين، ومش من مسار على جهاز: البرنت بيتقرأ من الصفوف
@@ -604,6 +610,7 @@ export async function runOfficialPrintForensicAudit(
   let missingInPrintCount = 0;
   let suppliedS1Count = 0;
   let suppliedS1AfterPrintCount = 0;
+  let unclassifiedJobCount = 0;
   let hiredAfterPrintDateCount = 0;
   let confirmedUninsuredCount = 0;
   let missingInPayrollCount = 0;
@@ -669,12 +676,16 @@ export async function runOfficialPrintForensicAudit(
     const actualJob = cleanJobTitle(masterRec?.current_job_title || payRec?.jobTitle || incomingRec?.job_title);
     const insJob = cleanJobTitle(printRec?.insurance_job_title || masterRec?.insurance_job_title || incomingRec?.insurance_job_title);
     
-    const jobEval = evaluateJobEquivalence(actualJob, insJob);
+    const jobEval = compareTitles(actualJob, insJob, jobDictionary);
     const jobConflictStatus: MatchedForensicRecord['jobConflictStatus'] = jobEval.status;
     const jobConflictDetails = jobEval.details;
 
     if (jobConflictStatus === 'تعارض مسميات') {
       jobTitleConflictCount++;
+    } else if (jobConflictStatus === 'غير مصنف') {
+      // A title whose wording fits no family: counted on its own, never
+      // silently treated as a match or a conflict.
+      unclassifiedJobCount++;
     }
 
     // الأرقام التأمينية
@@ -873,6 +884,7 @@ export async function runOfficialPrintForensicAudit(
     missingInPrintCount,
     suppliedS1Count,
     suppliedS1AfterPrintCount,
+    unclassifiedJobCount,
     printReferenceSource,
     fileLatestPeriodStart: filePeriodStart,
     hiredAfterPrintDateCount,
@@ -909,7 +921,10 @@ export async function runOfficialPrintForensicAudit(
         headersUnused: printImport.headers_unused,
       }
     : null;
-  const result = { summary, records, inputCounts, printSource };
+  const jobFamilies = familiesFromDictionary(jobDictionary).map((f) => ({
+    key: f.key, label: f.label, klass: f.klass, titles: f.titles.length, count: f.count,
+  }));
+  const result = { summary, records, inputCounts, printSource, jobFamilies };
   auditCache.set(cacheKey, { account: targetAccount, timestamp: Date.now(), data: result });
 
   return result;

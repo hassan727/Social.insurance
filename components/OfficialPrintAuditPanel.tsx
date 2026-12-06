@@ -335,6 +335,9 @@ export default function OfficialPrintAuditPanel() {
                     {' · '}
                     حركات س1 اللي تاريخها بعد البرنت: {summary?.suppliedS1AfterPrintCount ?? 0}
                   </span>
+                  <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                    قاموس المهن: {summary?.unclassifiedJobCount ?? 0} مسمى مش مصنف (بيتعرض لوحده، مش بيتحسب تعارض)
+                  </span>
                   {inputCounts && (
                     <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
                       صفوف المصادر: مرتبات {inputCounts.monthly_payroll_records ?? 0} · تأمينات شهرية{' '}
