@@ -251,7 +251,18 @@ export async function POST(request: Request) {
       );
     }
 
-    const rows = Array.isArray(data) ? data : [];
+    const rawRows = Array.isArray(data) ? data : [];
+    // A row with no name, no code and no national id is not a person: it is an
+    // import placeholder. It never reaches the table.
+    const isPerson = (row: unknown) => {
+      const r = (row ?? {}) as Record<string, unknown>;
+      const name = String(r.employee_name ?? '').trim();
+      const code = String(r.employee_code ?? '').trim();
+      const nid = String(r.national_id ?? '').trim();
+      const placeholderName = name === '' || name === '-' || name === '—';
+      return !(placeholderName && code === '' && nid === '');
+    };
+    const rows = rawRows.filter(isPerson);
     await logQuestion({
       questionChars: question.length,
       queryId,
@@ -262,12 +273,14 @@ export async function POST(request: Request) {
       model,
     });
 
+    const dropped = rawRows.length - rows.length;
     return NextResponse.json({
       ok: true,
       query_id: queryId,
       params,
       rows,
       count: rows.length,
+      dropped_rows: dropped,
       message: rows.length === 0 ? 'مفيش نتائج مطابقة.' : null,
       model,
     });
