@@ -984,8 +984,8 @@ export default function ReportsPage() {
                   cursor: 'pointer',
                 }}
               >
-                <option value="E.G">🏢 Egypt Gas (E.G) - غاز مصر</option>
-                <option value="m.g">🏢 Modern Gas (m.g) - مودرن جاز</option>
+                <option value="E.G">🏢 غاز مصر (E.G)</option>
+                <option value="m.g">🏢 مودرن جاز (m.g)</option>
                 <option value="ALL">🌐 جميع الحسابات المدمجة</option>
               </select>
               <div style={{ fontSize: '0.72rem', color: 'var(--ink-3)', marginTop: 4, paddingRight: 4 }}>

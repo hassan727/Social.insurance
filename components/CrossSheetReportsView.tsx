@@ -385,8 +385,8 @@ export default function CrossSheetReportsView() {
               }}
             >
               <option value="ALL">🌐 جميع الحسابات (E.G + m.g)</option>
-              <option value="E.G">🏢 Egypt Gas (E.G)</option>
-              <option value="m.g">🏢 Modern Gas (m.g)</option>
+              <option value="E.G">🏢 غاز مصر (E.G)</option>
+              <option value="m.g">🏢 مودرن جاز (m.g)</option>
             </select>
           </div>
 
