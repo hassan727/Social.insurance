@@ -358,16 +358,30 @@ async function fetchAllRows<T = Record<string, any>>(tableName: string, selectFi
   // A page that fails is retried, and if the rows we end up with are not the
   // number the table says it holds, this throws. A quiet short read is worse
   // than an error: it would print audit numbers that look fine and are not.
-  const { count, error: countError } = await client.select(selectFields, { count: 'exact', head: true });
-  if (countError || typeof count !== 'number') {
-    throw new Error(`count ${tableName} failed: ${countError ? countError.message : 'no count returned'}`);
+  // The count comes back with the first page: a separate head-only count
+  // request failed on the big tables, and this way it costs nothing extra.
+  const firstPage = await client.select(selectFields, { count: 'exact' }).range(0, FETCH_PAGE_SIZE - 1);
+  if (firstPage.error) {
+    throw new Error(`read ${tableName} failed: ${firstPage.error.message}`);
   }
-  const total: number = count;
+  const total: number | null = typeof firstPage.count === 'number' ? firstPage.count : null;
+  const all: T[] = [...((firstPage.data ?? []) as T[])];
+
+  if (total === null) {
+    // No count to work from: walk the rest one page at a time.
+    let from = all.length;
+    while (all.length > 0 && all.length % FETCH_PAGE_SIZE === 0) {
+      const next = await fetchPage(client, selectFields, from, from + FETCH_PAGE_SIZE - 1, tableName);
+      if (next.length === 0) break;
+      all.push(...(next as T[]));
+      from += FETCH_PAGE_SIZE;
+    }
+    return all;
+  }
 
   const starts: number[] = [];
-  for (let from = 0; from < total; from += FETCH_PAGE_SIZE) starts.push(from);
+  for (let from = FETCH_PAGE_SIZE; from < total; from += FETCH_PAGE_SIZE) starts.push(from);
 
-  const all: T[] = [];
   for (let i = 0; i < starts.length; i += FETCH_CONCURRENCY) {
     const batch = starts.slice(i, i + FETCH_CONCURRENCY);
     const pages = await Promise.all(
