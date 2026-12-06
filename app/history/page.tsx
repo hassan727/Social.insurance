@@ -51,10 +51,10 @@ interface DatabaseStats {
 
 const SOURCE_CFG: Record<string, { label: string; cls: string }> = {
   incoming_insurance: { label: 'أرقام وارد التأمين',    cls: 'badge-brand'   },
-  res:                { label: 'ملف RES (الاستقالات)',  cls: 'badge-rose'    },
+  res:                { label: 'ملف الاستقالات',  cls: 'badge-rose'    },
   monthly_payroll:    { label: 'مرتبات شهرية',          cls: 'badge-violet'  },
   monthly_insurance:  { label: 'تأمينات شهرية',         cls: 'badge-emerald' },
-  multi_sheet_import: { label: 'استيراد ذكي متعدد الأوراق (EGYPT GAS)', cls: 'badge-brand' },
+  multi_sheet_import: { label: 'استيراد ذكي متعدد الأوراق', cls: 'badge-brand' },
 };
 
 export default function HistoryPage() {

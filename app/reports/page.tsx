@@ -416,7 +416,7 @@ export default function ReportsPage() {
     } catch (err: unknown) {
       const aborted = err instanceof DOMException && err.name === 'AbortError';
       alert(aborted
-        ? 'التصدير اتأخر أكتر من ٩٠ ثانية واتلغى. جرّب تاني — لو المشكلة كررت، قلّل الفترة أو الحساب.'
+        ? 'التصدير اتأخر أكتر من 90 ثانية واتلغى. جرّب تاني — لو المشكلة كررت، قلّل الفترة أو الحساب.'
         : err instanceof Error ? err.message : 'حدث خطأ أثناء تحميل الملف');
     } finally {
       setLoadingState(false);
