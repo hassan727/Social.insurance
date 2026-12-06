@@ -341,21 +341,30 @@ export interface ForensicAuditSummary {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function fetchAllRows<T = Record<string, any>>(tableName: string, selectFields = '*'): Promise<T[]> {
   const all: T[] = [];
-  let from = 0;
-  const step = 1000;
+  const step = 500;
+  let lastId: string | null = null;
   while (true) {
+    // Keyset paging on the primary key: page N+1 starts after the last id of
+    // page N, so a deep offset can never be slow enough to time out and no row
+    // is skipped or read twice. Every page is ordered, unlike a bare .range().
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data, error } = await (supabaseService.from(tableName as any) as any)
+    let query: any = (supabaseService.from(tableName as any) as any)
       .select(selectFields)
-      .range(from, from + step - 1);
+      .order('id', { ascending: true })
+      .limit(step);
+    if (lastId) query = query.gt('id', lastId);
+    const { data, error } = await query;
     if (error) {
-      console.error(`Error querying ${tableName}:`, error.message);
-      break;
+      // A short read must fail loudly: numbers computed on half a table are
+      // worse than no numbers.
+      throw new Error(`قراءة ${tableName} وقفت عند ${all.length} صف: ${error.message}`);
     }
-    if (!data || data.length === 0) break;
-    all.push(...data);
-    if (data.length < step) break;
-    from += step;
+    const rows = (data ?? []) as T[];
+    all.push(...rows);
+    if (rows.length < step) break;
+    const tail = (rows[rows.length - 1] as unknown as { id?: string }).id;
+    if (!tail) throw new Error(`قراءة ${tableName} مش قادرة تكمل: مفيش id في الصف`);
+    lastId = tail;
   }
   return all;
 }
