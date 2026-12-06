@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { importPrintWorkbook, latestPrintImport } from '@/lib/printStore';
+import { invalidateForensicAuditCache } from '@/lib/officialPrintMatchingService';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -33,6 +34,9 @@ export async function POST(request: Request) {
     const buffer = Buffer.from(await file.arrayBuffer());
     const fileName = (file as File).name || 'برنت.xlsx';
     const { importRow, parsed } = await importPrintWorkbook(buffer, fileName);
+    // A new print makes every cached audit number stale: never serve numbers
+    // computed on the previous print after a new one was uploaded.
+    invalidateForensicAuditCache();
     return NextResponse.json({
       success: true,
       print: importRow,
