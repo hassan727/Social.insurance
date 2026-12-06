@@ -441,7 +441,7 @@ export default function OfficialPrintAuditPanel() {
                   position: 'absolute', top: '115%', left: 0, zIndex: 100,
                   minWidth: 280, background: 'var(--surface)', backdropFilter: 'blur(16px)',
                   border: '1px solid rgba(148,163,184,0.25)', borderRadius: 12, padding: '6px',
-                  boxShadow: '0 12px 32px rgba(0,0,0,0.5)', display: 'flex', flexDirection: 'column', gap: 4,
+                  boxShadow: '0 12px 32px rgba(15,23,42,0.18)', display: 'flex', flexDirection: 'column', gap: 4,
                 }}>
                   <div style={{ padding: '6px 10px', fontSize: '0.72rem', color: 'var(--ink-3)', fontWeight: 700, borderBottom: '1px solid rgba(148,163,184,0.1)' }}>
                     📊 تصدير كل تقرير على حدة (Excel):
@@ -462,7 +462,7 @@ export default function OfficialPrintAuditPanel() {
                       style={{
                         display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px',
                         background: 'transparent', border: 'none', borderRadius: 8,
-                        color: '#f8fafc', fontSize: '0.78rem', fontWeight: 600,
+                        color: 'var(--ink-1)', fontSize: '0.78rem', fontWeight: 600,
                         cursor: 'pointer', textAlign: 'right', width: '100%',
                         transition: 'background 0.15s',
                       }}
