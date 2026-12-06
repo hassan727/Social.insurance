@@ -304,7 +304,7 @@ export default function OfficialPrintAuditPanel() {
               <ShieldCheck size={26} color="#fff" />
             </div>
             <div>
-              <h2 style={{ fontSize: '1.25rem', fontWeight: 900, color: '#f8fafc', margin: 0 }}>
+              <h2 style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--ink-0)', margin: 0 }}>
                 التدقيق الجنائي لبرنت التأمينات الاجتماعية
               </h2>
               <span style={{ fontSize: '0.82rem', color: 'var(--ink-3)' }}>
