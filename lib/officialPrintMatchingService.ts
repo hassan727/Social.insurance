@@ -359,6 +359,7 @@ interface CachedAuditResult {
   data: {
     summary: ForensicAuditSummary;
     records: MatchedForensicRecord[];
+    inputCounts: Record<string, number>;
   };
 }
 
@@ -374,6 +375,7 @@ export async function runOfficialPrintForensicAudit(
 ): Promise<{
   summary: ForensicAuditSummary;
   records: MatchedForensicRecord[];
+  inputCounts: Record<string, number>;
 }> {
   const cacheKey = targetAccount.toUpperCase();
   const now = Date.now();
@@ -806,7 +808,17 @@ export async function runOfficialPrintForensicAudit(
     duplicateNationalIdsCount: 0,
   };
 
-  const result = { summary, records };
+  // What this run was measured on: the row count of every source table. Stored
+  // with the run so a number can always be traced back to the data behind it.
+  const inputCounts: Record<string, number> = {
+    incoming_insurance_records: incomingRecords.length,
+    monthly_payroll_records: payrollRecords.length,
+    monthly_insurance_records: monthlyInsRecords.length,
+    resignation_records: resignationRecords.length,
+    employees_master: masterRecords.length,
+  };
+
+  const result = { summary, records, inputCounts };
   auditCache.set(cacheKey, { account: targetAccount, timestamp: Date.now(), data: result });
 
   return result;
