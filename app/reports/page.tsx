@@ -140,7 +140,7 @@ const REPORT_CONFIGS: Record<string, {
     periodPreset: 'current_quarter',
   },
   tcoe_costs: {
-    label: '💼 التكلفة الشاملة للعمالة والموازنة (TCOE)',
+    label: '💼 التكلفة الشاملة للعمالة والموازنة',
     description: 'حساب التكلفة الإجمالية للشركة (الراتب الفعلي + حصة صاحب العمل) للربع أو السنة',
     periodType: 'quarter',
     showMethod: false,
@@ -1232,7 +1232,7 @@ export default function ReportsPage() {
                 title="تصدير شيت فارغ برؤوس الأعمدة الرسمية لإدخال البيانات فيه"
               >
                 <FileDown style={{ width: 18, height: 18, animation: exportingTemplate ? 'spin 1s linear infinite' : 'none' }} />
-                {exportingTemplate ? 'جاري تصدير القالب...' : 'تصدير شيت قالب فارغ (Template)'}
+                {exportingTemplate ? 'جاري تصدير القالب...' : 'تصدير شيت قالب فارغ'}
               </button>
             </div>
           </div>
