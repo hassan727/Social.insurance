@@ -1212,7 +1212,7 @@ export default function ReportsPage() {
                 }}
               >
                 <Download style={{ width: 18, height: 18, animation: exportingData ? 'spin 1s linear infinite' : 'none' }} />
-                {exportingData ? 'جاري تصدير التقرير... قد يستغرق حتى دقيقة' : 'تصدير التقرير الفعلي Excel (.xlsx)'}
+                {exportingData ? 'جاري تصدير التقرير... قد يستغرق حتى دقيقة' : 'تصدير التقرير الفعلي إكسل (.xlsx)'}
               </button>
 
               {/* Export Blank Template */}
