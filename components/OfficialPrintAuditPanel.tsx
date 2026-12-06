@@ -799,6 +799,7 @@ export default function OfficialPrintAuditPanel() {
                             <span style={{
                               color: rec.nameMatchConfidence === 'متطابق تماماً' ? '#34d399'
                                 : rec.nameMatchConfidence === 'غير مسجل بالبرنت' ? '#f87171'
+                                : rec.nameMatchConfidence === 'غير مسجل بالماستر' ? '#94a3b8'
                                 : '#fbbf24',
                               fontSize: '0.78rem',
                             }}>

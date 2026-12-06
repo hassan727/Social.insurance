@@ -255,7 +255,7 @@ export interface MatchedForensicRecord {
   companyAccount: string;
   employeeName: string;
   insuredNameInPrint: string;
-  nameMatchConfidence: 'متطابق تماماً' | 'تباين طفيف بالحروف' | 'تعارض أسماء يحتاج تدقيق' | 'غير مسجل بالبرنت';
+  nameMatchConfidence: 'متطابق تماماً' | 'تباين طفيف بالحروف' | 'تعارض أسماء يحتاج تدقيق' | 'غير مسجل بالبرنت' | 'غير مسجل بالماستر';
 
   // الوظائف
   actualJobTitle: string;
@@ -339,24 +339,36 @@ export interface ForensicAuditSummary {
 // ═══════════════════════════════════════════════════════════════════════════
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function fetchAllRows<T = Record<string, any>>(tableName: string, selectFields = '*'): Promise<T[]> {
+async function fetchAllRows<T = Record<string, any>>(
+  tableName: string,
+  selectFields = '*',
+  pageSize = 300
+): Promise<T[]> {
   const all: T[] = [];
-  const step = 500;
+  const step = pageSize;
   let lastId: string | null = null;
   while (true) {
     // Keyset paging on the primary key: page N+1 starts after the last id of
     // page N, so a deep offset can never be slow enough to time out and no row
     // is skipped or read twice. Every page is ordered, unlike a bare .range().
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let query: any = (supabaseService.from(tableName as any) as any)
-      .select(selectFields)
-      .order('id', { ascending: true })
-      .limit(step);
-    if (lastId) query = query.gt('id', lastId);
-    const { data, error } = await query;
+    const runPage = async () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      let query: any = (supabaseService.from(tableName as any) as any)
+        .select(selectFields)
+        .order('id', { ascending: true })
+        .limit(step);
+      if (lastId) query = query.gt('id', lastId);
+      return await query;
+    };
+    let { data, error } = await runPage();
     if (error) {
-      // A short read must fail loudly: numbers computed on half a table are
-      // worse than no numbers.
+      // A page can lose a race with the database's statement timeout while the
+      // five sources are read together. One retry of the same page, then the
+      // read is genuinely broken and the audit stops instead of counting less.
+      await new Promise((r) => setTimeout(r, 600));
+      ({ data, error } = await runPage());
+    }
+    if (error) {
       throw new Error(`قراءة ${tableName} وقفت عند ${all.length} صف: ${error.message}`);
     }
     const rows = (data ?? []) as T[];
@@ -427,11 +439,27 @@ export async function runOfficialPrintForensicAudit(
   // جلب كافة مصادر البيانات بالتوازي مع جلب كامل السجلات دون اقتطاع
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [incomingRecords, payrollRecords, monthlyInsRecords, resignationRecords, masterRecords] = await Promise.all([
-    fetchAllRows<Record<string, any>>('incoming_insurance_records'),
-    fetchAllRows<Record<string, any>>('monthly_payroll_records'),
-    fetchAllRows<Record<string, any>>('monthly_insurance_records'),
-    fetchAllRows<Record<string, any>>('resignation_records'),
-    fetchAllRows<Record<string, any>>('employees_master'),
+    // Only the columns the audit actually reads: a narrow row is a small page,
+    // and a small page is what keeps the read inside the statement timeout.
+    fetchAllRows<Record<string, any>>(
+      'incoming_insurance_records',
+      'id, national_id, employee_code, employee_name, job_title, insurance_number, insurance_job_title, company_account, form_type, crm_number, supply_method, record_date, insurance_status, raw_data'
+    ),
+    fetchAllRows<Record<string, any>>(
+      'monthly_payroll_records',
+      'id, national_id, employee_code, employee_name, job_title, raw_data'
+    ),
+    // The audit only asks whether a national id exists in the monthly insurance
+    // sheet and how many rows there are, so one column is enough.
+    fetchAllRows<Record<string, any>>('monthly_insurance_records', 'id, national_id', 1000),
+    fetchAllRows<Record<string, any>>(
+      'resignation_records',
+      'id, national_id, resignation_date, last_working_day, resignation_type, raw_data'
+    ),
+    fetchAllRows<Record<string, any>>(
+      'employees_master',
+      'id, national_id, employee_code, employee_name, company_account, current_status, current_job_title, insurance_number, insurance_job_title, insurance_start_date, hire_date, consolidated_data'
+    ),
   ]);
 
   // 1. فهرسة برنت العمالة الرسمي — من الملف اللي اترفع فعلاً.
@@ -605,14 +633,30 @@ export async function runOfficialPrintForensicAudit(
     } else {
       const normEmpName = normalizeArabicText(empName);
       const normPrintName = normalizeArabicText(printRec.employee_name);
-      if (normEmpName === normPrintName) {
+      // Arabic names are written both joined and split: عبد العزيز / عبدالعزيز,
+      // عبد الحميد / عبدالحميد. Same name, same letters, so the spaces inside
+      // the name are not a difference and never count as a conflict.
+      const squashName = (v: string) => v.replace(/\s+/g, '');
+      const flatEmp = squashName(normEmpName);
+      const flatPrint = squashName(normPrintName);
+      const noName = !flatEmp || flatEmp === squashName(normalizeArabicText('بدون اسم'));
+      if (noName) {
+        // The company side has no name at all: a missing name, not a clash of
+        // two names. It stays visible, but it is not a name conflict.
+        nameConfidence = 'غير مسجل بالماستر';
+      } else if (flatEmp === flatPrint) {
         nameConfidence = 'متطابق تماماً';
       } else {
-        // فحص التشابه: إذا كان يتطابق في مقطعين أو أكثر
         const p1 = normEmpName.split(' ').filter(Boolean);
         const p2 = normPrintName.split(' ').filter(Boolean);
         const commonWords = p1.filter((w) => p2.includes(w)).length;
-        if (commonWords >= 2) {
+        // One name carrying an extra family name, or the same name written with
+        // different word breaks, is the same person: the shorter name sits
+        // inside the longer one.
+        const shorter = flatEmp.length <= flatPrint.length ? flatEmp : flatPrint;
+        const longer = flatEmp.length <= flatPrint.length ? flatPrint : flatEmp;
+        const containedName = shorter.length >= 8 && longer.includes(shorter);
+        if (commonWords >= 2 || containedName) {
           nameConfidence = 'تباين طفيف بالحروف';
         } else {
           nameConfidence = 'تعارض أسماء يحتاج تدقيق';
