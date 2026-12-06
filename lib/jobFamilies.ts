@@ -130,6 +130,12 @@ export function familyOf(title: string): { key: string; label: string; klass: Jo
   if (!normalized) return { key: '', label: '', klass: 'غير مصنف' };
   const core = stripLevel(normalized) || normalized;
 
+  // A bare supervisory title with no domain («مشرف» and nothing else) is the
+  // insurance way of writing a specialist: similar, not a conflict.
+  if (core === 'مشرف' || core === 'مشرفه') {
+    return { key: normalizeTitle('أخصائي'), label: 'أخصائي', klass: 'مؤهل' };
+  }
+
   // The family key is the family itself, so براد and لحام land in one family
   // (برادة ولحام) and قفاص and سقال in one (سقالات وقفص).
   for (const [word, label] of TRADE_WORDS) {
