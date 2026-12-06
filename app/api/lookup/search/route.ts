@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { searchEmployees } from '@/lib/lookupService';
+import { resolveEmployeeState } from '@/lib/employeeReconciliation';
 import { searchRecords } from '@/lib/accountSearch';
 import { supabaseService } from '@/lib/supabaseServer';
 import { nidProblem, holdReason } from '@/lib/reviewFlags';
@@ -53,6 +54,21 @@ export async function GET(request: Request) {
       results = results.filter((r) => String(r.company_account || '').trim().toLowerCase() === want ||
         String(r.account_display?.code || '').trim().toLowerCase() === want);
     }
+
+    // Insurance state from the same resolver the employee file uses (print, then the وارد التأمين
+    // س1/س6 movement). The results row must never show a stored status next to a resolved one.
+    results = await Promise.all(
+      results.map(async (r) => {
+        const nid = String(r.national_id || '').trim();
+        if (nid.length !== 14) return r;
+        try {
+          const resolved = await resolveEmployeeState({ national_id: nid, activity: { state: 'unknown', months: [] } });
+          return { ...r, insurance_state: resolved.insurance.state };
+        } catch {
+          return r;
+        }
+      })
+    );
 
     // Review flags (facts from live data, nothing is linked or changed): invalid stored NID, or payroll rows on hold for this NID.
     try {

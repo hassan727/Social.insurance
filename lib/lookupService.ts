@@ -232,6 +232,8 @@ export interface SearchCandidate {
   first_both_m?: number | null;
   attendance_days?: string | null;
   insurance_status?: string | null;
+  /** resolved by the employee resolver (print → وارد التأمين), never a stored value */
+  insurance_state?: 'insured' | 'not_insured' | 'unknown' | null;
   insurance_number?: string | null;
   job_title?: string | null;
   insurance_job_title?: string | null;

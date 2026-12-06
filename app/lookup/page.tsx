@@ -640,7 +640,7 @@ export default function LookupPage() {
         'رقم الهاتف': c.phone_number || '—',
         'جاهزية س1': (s1OverrideFor(c) || c.s1_info?.status === 'calculated' || Boolean(c.s1_info?.recordedDate)) ? `جاهز ✓ (${s1OverrideFor(c)?.date || c.s1_info?.calculatedDate || c.s1_info?.recordedDate || ''})` : 'غير جاهز',
         'جاهزية س6': c.s6_info?.status === 'calculated' ? `جاهز س6 (${c.s6_info?.calculatedDate || ''})` : (c.s6_info?.status === 'active' ? 'مستمر' : '—'),
-        'حالة التأمين': resolveChips({ resigned: c.has_resignation, insuranceStatus: c.insurance_status }).insurance?.label || '—',
+        'حالة التأمين': resolveChips({ resigned: c.has_resignation, insuranceStatus: c.insurance_status, insurance: c.insurance_state ? { state: c.insurance_state } : null }).insurance?.label || '—',
         'الحالة': resolveChips({ resigned: c.has_resignation, activity: activityFromText(c.status) }).activity?.label || '—',
       };
     });
@@ -1689,7 +1689,7 @@ export default function LookupPage() {
                             )}
 
                             <FieldCard label="الموقف">
-                              <StatusChips chips={resolveChips({ resigned: c.has_resignation, insuranceStatus: c.insurance_status, activity: activityFromText(c.status) })} />
+                              <StatusChips chips={resolveChips({ resigned: c.has_resignation, insuranceStatus: c.insurance_status, insurance: c.insurance_state ? { state: c.insurance_state } : null, activity: activityFromText(c.status) })} />
                             </FieldCard>
                           </div>
 
