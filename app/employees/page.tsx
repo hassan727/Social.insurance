@@ -243,13 +243,6 @@ export default function EmployeesListPage() {
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 6, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 12, color: 'var(--ink-4)' }}>المرجع الشامل لاستمارات س1 / س6 والمطابقة الرقمية واستدعاء الموظف 360°</span>
-            <button
-              onClick={() => setShowCompletenessModal(true)}
-              style={{ background: 'none', border: 'none', color: 'var(--primary)', fontSize: 12, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4, textDecoration: 'underline', padding: 0 }}
-            >
-              <HelpCircle style={{ width: 14, height: 14 }} />
-              كيف تُحسب نسبة الاكتمال؟
-            </button>
           </div>
         </div>
 
