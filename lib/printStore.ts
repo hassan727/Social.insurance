@@ -142,7 +142,7 @@ export async function importPrintWorkbook(
 ): Promise<{ importRow: PrintImport; parsed: ParsedPrint }> {
   // Imported here so the parser stays free of the xlsx dependency.
   const XLSX = await import('xlsx');
-  const wb = XLSX.read(buffer, { type: 'buffer', cellDates: true });
+  const wb = XLSX.read(buffer, { type: 'buffer', cellDates: false });
   const sheetName = wb.SheetNames[0];
   if (!sheetName) throw new Error('الملف مفيهوش أي شيت');
   const sheet = wb.Sheets[sheetName];

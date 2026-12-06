@@ -42,6 +42,9 @@ interface AuditApiResponse {
     duplicateNationalIds: number;
     latestPeriodStart: string | null;
     printDateUsed: string | null;
+    printDateRecorded?: string | null;
+    printReferenceDate?: string | null;
+    printReferenceSource?: 'recorded' | 'file' | 'none';
     accounts: Record<string, number> | null;
   } | null;
   inputCounts?: Record<string, number> | null;
@@ -66,6 +69,8 @@ function getStatusBadge(status: MatchedForensicRecord['finalForensicStatus']): {
       return { bg: 'rgba(234,179,8,0.12)', border: 'rgba(234,179,8,0.4)', color: '#fbbf24', icon: <Clock size={13} />, label: 'تعيين جديد 🆕' };
     case 'تم توريد س1 بوارد التأمين وجارٍ الاعتماد':
       return { bg: 'rgba(59,130,246,0.12)', border: 'rgba(59,130,246,0.4)', color: '#60a5fa', icon: <FileText size={13} />, label: 'تم توريد س1 📋' };
+    case 'تم توريد س1 بعد تاريخ البرنت':
+      return { bg: 'rgba(56,189,248,0.12)', border: 'rgba(56,189,248,0.4)', color: '#38bdf8', icon: <Clock size={13} />, label: 'توريد س1 بعد البرنت 📋' };
     case 'مستقيل في شيت الاستقالات (RES)':
       return { bg: 'rgba(148,163,184,0.12)', border: 'rgba(148,163,184,0.4)', color: '#94a3b8', icon: <UserX size={13} />, label: 'مستقيل' };
     case 'مخالفة تأمينية مؤكدة (غير مؤمن عليه ولم يُرصد له توريد س1)':
@@ -313,12 +318,22 @@ export default function OfficialPrintAuditPanel() {
                     الأرقام دي محسوبة على برنت التأمينات المرفوع: {printSource.fileName}
                   </span>
                   <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
-                    تاريخ البرنت المستخدم: {printSource.printDateUsed || '—'}
+                    تاريخ البرنت المستخدم: {printSource.printReferenceDate || printSource.printDateUsed || '—'}
+                    {printSource.printReferenceSource === 'recorded'
+                      ? ' (التاريخ المسجل للبرنت)'
+                      : printSource.printReferenceSource === 'file'
+                        ? ' (أحدث بداية مدة في الملف — مفيش تاريخ برنت مسجل)'
+                        : ''}
                     {' · '}
                     {printSource.rows} صف في الملف، منهم {printSource.rowsWithNationalId} برقم قومي
                     {printSource.duplicateNationalIds > 0
                       ? ` · ${printSource.duplicateNationalIds} رقم قومي مكرر`
                       : ''}
+                  </span>
+                  <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                    أحدث بداية مدة داخل الملف: {printSource.latestPeriodStart || '—'}
+                    {' · '}
+                    حركات س1 اللي تاريخها بعد البرنت: {summary?.suppliedS1AfterPrintCount ?? 0}
                   </span>
                   {inputCounts && (
                     <span style={{ fontSize: '0.75rem', color: '#64748b' }}>

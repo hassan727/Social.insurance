@@ -289,7 +289,9 @@ export interface MatchedForensicRecord {
     formType?: string;          // س1 أو س6
     crmNumber?: string;         // رقم الـ CRM
     supplyMethod?: string;      // مكتب التوريد (هرم، عجوزة، الخ)
-    recordDate?: string;        // تاريخ التسجيل والتوريد
+    recordDate?: string;        // تاريخ التسجيل والتوريد كما هو في الشيت
+    movementDate?: string | null; // نفس التاريخ بصيغة yyyy-mm-dd
+    afterPrint?: boolean;       // الحركة بعد تاريخ البرنت: مش البرنت اللي قالها
     insuranceStatus?: string;   // تم التوريد، تم التأمين
   };
 
@@ -304,6 +306,7 @@ export interface MatchedForensicRecord {
     | 'مطابق ومعتمد'
     | 'تعيين جديد بعد تاريخ البرنت'
     | 'تم توريد س1 بوارد التأمين وجارٍ الاعتماد'
+    | 'تم توريد س1 بعد تاريخ البرنت'
     | 'مستقيل في شيت الاستقالات (RES)'
     | 'مخالفة تأمينية مؤكدة (غير مؤمن عليه ولم يُرصد له توريد س1)'
     | 'مسجل بالتأمينات ولا يتقاضى راتباً بالمرتبات'
@@ -321,6 +324,9 @@ export interface ForensicAuditSummary {
   jobTitleConflictCount: number;
   missingInPrintCount: number;
   suppliedS1Count: number;        // تم توريد س1 بوارد التأمين ولم يظهر بالبرنت بعد
+  suppliedS1AfterPrintCount: number; // توريد س1 بتاريخ بعد تاريخ البرنت نفسه
+  printReferenceSource: 'recorded' | 'file' | 'none'; // من فين جه تاريخ البرنت
+  fileLatestPeriodStart: string | null; // أحدث بداية مدة داخل الملف (دليل، مش التاريخ)
   hiredAfterPrintDateCount: number; // معينين بعد تاريخ البرنت
   confirmedUninsuredCount: number;  // مخالفة مؤكدة تستلزم س1
   missingInPayrollCount: number;    // مسجلين بالتأمينات ولا رواتب لهم
@@ -378,6 +384,9 @@ export type PrintSource = {
   duplicateNationalIds: number;
   latestPeriodStart: string | null;
   printDateUsed: string | null;
+  printDateRecorded: string | null;
+  printReferenceDate: string | null;
+  printReferenceSource: 'recorded' | 'file' | 'none';
   accounts: Record<string, number> | null;
   columnsFound: Record<string, number> | null;
   headersUnused: string[] | null;
@@ -446,8 +455,24 @@ export async function runOfficialPrintForensicAudit(
   // The print's as-of date comes from the print file itself: the latest period
   // start written inside it. A movement recorded after that date is not the
   // print speaking, so nothing here treats it as if the print said it.
-  const printReferenceISO = printImport?.print_date_used || (await getOfficialPrintDate());
-  const PRINT_CUTOFF_DATE: Date | null = printReferenceISO ? new Date(printReferenceISO) : null;
+  // Two dates, kept apart on purpose:
+  //  - the print date: when the print was issued. Hassan's recorded print date
+  //    wins; the newest period start inside the file is only the fallback when
+  //    no print date was ever recorded.
+  //  - the newest period start inside the file: shown as evidence of what the
+  //    file covers, never presented as the print date.
+  const recordedPrintDate = String((await getOfficialPrintDate()) || '').trim();
+  const filePeriodStart = printImport?.latest_period_start ?? null;
+  const printReferenceISO = recordedPrintDate || printImport?.print_date_used || filePeriodStart || null;
+  const printReferenceSource: 'recorded' | 'file' | 'none' = recordedPrintDate
+    ? 'recorded'
+    : printImport?.print_date_used || filePeriodStart
+      ? 'file'
+      : 'none';
+  // Compared as dates (yyyy-mm-dd), never as instants, so a movement or a hire
+  // one day after the print is always after it whatever the server timezone is.
+  const isAfterPrintDate = (iso: string | null): boolean =>
+    !!iso && !!printReferenceISO && iso > printReferenceISO;
 
   // 2. فهرسة شيت وارد التأمين (Incoming Insurance S1)
   // Identity linkage is by 14-digit national ID ONLY (user rule): no
@@ -541,6 +566,7 @@ export async function runOfficialPrintForensicAudit(
   let jobTitleConflictCount = 0;
   let missingInPrintCount = 0;
   let suppliedS1Count = 0;
+  let suppliedS1AfterPrintCount = 0;
   let hiredAfterPrintDateCount = 0;
   let confirmedUninsuredCount = 0;
   let missingInPayrollCount = 0;
@@ -626,19 +652,27 @@ export async function runOfficialPrintForensicAudit(
     let isHiredAfterCutoff = false;
     let formattedHireDate = rawHire ? String(rawHire).trim() : '—';
     if (parsedHire) {
-      isHiredAfterCutoff = !!PRINT_CUTOFF_DATE && parsedHire.getTime() > PRINT_CUTOFF_DATE.getTime();
       formattedHireDate = `${parsedHire.getFullYear()}-${String(parsedHire.getMonth() + 1).padStart(2, '0')}-${String(parsedHire.getDate()).padStart(2, '0')}`;
+      isHiredAfterCutoff = isAfterPrintDate(formattedHireDate);
     }
 
     // تجهيز تفاصيل وارد التأمين إن وجدت
     let incDetails: MatchedForensicRecord['incomingDetails'] = undefined;
     if (incomingRec) {
       const rawInc = (incomingRec.raw_data as Record<string, string>) || {};
+      const rawRecordDate = incomingRec.record_date || rawInc['التاريخ'] || undefined;
+      const parsedMovement = parseEgyptianDate(rawRecordDate);
+      const movementISO = parsedMovement
+        ? `${parsedMovement.getFullYear()}-${String(parsedMovement.getMonth() + 1).padStart(2, '0')}-${String(parsedMovement.getDate()).padStart(2, '0')}`
+        : null;
       incDetails = {
         formType: incomingRec.form_type || rawInc['نوع الاستماره'] || rawInc['نوع الاستمارة'] || undefined,
         crmNumber: incomingRec.crm_number || rawInc['رقم ال CRM'] || rawInc['رقم CRM'] || undefined,
         supplyMethod: incomingRec.supply_method || rawInc['طريقه التوريد'] || rawInc['طريقة التوريد'] || undefined,
-        recordDate: incomingRec.record_date || rawInc['التاريخ'] || undefined,
+        recordDate: rawRecordDate,
+        movementDate: movementISO,
+        // A movement dated after the print is not the print speaking.
+        afterPrint: isAfterPrintDate(movementISO),
         insuranceStatus: incomingRec.insurance_status || rawInc['الحاله التامينية'] || rawInc['الحالة التأمينية'] || undefined,
       };
     }
@@ -712,9 +746,18 @@ export async function runOfficialPrintForensicAudit(
         actionRequired = 'فحص موقف الموظف: هل هو إجازة بدون أجر أم ترك العمل دون س6 لتحاشي سداد حصة الشركة';
       }
     } else if (!inPrint && !inPay && hasIncomingS1) {
-      finalStatus = 'تم توريد س1 بوارد التأمين وجارٍ الاعتماد';
-      actionRequired = `استمارة س1 موردة بوارد التأمين (CRM: ${incDetails?.crmNumber || '—'}) في انتظار صدور الرقم`;
       suppliedS1Count++;
+      if (incDetails?.afterPrint) {
+        // The supply happened after the print was issued: the print never saw
+        // it, so it is reported as a movement after the print, not as the
+        // print's own record.
+        finalStatus = 'تم توريد س1 بعد تاريخ البرنت';
+        actionRequired = `توريد س1 بتاريخ ${incDetails.movementDate || incDetails.recordDate || '—'} — بعد تاريخ البرنت (${printReferenceISO}) — متابعة ظهوره في البرنت الجاي`;
+        suppliedS1AfterPrintCount++;
+      } else {
+        finalStatus = 'تم توريد س1 بوارد التأمين وجارٍ الاعتماد';
+        actionRequired = `استمارة س1 موردة بوارد التأمين (CRM: ${incDetails?.crmNumber || '—'}) في انتظار صدور الرقم`;
+      }
     }
 
     records.push({
@@ -739,7 +782,13 @@ export async function runOfficialPrintForensicAudit(
         : '—',
       hireDate: hireWithheld ? 'متعارض — يحتاج مراجعة' : formattedHireDate,
       insuranceStartDate: printRec?.subscription_start_date || masterRec?.insurance_start_date || '—',
-      dateNotes: hireWithheld ? 'تاريخ الاستلام متعارض بين المصادر — يحتاج مراجعة' : (isHiredAfterCutoff ? 'تعيين بعد تاريخ البرنت' : '—'),
+      dateNotes: hireWithheld
+        ? 'تاريخ الاستلام متعارض بين المصادر — يحتاج مراجعة'
+        : isHiredAfterCutoff
+          ? 'تعيين بعد تاريخ البرنت'
+          : incDetails?.afterPrint
+            ? 'حركة س1 بعد تاريخ البرنت'
+            : '—',
       foundInPrint: inPrint,
       foundInPayroll: inPay,
       foundInIncomingInsurance: !!incomingRec,
@@ -764,12 +813,15 @@ export async function runOfficialPrintForensicAudit(
 
   const summary: ForensicAuditSummary = {
     auditDate: new Date().toLocaleDateString('en-GB'),
-    printReferenceDate: printReferenceISO,
+    printReferenceDate: printReferenceISO ?? '',
     totalUniqueEmployeesAnalyzed: records.length,
     matchedCount,
     jobTitleConflictCount,
     missingInPrintCount,
     suppliedS1Count,
+    suppliedS1AfterPrintCount,
+    printReferenceSource,
+    fileLatestPeriodStart: filePeriodStart,
     hiredAfterPrintDateCount,
     confirmedUninsuredCount,
     missingInPayrollCount,
@@ -796,6 +848,9 @@ export async function runOfficialPrintForensicAudit(
         duplicateNationalIds: printImport.duplicate_national_ids,
         latestPeriodStart: printImport.latest_period_start,
         printDateUsed: printImport.print_date_used,
+        printDateRecorded: recordedPrintDate || null,
+        printReferenceDate: printReferenceISO,
+        printReferenceSource,
         accounts: printImport.accounts,
         columnsFound: printImport.columns_found,
         headersUnused: printImport.headers_unused,
