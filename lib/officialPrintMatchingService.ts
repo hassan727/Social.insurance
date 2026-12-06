@@ -331,23 +331,53 @@ export interface ForensicAuditSummary {
 // ═══════════════════════════════════════════════════════════════════════════
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
+const FETCH_PAGE_SIZE = 1000;
+const FETCH_CONCURRENCY = 6;
+const FETCH_ATTEMPTS = 4;
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function fetchPage(client: any, selectFields: string, from: number, to: number, tableName: string): Promise<any[]> {
+  let lastError = 'unknown';
+  for (let attempt = 0; attempt < FETCH_ATTEMPTS; attempt++) {
+    const { data, error } = await client.select(selectFields).range(from, to);
+    if (!error) return data ?? [];
+    lastError = error.message;
+    await new Promise((resolve) => setTimeout(resolve, 150 * (attempt + 1)));
+  }
+  throw new Error(`read ${tableName} rows ${from}-${to} failed: ${lastError}`);
+}
+
 async function fetchAllRows<T = Record<string, any>>(tableName: string, selectFields = '*'): Promise<T[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const client = supabaseService.from(tableName as any) as any;
+  // The old loop asked for one page, waited for it, then asked for the next:
+  // about 155 round trips for the five tables, which is why the audit screen
+  // sat on its spinner. Ask the table how many rows it holds once, then fetch
+  // the pages in parallel, keeping them in the same order.
+  //
+  // A page that fails is retried, and if the rows we end up with are not the
+  // number the table says it holds, this throws. A quiet short read is worse
+  // than an error: it would print audit numbers that look fine and are not.
+  const { count, error: countError } = await client.select(selectFields, { count: 'exact', head: true });
+  if (countError || typeof count !== 'number') {
+    throw new Error(`count ${tableName} failed: ${countError ? countError.message : 'no count returned'}`);
+  }
+  const total: number = count;
+
+  const starts: number[] = [];
+  for (let from = 0; from < total; from += FETCH_PAGE_SIZE) starts.push(from);
+
   const all: T[] = [];
-  let from = 0;
-  const step = 1000;
-  while (true) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data, error } = await (supabaseService.from(tableName as any) as any)
-      .select(selectFields)
-      .range(from, from + step - 1);
-    if (error) {
-      console.error(`Error querying ${tableName}:`, error.message);
-      break;
-    }
-    if (!data || data.length === 0) break;
-    all.push(...data);
-    if (data.length < step) break;
-    from += step;
+  for (let i = 0; i < starts.length; i += FETCH_CONCURRENCY) {
+    const batch = starts.slice(i, i + FETCH_CONCURRENCY);
+    const pages = await Promise.all(
+      batch.map((from) => fetchPage(client, selectFields, from, from + FETCH_PAGE_SIZE - 1, tableName))
+    );
+    for (const page of pages) all.push(...(page as T[]));
+  }
+
+  if (all.length !== total) {
+    throw new Error(`read ${tableName}: got ${all.length} rows, the table holds ${total}`);
   }
   return all;
 }
