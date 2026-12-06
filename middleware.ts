@@ -12,6 +12,10 @@ import type { NextRequest } from 'next/server';
 // read-only POST endpoints (report queries) is let through.
 const PREVIEW_READ_ONLY_POSTS = [
   '/api/reports/query',
+  // One employee's job title, set from the audit screen. It writes a single
+  // field to employees_master and keeps the old value in job_title_changes,
+  // so a preview edit is logged and reversible. Bulk imports stay blocked.
+  '/api/official-print-audit/job-title',
   '/api/dynamic-reports/query',
   // Arabic assistant: reads through a SELECT-only database function and only
   // writes its own question log, never employee data.
