@@ -251,6 +251,8 @@ export interface OfficialInsurancePrintRow {
 export interface MatchedForensicRecord {
   // المعرفات
   nationalId: string;
+  // ملف الموظف نفسه، عشان كل صف في الشاشة يفتح ملفه ويحل التعارض من هناك.
+  employeeId: string | null;
   employeeCode: string;
   compositeKey: string;
   companyAccount: string;
@@ -826,6 +828,7 @@ export async function runOfficialPrintForensicAudit(
 
     records.push({
       nationalId: nid,
+      employeeId: masterRec?.id ?? null,
       employeeCode: empCode,
       compositeKey,
       companyAccount: compAccount,
