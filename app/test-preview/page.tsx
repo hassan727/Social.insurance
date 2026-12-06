@@ -11,8 +11,8 @@ import { useState } from 'react';
 import { Calendar, AlertTriangle } from 'lucide-react';
 
 const FIXTURE_ACCOUNTS = [
-  { id: 1, account_code: 'EG', account_name: 'شركة غاز مصر (Egypt Gas)' },
-  { id: 2, account_code: 'MG', account_name: 'شركة مودرن جاس (Modern Gas)' },
+  { id: 1, account_code: 'EG', account_name: 'شركة غاز مصر' },
+  { id: 2, account_code: 'MG', account_name: 'شركة مودرن جاس' },
 ];
 
 const FIXTURE_FIELDS = [

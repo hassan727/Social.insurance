@@ -238,7 +238,7 @@ export default function EmployeesListPage() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <h1 style={{ fontSize: 22, fontWeight: 900, color: 'var(--ink-0)', margin: 0 }}>الدليل الموحد للموظفين</h1>
             <span style={{ padding: '3px 10px', borderRadius: 9999, fontSize: 12, fontFamily: "'JetBrains Mono', monospace", fontWeight: 700, background: 'rgba(79,70,229,0.08)', color: 'var(--primary)', border: '1px solid rgba(79,70,229,0.22)' }}>
-              {loadError ? '—' : total.toLocaleString('en-US')} سجل موحد
+              {loading && total === 0 ? 'جارٍ التحميل…' : loadError ? '—' : total.toLocaleString('en-US')} سجل موحد
             </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 6, flexWrap: 'wrap' }}>
@@ -259,7 +259,7 @@ export default function EmployeesListPage() {
               transition: 'all 0.15s ease',
             }}
           >
-            الكل ({total.toLocaleString('en-US')})
+            الكل ({loading && total === 0 ? '…' : total.toLocaleString('en-US')})
           </button>
           {Object.entries(aggregates.by_account).map(([acc, cnt]) => (
             <button
@@ -489,7 +489,7 @@ export default function EmployeesListPage() {
             ) : employees.length === 0 ? (
               <div style={{ padding: '60px 20px', textAlign: 'center', color: 'var(--ink-4)' }}>
                 <UserX style={{ width: 40, height: 40, opacity: 0.35, margin: '0 auto 12px' }} />
-                <div style={{ fontSize: 14, fontWeight: 700 }}>لا يوجد موظفون مطابقون لهذا البحث</div>
+                <div style={{ fontSize: 14, fontWeight: 700 }}>{loading ? 'جارٍ تحميل الموظفين…' : 'لا يوجد موظفون مطابقون لهذا البحث'}</div>
               </div>
             ) : (
               employees.map((emp, idx) => {
@@ -679,7 +679,7 @@ export default function EmployeesListPage() {
         ) : employees.length === 0 ? (
           <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--ink-4)', background: 'var(--surface-2)', borderRadius: 14, border: '1px solid rgba(15,23,42,0.06)' }}>
             <UserX style={{ width: 36, height: 36, opacity: 0.35, margin: '0 auto 10px' }} />
-            <div style={{ fontSize: 13, fontWeight: 700 }}>لا يوجد موظفون مطابقون لهذا البحث</div>
+            <div style={{ fontSize: 13, fontWeight: 700 }}>{loading ? 'جارٍ تحميل الموظفين…' : 'لا يوجد موظفون مطابقون لهذا البحث'}</div>
           </div>
         ) : (
           employees.map((emp) => {

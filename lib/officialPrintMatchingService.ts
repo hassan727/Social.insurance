@@ -34,7 +34,7 @@ export const REGISTERED_ACCOUNTS: Record<string, CompanyAccountDefinition> = {
   'E.G': {
     id: 'ACC-01-EG',
     code: 'E.G',
-    name: 'شركة غاز مصر (Egypt Gas)',
+    name: 'شركة غاز مصر',
     facilityNumber: '10023451',
   },
   'm.g': {

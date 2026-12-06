@@ -2156,7 +2156,7 @@ export default function LookupPage() {
                             </div>
                             {details.incomingInsurance.company_account && (
                               <div style={{ textAlign: 'right' }}>
-                                <p style={{ fontSize: 10, color: 'var(--success)', opacity: 0.7, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>Account</p>
+                                <p style={{ fontSize: 10, color: 'var(--success)', opacity: 0.7, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>الحساب</p>
                                 <span className="font-mono-pro" style={{ fontSize: 26, fontWeight: 900, color: 'var(--success)' }}>{details.incomingInsurance.company_account}</span>
                               </div>
                             )}
