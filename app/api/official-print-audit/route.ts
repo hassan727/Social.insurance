@@ -49,7 +49,7 @@ export async function GET(request: Request) {
 
     // Default: Return summary and records JSON
     const refresh = searchParams.get('refresh') === 'true';
-    const { summary, records } = await runOfficialPrintForensicAudit(account, refresh);
+    const { summary, records, inputCounts, printSource } = await runOfficialPrintForensicAudit(account, refresh);
     const filter = searchParams.get('filter') || 'all';
 
     let filteredRecords = records;
@@ -75,6 +75,8 @@ export async function GET(request: Request) {
       account,
       registeredAccounts: REGISTERED_ACCOUNTS,
       printRecord,
+      printSource,
+      inputCounts,
       summary,
       recordsCount: records.length,
       filteredCount: filteredRecords.length,

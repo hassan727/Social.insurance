@@ -18,6 +18,8 @@ import { supabaseService } from './supabaseServer';
 import { normalizeArabicText } from './matchingEngine';
 import { cleanNationalId } from './smartImportService';
 import { getOfficialPrintDate } from './officialPrintRecord';
+import { latestPrintImport, printRowsOf } from './printStore';
+import { printAccountAliases } from './printParser';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 1. معمارية الحسابات والشركات الفريدة (Company Accounts Architecture)
@@ -359,8 +361,27 @@ interface CachedAuditResult {
   data: {
     summary: ForensicAuditSummary;
     records: MatchedForensicRecord[];
+    inputCounts: Record<string, number>;
+    printSource: PrintSource;
   };
 }
+
+// Where the numbers came from: the print file the audit was measured against.
+// Kept with the result so every screen can show the file and its date.
+export type PrintSource = {
+  fileName: string;
+  sheetName: string | null;
+  uploadedAt: string;
+  rows: number;
+  rowsWithNationalId: number;
+  distinctNationalIds: number;
+  duplicateNationalIds: number;
+  latestPeriodStart: string | null;
+  printDateUsed: string | null;
+  accounts: Record<string, number> | null;
+  columnsFound: Record<string, number> | null;
+  headersUnused: string[] | null;
+} | null;
 
 const auditCache = new Map<string, CachedAuditResult>();
 
@@ -374,6 +395,8 @@ export async function runOfficialPrintForensicAudit(
 ): Promise<{
   summary: ForensicAuditSummary;
   records: MatchedForensicRecord[];
+  inputCounts: Record<string, number>;
+  printSource: PrintSource;
 }> {
   const cacheKey = targetAccount.toUpperCase();
   const now = Date.now();
@@ -393,90 +416,38 @@ export async function runOfficialPrintForensicAudit(
     fetchAllRows<Record<string, any>>('employees_master'),
   ]);
 
-  // The print's as-of date is read from the print record (the file and the date
-  // printed on it), never typed into the code.
-  const printReferenceISO = await getOfficialPrintDate();
-  const PRINT_CUTOFF_DATE: Date | null = printReferenceISO ? new Date(printReferenceISO) : null;
-
-  // 1. فهرسة برنت العمالة الرسمي
+  // 1. فهرسة برنت العمالة الرسمي — من الملف اللي اترفع فعلاً.
+  //    مش من وارد التأمين، ومش من مسار على جهاز: البرنت بيتقرأ من الصفوف
+  //    المخزنة لآخر ملف اترفع، وكل رقم في التدقيق بيتحسب عليه.
+  const printImport = await latestPrintImport();
   const officialPrintMap = new Map<string, OfficialInsurancePrintRow>();
-
-  // أ) فحص ملف برنت التأمينات الرسمي المباشر من القرص إن وجد (المؤسسه العربيه للتوريدات.xlsx)
-  const defaultPrintPath = 'F:\\المرتبات والتامينات\\المؤسسه العربيه للتوريدات.xlsx';
-  if (fs.existsSync(defaultPrintPath)) {
-    try {
-      const wb = XLSX.readFile(defaultPrintPath);
-      const firstSheet = wb.Sheets[wb.SheetNames[0]];
-      const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(firstSheet, { defval: '' });
-      rawRows.forEach((row) => {
-        const rawNid = cleanNationalId(row['الرقم القومى 2'] || row['الرقم القومي'] || row['الرقم القومى']) || '';
-        if (rawNid.length !== 14) return;
-        const comp = String(row['الشركه '] || row['الشركه'] || row['الشركة'] || '').trim();
-        if (targetAccount !== 'ALL' && comp.toUpperCase() !== targetAccount.toUpperCase()) return;
-
-        const sal = parseFloat(String(row['قيمة الاجر'] || row['الاجر التأمينى'] || 0).replace(/[^\d.]/g, '')) || 0;
-        let subDate = '';
-        if (typeof row['تاريخ بداية المده'] === 'number') {
-          const d = new Date(Math.round(((row['تاريخ بداية المده'] as number) - 25569) * 86400 * 1000));
-          subDate = !isNaN(d.getTime()) ? d.toISOString().split('T')[0] : '';
-        } else {
-          subDate = String(row['تاريخ بداية المده'] || '').trim();
-        }
-
-        let wageDate = '';
-        if (typeof row['تاريخ بداية الاجر'] === 'number') {
-          const d = new Date(Math.round(((row['تاريخ بداية الاجر'] as number) - 25569) * 86400 * 1000));
-          wageDate = !isNaN(d.getTime()) ? d.toISOString().split('T')[0] : '';
-        } else {
-          wageDate = String(row['تاريخ بداية الاجر'] || '').trim();
-        }
-
-        officialPrintMap.set(rawNid, {
-          national_id: rawNid,
-          employee_name: String(row['اسم المؤمن عليه '] || row['اسم المؤمن عليه'] || '').trim(),
-          insurance_number: String(row['الرقم التأميني للمؤمن علية'] || row['الرقم التأميني'] || row['الرقم التاميني'] || '').trim(),
-          insurance_job_title: String(row['المهنة'] || row['المهنه'] || '').trim(),
-          company_account: comp,
-          subscription_start_date: subDate,
-          wage_start_date: wageDate,
-          insurance_salary: sal,
-          performance_number: String(row['رقم الاداء'] || row['رقم الأداء'] || '').trim(),
-          status: String(row['الحاله '] || row['الحالة'] || 'Active').trim(),
-          raw_data: row,
-        });
+  if (printImport) {
+    const printRows = await printRowsOf(printImport.id);
+    printRows.forEach((r) => {
+      if (!r.national_id) return;
+      const aliases = printAccountAliases(r.company_account);
+      if (targetAccount !== 'ALL' && aliases && !aliases.includes(targetAccount.toUpperCase())) return;
+      officialPrintMap.set(r.national_id, {
+        national_id: r.national_id,
+        employee_name: r.employee_name ?? '',
+        insurance_number: r.insurance_number ?? '',
+        insurance_job_title: r.insurance_job_title ?? '',
+        company_account: r.company_account ?? '',
+        subscription_start_date: r.subscription_start_date ?? '',
+        wage_start_date: r.wage_start_date ?? '',
+        insurance_salary: r.insurance_salary ?? 0,
+        performance_number: r.performance_number ?? '',
+        status: r.status ?? '',
+        raw_data: r.raw ?? {},
       });
-    } catch (e) {
-      console.warn('Error reading default print file from disk:', e);
-    }
+    });
   }
 
-  // ب) فحص وارد التأمين والسجلات المرفوعة عبر واجهة الاستيراد (برنت التأمينات الرسمي)
-  incomingRecords.forEach((r) => {
-    const raw = (r.raw_data as Record<string, string>) || {};
-    const nid = cleanNationalId(r.national_id || raw['الرقم القومى 2'] || raw['الرقم القومى'] || raw['الرقم القومي']) || '';
-    if (!nid || nid.length !== 14) return;
-
-    const acc = (r.company_account || raw['الشركه'] || raw['الشركة'] || '').trim();
-    if (targetAccount !== 'ALL' && acc.toUpperCase() !== targetAccount.toUpperCase()) return;
-
-    // إذا لم يكن بالخريطة أو كان قادماً من استيراد برنت تأمينات رسمي صريح
-    const isExplicitPrint = String(r.form_type || '').includes('برنت') || !!raw['المهنة'];
-    if (!officialPrintMap.has(nid) || isExplicitPrint) {
-      officialPrintMap.set(nid, {
-        national_id: nid,
-        employee_name: String(r.employee_name || raw['اسم المؤمن عليه'] || raw['الاسم'] || '').trim(),
-        insurance_number: String(r.insurance_number || raw['الرقم التأميني للمؤمن علية'] || raw['الرقم التاميني'] || '').trim(),
-        insurance_job_title: String(r.insurance_job_title || raw['المهنة'] || raw['الوظيفه في التامينات'] || '').trim(),
-        company_account: acc,
-        subscription_start_date: String(r.subscription_start_date || raw['تاريخ بداية المده'] || raw['تاريخ بدايه الاشتراك'] || '').trim(),
-        wage_start_date: raw['تاريخ بداية الاجر'] || raw['تاريخ بداية الأجر'] || '',
-        insurance_salary: parseFloat(String(raw['قيمة الاجر'] || raw['الاجر التاميني'] || raw['الاجر التامينى'] || '0').replace(/[^\d.]/g, '')) || 0,
-        performance_number: String(r.employee_code || raw['رقم الاداء'] || raw['الكود'] || '').trim(),
-        status: String(r.insurance_status || r.status || raw['الحاله'] || 'Active').trim(),
-        raw_data: raw,
-      });
-    }
-  });
+  // The print's as-of date comes from the print file itself: the latest period
+  // start written inside it. A movement recorded after that date is not the
+  // print speaking, so nothing here treats it as if the print said it.
+  const printReferenceISO = printImport?.print_date_used || (await getOfficialPrintDate());
+  const PRINT_CUTOFF_DATE: Date | null = printReferenceISO ? new Date(printReferenceISO) : null;
 
   // 2. فهرسة شيت وارد التأمين (Incoming Insurance S1)
   // Identity linkage is by 14-digit national ID ONLY (user rule): no
@@ -806,7 +777,31 @@ export async function runOfficialPrintForensicAudit(
     duplicateNationalIdsCount: 0,
   };
 
-  const result = { summary, records };
+  const inputCounts: Record<string, number> = {
+    incoming_insurance_records: incomingRecords.length,
+    monthly_payroll_records: payrollRecords.length,
+    monthly_insurance_records: monthlyInsRecords.length,
+    resignation_records: resignationRecords.length,
+    employees_master: masterRecords.length,
+    official_print_rows: officialPrintMap.size,
+  };
+  const printSource = printImport
+    ? {
+        fileName: printImport.file_name,
+        sheetName: printImport.sheet_name,
+        uploadedAt: printImport.uploaded_at,
+        rows: printImport.row_count,
+        rowsWithNationalId: printImport.rows_with_national_id,
+        distinctNationalIds: printImport.distinct_national_ids,
+        duplicateNationalIds: printImport.duplicate_national_ids,
+        latestPeriodStart: printImport.latest_period_start,
+        printDateUsed: printImport.print_date_used,
+        accounts: printImport.accounts,
+        columnsFound: printImport.columns_found,
+        headersUnused: printImport.headers_unused,
+      }
+    : null;
+  const result = { summary, records, inputCounts, printSource };
   auditCache.set(cacheKey, { account: targetAccount, timestamp: Date.now(), data: result });
 
   return result;

@@ -32,6 +32,19 @@ interface AuditApiResponse {
   summary: ForensicAuditSummary;
   recordsCount: number;
   printRecord?: { id: string; file_name: string; print_date: string } | null;
+  printSource?: {
+    fileName: string;
+    sheetName: string | null;
+    uploadedAt: string;
+    rows: number;
+    rowsWithNationalId: number;
+    distinctNationalIds: number;
+    duplicateNationalIds: number;
+    latestPeriodStart: string | null;
+    printDateUsed: string | null;
+    accounts: Record<string, number> | null;
+  } | null;
+  inputCounts?: Record<string, number> | null;
   sampleRecords: MatchedForensicRecord[];
   error?: string;
 }
@@ -140,6 +153,8 @@ export default function OfficialPrintAuditPanel() {
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [exportingSubset, setExportingSubset] = useState<string | null>(null);
   const [printRecord, setPrintRecord] = useState<{ id: string; file_name: string; print_date: string } | null>(null);
+  const [printSource, setPrintSource] = useState<AuditApiResponse['printSource']>(null);
+  const [inputCounts, setInputCounts] = useState<Record<string, number> | null>(null);
   const [printDateDraft, setPrintDateDraft] = useState('');
   const [savingPrintDate, setSavingPrintDate] = useState(false);
   const rowsPerPage = 15;
@@ -154,6 +169,8 @@ export default function OfficialPrintAuditPanel() {
       if (!json.success) throw new Error(json.error || 'فشل التدقيق الجنائي');
       setSummary(json.summary);
       setPrintRecord(json.printRecord ?? null);
+      setPrintSource(json.printSource ?? null);
+      setInputCounts(json.inputCounts ?? null);
       setPrintDateDraft(json.printRecord?.print_date || '');
       setSampleRecords(json.sampleRecords || []);
       setRecordsCount(json.recordsCount || 0);
@@ -282,6 +299,43 @@ export default function OfficialPrintAuditPanel() {
               </span>
             </div>
           </div>
+
+          {/* Where these numbers came from */}
+          {!loading && (
+            <div style={{
+              background: 'rgba(15,23,42,0.65)', borderRadius: 14,
+              border: '1px solid rgba(148,163,184,0.15)', padding: '0.8rem 1rem',
+              display: 'flex', flexDirection: 'column', gap: 5, color: '#cbd5e1',
+            }}>
+              {printSource ? (
+                <>
+                  <span style={{ fontSize: '0.84rem', fontWeight: 700 }}>
+                    الأرقام دي محسوبة على برنت التأمينات المرفوع: {printSource.fileName}
+                  </span>
+                  <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
+                    تاريخ البرنت المستخدم: {printSource.printDateUsed || '—'}
+                    {' · '}
+                    {printSource.rows} صف في الملف، منهم {printSource.rowsWithNationalId} برقم قومي
+                    {printSource.duplicateNationalIds > 0
+                      ? ` · ${printSource.duplicateNationalIds} رقم قومي مكرر`
+                      : ''}
+                  </span>
+                  {inputCounts && (
+                    <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                      صفوف المصادر: مرتبات {inputCounts.monthly_payroll_records ?? 0} · تأمينات شهرية{' '}
+                      {inputCounts.monthly_insurance_records ?? 0} · وارد التأمين{' '}
+                      {inputCounts.incoming_insurance_records ?? 0} · استقالات{' '}
+                      {inputCounts.resignation_records ?? 0} · ماستر {inputCounts.employees_master ?? 0}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span style={{ fontSize: '0.84rem', color: '#fbbf24', fontWeight: 700 }}>
+                  مفيش برنت تأمينات مرفوع لسه. ارفع ملف البرنت الأول عشان الأرقام تتحسب عليه.
+                </span>
+              )}
+            </div>
+          )}
 
           {/* Controls Row */}
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -423,7 +477,7 @@ export default function OfficialPrintAuditPanel() {
           <div style={{ fontSize: '2rem', marginBottom: 10 }}>⚙️</div>
           <div style={{ fontWeight: 700, fontSize: '1rem' }}>جاري تشغيل محرك التدقيق الجنائي...</div>
           <div style={{ fontSize: '0.82rem', marginTop: 6, color: '#64748b' }}>
-            يتم فحص 6 مصادر بيانات وإجراء المطابقة الثنائية المرحلة
+            بيقرأ ٦ مصادر بيانات وصفوف برنت التأمينات المرفوع، وبياخد لحد دقيقتين
           </div>
         </div>
       )}
