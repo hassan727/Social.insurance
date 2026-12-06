@@ -1,18 +1,10 @@
 import { NextResponse } from 'next/server';
 import {
+  runOfficialPrintForensicAudit,
   generateOfficialPrintForensicWorkbook,
   REGISTERED_ACCOUNTS,
 } from '@/lib/officialPrintMatchingService';
 import { getOfficialPrintRecord, updateOfficialPrintRecord } from '@/lib/officialPrintRecord';
-import { supabaseService } from '@/lib/supabaseServer';
-import { latestAuditRun } from '@/lib/auditRun';
-
-// The panel asks for an account by its print-file label; the stored rows carry
-// the code the master uses.
-const ACCOUNT_ALIASES: Record<string, string[]> = {
-  'E.G': ['E.G', 'EG', 'EGYPT GAS'],
-  'M.G': ['M.G', 'MG'],
-};
 
 /**
  * GET /api/official-print-audit
@@ -55,47 +47,27 @@ export async function GET(request: Request) {
       });
     }
 
-    // The screen reads the last stored run. It never recomputes the audit:
-    // opening this page is a read of stored rows, not a two-minute join.
-    const run = await latestAuditRun();
-    if (!run) {
-      return NextResponse.json({
-        success: true,
-        needsRun: true,
-        account,
-        registeredAccounts: REGISTERED_ACCOUNTS,
-        printRecord: await getOfficialPrintRecord(),
-        run: null,
-        summary: null,
-        recordsCount: 0,
-        filteredCount: 0,
-        sampleRecords: [],
-      });
-    }
-
+    // Default: Return summary and records JSON
+    const refresh = searchParams.get('refresh') === 'true';
+    const { summary, records } = await runOfficialPrintForensicAudit(account, refresh);
     const filter = searchParams.get('filter') || 'all';
-    const aliases: string[] | null = account === 'ALL' ? null : ACCOUNT_ALIASES[account.toUpperCase()] ?? [account];
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const db = supabaseService as any;
-    let query = db
-      .from('audit_run_records')
-      .select('row', { count: 'exact' })
-      .eq('run_id', run.id);
-    if (aliases) query = query.in('company_account', aliases);
-    if (filter === 'uninsured') query = query.ilike('final_status', '%مخالفة تأمينية%');
-    else if (filter === 'job_conflicts')
-      query = query.or('final_status.ilike."%تعارض مسميات%",job_conflict_status.eq."تعارض مسميات"');
-    else if (filter === 'supplied_s1') query = query.ilike('final_status', '%س1%');
-    else if (filter === 'new_hires') query = query.ilike('final_status', '%تعيين جديد%');
-    else if (filter === 'missing_payroll') query = query.ilike('final_status', '%بلا مرتبات%');
-    else if (filter === 'discrepancy')
-      query = query.or('final_status.ilike."%تعارض أرقام%",name_confidence.ilike."%تعارض%"');
-    else if (filter === 'matched') query = query.eq('final_status', 'مطابق ومعتمد');
-
-    const { data: storedRows, count: filteredCount, error: readError } = await query.range(0, 249);
-    if (readError) throw new Error(`reading the stored run failed: ${readError.message}`);
-    const sampleRecords = ((storedRows ?? []) as { row: unknown }[]).map((r) => r.row);
+    let filteredRecords = records;
+    if (filter === 'uninsured') {
+      filteredRecords = records.filter((r) => r.finalForensicStatus.includes('مخالفة تأمينية'));
+    } else if (filter === 'job_conflicts') {
+      filteredRecords = records.filter((r) => r.finalForensicStatus.includes('تعارض مسميات') || r.jobConflictStatus === 'تعارض مسميات');
+    } else if (filter === 'supplied_s1') {
+      filteredRecords = records.filter((r) => r.finalForensicStatus.includes('س1'));
+    } else if (filter === 'new_hires') {
+      filteredRecords = records.filter((r) => r.finalForensicStatus.includes('تعيين جديد'));
+    } else if (filter === 'missing_payroll') {
+      filteredRecords = records.filter((r) => r.finalForensicStatus.includes('بلا مرتبات'));
+    } else if (filter === 'discrepancy') {
+      filteredRecords = records.filter((r) => r.finalForensicStatus.includes('تعارض أرقام') || r.nameMatchConfidence.includes('تعارض'));
+    } else if (filter === 'matched') {
+      filteredRecords = records.filter((r) => r.finalForensicStatus === 'مطابق ومعتمد');
+    }
 
     const printRecord = await getOfficialPrintRecord();
     return NextResponse.json({
@@ -103,19 +75,10 @@ export async function GET(request: Request) {
       account,
       registeredAccounts: REGISTERED_ACCOUNTS,
       printRecord,
-      summary: run.summary,
-      run: {
-        id: run.id,
-        finishedAt: run.finished_at,
-        durationMs: run.duration_ms,
-        trigger: run.trigger,
-        sourceLabel: run.source_label,
-        printReferenceDate: run.print_reference_date,
-        inputCounts: run.input_counts,
-      },
-      recordsCount: run.records_count ?? 0,
-      filteredCount: filteredCount ?? 0,
-      sampleRecords,
+      summary,
+      recordsCount: records.length,
+      filteredCount: filteredRecords.length,
+      sampleRecords: filteredRecords.slice(0, 250),
     });
   } catch (error: unknown) {
     console.error('Error running official print forensic audit:', error);

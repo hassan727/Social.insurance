@@ -1,4 +1,3 @@
-import { markAuditRunNeeded } from '@/lib/auditRun';
 import { getOfficialPrintRecord } from '@/lib/officialPrintRecord';
 import { NextResponse } from 'next/server';
 import * as XLSX from 'xlsx';
@@ -764,11 +763,6 @@ async function runImport(request: Request, progress: Progress) {
         notes: [rejectedReasons.length > 0 ? rejectedReasons.join(' | ') : 'تم الاستيراد بنجاح دون أخطاء', reviewNote].filter(Boolean).join(' | '),
       })
       .eq('id', importId as string);
-
-    // The audit is stored, not recomputed on the screen: an import only marks
-    // that a run is needed, and the compute picks it up. The import does not
-    // wait for it.
-    await markAuditRunNeeded('import').catch(() => undefined);
 
     return NextResponse.json({
       success: true,

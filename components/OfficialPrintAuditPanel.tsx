@@ -32,16 +32,6 @@ interface AuditApiResponse {
   summary: ForensicAuditSummary;
   recordsCount: number;
   printRecord?: { id: string; file_name: string; print_date: string } | null;
-  needsRun?: boolean;
-  run?: {
-    id: string;
-    finishedAt: string | null;
-    durationMs: number | null;
-    trigger: string;
-    sourceLabel: string;
-    printReferenceDate: string | null;
-    inputCounts: Record<string, number> | null;
-  } | null;
   sampleRecords: MatchedForensicRecord[];
   error?: string;
 }
@@ -150,8 +140,6 @@ export default function OfficialPrintAuditPanel() {
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [exportingSubset, setExportingSubset] = useState<string | null>(null);
   const [printRecord, setPrintRecord] = useState<{ id: string; file_name: string; print_date: string } | null>(null);
-  const [run, setRun] = useState<AuditApiResponse['run']>(null);
-  const [running, setRunning] = useState(false);
   const [printDateDraft, setPrintDateDraft] = useState('');
   const [savingPrintDate, setSavingPrintDate] = useState(false);
   const rowsPerPage = 15;
@@ -166,7 +154,6 @@ export default function OfficialPrintAuditPanel() {
       if (!json.success) throw new Error(json.error || 'فشل التدقيق الجنائي');
       setSummary(json.summary);
       setPrintRecord(json.printRecord ?? null);
-      setRun(json.run ?? null);
       setPrintDateDraft(json.printRecord?.print_date || '');
       setSampleRecords(json.sampleRecords || []);
       setRecordsCount(json.recordsCount || 0);
@@ -181,24 +168,6 @@ export default function OfficialPrintAuditPanel() {
   useEffect(() => {
     fetchSummary(account, selectedFilter);
   }, [account, selectedFilter, fetchSummary]);
-
-  // The button: compute a stored run now. The screen keeps showing the last
-  // finished run until this returns, then re-reads it.
-  const runAuditNow = async () => {
-    setRunning(true);
-    try {
-      await fetch('/api/official-print-audit/run', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ trigger: 'manual' }),
-      });
-      await fetchSummary(account, selectedFilter);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'تعذر تشغيل التدقيق');
-    } finally {
-      setRunning(false);
-    }
-  };
 
   const savePrintDate = async () => {
     setSavingPrintDate(true);
@@ -452,74 +421,10 @@ export default function OfficialPrintAuditPanel() {
           padding: '3rem', textAlign: 'center', color: '#94a3b8',
         }}>
           <div style={{ fontSize: '2rem', marginBottom: 10 }}>⚙️</div>
-          <div style={{ fontWeight: 700, fontSize: '1rem' }}>جاري تحميل نتيجة التشغيل المحفوظة...</div>
+          <div style={{ fontWeight: 700, fontSize: '1rem' }}>جاري تشغيل محرك التدقيق الجنائي...</div>
           <div style={{ fontSize: '0.82rem', marginTop: 6, color: '#64748b' }}>
-            الشاشة بتقرأ نتيجة تشغيل محفوظة، مش بتحسب المطابقة من جديد
+            يتم فحص 6 مصادر بيانات وإجراء المطابقة الثنائية المرحلة
           </div>
-        </div>
-      )}
-
-      {/* ── Where these numbers come from ─────────────────────────────────── */}
-      {!loading && run && (
-        <div style={{
-          background: 'rgba(15,23,42,0.65)', borderRadius: 14,
-          border: '1px solid rgba(148,163,184,0.15)', padding: '0.85rem 1rem',
-          display: 'flex', flexDirection: 'column', gap: 6, color: '#cbd5e1',
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>
-              نتيجة تشغيل محفوظة بتاريخ{' '}
-              {run.finishedAt
-                ? new Date(run.finishedAt).toLocaleString('ar-EG-u-nu-latn', { timeZone: 'Africa/Cairo' })
-                : '—'}
-            </span>
-            <button
-              onClick={runAuditNow}
-              disabled={running}
-              style={{
-                padding: '6px 12px', borderRadius: 8,
-                border: '1px solid rgba(148,163,184,0.3)',
-                background: 'rgba(56,189,248,0.12)', color: '#e2e8f0',
-                fontWeight: 700, fontSize: '0.78rem',
-                cursor: running ? 'wait' : 'pointer',
-              }}
-            >
-              {running ? 'جاري التشغيل...' : 'شغّل التدقيق الآن'}
-            </button>
-          </div>
-          <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
-            تاريخ البرنت المستخدم: {run.printReferenceDate || 'غير محدد'}
-            {run.inputCounts && Object.keys(run.inputCounts).length > 0
-              ? ` · صفوف المصادر: ${Object.entries(run.inputCounts).map(([k, v]) => `${k} ${v}`).join(' · ')}`
-              : ''}
-          </div>
-          <div style={{ fontSize: '0.8rem', color: '#fbbf24', fontWeight: 700 }}>
-            الأرقام دي محسوبة على شيت «وارد التأمين»، ومش متقارنة ببرنت التأمينات نفسه.
-          </div>
-        </div>
-      )}
-
-      {!loading && !run && (
-        <div style={{
-          background: 'rgba(15,23,42,0.65)', borderRadius: 14,
-          border: '1px solid rgba(148,163,184,0.15)', padding: '0.85rem 1rem',
-          color: '#cbd5e1', fontSize: '0.82rem', display: 'flex',
-          justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center',
-        }}>
-          <span>مفيش نتيجة تشغيل محفوظة لسه.</span>
-          <button
-            onClick={runAuditNow}
-            disabled={running}
-            style={{
-              padding: '6px 12px', borderRadius: 8,
-              border: '1px solid rgba(148,163,184,0.3)',
-              background: 'rgba(56,189,248,0.12)', color: '#e2e8f0',
-              fontWeight: 700, fontSize: '0.78rem',
-              cursor: running ? 'wait' : 'pointer',
-            }}
-          >
-            {running ? 'جاري التشغيل...' : 'شغّل التدقيق الآن'}
-          </button>
         </div>
       )}
 
