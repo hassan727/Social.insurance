@@ -233,6 +233,34 @@ export default function OfficialPrintAuditPanel() {
     }
   };
 
+  const saveJobTitle = async () => {
+    if (!editing) return;
+    setSavingEdit(true);
+    setEditError(null);
+    try {
+      const res = await fetch('/api/official-print-audit/job-title', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          employeeId: editing.employeeId,
+          field: editField,
+          newValue: editValue,
+          printTitle: editing.insuranceJobTitle,
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) throw new Error(json?.error || 'تعذر حفظ التعديل');
+      setSampleRecords((rows) => rows.map((r) => (r.employeeId === editing.employeeId
+        ? { ...r, [editField]: editValue }
+        : r)));
+      setEditing(null);
+    } catch (err: unknown) {
+      setEditError(err instanceof Error ? err.message : 'تعذر حفظ التعديل');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
   const handleFilterClick = (filt: typeof selectedFilter) => {
     setSelectedFilter(filt);
     fetchSummary(account, filt);
@@ -889,6 +917,26 @@ export default function OfficialPrintAuditPanel() {
                             ) : (
                               <span style={{ color: 'var(--ink-4)', fontSize: '0.78rem' }}>مفيش ملف</span>
                             )}
+                            {rec.employeeId && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setEditing(rec);
+                                  setEditField('current_job_title');
+                                  setEditValue(rec.actualJobTitle === '—' ? '' : rec.actualJobTitle);
+                                  setEditError(null);
+                                }}
+                                style={{
+                                  marginInlineStart: 10, background: 'var(--surface)',
+                                  border: '1px solid var(--border)', borderRadius: 8,
+                                  padding: '4px 10px', color: 'var(--ink-1)',
+                                  fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer',
+                                }}
+                              >
+                                تعديل المهنة
+                              </button>
+                            )}
                           </td>
                         </tr>
                       );
@@ -985,6 +1033,133 @@ export default function OfficialPrintAuditPanel() {
         @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
         @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&display=swap');
       `}</style>
+
+      {/* تعديل مسمى وظيفي وحفظه في الماستر */}
+      {editing && (
+        <div
+          onClick={() => { if (!savingEdit) setEditing(null); }}
+          style={{
+            position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.45)', zIndex: 400,
+            display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            dir="rtl"
+            style={{
+              background: 'var(--surface)', borderRadius: 16, border: '1px solid var(--border)',
+              boxShadow: '0 20px 50px rgba(15,23,42,0.25)', padding: '1.25rem 1.5rem',
+              width: 'min(560px, 96vw)', display: 'flex', flexDirection: 'column', gap: 14,
+            }}
+          >
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <span style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--ink-0)' }}>تعديل المسمى الوظيفي</span>
+              <span style={{ fontSize: '0.8rem', color: 'var(--ink-3)' }}>
+                {editing.employeeName} · كود {editing.employeeCode || '—'} · {editing.companyAccount || '—'}
+              </span>
+            </div>
+
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+              <div style={{ flex: 1, minWidth: 150, background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 10, padding: '0.6rem 0.8rem' }}>
+                <div style={{ fontSize: '0.72rem', color: 'var(--ink-4)' }}>المسمى الحالي (المرتبات / الماستر)</div>
+                <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--ink-0)' }}>{editing.actualJobTitle || '—'}</div>
+              </div>
+              <div style={{ flex: 1, minWidth: 150, background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 10, padding: '0.6rem 0.8rem' }}>
+                <div style={{ fontSize: '0.72rem', color: 'var(--ink-4)' }}>المسمى في برنت التأمينات</div>
+                <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--ink-0)' }}>{editing.insuranceJobTitle || '—'}</div>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <span style={{ fontSize: '0.78rem', color: 'var(--ink-3)' }}>الحقل اللي هيتعدل</span>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {([{ key: 'current_job_title', label: 'المسمى الفعلي (الماستر)' }, { key: 'insurance_job_title', label: 'المهنة التأمينية (الماستر)' }] as const).map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => {
+                      setEditField(opt.key);
+                      setEditValue(opt.key === 'current_job_title'
+                        ? (editing.actualJobTitle === '—' ? '' : editing.actualJobTitle)
+                        : (editing.insuranceJobTitle === '—' ? '' : editing.insuranceJobTitle));
+                    }}
+                    style={{
+                      padding: '6px 12px', borderRadius: 10, fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer',
+                      border: editField === opt.key ? '2px solid var(--primary)' : '1px solid var(--border)',
+                      background: editField === opt.key ? 'rgba(79,70,229,0.08)' : 'var(--surface)',
+                      color: editField === opt.key ? 'var(--primary)' : 'var(--ink-2)',
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <span style={{ fontSize: '0.78rem', color: 'var(--ink-3)' }}>المسمى الصحيح</span>
+              <input
+                value={editValue}
+                onChange={(e) => setEditValue(e.target.value)}
+                placeholder="اكتب المسمى الصحيح"
+                style={{
+                  padding: '10px 12px', borderRadius: 10, border: '1px solid var(--border)',
+                  background: 'var(--surface)', color: 'var(--ink-0)', fontSize: '0.9rem',
+                }}
+              />
+            </label>
+
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {[editing.insuranceJobTitle, editing.actualJobTitle].filter((v) => v && v !== '—').map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => setEditValue(v as string)}
+                  style={{
+                    padding: '4px 10px', borderRadius: 20, border: '1px solid var(--border)',
+                    background: 'var(--surface-2)', color: 'var(--ink-2)', fontSize: '0.75rem', cursor: 'pointer',
+                  }}
+                >
+                  استخدم: {v}
+                </button>
+              ))}
+            </div>
+
+            {editError && <div style={{ color: 'var(--danger)', fontSize: '0.8rem', fontWeight: 700 }}>{editError}</div>}
+
+            <div style={{ display: 'flex', justifyContent: 'flex-start', gap: 8 }}>
+              <button
+                type="button"
+                onClick={saveJobTitle}
+                disabled={savingEdit}
+                style={{
+                  padding: '9px 18px', borderRadius: 10, border: 'none',
+                  background: savingEdit ? 'var(--border-2)' : 'var(--primary)', color: '#fff',
+                  fontSize: '0.85rem', fontWeight: 800, cursor: savingEdit ? 'wait' : 'pointer',
+                }}
+              >
+                {savingEdit ? 'جاري الحفظ...' : 'حفظ في الماستر'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditing(null)}
+                disabled={savingEdit}
+                style={{
+                  padding: '9px 18px', borderRadius: 10, border: '1px solid var(--border)',
+                  background: 'var(--surface)', color: 'var(--ink-2)', fontSize: '0.85rem',
+                  fontWeight: 700, cursor: 'pointer',
+                }}
+              >
+                إلغاء
+              </button>
+            </div>
+            <span style={{ fontSize: '0.72rem', color: 'var(--ink-4)' }}>
+              الحفظ في قاعدة بيانات البرنامج فقط. شيتات جوجل مش بتتكتب من هنا.
+            </span>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
