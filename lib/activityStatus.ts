@@ -3,9 +3,12 @@
 // Rules (Hassan, 2026-12-04):
 //  1. Resignation wins: national ID found in resignation_records => "resigned".
 //  2. For each account, the last two months are read from the months that really
-//     exist in that account's payroll table and insurance table (no fixed numbers).
-//  3. Active = the person appears in ANY source (payroll or insurance) in either
-//     of those two months. Not active = absent from every available source.
+//     exist in that account's payroll table (no fixed numbers).
+//  3. Active = the person appears in the payroll of either of those two months.
+//     Not active = absent from both.
+//     Hassan, 2026-12-06: the current status is built from the last two payroll
+//     months. «Salary 8» and «Salary 9» are an old comparison marker, never a
+//     status, so they are never read as one.
 //  4. Match by national ID. If that fails, match by employee code inside the same
 //     account AND the same four-part name. Both must match. Nothing else.
 //  5. Accounts with no payroll or insurance data are not judged ("no_data").
@@ -88,7 +91,7 @@ export async function loadActivityContext(): Promise<ActivityContext> {
   const accounts = new Map<number, AccountCtx>();
   const jobs: Promise<void>[] = [];
   for (const accountId of ACCOUNT_IDS) {
-    for (const src of ['payroll', 'insurance'] as Src[]) {
+    for (const src of ['payroll'] as Src[]) {
       jobs.push((async () => {
         const months = await lastTwoMonths(src, accountId);
         if (!months.length) return;
@@ -145,16 +148,16 @@ export function computeActivity(p: ActivityInput, ctx: ActivityContext): Activit
   const months = [...a.months].sort(monthSort);
   const sources = [...a.sources].map((s) => SRC_LABEL[s]);
   if (nid && a.byNid.has(nid)) {
-    return { state: 'active', reason: `ظاهر في ${sources.join(' أو ')} لآخر شهرين (${months.join(' و ')})`, matched_by: 'national_id', months, sources };
+    return { state: 'active', reason: `ظاهر في مرتبات آخر شهرين (${months.join(' و ')})`, matched_by: 'national_id', months, sources };
   }
   const code = normCode(p.employee_code);
   const name = normName(p.employee_name);
   if (code && name && (a.byCode.get(code) ?? []).includes(name)) {
-    return { state: 'active', reason: `ظاهر بكود الأداء والاسم في ${sources.join(' أو ')} (${months.join(' و ')})`, matched_by: 'code+name', months, sources };
+    return { state: 'active', reason: `ظاهر بكود الأداء والاسم في مرتبات (${months.join(' و ')})`, matched_by: 'code+name', months, sources };
   }
   return {
     state: 'not_active',
-    reason: `غير موجود في ${months.map((m) => `شهر ${m}`).join(' و')}، المصدر: ${sources.join(' و ')}`,
+    reason: `غير موجود في مرتبات ${months.map((m) => `شهر ${m}`).join(' و ')}`,
     months, sources,
   };
 }
