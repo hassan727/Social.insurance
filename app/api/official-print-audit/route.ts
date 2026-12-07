@@ -61,6 +61,7 @@ export async function GET(request: Request) {
     // "بلا مرتبات", so that card opened an empty list.
     const LIST_PREDICATES: Record<string, (r: MatchedForensicRecord) => boolean> = {
       matched: (r) => r.finalForensicStatus === 'مطابق ومعتمد',
+      resigned: (r) => r.finalForensicStatus === 'مستقيل في شيت الاستقالات (RES)',
       uninsured: (r) =>
         r.finalForensicStatus === 'مخالفة تأمينية مؤكدة (غير مؤمن عليه ولم يُرصد له توريد س1)',
       supplied_s1: (r) =>
