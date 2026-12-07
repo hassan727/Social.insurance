@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getPendingCandidates, confirmCandidateMatch, rejectCandidateMatch } from '@/lib/matchingEngine';
+import { computeActivity, loadActivityContext } from '@/lib/activityStatus';
 
 export async function GET(request: NextRequest) {
   try {
@@ -15,6 +16,19 @@ export async function GET(request: NextRequest) {
       limit,
       offset,
     });
+
+    // The computed state travels with the candidate so the review screen never
+    // shows a stored label (or the old `|| 'Active'` default) as the truth.
+    const actx = await loadActivityContext();
+    for (const c of candidates) {
+      const emp = c.candidate_employee as unknown as Record<string, unknown> | undefined;
+      if (emp) {
+        emp.activity_state = computeActivity(
+          emp as unknown as Parameters<typeof computeActivity>[0],
+          actx
+        ).state;
+      }
+    }
 
     return NextResponse.json({
       success: true,
