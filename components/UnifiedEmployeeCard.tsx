@@ -249,7 +249,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             <CopyableBadge label="الوظيفة في التأمينات (س1)" value={soc?.insuranceJobTitle || (details.incomingInsurance.record?.insurance_job_title as string) || '—'} accent="var(--violet)" />
             <CopyableBadge label="الأجر التأميني" value={formatEgp(soc?.insuranceSalary)} mono accent="var(--warn)" />
             <CopyableBadge label="الشركة" value={u?.companyAccount || details.incomingInsurance.company_account} mono accent="var(--success)" />
-            <CopyableBadge label="تاريخ استلام العمل" value={u?.hireDate || (details.incomingInsurance.record?.hire_date as string) || '—'} mono />
+            <CopyableBadge label="تاريخ استلام العمل" value={dmy(u?.hireDate || (details.incomingInsurance.record?.hire_date as string) || '')} mono />
             <CopyableBadge label="المنطقة / الفرع" value={u?.region || (details.incomingInsurance.record?.region as string) || '—'} />
             <CopyableBadge label="الإدارة التابع لها" value={u?.department || (details.incomingInsurance.record?.department as string) || '—'} />
                         <CopyableBadge label="رقم الهاتف" value={u?.phoneNumber || '—'} mono />
@@ -297,7 +297,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
           <CopyableBadge label="الشركة" value={u?.companyAccount || details.incomingInsurance.company_account} mono accent="var(--success)" />
           <CopyableBadge label="المنطقة / الفرع" value={u?.region || details.incomingInsurance.record?.region || '—'} />
           <CopyableBadge label="الإدارة" value={u?.department || details.incomingInsurance.record?.department || '—'} />
-          <CopyableBadge label="تاريخ استلام العمل" value={u?.hireDate || details.incomingInsurance.record?.hire_date || '—'} mono />
+          <CopyableBadge label="تاريخ استلام العمل" value={dmy(u?.hireDate || details.incomingInsurance.record?.hire_date || '')} mono />
           <CopyableBadge label="رقم الهاتف" value={u?.phoneNumber || '—'} mono />
           <CopyableBadge label="العنوان" value={u?.address || '—'} />
           <CopyableBadge label="الملاحظات الإدارية" value={u?.notes || 'لا توجد ملاحظات'} />
