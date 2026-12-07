@@ -19,6 +19,20 @@ type Field = (typeof FIELDS)[number];
  * date are kept in job_title_changes, so every edit made here can be read back.
  */
 export async function POST(request: Request) {
+  // A preview build shares the live database, so it may never write an employee
+  // record. The middleware refuses every preview write as well; this check is
+  // here so the endpoint itself stays safe if that list ever changes again.
+  if (process.env.VERCEL_ENV === 'preview' || process.env.PREVIEW_READ_ONLY === '1') {
+    return NextResponse.json(
+      {
+        success: false,
+        error: 'نسخة التجربة للقراءة فقط. الرفع والتعديل والحذف ممنوع هنا.',
+        code: 'PREVIEW_READ_ONLY',
+      },
+      { status: 403 }
+    );
+  }
+
   try {
     const body = await request.json();
     const employeeId = String(body?.employeeId || '').trim();
