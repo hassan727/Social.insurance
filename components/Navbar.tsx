@@ -166,6 +166,13 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    id: 'person-search',
+    label: 'بحث الأشخاص',
+    icon: Search,
+    color: '#0ea5e9',
+    href: '/person-search',
+  },
+  {
     id: 'history',
     label: 'سجل العمليات',
     icon: History,
