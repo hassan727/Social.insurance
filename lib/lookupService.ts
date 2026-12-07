@@ -553,14 +553,16 @@ async function enrichPersonDrafts(
           decidedAcc &&
             ((masterAcc && masterAcc.id !== decidedAcc.id) || (waradAcc && waradAcc.id !== decidedAcc.id))
         );
+        const masterCodeShown = masterAcc?.account_code ?? null;
+        const waradCodeShown = waradAcc?.account_code ?? null;
         accountDisplay = decidedAcc
           ? {
               status: (accountWarning ? 'conflict' : monthlyAcc && masterAcc ? 'resolved' : 'single') as 'conflict' | 'resolved' | 'single',
               code: decidedAcc.account_code,
-              masterCode: masterAcc?.account_code ?? null,
-              waradCode: waradAcc?.account_code ?? null,
+              masterCode: masterCodeShown,
+              waradCode: waradCodeShown,
             }
-          : { status: 'unknown' as const, code: null, masterCode: masterAcc?.account_code ?? null, waradCode: waradAcc?.account_code ?? null };
+          : { status: 'unknown' as const, code: null, masterCode: masterCodeShown, waradCode: waradCodeShown };
         if (decidedAcc) {
           companyAccount = decidedAcc.account_code;
         }
