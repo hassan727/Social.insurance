@@ -207,9 +207,11 @@ export function computeActivity(p: ActivityInput, ctx: ActivityContext): Activit
     };
   }
 
+  // Name only the months he is actually in. The window is the last two months,
+  // but a person can appear in one of them, and this sentence used to claim both.
   return {
     state: 'active',
-    reason: `ظاهر في ${PAYROLL_LABEL} في ${lastTwo.map((m) => `شهر ${m}`).join(' و ')} — راجعنا ${PAYROLL_LABEL}`,
+    reason: `ظاهر في ${PAYROLL_LABEL} في ${inLastTwo.map((m) => `شهر ${m}`).join(' و ')} — راجعنا ${PAYROLL_LABEL}`,
     matched_by: matchedBy,
     months: lastTwo,
     sources,
