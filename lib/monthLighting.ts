@@ -18,6 +18,14 @@ export function monthSource(inPayroll: boolean, inInsurance: boolean): MonthSour
   return null;
 }
 
+/** The phrase the card badge and the monthly panel both use for one month. */
+export function monthStatusPhrase(src: MonthSource | null | undefined): string {
+  if (src === 'both') return 'مسجل في كلا الشيتين';
+  if (src === 'payroll') return 'مرتبات فقط';
+  if (src === 'insurance') return 'تأمينات فقط';
+  return 'غير مسجل';
+}
+
 /** Arabic label for a lit month, the words the owner asked for. */
 export function monthSourceLabel(src: MonthSource | null | undefined): string {
   if (src === 'both') return 'مرتبات وتأمينات';
