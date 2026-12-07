@@ -373,15 +373,31 @@ export function buildResolvedState(
     if (!input.resignation?.supplyDate) gaps.push({ code: 'supply', label: 'تاريخ التوريد' });
   }
 
+  // ── one plain Arabic sentence built from the findings that actually ran ───
+  // No column names and no field list: every clause below is the outcome of a
+  // real check (a warad row exists? a supply date exists? a CRM number exists?),
+  // and each case says only what that check found.
+  const readinessSentence = (() => {
+    if (!resignationFound || !gaps.length) return '';
+    const hasWaradS6 = !!waradS6;
+    const hasSupply = !gaps.some((g) => g.code === 'supply');
+    const hasCrm = !gaps.some((g) => g.code === 'crm');
+    const clauses: string[] = ['الموظف ماضي استقالة'];
+    if (!hasWaradS6 && !hasSupply) {
+      clauses.push('ومفيش س6 متوردة — راجعنا شيت وارد التأمينات وملقيناش أي بيانات توريد مسجلة له');
+    } else if (!hasWaradS6) {
+      clauses.push('وفيه تاريخ توريد مسجل، بس مفيش س6 متوردة — راجعنا شيت وارد التأمينات وملقيناش فيها س6 ليه');
+    } else if (!hasSupply) {
+      clauses.push('ومسجل له س6 في شيت وارد التأمينات، بس مفيش تاريخ توريد مسجل — راجعنا شيت وارد التأمينات');
+    } else {
+      clauses.push('وس6 وتاريخ التوريد مسجلين في شيت وارد التأمينات');
+    }
+    if (!hasCrm) clauses.push('ومفيش رقم CRM مسجل له');
+    return `${clauses.join('، ')}.`;
+  })();
+
   const notes: string[] = [];
-  if (gaps.length) {
-    const d = fmtDMY(s6.date);
-    notes.push(
-      `استقالة${d ? ` بتاريخ ${d}` : ''} — ناقص: ${gaps.map((g) => g.label).join('، ')}${
-        s6.fromResignation ? ' — استُخدم تاريخ الاستقالة' : ''
-      }`
-    );
-  }
+  if (readinessSentence) notes.push(readinessSentence);
 
   const factDate = insurance.state === 'unknown' ? s6.date : (insurance.asOf || s6.date);
   const sourceName = insurance.state === 'unknown'
@@ -394,7 +410,7 @@ export function buildResolvedState(
           ? 'وارد التأمين — س1'
           : 'وارد التأمين';
   const statusLine = factDate ? `${sourceName} ${fmtDMY(factDate)}` : sourceName;
-  const gapLine = gaps.length ? `ناقص: ${gaps.map((g) => g.label).join('، ')}` : '';
+  const gapLine = readinessSentence;
 
   return {
     insurance,
