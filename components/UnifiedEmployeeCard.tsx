@@ -200,7 +200,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                 </span>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 4 }}>
                   <span className="font-mono-pro" style={{ fontSize: 24, fontWeight: 900, color: s6?.calculatedDate || details.resignation?.found ? 'var(--danger)' : s6?.status === 'active' ? 'var(--success)' : 'var(--ink-3)' }}>
-                    {details.resolved?.s6?.date ? dmy(details.resolved.s6.date) : (s6?.calculatedDate ? dmy(s6.calculatedDate) : (details.resignation?.found ? 'استقالة' : s6?.status === 'active' ? 'مستمر بالخدمة' : '—'))}
+                    {details.resolved?.s6?.date ? dmy(details.resolved.s6.date) : (s6?.calculatedDate ? dmy(s6.calculatedDate) : (details.resignation?.found ? 'استقالة' : s6?.status === 'active' ? 'مستمر بالخدمة' : (s6?.message || '—')))}
                   </span>
                 </div>
               </div>
@@ -563,7 +563,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                 تدقيق المناقضات والتنبيهات الرقابية (ورقة شيت المنقاضات)
               </h3>
               <p style={{ fontSize: 11, color: 'var(--ink-4)', margin: '2px 0 0' }}>
-                كارت النقابة، مؤمن خارج المؤسسة، رخص القيادة والملاحظات
+                بطاقة النقابة، مؤمن خارج المؤسسة، رخص القيادة والملاحظات
               </p>
             </div>
           </div>
@@ -598,7 +598,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
           <div style={{ padding: '20px 16px', textAlign: 'center', background: 'rgba(16,185,129,0.05)', borderRadius: 12, border: '1px solid rgba(5,150,105,0.08)' }}>
             <CheckCircle2 style={{ width: 28, height: 28, color: 'var(--success)', margin: '0 auto 8px' }} />
             <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--success)' }}>تم فحص شيت المناقضات — سليم</div>
-            <div style={{ fontSize: 11, color: 'var(--ink-4)', marginTop: 2 }}>كارت النقابة والرخص والتأمين سليم ولا يحتاج لتسويات.</div>
+            <div style={{ fontSize: 11, color: 'var(--ink-4)', marginTop: 2 }}>بطاقة النقابة والرخص والتأمين سليم ولا يحتاج لتسويات.</div>
           </div>
         )}
       </div>
