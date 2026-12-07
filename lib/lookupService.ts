@@ -1280,65 +1280,69 @@ export async function getEmployeeFullDetails(params: {
   // surfaced as a conflict and facts stay UNscoped — never silently filtered
   // by an untrusted source. A single available source scopes with a visible
   // pending-confirmation note. No source at all stays unscoped + noted.
+  // Account decision (owner rule, 2026-12-07), the SAME rule as the search
+  // card, so the summary and this panel can never disagree: the monthly rows
+  // decide, because those are the actual transactions (the most recent month
+  // wins when they sit in more than one account); with no monthly rows at all
+  // the 13-tab workbook decides; the warad sheet only ever produces a warning.
+  // A disagreement stays visible and never blocks the monthly facts.
   const masterAccountId = (masterEmp?.account_id as number | null) ?? null;
   const waradAccountId = resolveAccountText(incomingRecord?.company_account);
-  let resolvedAccountId: number | null = null;
-  let accountContradiction = false;
-  if (masterAccountId !== null && waradAccountId !== null) {
-    if (masterAccountId === waradAccountId) {
-      resolvedAccountId = masterAccountId;
-    } else {
-      // FAIL CLOSED: a known contradiction withholds attributed monthly
-      // facts entirely — an unscoped fetch would merge both accounts' rows
-      // into one timeline, which is the original contamination bug.
-      accountContradiction = true;
-      const codeOf = (id: number) => (allAccounts || []).find((a) => a.id === id)?.account_code ?? String(id);
-      conflicts.push(`تعارض حساب: الدليل ينسب الموظف إلى "${codeOf(masterAccountId)}" بينما وارد التأمين ينسبه إلى "${codeOf(waradAccountId)}" — حُجبت السجلات الشهرية حتى حسم الحساب وتحتاج مراجعة`);
-    }
-  } else if (masterAccountId !== null || waradAccountId !== null) {
-    resolvedAccountId = masterAccountId ?? waradAccountId;
-    conflicts.push('نسبة الحساب معتمدة على مصدر واحد فقط — تحتاج تأكيداً من المصدر الآخر');
-  } else if (requestedAccountId !== null) {
-    // The user picked one account-labeled search result: its account scopes every monthly fact.
-    resolvedAccountId = requestedAccountId;
-  }
+  const codeOf = (id: number) => (allAccounts || []).find((a) => a.id === id)?.account_code ?? String(id);
 
-  // When neither source resolves an account, the monthly rows' OWN
-  // account_id is the remaining source. If every attributed row agrees on
-  // exactly one account, scope to it (single-source, noted). If the rows
-  // span several accounts, FAIL CLOSED: withhold them rather than merge.
-  let withholdMonthly = resolvedAccountId === null;
-  if (resolvedAccountId === null && !accountContradiction && (hasValidNid || employee_code)) {
-    const probes: { account_id: number | null }[] = [];
+  let monthlyAccountId: number | null = null;
+  const monthlySpans = new Map<number, number>();
+  let unattributedMonthly = 0;
+  if (hasValidNid || employee_code) {
+    const probes: { account_id: number | null; period_year: number | null; period_month: number | null }[] = [];
     for (const table of ['monthly_payroll_records', 'monthly_insurance_records'] as const) {
-      let q = supabaseService.from(table).select('account_id');
+      let q = supabaseService.from(table).select('account_id, period_year, period_month');
       if (hasValidNid) q = q.eq('national_id', cleanNid);
       else if (employee_code) q = q.eq('employee_code', employee_code);
       const { data: probeRows } = await q.limit(5000);
-      if (probeRows) probes.push(...(probeRows as { account_id: number | null }[]));
+      if (probeRows) probes.push(...(probeRows as { account_id: number | null; period_year: number | null; period_month: number | null }[]));
     }
-    const byAccount = new Map<number, number>();
-    let unattributed = 0;
+    const attributed = probes.filter((r) => r.account_id !== null && r.account_id !== undefined);
+    attributed.sort((a, b) => ((b.period_year ?? 0) - (a.period_year ?? 0)) || ((b.period_month ?? 0) - (a.period_month ?? 0)));
+    if (attributed.length) monthlyAccountId = attributed[0].account_id as number;
     for (const row of probes) {
       const aid = row.account_id;
-      if (aid === null || aid === undefined) unattributed++;
-      else byAccount.set(aid, (byAccount.get(aid) ?? 0) + 1);
-    }
-    const codeOf = (id: number) => (allAccounts || []).find((a) => a.id === id)?.account_code ?? String(id);
-    if (byAccount.size === 1) {
-      resolvedAccountId = [...byAccount.keys()][0];
-      withholdMonthly = false;
-      conflicts.push('نسبة الحساب مستمدة من السجلات الشهرية نفسها (مصدر واحد) — تحتاج تأكيداً');
-      if (unattributed > 0) {
-        conflicts.push(`${unattributed} سجل شهري بلا حساب مؤكد — أُقصي من العرض ويحتاج مراجعة`);
-      }
-    } else if (byAccount.size > 1) {
-      const parts = [...byAccount.entries()].map(([id, n]) => `"${codeOf(id)}" (${n})`);
-      conflicts.push(`تعارض حساب: السجلات الشهرية نفسها موزعة على حسابات متعددة: ${parts.join('، ')}${unattributed ? ` إضافة إلى ${unattributed} بلا حساب` : ''} — حُجبت السجلات الشهرية حتى حسم الحساب`);
-    } else if (unattributed > 0) {
-      conflicts.push(`${unattributed} سجل شهري بلا أي نسبة حساب مؤكدة — حُجبت وتحتاج مراجعة`);
+      if (aid === null || aid === undefined) unattributedMonthly++;
+      else monthlySpans.set(aid, (monthlySpans.get(aid) ?? 0) + 1);
     }
   }
+
+  let resolvedAccountId: number | null = null;
+  if (monthlyAccountId !== null) resolvedAccountId = monthlyAccountId;
+  else if (masterAccountId !== null) resolvedAccountId = masterAccountId;
+  else if (waradAccountId !== null) resolvedAccountId = waradAccountId;
+  else if (requestedAccountId !== null) resolvedAccountId = requestedAccountId;
+
+  if (resolvedAccountId !== null) {
+    const others: string[] = [];
+    if (masterAccountId !== null && masterAccountId !== resolvedAccountId) others.push(`الدليل "${codeOf(masterAccountId)}"`);
+    if (waradAccountId !== null && waradAccountId !== resolvedAccountId) others.push(`وارد التأمين "${codeOf(waradAccountId)}"`);
+    if (others.length) {
+      conflicts.push(`تعارض حساب: السجلات الشهرية تنسب الموظف إلى "${codeOf(resolvedAccountId)}" بينما ${others.join(' و ')} — الحساب محسوم من الشهور والتعارض ظاهر للمراجعة`);
+    } else if (masterAccountId === null && waradAccountId === null) {
+      conflicts.push('نسبة الحساب مستمدة من السجلات الشهرية نفسها — تحتاج تأكيداً');
+    } else if (masterAccountId === null || waradAccountId === null) {
+      conflicts.push('نسبة الحساب معتمدة على مصدر واحد فقط — تحتاج تأكيداً من المصدر الآخر');
+    }
+    if (unattributedMonthly > 0) {
+      conflicts.push(`${unattributedMonthly} سجل شهري بلا حساب مؤكد — أُقصي من العرض ويحتاج مراجعة`);
+    }
+    if (monthlySpans.size > 1) {
+      const parts = [...monthlySpans.entries()].map(([id, n]) => `"${codeOf(id)}" (${n})`);
+      conflicts.push(`السجلات الشهرية موزعة على أكثر من حساب: ${parts.join('، ')} — الأحدث هو المعتمد`);
+    }
+  }
+
+  // Nothing decides only when the person has no monthly rows, no workbook
+  // account, no warad account and no account was requested. That is the only
+  // case where the monthly facts stay withheld.
+  const accountContradiction = false;
+  const withholdMonthly = resolvedAccountId === null;
 
   // 3. Fetch all monthly payroll records for this employee — scoped to the
   // employee's account. Without a national_id or code there is NO fetch at
