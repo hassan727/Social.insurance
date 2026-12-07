@@ -142,7 +142,7 @@ export default function ImportPage() {
   /* ── Big files: upload straight to storage (no 4.5 MB request cap), then send only the path ── */
   const uploadedRef = useRef<{ key: string; path: string } | null>(null);
   const ensureUploaded = async (): Promise<string> => {
-    if (!selectedFile) throw new Error('اختر ملف إكسل أولاً');
+    if (!selectedFile) throw new Error('اختر ملف Excel أولاً');
     const key = `${selectedFile.name}|${selectedFile.size}|${selectedFile.lastModified}`;
     if (uploadedRef.current?.key === key) return uploadedRef.current.path;
     const r = await fetch('/api/import/upload-url', { method: 'POST' });
@@ -156,7 +156,7 @@ export default function ImportPage() {
   };
 
   const handlePreview = async (sheetName?: string) => {
-    if (!selectedFile) { toast.warning('اختر ملف إكسل أولاً'); return; }
+    if (!selectedFile) { toast.warning('اختر ملف Excel أولاً'); return; }
     if (!requireMonthlyContext()) return;
     setLoadingPreview(true); setImportResult(null);
     const tid = toast.loading('جارٍ فحص وقراءة الملف...');
@@ -292,7 +292,7 @@ export default function ImportPage() {
         >
           <span className="badge-brand" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 700, padding: '4px 14px', borderRadius: 9999, marginBottom: 12 }}>
             <Sparkles style={{ width: 12, height: 12 }} />
-            معالج استيراد ملفات إكسل الذكي
+            معالج استيراد ملفات Excel الذكي
           </span>
           <h1 style={{ fontSize: 28, fontWeight: 900, color: 'var(--ink-0)', letterSpacing: '-0.3px', margin: '0 0 6px' }}>
             استيراد بيانات الموظفين
@@ -447,7 +447,7 @@ export default function ImportPage() {
                 1
               </span>
               <div>
-                <h2 style={{ fontSize: 15, fontWeight: 700, color: 'var(--ink-0)', margin: 0 }}>تحديد نوع المصدر وملف إكسل</h2>
+                <h2 style={{ fontSize: 15, fontWeight: 700, color: 'var(--ink-0)', margin: 0 }}>تحديد نوع المصدر وملف Excel</h2>
                 <p style={{ fontSize: 11, color: 'var(--ink-3)', margin: 0 }}>اختر نوع البيانات أولاً ثم ارفع الملف</p>
               </div>
             </div>
@@ -598,7 +598,7 @@ export default function ImportPage() {
               ) : (
                 <div>
                   <p style={{ fontSize: 15, fontWeight: 700, color: 'var(--ink-3)', margin: '0 0 8px' }}>
-                    {isDragging ? 'أفلت الملف هنا...' : 'اسحب وأفلت ملف إكسل أو اضغط للتصفح'}
+                    {isDragging ? 'أفلت الملف هنا...' : 'اسحب وأفلت ملف Excel أو اضغط للتصفح'}
                   </p>
                   <p style={{ fontSize: 12, color: 'var(--ink-3)', margin: 0, maxWidth: 380, marginInline: 'auto', lineHeight: 1.6 }}>
                     يدعم .xlsx و .xls — الحد الأقصى 50 ميجابايت
@@ -720,7 +720,7 @@ export default function ImportPage() {
                 {/* Column Mapping Grid */}
                 <div style={{ marginBottom: 24 }}>
                   <p style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-4)', marginBottom: 14 }}>
-                    خريطة ربط الحقول (حقل النظام ↔ عمود إكسل):
+                    خريطة ربط الحقول (حقل النظام ↔ عمود Excel):
                   </p>
                   <div className="col-map-grid">
                     {expectedColumns.map((col) => {
@@ -756,7 +756,7 @@ export default function ImportPage() {
                             onFocus={(e) => (e.target.style.borderColor = 'var(--primary)')}
                             onBlur={(e) => (e.target.style.borderColor = 'rgba(15,23,42,0.1)')}
                           >
-                            <option value="">— اختر عمود إكسل —</option>
+                            <option value="">— اختر عمود Excel —</option>
                             {headers.map((h) => (
                               <option key={h} value={h} style={{ background: 'var(--surface)' }}>{h}</option>
                             ))}
@@ -774,7 +774,7 @@ export default function ImportPage() {
                       <Table style={{ width: 16, height: 16, color: 'var(--primary)' }} />
                       <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink-0)' }}>معاينة أول 10 صفوف</span>
                     </div>
-                    <span style={{ fontSize: 11, color: 'var(--ink-3)' }}>القيم الأصلية كما هي في إكسل</span>
+                    <span style={{ fontSize: 11, color: 'var(--ink-3)' }}>القيم الأصلية كما هي في Excel</span>
                   </div>
                   <div style={{ borderRadius: 16, overflow: 'hidden', border: '1px solid rgba(15,23,42,0.06)', maxHeight: 280, overflowY: 'auto', overflowX: 'auto' }}>
                     <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'right', minWidth: 600 }}>
