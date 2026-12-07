@@ -1774,9 +1774,11 @@ export default function LookupPage() {
                       </div>
 
                       {/* Readiness sentence: one plain line from what the checks actually found */}
-                      {details.resolved?.gapLine ? (
+                      {details.resolved?.gapLine || details.resolved?.activity?.reason ? (
                         <div style={{ padding: '10px 18px', borderBottom: '1px solid rgba(15,23,42,0.05)', background: 'rgba(79,70,229,0.05)' }}>
-                          <span style={{ fontSize: 12.5, color: 'var(--ink-2)', lineHeight: 1.8 }}>{details.resolved.gapLine}</span>
+                          <span style={{ fontSize: 12.5, color: 'var(--ink-2)', lineHeight: 1.8 }}>
+                            {details.resolved?.gapLine || details.resolved?.activity?.reason}
+                          </span>
                         </div>
                       ) : null}
 
@@ -1802,7 +1804,15 @@ export default function LookupPage() {
                           {
                             icon: '📅',
                             label: 'نهاية الاشتراك (س6)',
-                            value: details.resolved?.s6?.date ? dmy(details.resolved.s6.date) : (details.resignation?.found ? 'استقالة' : details.s6_calculation?.status === 'active' ? 'مستمر بالخدمة' : dmy(details.incomingInsurance.record?.subscription_end_date)),
+                            value: details.resolved?.s6?.date
+                              ? dmy(details.resolved.s6.date)
+                              : details.resignation?.found
+                                ? 'استقالة'
+                                : details.resolved?.activity?.state === 'not_active' && details.latest_evidence && !details.latest_evidence.withheld && details.latest_evidence.payroll
+                                  ? `آخر شهر مرتبات ${details.latest_evidence.payroll.month}/${details.latest_evidence.payroll.year}`
+                                  : details.s6_calculation?.status === 'active'
+                                    ? 'مستمر بالخدمة'
+                                    : dmy(details.incomingInsurance.record?.subscription_end_date ?? null),
                             mono: true,
                             colorFn: (_v?: string) => details.resignation?.found || details.s6_calculation?.calculatedDate ? 'var(--danger)' : details.s6_calculation?.status === 'active' ? 'var(--success)' : 'var(--ink-3)',
                             copy: !!details.s6_calculation?.calculatedDate
