@@ -379,6 +379,9 @@ async function runImport(request: Request, progress: Progress) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data: res, error: rpcErr } = await (supabaseService as any).rpc('import_source_records', {
         p_table: targetTable, p_import_id: importId, p_rows: chunk, p_preview: previewOnly,
+        // The re-link already ran once for this import, above. Without this the
+        // batch would repeat the whole-database reconciliation (20261207130000).
+        p_link_done: true,
       });
       if (rpcErr) {
         throw new Error(`خطأ أثناء حفظ الدفعة (${i + 1} إلى ${i + chunk.length}): ${rpcErr.message}`);
