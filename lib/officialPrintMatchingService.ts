@@ -337,7 +337,8 @@ export interface ForensicAuditSummary {
   totalUniqueEmployeesAnalyzed: number;
   matchedCount: number;
   jobTitleConflictCount: number;
-  missingInPrintCount: number;
+  missingInPrintCount: number;    // في المرتبات ومش في البرنت — بعد استبعاد المستقيلين
+  resignedCount: number;          // في شيت الاستقالات (RES): لافتة مستقيل، مش مخالفة ولا فرق برنت
   suppliedS1Count: number;        // تم توريد س1 بوارد التأمين ولم يظهر بالبرنت بعد
   suppliedS1AfterPrintCount: number; // توريد س1 بتاريخ بعد تاريخ البرنت نفسه
   unclassifiedJobCount: number; // مسميات الوظائف اللي قاموس المهن ما عرفهاش
@@ -682,6 +683,7 @@ export async function runOfficialPrintForensicAudit(
   let matchedCount = 0;
   let jobTitleConflictCount = 0;
   let missingInPrintCount = 0;
+  let resignedCount = 0;
   let suppliedS1Count = 0;
   let suppliedS1AfterPrintCount = 0;
   let unclassifiedJobCount = 0;
@@ -856,7 +858,17 @@ export async function runOfficialPrintForensicAudit(
     );
     const isResigned = !!(resRec || masterRec?.current_status === 'Resigned' || masterRec?.current_status === 'مستقيل');
 
-    if (inPrint && inPay) {
+    if (isResigned) {
+      // Hassan's rule (Dec 4, restated Dec 7): anyone whose national id is in the
+      // resignations record is «مستقيل», whatever the dates say and whatever the
+      // other sources hold. A leaver is not a print gap, not a new hire, not a
+      // supplied form, not a confirmed violation and not an approved match.
+      finalStatus = 'مستقيل في شيت الاستقالات (RES)';
+      actionRequired = inPay
+        ? 'الموظف مستقيل بالشركة - مراجعة عدم صرف رواتب بعد الاستقالة'
+        : 'الموظف مستقيل - يلزم توريد استمارة 6 لغلق مدته التأمينية';
+      resignedCount++;
+    } else if (inPrint && inPay) {
       if (jobConflictStatus === 'تعارض مسميات') {
         finalStatus = 'تعارض مسميات وظيفية رسمي';
         actionRequired = `تقديم طلب تعديل مهنة بالتأمينات من (${insJob}) إلى (${actualJob})`;
@@ -878,9 +890,6 @@ export async function runOfficialPrintForensicAudit(
         finalStatus = 'تم توريد س1 بوارد التأمين وجارٍ الاعتماد';
         actionRequired = `تم التوريد لمكتب (${incDetails?.supplyMethod || 'التأمينات'}) برقم CRM (${incDetails?.crmNumber || '—'}) - متابعة قيد الرقم التأميني`;
         suppliedS1Count++;
-      } else if (isResigned) {
-        finalStatus = 'مستقيل في شيت الاستقالات (RES)';
-        actionRequired = 'الموظف مستقيل بالشركة ولم يسجل بالتأمينات - مراجعة عدم صرف رواتب بعد الاستقالة';
       } else {
         finalStatus = 'مخالفة تأمينية مؤكدة (غير مؤمن عليه ولم يُرصد له توريد س1)';
         actionRequired = '⚠️ يلزم تحرير وتوريد استمارة 1 تأمينات فوراً لتجنب غرامات التأخير';
@@ -888,13 +897,8 @@ export async function runOfficialPrintForensicAudit(
       }
     } else if (inPrint && !inPay) {
       missingInPayrollCount++;
-      if (isResigned) {
-        finalStatus = 'مستقيل في شيت الاستقالات (RES)';
-        actionRequired = 'الموظف ترك الخدمة وما زال مسجلاً بالتأمينات - يلزم توريد استمارة 6 لغلق مدته';
-      } else {
-        finalStatus = 'مسجل بالتأمينات ولا يتقاضى راتباً بالمرتبات';
-        actionRequired = 'فحص موقف الموظف: هل هو إجازة بدون أجر أم ترك العمل دون س6 لتحاشي سداد حصة الشركة';
-      }
+      finalStatus = 'مسجل بالتأمينات ولا يتقاضى راتباً بالمرتبات';
+      actionRequired = 'فحص موقف الموظف: هل هو إجازة بدون أجر أم ترك العمل دون س6 لتحاشي سداد حصة الشركة';
     } else if (!inPrint && !inPay && hasIncomingS1) {
       suppliedS1Count++;
       if (incDetails?.afterPrint) {
@@ -911,10 +915,7 @@ export async function runOfficialPrintForensicAudit(
     } else if (!inPrint && !inPay && !hasIncomingS1) {
       // مفيش برنت، مفيش مرتبات، مفيش وارد تأمين: إما مسجل في New ولسه ما بدأش،
       // أو مستقيل، أو مفيش له سجل خالص. كل واحد منهم بياخد لافتته الحقيقية.
-      if (isResigned) {
-        finalStatus = 'مستقيل في شيت الاستقالات (RES)';
-        actionRequired = 'الموظف مستقيل ولا سجل له بالبرنت ولا بالمرتبات — مراجعة إغلاق المدة وتوريد س6 لو لزم';
-      } else if (newRec) {
+      if (newRec) {
         const rawNew = (newRec.row_data || {}) as Record<string, string>;
         finalStatus = 'تعيين جديد لم يبدأ العمل بعد (شيت New)';
         actionRequired = `مسجل في شيت New (${rawNew['الحاله'] || rawNew['الحاله التامينيه'] || 'بدون حالة'}) — تاريخ الإمضاء ${rawNew['تاريخ الامضاء'] || '—'} — يلزم توريد س1 عند بدء العمل`;
@@ -1000,6 +1001,7 @@ export async function runOfficialPrintForensicAudit(
     matchedCount,
     jobTitleConflictCount,
     missingInPrintCount,
+    resignedCount,
     suppliedS1Count,
     suppliedS1AfterPrintCount,
     unclassifiedJobCount,
@@ -1123,7 +1125,8 @@ export async function generateOfficialPrintForensicWorkbook(
 
   // ── Sheet 4: بالمرتبات وغير مسجل بالبرنت (مع بيان وارد التأمين) ──
   const missingInPrintRows = records
-    .filter((r) => !r.foundInPrint && r.foundInPayroll)
+    // مستقيل لا يُحسب فرق برنت: هو خارج الخدمة، وحالته لها لافتة مستقيل وسطرها الخاص.
+    .filter((r) => !r.foundInPrint && r.foundInPayroll && !r.foundInResignation)
     .map((r, i) => ({
       'م': i + 1,
       'المعرف المركب': r.compositeKey,
