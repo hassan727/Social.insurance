@@ -1808,8 +1808,8 @@ export default function LookupPage() {
                               ? dmy(details.resolved.s6.date)
                               : details.resignation?.found
                                 ? 'استقالة'
-                                : details.s6_calculation?.display
-                                  ? details.s6_calculation.display
+                                : details.resolved?.activity?.state === 'not_active' && details.latest_evidence && !details.latest_evidence.withheld && details.latest_evidence.payroll
+                                  ? `آخر شهر مرتبات ${details.latest_evidence.payroll.month}/${details.latest_evidence.payroll.year}`
                                   : details.s6_calculation?.status === 'active'
                                     ? 'مستمر بالخدمة'
                                     : dmy(details.incomingInsurance.record?.subscription_end_date ?? null),
