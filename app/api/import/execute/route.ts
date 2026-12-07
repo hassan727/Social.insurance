@@ -365,6 +365,14 @@ async function runImport(request: Request, progress: Progress) {
       new: 0, updated: 0, unchanged: 0, skipped_national_id_only: 0, repeats_in_same_file: 0,
       review: {} as Record<string, number>,
     };
+    // Person linking is a whole-database reconciliation, not a step of one batch.
+    // It used to run inside import_source_records on every 1,000-row call and
+    // cost 10.2 s of the 8 s statement budget by itself (measured 2026-12-07 on
+    // the month-11 payroll file), so it runs once here, before the batches, and
+    // the function only maps each batch row to the identifiers it just linked.
+    const { error: linkBeforeSaveErr } = await (supabaseService as any).rpc('link_source_person_ids');
+    if (linkBeforeSaveErr) throw new Error(`ربط الأشخاص قبل الحفظ فشل: ${linkBeforeSaveErr.message}`);
+
     const RPC_CHUNK = 1000;
     for (let i = 0; i < recordsToInsert.length; i += RPC_CHUNK) {
       const chunk = recordsToInsert.slice(i, i + RPC_CHUNK);
