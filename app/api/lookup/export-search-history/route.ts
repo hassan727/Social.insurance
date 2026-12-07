@@ -136,9 +136,8 @@ function resolveS6EndDate(result: AnyRecord, rec: AnyRecord, s6Info: AnyRecord, 
   const clDate = extractExactDate(cl.res_supply_date);
   if (clDate) return clDate;
 
-  // أولوية 3: استخراج من نص رسالة أو ملاحظات س6
-  const fromMsg = extractExactDate(s6Info.formula) || extractExactDate(s6Info.message) || extractExactDate(cl.res_notes);
-  if (fromMsg) return fromMsg;
+  // أولوية 3 محذوفة: كان يستخرج تاريخاً من نص الرسالة أو الملاحظات، وهذا يخترع
+  // يوم نهاية خدمة من جملة. الحقول المحسوبة فقط هي المصدر.
 
   return '—';
 }
