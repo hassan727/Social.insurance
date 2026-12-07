@@ -19,7 +19,7 @@ export type Activity = {
   state: ActivityState;
   reason: string;
   matched_by?: 'national_id' | 'code+name';
-  months: string[]; // the last two months that exist for the account, e.g. "9/2026"
+  months: string[]; // the months he is actually in, out of the account's last two, e.g. "9/2026"
   sources: string[]; // e.g. "مرتبات"
 };
 
@@ -213,7 +213,7 @@ export function computeActivity(p: ActivityInput, ctx: ActivityContext): Activit
     state: 'active',
     reason: `ظاهر في ${PAYROLL_LABEL} في ${inLastTwo.map((m) => `شهر ${m}`).join(' و ')} — راجعنا ${PAYROLL_LABEL}`,
     matched_by: matchedBy,
-    months: lastTwo,
+    months: inLastTwo,
     sources,
   };
 }
