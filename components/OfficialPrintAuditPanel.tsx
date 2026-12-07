@@ -164,7 +164,7 @@ function SummaryCard({
 // ─────────────────────────────────────────────────────────────────────────────
 export default function OfficialPrintAuditPanel() {
   const [account, setAccount] = useState<AccountFilter>('ALL');
-  const [selectedFilter, setSelectedFilter] = useState<'all' | 'matched' | 'uninsured' | 'supplied_s1' | 'new_hires' | 'job_conflicts' | 'missing_payroll' | 'discrepancy'>('all');
+  const [selectedFilter, setSelectedFilter] = useState<'all' | 'matched' | 'resigned' | 'uninsured' | 'supplied_s1' | 'new_hires' | 'job_conflicts' | 'missing_payroll' | 'discrepancy'>('all');
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [summary, setSummary] = useState<ForensicAuditSummary | null>(null);
@@ -616,6 +616,15 @@ export default function OfficialPrintAuditPanel() {
               isActive={selectedFilter === 'matched'}
             />
             <SummaryCard
+              label="مستقيلون (RES) ✋"
+              value={summary.resignedCount}
+              color="#94a3b8" bg="rgba(148,163,184,0.12)" border="rgba(148,163,184,0.4)"
+              icon={<UserX size={16} />}
+              subtitle="مسجلين في شيت الاستقالات — مش مخالفة"
+              onClick={() => handleFilterClick('resigned')}
+              isActive={selectedFilter === 'resigned'}
+            />
+            <SummaryCard
               label="مخالفة تأمينية مؤكدة ⚠️"
               value={summary.confirmedUninsuredCount}
               color="#f87171" bg="rgba(239,68,68,0.12)" border="rgba(239,68,68,0.4)"
@@ -771,6 +780,7 @@ export default function OfficialPrintAuditPanel() {
                 <div style={{ fontWeight: 800, color: 'var(--ink-0)', fontSize: '0.95rem' }}>
                   {selectedFilter === 'all' && '📋 جميع السجلات المحللة'}
                   {selectedFilter === 'matched' && '👥 السجلات المطابقة والمعتمدة ✓'}
+                  {selectedFilter === 'resigned' && '✋ مستقيلون في شيت الاستقالات (RES)'}
                   {selectedFilter === 'uninsured' && '⚠️ مخالفات تأمينية مؤكدة (غير مؤمن عليهم)'}
                   {selectedFilter === 'supplied_s1' && '📋 تم توريد س1 بوارد التأمين'}
                   {selectedFilter === 'new_hires' && '🆕 تعيينات جديدة بعد تاريخ البرنت'}
