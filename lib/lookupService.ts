@@ -3,7 +3,7 @@ import { supabaseService } from '@/lib/supabaseServer';
 import { canonicalizeRow, baseSheetName, buildEmployeeSheetViews, displayPhone, type EmployeeSheetView } from './sheetFields';
 import { resolveAccountRecord } from '@/lib/accountResolver';
 import { computeActivity, loadActivityContext, type ActivityInput } from '@/lib/activityStatus';
-import { accountNeedsBoth } from '@/lib/monthLighting';
+import { buildLitMonths } from '@/lib/monthLighting';
 import { resolveEmployeeState, type ResolvedEmployeeState } from '@/lib/employeeReconciliation';
 
 export interface S1CalculationInfo {
@@ -252,6 +252,8 @@ export interface SearchCandidate {
   activity_months?: string[];
   sources?: string[];
   joint_periods?: string[];
+  /** Source of each lit month: payroll / insurance / both (owner rule, 2026-12-07). */
+  joint_period_sources?: Record<string, string>;
   target_month_status?: {
     year: number;
     month: number;
@@ -423,6 +425,7 @@ async function enrichPersonDrafts(
       let firstBothM: number | null = null;
       let attendanceDays: string | null = null;
       const jointPeriods: string[] = [];
+      const jointPeriodSources: Record<string, string> = {};
       let targetMonthStatus: {
         year: number;
         month: number;
@@ -557,13 +560,15 @@ async function enrichPersonDrafts(
           resignationSummary = `مستقيل ${rDate} ${rType}`.trim();
         }
 
-        // Month lighting rule (owner, 2026-12-01): every account except the
-        // "both sources" accounts lights a month on payroll alone.
-        if (!accountNeedsBoth(companyAccount)) {
-          for (const pr of payrolls) {
-            const pKey = `${pr.period_year}-${pr.period_month}`;
-            if (!jointPeriods.includes(pKey)) jointPeriods.push(pKey);
-          }
+        // Month lighting rule (owner, 2026-12-07): a month lights when the
+        // employee is in that month's payroll, or that month's insurance, or
+        // both. Every account. The source of each lit month is kept so the
+        // label can say what the month actually holds.
+        const payrollMonthKeys = payrolls.map((pr) => `${pr.period_year}-${pr.period_month}`);
+        const insuranceMonthKeys = insurances.map((mi) => `${mi.period_year}-${mi.period_month}`);
+        for (const lit of buildLitMonths(payrollMonthKeys, insuranceMonthKeys)) {
+          jointPeriods.push(lit.key);
+          jointPeriodSources[lit.key] = lit.source;
         }
 
         // Calculate all joint appearance periods (both payroll and insurance together)
@@ -709,7 +714,8 @@ async function enrichPersonDrafts(
           source: 'consolidated',
           source_label: Array.from(p.sources).join(' • '),
           sources: Array.from(p.sources),
-          joint_periods: withhold ? [] : jointPeriods,
+          joint_periods: jointPeriods,
+          joint_period_sources: jointPeriodSources,
           target_month_status: withhold ? null : targetMonthStatus,
           s1_info: withhold ? undefined : s1_info,
           s6_info: withhold ? withheldS6 : s6_info,
