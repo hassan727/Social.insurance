@@ -27,8 +27,6 @@ export interface S6CalculationInfo {
   workDays: number | null;
   status: 'active' | 'calculated' | 'insufficient_data';
   message: string;
-  /** Month-only answer for a not-active person whose attendance is not recorded. No invented day. */
-  display?: string;
 }
 
 export function getDaysInMonth(year: number, month: number): number {
@@ -147,8 +145,7 @@ export function findCommonMonth(
 export function computeS6Date(
   lastCommon: CommonMonth | null,
   isActive: boolean,
-  hasResignation: boolean,
-  activityState?: string
+  hasResignation: boolean
 ): S6CalculationInfo {
   // An active employee with no resignation has no end date.
   if (isActive && !hasResignation) {
@@ -161,23 +158,6 @@ export function computeS6Date(
       workDays: null,
       status: 'active',
       message: 'الموظف مستمر بالخدمة (Active) — لا تنطبق استمارة س6 حالياً',
-    };
-  }
-
-  // A not-active person has no service end day we can prove: his attendance for
-  // the last month is not recorded, so the honest answer is the month itself.
-  // Hassan, 2026-12-07: never invent a day.
-  if (!isActive && !hasResignation && activityState === 'not_active' && lastCommon) {
-    const { year, month } = lastCommon;
-    return {
-      calculatedDate: null,
-      formula: '',
-      sourceMonth: month,
-      sourceYear: year,
-      daysInMonth: getDaysInMonth(year, month),
-      workDays: null,
-      status: 'insufficient_data',
-      message: `آخر شهر مرتبات ${month}/${year} — أيام الحضور لهذا الشهر مش مسجلة، فمفيش يوم نهاية خدمة محدد`,
     };
   }
 
@@ -685,7 +665,7 @@ async function enrichPersonDrafts(
           actx
         );
         const isEmpActive = act.state === 'active';
-        const s6_info = computeS6Date(findCommonMonth(payrolls, insurances, 'last'), isEmpActive, hasResignation, act.state);
+        const s6_info = computeS6Date(findCommonMonth(payrolls, insurances, 'last'), isEmpActive, hasResignation);
 
         // Fail-closed on unresolved account conflict: withhold every
         // monthly-derived claim (they are computed from rows that are NOT
@@ -1857,7 +1837,7 @@ export async function getEmployeeFullDetails(params: {
         status: 'insufficient_data' as const,
         message: 'لا يمكن احتساب س6 — السجلات الشهرية محجوبة لحين حسم حساب الموظف. عدم توفر السجل لا يعني استمرار العمل أو انتهاءه — يحتاج مراجعة',
       }
-    : computeS6Date(findCommonMonth(payrollRecords, monthlyInsRecords, 'last'), isActive, hasResignation, computedActivity.state);
+    : computeS6Date(findCommonMonth(payrollRecords, monthlyInsRecords, 'last'), isActive, hasResignation);
 
   // Generic cross-source field conflicts recorded by the consolidation
   // merge (same-fact disagreement between independent sources, no automatic
