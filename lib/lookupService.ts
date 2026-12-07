@@ -1111,9 +1111,9 @@ export interface EmployeeDetailsResult {
 
 
 export function plainMonthState(hasPayFile: boolean, hasInsFile: boolean, inPay: boolean, inIns: boolean): string {
-  if (inPay && inIns) return 'في الاتنين';
-  if (inPay) return 'في المرتبات بس';
-  if (inIns) return 'في التأمينات بس';
+  if (inPay && inIns) return 'مسجل في كلا الشيتين';
+  if (inPay) return 'مرتبات فقط';
+  if (inIns) return 'تأمينات فقط';
   if (!hasPayFile && !hasInsFile) return 'ملفات الشهر غير مستوردة';
   return 'مش موجود';
 }
