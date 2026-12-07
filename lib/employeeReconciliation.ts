@@ -64,7 +64,7 @@ export interface Gap {
 
 export interface ResolvedEmployeeState {
   insurance: InsuranceResolution;
-  activity: { state: Activity; months: string[] };
+  activity: { state: Activity; months: string[]; reason?: string };
   s6: S6Resolution;
   /** start of subscription (س1): one owner, latest source wins */
   s1: { date: string | null; source: string };
@@ -135,7 +135,7 @@ export interface ReconcileInput {
     supplyDate?: string | null;
     crm?: string | null;
   } | null;
-  activity: { state: Activity; months: string[] };
+  activity: { state: Activity; months: string[]; reason?: string };
 }
 
 export async function resolveEmployeeState(input: ReconcileInput): Promise<ResolvedEmployeeState> {
