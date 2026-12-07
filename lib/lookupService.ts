@@ -1811,8 +1811,18 @@ export async function getEmployeeFullDetails(params: {
 
   // ── S6 Calculation (استمارة س6 - نهاية الاشتراك): last month in both payroll and insurance ──
   const hasResignation = resignationRecords.length > 0;
-  const empStatusStr = (masterEmp?.current_status as string) || (incomingRecord?.status as string) || '';
-  const isActive = !hasResignation && !/استق|منته|resign/i.test(empStatusStr);
+  // The status is computed from the data, never read from the stored status text
+  // (Hassan, 2026-12-07: nothing stored may contradict the rule).
+  const computedActivity = computeActivity(
+    {
+      company_account: companyAccount,
+      employee_code: (masterEmp?.employee_code as string) || (incomingRecord?.employee_code as string) || null,
+      national_id: (masterEmp?.national_id as string) || (incomingRecord?.national_id as string) || null,
+      employee_name: (masterEmp?.employee_name as string) || (incomingRecord?.employee_name as string) || null,
+    },
+    await loadActivityContext()
+  );
+  const isActive = computedActivity.state === 'active';
   // When monthly inputs are withheld (unresolved account conflict) there is
   // NO basis for an affirmative employment/termination claim: absence of
   // evidence is not evidence. Report uncomputable, never "مستمر بالخدمة".
