@@ -32,7 +32,12 @@ export async function GET(request: NextRequest) {
     const mode = isNid ? 'nid' : 'name';
     const people = new Map<string, Person>();
     const counts: Record<string, number> = {};
-    const match = (q: any, col: string) => (isNid ? q.like('national_id', `%${digits}%`) : q.ilike(col, `%${raw}%`));
+    // الرقم القومي مطابقة كاملة على 14 رقم (مفهرسة)، أو بادئة بدون % في الأول
+    // لأن % في أول الرقم بتمنع الفهرس وتخلي القراءة تلف على كل الجدول.
+    const match = (q: any, col: string) => {
+      if (!isNid) return q.ilike(col, `%${raw}%`);
+      return digits.length === 14 ? q.eq('national_id', digits) : q.like('national_id', `${digits}%`);
+    };
 
     const master = await match(db.from('employees_master')
       .select('id, national_id, employee_code, employee_name, company_account, current_job_title, insurance_number, hire_date, current_status')
@@ -102,7 +107,9 @@ export async function GET(request: NextRequest) {
     });
 
     if (isNid) {
-      const mi = await db.from('monthly_insurance_records').select('national_id').like('national_id', `%${digits}%`).limit(200);
+      const mi = digits.length === 14
+        ? await db.from('monthly_insurance_records').select('national_id').eq('national_id', digits).limit(200)
+        : await db.from('monthly_insurance_records').select('national_id').like('national_id', `${digits}%`).limit(200);
       if (mi.error) throw new Error(`قراءة التأمينات الشهري فشلت: ${mi.error.message}`);
       counts.monthlyInsurance = (mi.data ?? []).length;
       for (const r of mi.data ?? []) put(people, digitsOf(r.national_id), {}, 'monthlyInsurance', { present: true });
