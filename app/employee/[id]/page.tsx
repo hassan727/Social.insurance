@@ -715,7 +715,7 @@ export default function EmployeeProfilePage({
                 <InfoRow label="الرقم القومي" value={cv('national_id', emp.national_id)} mono icon={<Hash style={{ width: 9, height: 9 }} />} accent={ca('national_id', 'var(--primary)')} />
                 <InfoRow label="كود الموظف" value={cv('employee_code', emp.employee_code)} mono accent={ca('employee_code', 'var(--primary)')} />
                 <InfoRow label="الحساب" value={emp.company_account} />
-                <InfoRow label="الحالة" value={emp.resolved?.activityLabel ?? arStoredStatus(emp.current_status)} accent={ca('current_status')} />
+                <InfoRow label="الحالة" value={emp.resolved?.activityLabel ?? '—'} accent={ca('current_status')} />
               </div>
             </SectionCard>
 
