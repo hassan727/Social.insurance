@@ -61,7 +61,23 @@ function DataRow({ label, value, mono = false, accent }: {
         if (b) b.style.opacity = '0';
       }}
     >
-      <p style={{ fontSize: 11, fontWeight: 800, color: 'var(--ink-1)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6 }}>{label}</p>
+      <p style={{ fontSize: 11, fontWeight: 800, color: 'var(--ink-1)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 6, gap: 8, flexWrap: 'wrap' }}>
+                          {(() => {
+                            const cardCand = selectedCandidate ?? candidates[0];
+                            const mb = cardCand ? monthStatusFor(cardCand) : null;
+                            if (!mb) return null;
+                            const tone = mb.src === 'both'
+                              ? { bg: 'rgba(16,185,129,0.12)', bd: 'rgba(16,185,129,0.5)', fg: 'var(--success)' }
+                              : mb.src === 'payroll'
+                                ? { bg: 'rgba(79,70,229,0.12)', bd: 'rgba(79,70,229,0.45)', fg: 'var(--primary)' }
+                                : { bg: 'rgba(245,158,11,0.14)', bd: 'rgba(245,158,11,0.5)', fg: 'var(--warn)' };
+                            return (
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '3px 10px', borderRadius: 9, background: tone.bg, border: `1px solid ${tone.bd}`, whiteSpace: 'nowrap' }}>
+                                <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--ink-2)' }}>حالة الشهر {mb.m}/{mb.y}</span>
+                                <span style={{ fontSize: 12, fontWeight: 900, color: tone.fg }}>{mb.phrase}</span>
+                              </span>
+                            );
+                          })()}{label}</p>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <span
           className={mono ? 'font-mono-pro' : ''}
