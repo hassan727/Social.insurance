@@ -206,7 +206,7 @@ export default function AssistantPage() {
           </span>
           <div>
             <h1 style={{ margin: 0, fontSize: '1.35rem', fontWeight: 800, color: '#f1f5f9' }}>
-              اسأل السيستم
+              Ask the system
             </h1>
             <p style={{ margin: '4px 0 0', fontSize: '0.9rem', color: '#94a3b8' }}>
               اسأل بالعامية عن بيانات الموظفين والتأمينات.
