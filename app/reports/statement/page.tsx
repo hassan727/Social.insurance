@@ -6,7 +6,7 @@ import type { StatementRow, StatementSummary } from '@/lib/reports/statement';
 import { quarterOfMonth, type ReportRules } from '@/lib/reportRules';
 
 /**
- * الكشف الشهري: حساب واحد، شهر واحد، من الداتابيز.
+ * الكشف الشهري: حساب واحد، شهر واحد، من قاعدة البيانات.
  * الأرقام كلها بتيجي من /api/reports/month، ومفيش رقم محسوب في الشاشة.
  */
 interface AccountOption {
@@ -106,7 +106,7 @@ export default function MonthlyStatementPage() {
       <div>
         <h1 style={{ margin: 0, fontSize: '1.4rem' }}>الكشف الشهري</h1>
         <p style={{ margin: '6px 0 0', fontSize: '0.9rem', color: 'var(--ink-3)' }}>
-          حساب واحد، شهر واحد، وكل رقم محسوب من الداتابيز. مفيش حساب افتراضي ومفيش شهر افتراضي غير النهارده.
+          حساب واحد، شهر واحد، وكل رقم محسوب من قاعدة البيانات. مفيش حساب افتراضي ومفيش شهر افتراضي غير النهارده.
         </p>
       </div>
 
