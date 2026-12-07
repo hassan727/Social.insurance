@@ -421,9 +421,9 @@ export function buildResolvedState(
     activityLabel: resignationFound
       ? 'استقالة'
       : input.activity.state === 'active'
-        ? 'أكتيف'
+        ? 'Active'
         : input.activity.state === 'not_active'
-          ? 'نوت أكتيف'
+          ? 'Not active'
           : 'غير محدد',
     gaps,
     notes,
