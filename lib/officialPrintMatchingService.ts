@@ -649,6 +649,11 @@ export async function runOfficialPrintForensicAudit(
   // شيت New بالرقم القومي، وبالاسم كاحتياطي (الصفوف الجديدة بتتكتب قبل ما
   // الرقم القومي يتظبط في الماستر).
   const squashNameKey = (v: string) => normalizeArabicText(v || '').replace(/\s+/g, '');
+  // A set, not a scan per record: the monthly insurance sheet has 40k rows and
+  // the audit walks every person, so a scan here was 480 million comparisons.
+  const monthlyInsNids = new Set<string>(
+    monthlyInsRecords.map((m) => String(m.national_id || '').trim()).filter(Boolean)
+  );
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const newByNid = new Map<string, Record<string, any>>();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -968,7 +973,7 @@ export async function runOfficialPrintForensicAudit(
       foundInPayroll: inPay,
       foundInIncomingInsurance: !!incomingRec,
       foundInResignation: !!resRec,
-      foundInMonthlyInsurance: monthlyInsRecords.some((m) => m.national_id === nid),
+      foundInMonthlyInsurance: monthlyInsNids.has(nid),
       foundInNew: !!newRec,
       newSheetDetails: newDetails,
       incomingDetails: incDetails,
