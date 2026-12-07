@@ -13,7 +13,7 @@ import { dmy } from '@/lib/dates';
 import { motion, AnimatePresence } from 'framer-motion';
 import * as XLSX from 'xlsx';
 import type { SearchCandidate, EmployeeDetailsResult, MonthAvailability } from '@/lib/lookupService';
-import { monthSourceLabel, type MonthSource } from '@/lib/monthLighting';
+import { monthSourceLabel, monthStatusPhrase, type MonthSource } from '@/lib/monthLighting';
 import { resolveChips, activityFromText } from '@/lib/employeeState';
 import StatusChips from '@/components/StatusChips';
 import UnifiedEmployeeCard from '@/components/UnifiedEmployeeCard';
@@ -748,6 +748,28 @@ export default function LookupPage() {
       if (h?.lit) return h.inPayroll && h.inInsurance ? 'both' : h.inPayroll ? 'payroll' : 'insurance';
     }
     return null;
+  };
+
+  // The month the card speaks about: the one he picked from the lit chips, or
+  // the latest lit month when nothing is picked. The badge is recomputed for
+  // that month, so two months can show two different answers for one person.
+  const monthKeyOf = (keys: string[] | undefined, target: string): string | null => {
+    if (target !== 'auto') return target;
+    const sorted = (keys ?? []).slice().sort((a, b) => {
+      const [ay, am] = a.split('-').map(Number);
+      const [by, bm] = b.split('-').map(Number);
+      return ay - by || am - bm;
+    });
+    return sorted.length ? sorted[sorted.length - 1] : null;
+  };
+
+  const monthStatusFor = (c: SearchCandidate): { y: number; m: number; src: MonthSource; phrase: string } | null => {
+    const key = monthKeyOf(c.joint_periods, searchTargetPeriod);
+    if (!key) return null;
+    const [y, m] = key.split('-').map(Number);
+    const src = periodSource(y, m);
+    if (!src) return null;
+    return { y, m, src, phrase: monthStatusPhrase(src) };
   };
 
   const hasAnyJointPeriod = (): boolean => {
@@ -1720,6 +1742,23 @@ export default function LookupPage() {
                                 </span>
                               </FieldCard>
                             )}
+
+                            {(() => {
+                              const mb = monthStatusFor(c);
+                              if (!mb) return null;
+                              const tone = mb.src === 'both'
+                                ? { bg: 'rgba(16,185,129,0.10)', bd: 'rgba(16,185,129,0.45)', fg: 'var(--success)' }
+                                : mb.src === 'payroll'
+                                  ? { bg: 'rgba(79,70,229,0.10)', bd: 'rgba(79,70,229,0.40)', fg: 'var(--primary)' }
+                                  : { bg: 'rgba(245,158,11,0.12)', bd: 'rgba(245,158,11,0.45)', fg: 'var(--warn)' };
+                              return (
+                                <FieldCard label={`حالة الشهر ${mb.m}/${mb.y}`} accent={tone.fg}>
+                                  <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 800, background: tone.bg, border: `1px solid ${tone.bd}`, color: tone.fg }}>
+                                    {mb.phrase}
+                                  </span>
+                                </FieldCard>
+                              );
+                            })()}
 
                             <FieldCard label="الموقف">
                               <StatusChips chips={resolveChips({ resigned: c.has_resignation, insuranceStatus: c.insurance_status, insurance: c.insurance_state ? { state: c.insurance_state } : null, activity: (c.activity_state === 'active' || c.activity_state === 'not_active') ? c.activity_state : activityFromText(c.status) })} />
