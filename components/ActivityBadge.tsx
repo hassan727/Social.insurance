@@ -10,10 +10,10 @@ export type ActivityInfo = {
   sources?: string[];
 };
 
-// One chip, one colour. Wording: أكتيف (green), نوت أكتيف (red), استقالة (red).
+// One chip, one colour. Wording (Hassan, 2026-12-07): Active (green), Not active (red), استقالة (red).
 export default function ActivityBadge({ activity }: { activity?: ActivityInfo | null; stored?: string | null }) {
   if (!activity || activity.state === 'no_data') return null;
-  const label = activity.state === 'active' ? 'أكتيف' : activity.state === 'not_active' ? 'نوت أكتيف' : 'استقالة';
+  const label = activity.state === 'active' ? 'Active' : activity.state === 'not_active' ? 'Not active' : 'استقالة';
   const col = chipColors[activity.state === 'active' ? 'success' : 'danger'];
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', padding: '3px 10px', borderRadius: 8, fontSize: 11, fontWeight: 800, whiteSpace: 'nowrap', color: col.fg, background: col.bg, border: `1px solid ${col.border}` }}>
