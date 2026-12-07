@@ -97,7 +97,12 @@ export async function GET(request: NextRequest) {
     let rows = snap.rows.filter((e) => {
       if (ql && !(norm(e.employee_name).includes(ql) || norm(e.employee_code).includes(ql) || norm(e.national_id).includes(ql))) return false;
       if (account && account !== 'ALL' && e.company_account !== account) return false;
-      if (status && e.current_status !== status) return false;
+      if (status) {
+        const computedStates = ['active', 'not_active', 'resigned', 'no_data'];
+        if (computedStates.includes(status)) {
+          if (snap.activity.get(e.id)?.state !== status) return false;
+        } else if (e.current_status !== status) return false;
+      }
       if (activityFilter && snap.activity.get(e.id)?.state !== activityFilter) return false;
       if (department && !norm(e.current_department).includes(norm(department))) return false;
       if (region && !norm(e.current_region).includes(norm(region))) return false;
