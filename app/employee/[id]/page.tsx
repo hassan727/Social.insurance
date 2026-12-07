@@ -1,4 +1,6 @@
 'use client';
+import { formatEgp } from '@/lib/money';
+import { dmy } from '@/lib/dates';
 
 import ActivityBadge from '@/components/ActivityBadge';
 import React, { useState, useEffect, use } from 'react';
@@ -41,6 +43,14 @@ interface EmployeeMaster {
   has_duplicate_risk: boolean | null;
   last_updated_at: string;
   completeness_score: number;
+  resolved?: {
+    insurance?: { state?: string | null } | null;
+    s1?: { date?: string | null; source?: string | null } | null;
+    jobTitle?: string | null;
+    activityLabel?: string | null;
+    statusLine?: string | null;
+    gapLine?: string | null;
+  } | null;
 }
 
 type LinkMethod = 'nid_exact' | 'code_and_name' | 'name_only' | 'unknown';
@@ -271,7 +281,7 @@ function StatusBadge({ status }: { status: string | null | undefined }) {
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 12px', borderRadius: 999, background: `${color}18`, border: `1px solid ${color}40`, fontSize: 12, fontWeight: 700, color }}>
       <span style={{ width: 6, height: 6, borderRadius: '50%', background: color, display: 'inline-block' }} />
-      {status}
+      {arStoredStatus(status) ?? status}
     </span>
   );
 }
@@ -309,22 +319,52 @@ const normSheet = (s: string) =>
     .trim();
 
 const SHEET_GROUPS: { label: string; aliases: string[] }[] = [
-  { label: 'Database', aliases: ['database', 'داتا بيس'] },
-  { label: 'Archives', aliases: ['archives', 'archive', 'ارشيف'] },
-  { label: 'Social Insurance', aliases: ['social insurance', 'socialinsurance', 'تامينات اجتماعيه'] },
-  { label: 'Incoming Insurance', aliases: ['incoming insurance'] },
-  { label: 'Medical', aliases: ['medical'] },
-  { label: 'Bank ACC', aliases: ['bank acc', 'bank'] },
-  { label: 'RES', aliases: ['res'] },
-  { label: 'New', aliases: ['new'] },
-  { label: 'HR Letter', aliases: ['hr letter', 'hr'] },
-  { label: 'Deductions', aliases: ['deductions'] },
-  { label: 'Requests', aliases: ['requests'] },
+  { label: 'البيانات الأساسية', aliases: ['database', 'داتا بيس'] },
+  { label: 'الأرشيف', aliases: ['archives', 'archive', 'ارشيف'] },
+  { label: 'التأمينات الاجتماعية', aliases: ['social insurance', 'socialinsurance', 'تامينات اجتماعيه'] },
+  { label: 'وارد التأمين', aliases: ['incoming insurance'] },
+  { label: 'الكشف الطبي', aliases: ['medical'] },
+  { label: 'الحساب البنكي', aliases: ['bank acc', 'bank'] },
+  { label: 'الاستقالات', aliases: ['res'] },
+  { label: 'الجديد', aliases: ['new'] },
+  { label: 'خطاب الموارد البشرية', aliases: ['hr letter', 'hr'] },
+  { label: 'الاستقطاعات', aliases: ['deductions'] },
+  { label: 'الطلبات', aliases: ['requests'] },
   { label: 'شغل تأمينات', aliases: ['شغل تامينات'] },
   { label: 'أرقام وارد التأمين', aliases: ['ارقام وارد التامين', 'وارد التامين'] },
 ];
 
 /* How each linked sheet row was tied to the employee record. */
+/* A stored status is a flag, not a verdict: it shows in Arabic, never as «Active». */
+const AR_STORED_STATUS: Record<string, string> = {
+  active: 'نشط',
+  'not active': 'Not active',
+  not_active: 'Not active',
+  inactive: 'غير نشط',
+  resigned: 'استقالة',
+  new: 'جديد',
+};
+function arStoredStatus(v: string | null | undefined): string | null {
+  const s = String(v ?? '').trim();
+  if (!s) return null;
+  return AR_STORED_STATUS[s.toLowerCase()] ?? s;
+}
+
+/* Real sheet names in the database, shown in Arabic. */
+const SHEET_NAME_AR: Record<string, string> = {
+  database: 'البيانات الأساسية',
+  archives: 'الأرشيف',
+  'social insurance': 'التأمينات الاجتماعية',
+  'incoming insurance': 'وارد التأمين',
+  medical: 'الكشف الطبي',
+  'bank acc': 'الحساب البنكي',
+  res: 'الاستقالات',
+  new: 'الجديد',
+  'hr letter': 'خطاب الموارد البشرية',
+  deductions: 'الاستقطاعات',
+  requests: 'الطلبات',
+};
+
 const LINK_META: Record<string, { label: string; color: string; bg: string; border: string }> = {
   nid_exact: { label: 'مطابقة بالرقم القومي', color: 'var(--success)', bg: 'rgba(5,150,105,0.08)', border: 'rgba(5,150,105,0.25)' },
   code_and_name: { label: 'مطابقة بالكود والاسم', color: 'var(--warn)', bg: 'rgba(180,83,9,0.08)', border: 'rgba(180,83,9,0.25)' },
@@ -408,7 +448,7 @@ export default function EmployeeProfilePage({
   const [data, setData] = useState<EmployeeProfileData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'overview' | 'sheets' | 'history' | 'discrepancies'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'sheets' | 'history'>('overview');
 
   const load = async () => {
     setLoading(true);
@@ -487,9 +527,9 @@ export default function EmployeeProfilePage({
     resignation_date: 'تاريخ الاستقالة', last_working_day: 'آخر يوم عمل',
   };
   const cv = (field: string, value: string | number | null | undefined) =>
-    conflictFieldSet.has(field) ? '⚠ محتاج مراجعة' : (value ?? null);
+    (value ?? null);
   const ca = (field: string, accent?: string) =>
-    conflictFieldSet.has(field) ? 'var(--warn)' : accent;
+    accent;
   const criticalCount = open_discrepancies.filter((d) => d.severity === 'critical').length;
 
   // Pills are lit by the real sheet names in the database, not by a hand list.
@@ -508,7 +548,7 @@ export default function EmployeeProfilePage({
   // A real sheet no group covers still shows, so nothing is hidden.
   const extraPills = sources_found
     .filter((real) => !matchedReal.has(real))
-    .map((real) => ({ label: real, found: true }));
+    .map((real) => ({ label: SHEET_NAME_AR[real.trim().toLowerCase()] ?? real, found: true }));
   const sheetPillList = [...sheetPills, ...extraPills];
   const EXPECTED_SHEETS = SHEET_GROUPS.length;
 
@@ -516,7 +556,6 @@ export default function EmployeeProfilePage({
     { id: 'overview', label: 'نظرة عامة', icon: <User style={{ width: 13, height: 13 }} /> },
     { id: 'sheets', label: `بيانات الشيتات`, badge: meta.total_sheets_with_data, icon: <Layers style={{ width: 13, height: 13 }} /> },
     { id: 'history', label: 'سجل التغييرات', badge: meta.total_history_entries, icon: <Clock style={{ width: 13, height: 13 }} /> },
-    { id: 'discrepancies', label: 'التعارضات', badge: meta.total_open_discrepancies, badgeColor: criticalCount > 0 ? 'var(--danger)' : 'var(--warn)', icon: <AlertTriangle style={{ width: 13, height: 13 }} /> },
   ] as const;
 
   return (
@@ -563,12 +602,16 @@ export default function EmployeeProfilePage({
                 <h1 style={{ fontSize: 22, fontWeight: 900, color: 'var(--ink-0)', margin: 0 }}>
                   {emp.employee_name}
                 </h1>
-                {(emp as any).activity ? <ActivityBadge activity={(emp as any).activity} stored={emp.current_status} /> : <StatusBadge status={emp.current_status} />}
-                {emp.has_duplicate_risk && (
-                  <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'rgba(220,38,38,0.07)', border: '1px solid rgba(220,38,38,0.25)', color: 'var(--danger)' }}>
-                    ⚠️ خطر تكرار
+                {(emp.resolved?.activityLabel) ? (
+                  <span style={{
+                    display: 'inline-flex', alignItems: 'center', padding: '3px 10px', borderRadius: 8, fontSize: 11, fontWeight: 800, whiteSpace: 'nowrap',
+                    color: emp.resolved.activityLabel === 'Active' ? 'var(--success)' : 'var(--danger)',
+                    background: emp.resolved.activityLabel === 'Active' ? 'rgba(52,211,153,0.12)' : 'rgba(251,113,133,0.12)',
+                    border: `1px solid ${emp.resolved.activityLabel === 'Active' ? 'rgba(52,211,153,0.3)' : 'rgba(251,113,133,0.3)'}`,
+                  }}>
+                    {emp.resolved.activityLabel}
                   </span>
-                )}
+                ) : (emp as any).activity ? <ActivityBadge activity={(emp as any).activity} stored={emp.current_status} /> : <StatusBadge status={emp.current_status} />}
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'var(--ink-3)' }}>
@@ -592,13 +635,7 @@ export default function EmployeeProfilePage({
             </div>
 
             {/* Completeness + actions */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 180 }}>
-              <div>
-                <div style={{ fontSize: 10, color: 'var(--ink-4)', fontWeight: 700, marginBottom: 4 }} title="يُحسب من بيانات الماستر ومن صفوف الشيتات المربوطة">
-                  اكتمال البيانات (ماستر + شيتات)
-                </div>
-                <CompletenessBar score={emp.completeness_score} />
-              </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 120 }}>
               <div style={{ display: 'flex', gap: 8 }}>
                 <button
                   onClick={load}
@@ -607,15 +644,6 @@ export default function EmployeeProfilePage({
                   <RefreshCw style={{ width: 11, height: 11 }} />
                   تحديث
                 </button>
-                {criticalCount > 0 && (
-                  <button
-                    onClick={() => setActiveTab('discrepancies')}
-                    style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '6px 12px', borderRadius: 8, background: 'rgba(220,38,38,0.07)', border: '1px solid rgba(220,38,38,0.25)', color: 'var(--danger)', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
-                  >
-                    <AlertTriangle style={{ width: 11, height: 11 }} />
-                    {criticalCount} حرج
-                  </button>
-                )}
               </div>
             </div>
           </div>
@@ -681,50 +709,25 @@ export default function EmployeeProfilePage({
         {activeTab === 'overview' && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 16 }}>
 
-            {/* Cross-source field conflicts — withheld scalars, sources shown */}
-            {conflictFieldSet.size > 0 && (
-              <SectionCard title="حقول تحتاج مراجعة (تعارض بين المصادر)" icon={<AlertTriangle style={{ width: 14, height: 14 }} />} color="var(--warn)" badge={conflictFieldSet.size}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '4px 2px' }}>
-                  <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>لم تُختر قيمة تلقائيًا لهذه الحقول — تظهر كل قيمة مع مصدرها حتى تُحسم:</div>
-                  {Array.from(conflictFieldSet).map((field) => (
-                    <div key={field} style={{ background: 'rgba(251,191,36,0.06)', border: '1px solid rgba(251,191,36,0.25)', borderRadius: 10, padding: '8px 12px' }}>
-                      <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--warn)', marginBottom: 4 }}>{FIELD_LABELS[field] || field}</div>
-                      {fieldConflicts[field].map((e, i) => (
-                        <div key={i} style={{ fontSize: 12, color: 'var(--ink-1)', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                          <span style={{ fontWeight: 700 }}>{String(e.value)}</span>
-                          <span style={{ color: 'var(--ink-3)' }}>(مصدر: {e.source})</span>
-                        </div>
-                      ))}
-                    </div>
-                  ))}
-                </div>
-              </SectionCard>
-            )}
-
-            {/* Stamp correction — distinct from a real transfer */}
-            <div style={{ gridColumn: '1 / -1' }}>
-              <StampCorrectionCard employeeId={id} currentCompany={emp.company_account} onDone={load} />
-            </div>
-
             {/* Identity */}
             <SectionCard title="بيانات الهوية" icon={<User style={{ width: 14, height: 14 }} />} color="var(--primary)">
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 <InfoRow label="الرقم القومي" value={cv('national_id', emp.national_id)} mono icon={<Hash style={{ width: 9, height: 9 }} />} accent={ca('national_id', 'var(--primary)')} />
                 <InfoRow label="كود الموظف" value={cv('employee_code', emp.employee_code)} mono accent={ca('employee_code', 'var(--primary)')} />
                 <InfoRow label="الحساب" value={emp.company_account} />
-                <InfoRow label={(emp as any).activity ? "الحالة المخزنة في السجل" : "الحالة"} value={cv('current_status', emp.current_status)} accent={ca('current_status')} />
+                <InfoRow label="الحالة" value={emp.resolved?.activityLabel ?? '—'} accent={ca('current_status')} />
               </div>
             </SectionCard>
 
             {/* Employment */}
             <SectionCard title="البيانات الوظيفية" icon={<Briefcase style={{ width: 14, height: 14 }} />} color="#38bdf8">
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                <InfoRow label="الوظيفة" value={cv('current_job_title', emp.current_job_title)} accent={ca('current_job_title')} />
+                <InfoRow label="الوظيفة" value={emp.resolved?.jobTitle ?? emp.current_job_title} accent={ca('current_job_title')} />
                 <InfoRow label="الإدارة" value={cv('current_department', emp.current_department)} accent={ca('current_department')} />
                 <InfoRow label="المنطقة" value={cv('current_region', emp.current_region)} accent={ca('current_region')} />
-                <InfoRow label="تاريخ الاستلام" value={cv('hire_date', emp.hire_date)} icon={<Calendar style={{ width: 9, height: 9 }} />} accent={ca('hire_date', '#38bdf8')} />
+                <InfoRow label="تاريخ الاستلام" value={cv('hire_date', dmy(emp.hire_date))} icon={<Calendar style={{ width: 9, height: 9 }} />} accent={ca('hire_date', '#38bdf8')} />
                 {emp.resignation_date && (
-                  <InfoRow label="تاريخ الاستقالة" value={emp.resignation_date} accent="var(--danger)" />
+                  <InfoRow label="تاريخ الاستقالة" value={dmy(emp.resignation_date)} accent="var(--danger)" />
                 )}
                 {emp.last_working_day && (
                   <InfoRow label="آخر يوم عمل" value={emp.last_working_day} accent="var(--danger)" />
@@ -734,12 +737,22 @@ export default function EmployeeProfilePage({
 
             {/* Insurance */}
             <SectionCard title="بيانات التأمينات" icon={<Shield style={{ width: 14, height: 14 }} />} color="var(--success)">
+              {(emp.resolved?.statusLine || emp.resolved?.gapLine) ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginBottom: 8, fontSize: 12 }}>
+                  {emp.resolved?.statusLine ? <span style={{ color: 'var(--ink-2)', fontWeight: 700 }}>{emp.resolved.statusLine}</span> : null}
+                  {emp.resolved?.gapLine ? <span style={{ color: 'var(--ink-3)' }}>{emp.resolved.gapLine}</span> : null}
+                </div>
+              ) : null}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 <InfoRow label="الرقم التأميني" value={cv('insurance_number', emp.insurance_number)} mono accent={ca('insurance_number', 'var(--success)')} />
-                <InfoRow label="الحالة التأمينية" value={cv('insurance_status', emp.insurance_status)} accent={ca('insurance_status', 'var(--success)')} />
-                <InfoRow label="الأجر التأميني" value={cv('insurance_salary', emp.insurance_salary != null ? `${emp.insurance_salary.toLocaleString('ar-EG')} ج.م` : null)} accent={ca('insurance_salary', '#a3e635')} />
+                <InfoRow
+                  label="الحالة التأمينية"
+                  value={emp.resolved?.insurance?.state === 'insured' ? 'مؤمن عليه' : emp.resolved?.insurance?.state === 'not_insured' ? 'غير مؤمن عليه' : emp.resolved?.insurance?.state === 'unknown' ? 'غير محدد' : cv('insurance_status', emp.insurance_status)}
+                  accent={emp.resolved?.insurance?.state === 'insured' ? 'var(--success)' : emp.resolved?.insurance?.state === 'not_insured' ? 'var(--danger)' : ca('insurance_status', 'var(--success)')}
+                />
+                <InfoRow label="الأجر التأميني" value={cv('insurance_salary', emp.insurance_salary != null ? formatEgp(emp.insurance_salary) : null)} accent={ca('insurance_salary', '#a3e635')} />
                 <InfoRow label="الوظيفة في التأمينات" value={cv('insurance_job_title', emp.insurance_job_title)} accent={ca('insurance_job_title')} />
-                <InfoRow label="تاريخ بداية الاشتراك" value={cv('insurance_start_date', emp.insurance_start_date)} icon={<Calendar style={{ width: 9, height: 9 }} />} accent={ca('insurance_start_date')} />
+                <InfoRow label="تاريخ بداية الاشتراك" value={emp.resolved?.s1?.date ? dmy(emp.resolved.s1.date) : '—'} icon={<Calendar style={{ width: 9, height: 9 }} />} accent={ca('insurance_start_date')} />
               </div>
             </SectionCard>
 
@@ -782,39 +795,6 @@ export default function EmployeeProfilePage({
         {/* ══════════════════════════════════════════════════════════════════
             TAB: DISCREPANCIES
         ═══════════════════════════════════════════════════════════════════ */}
-        {activeTab === 'discrepancies' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {open_discrepancies.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: 60, color: 'var(--ink-4)' }}>
-                <CheckCircle2 style={{ width: 40, height: 40, color: 'var(--success)', opacity: 0.4, margin: '0 auto 12px' }} />
-                <div style={{ fontSize: 14, color: 'var(--success)' }}>لا توجد تعارضات مفتوحة لهذا الموظف</div>
-              </div>
-            ) : open_discrepancies.map((d) => {
-              const color = SEVERITY_COLORS[d.severity] ?? 'var(--ink-3)';
-              return (
-                <div key={d.id} style={{ background: `${color}08`, border: `1px solid ${color}30`, borderRadius: 12, padding: '14px 16px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                    <AlertTriangle style={{ width: 14, height: 14, color }} />
-                    <span style={{ fontSize: 12, fontWeight: 700, color }}>{d.discrepancy_type.replaceAll('_', ' ')}</span>
-                    <span style={{ fontSize: 10, padding: '1px 8px', borderRadius: 999, background: `${color}20`, color, fontWeight: 700 }}>{d.severity}</span>
-                    <span style={{ marginRight: 'auto', fontSize: 10, color: 'var(--ink-4)' }}>
-                      {new Date(d.first_detected_at).toLocaleDateString('ar-EG')}
-                    </span>
-                  </div>
-                  <div style={{ fontSize: 12, color: 'var(--ink-3)', marginBottom: 8 }}>{d.description}</div>
-                  {(d.source_a || d.source_b) && (
-                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                      {d.source_a && <span style={{ fontSize: 10, padding: '2px 8px', borderRadius: 6, background: 'rgba(15,23,42,0.05)', color: 'var(--ink-4)' }}>المصدر أ: {d.source_a}</span>}
-                      {d.source_b && <span style={{ fontSize: 10, padding: '2px 8px', borderRadius: 6, background: 'rgba(15,23,42,0.05)', color: 'var(--ink-4)' }}>المصدر ب: {d.source_b}</span>}
-                      {d.value_a && <span style={{ fontSize: 10, padding: '2px 8px', borderRadius: 6, background: 'rgba(251,113,133,0.1)', color: 'var(--danger)' }}>القيمة أ: {d.value_a}</span>}
-                      {d.value_b && <span style={{ fontSize: 10, padding: '2px 8px', borderRadius: 6, background: 'rgba(180,83,9,0.08)', color: 'var(--warn)' }}>القيمة ب: {d.value_b}</span>}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
 
       </div>
   );

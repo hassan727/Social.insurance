@@ -1,6 +1,10 @@
 import * as XLSX from 'xlsx';
 import { supabaseService } from './supabaseServer';
 import type { Database } from '@/types/supabase';
+import { loadReportRules } from './reportSettings';
+import { dmy } from './dates';
+import { resolvePeriod, DEFAULT_RULES } from './reportRules';
+import { readNumberField, readFieldValue } from './importMapping';
 
 // Type-safe table name — only tables that actually exist in Supabase
 type PublicTableName = keyof Database['public']['Tables'];
@@ -84,17 +88,9 @@ export interface ReportResult {
 
 // Format clean date
 function formatDate(val: unknown): string {
-  if (!val) return '';
-  const str = String(val).trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
-  const d = new Date(str);
-  if (!isNaN(d.getTime())) {
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  }
-  return str;
+  // One date format on every screen: DD/MM/YYYY, read from any source format.
+  const d = dmy(val);
+  return d === '—' ? '' : d;
 }
 
 function parseAmount(val: unknown): number {
@@ -169,10 +165,19 @@ async function getCachedRawData() {
 export async function generateReportData(
   account: CompanyAccount,
   reportType: ReportType,
-  quarter: QuarterSelection = 'Q3',
+  quarter?: QuarterSelection,
   method: CalculationMethod = 'actual',
-  targetMonth: number = 9
+  targetMonth?: number
 ): Promise<ReportResult> {
+  // The period comes from what was picked, or from today. No fixed year, quarter
+  // or month, and the rules come from the settings table, not from this file.
+  const period = resolvePeriod({ month: targetMonth, quarter: quarter as never }, new Date());
+  quarter = period.quarter as QuarterSelection;
+  targetMonth = period.month;
+  const rules = await loadReportRules();
+  const insWageHeader = `الأجر التأميني (${rules.insuranceWageMin}-${rules.insuranceWageMax})`;
+  const minWageHeader = `الراتب الفعلي الشامل (≥ ${rules.minWage})`;
+
   const { incomingIns, monthlyIns, payrollRecords, resignationRecords, masterEmployees } = await getCachedRawData();
 
   // 1. Build Global Reference Maps
@@ -607,11 +612,11 @@ export async function generateReportData(
         const numericAvg = typeof targetQuarterAvg === 'number' ? targetQuarterAvg : 0;
         sumAvgWages += numericAvg;
         totalPayroll += currentTargetSals.reduce((a, b) => a + b, 0);
-        if (numericAvg >= 7000) minWageComplianceCount++;
+        if (numericAvg >= rules.minWage) minWageComplianceCount++;
         else warningsCount++;
       }
 
-      totalEmployerInsurance += insWage * 0.1875;
+      totalEmployerInsurance += insWage * rules.employerShare;
 
       // Human-readable worked months label
       const workedMonthsLabel =
@@ -671,7 +676,7 @@ export async function generateReportData(
     ];
 
     if (hasInsuranceSheet) {
-      reportTitle = `الفاتورة التأمينية والمطالبة الرسمية - ${monthName} 2026 (${account === 'ALL' ? 'جميع الحسابات' : account})`;
+      reportTitle = `الفاتورة التأمينية والمطالبة الرسمية - ${monthName} ${period.year} (${account === 'ALL' ? 'جميع الحسابات' : account})`;
 
       const monthInsMap = new Map<string, Record<string, unknown>>();
       currentMonthIns.forEach((r) => {
@@ -687,12 +692,14 @@ export async function generateReportData(
         const rawIns = insRec ? ((insRec.raw_data as Record<string, string>) || {}) : null;
 
         const g = getGlobal(emp.nid, emp.code);
-        const insNumber = (rawIns ? rawIns['الرقم التأميني'] : '') || (g.insNum as string) || '0';
+        // Field names come from the shared import mapping, so a sheet whose header is
+        // written differently (الأجر الشهرى التأميني and the like) still reads its wage.
+        const insNumber = String(readFieldValue(rawIns, 'insurance_number') ?? '') || (g.insNum as string) || '0';
 
-        const insWage = rawIns ? parseAmount(rawIns['الأجر التأميني'] || rawIns['الاجر التاميني'] || rawIns['الاجر التامينى'] || 0) : 0;
-        const employer1875 = rawIns ? parseAmount(rawIns['حصة صاحب العمل'] || insWage * 0.1875) : Math.round(insWage * 0.1875 * 100) / 100;
-        const worker11 = rawIns ? parseAmount(rawIns['حصة العامل'] || insWage * 0.11) : Math.round(insWage * 0.11 * 100) / 100;
-        const total2975 = rawIns ? parseAmount(rawIns['الاجمالي'] || rawIns['الإجمالي'] || (worker11 + employer1875)) : Math.round((worker11 + employer1875) * 100) / 100;
+        const insWage = readNumberField(rawIns, 'insured_wage') ?? 0;
+        const employer1875 = readNumberField(rawIns, 'employer_share') ?? Math.round(insWage * rules.employerShare * 100) / 100;
+        const worker11 = readNumberField(rawIns, 'employee_share') ?? Math.round(insWage * rules.employeeShare * 100) / 100;
+        const total2975 = readNumberField(rawIns, 'total_contribution') ?? readNumberField(rawIns, 'gross_total') ?? Math.round((worker11 + employer1875) * 100) / 100;
 
         const salaryInMonth = emp.salariesByMonth[monthNum] || 0;
 
@@ -715,9 +722,9 @@ export async function generateReportData(
           code: emp.code,
           name: emp.name,
           nid: emp.nid,
-          jobTitle: (rawIns ? rawIns['الوظيفة'] || rawIns['الوظيفة نهائي'] : '') || emp.jobTitle || (g.job as string) || '',
-          region: (rawIns ? rawIns['المنطقة'] || rawIns['المنطقة نهائي'] : '') || emp.region || '',
-          department: (rawIns ? rawIns['الإدارة'] || rawIns['الادارة نهائي'] : '') || emp.department || '',
+          jobTitle: String(readFieldValue(rawIns, 'job_title') ?? '') || emp.jobTitle || (g.job as string) || '',
+          region: String(readFieldValue(rawIns, 'region') ?? '') || emp.region || '',
+          department: String(readFieldValue(rawIns, 'department') ?? '') || emp.department || '',
           insNumber,
           insWage: Number(insWage).toFixed(2),
           employerContribution: Number(employer1875).toFixed(2),
@@ -726,7 +733,7 @@ export async function generateReportData(
         });
       });
     } else {
-      reportTitle = `الفاتورة التأمينية لشهر ${monthName} 2026 (${account}) - ⚠️ شيت التأمينات لم يُرفع بعد`;
+      reportTitle = `الفاتورة التأمينية لشهر ${monthName} ${period.year} (${account}) - ⚠️ شيت التأمينات لم يُرفع بعد`;
 
       empList.forEach((emp) => {
         const salaryInMonth = emp.salariesByMonth[monthNum] || 0;
@@ -745,8 +752,8 @@ export async function generateReportData(
           if (!insWage) {
             insWage = parseAmount(g.insSalary || (g.raw as Record<string, unknown>)?.['الاجر التاميني'] || 0);
           }
-          const employer1875 = Math.round(insWage * 0.1875 * 100) / 100;
-          const worker11 = Math.round(insWage * 0.11 * 100) / 100;
+          const employer1875 = Math.round(insWage * rules.employerShare * 100) / 100;
+          const worker11 = Math.round(insWage * rules.employeeShare * 100) / 100;
           const total2975 = Math.round((worker11 + employer1875) * 100) / 100;
 
           rows.push({
@@ -766,7 +773,7 @@ export async function generateReportData(
       });
     }
   } else if (reportType === 'compliance_2026') {
-    reportTitle = `تقرير المطابقة القانونية والتأمينية لعام 2026 - ${account}`;
+    reportTitle = `تقرير المطابقة القانونية والتأمينية لعام ${period.year} - ${account}`;
     columns = [
       { key: 'code', label: 'الكود', width: 10 },
       { key: 'name', label: 'الاسم', width: 34 },
@@ -814,16 +821,16 @@ export async function generateReportData(
       sumAvgWages += actualWage;
       totalPayroll += actualWage;
 
-      const worker11 = Math.round(insWage * 0.11 * 100) / 100;
-      const employer1875 = Math.round(insWage * 0.1875 * 100) / 100;
+      const worker11 = Math.round(insWage * rules.employeeShare * 100) / 100;
+      const employer1875 = Math.round(insWage * rules.employerShare * 100) / 100;
       totalEmployerInsurance += employer1875;
 
-      const minWageCompliant = actualWage >= 7000;
+      const minWageCompliant = actualWage >= rules.minWage;
       if (minWageCompliant && actualWage > 0) minWageComplianceCount++;
       else if (actualWage > 0) warningsCount++;
 
       const insWithinBounds =
-        insWage >= 2700 && insWage <= 16700;
+        insWage >= rules.insuranceWageMin && insWage <= rules.insuranceWageMax;
       const jobMatches =
         !g.insJob ||
         !emp.jobTitle ||
@@ -850,7 +857,7 @@ export async function generateReportData(
             ? 'غير مؤمن'
             : insWithinBounds
             ? '✅ ضمن الحدود القانونية'
-            : '⚠️ خارج حدود 2026',
+            : `⚠️ خارج حدود ${period.year}`,
         jobMatchStatus: jobMatches ? 'متطابق' : '⚠️ اختلاف مسمى',
       });
     });
@@ -897,7 +904,7 @@ export async function generateReportData(
           : 0;
 
       if (actualWage > 0) activeInPeriodCount++;
-      const employerIns = Math.round(insWage * 0.1875 * 100) / 100;
+      const employerIns = Math.round(insWage * rules.employerShare * 100) / 100;
       const totalCost = actualWage + employerIns;
 
       totalPayroll += actualWage;
@@ -1143,10 +1150,10 @@ export async function generateReportData(
       if (nid) prevNidSet.add(nid);
       if (code) prevCodeSet.add(code);
 
-      const wage = parseAmount(raw['الأجر التأميني'] || raw['الاجر التاميني'] || raw['الاجر التامينى'] || 0);
-      const emp1875 = parseAmount(raw['حصة صاحب العمل'] || wage * 0.1875);
-      const wrk11 = parseAmount(raw['حصة العامل'] || wage * 0.11);
-      const tot2975 = parseAmount(raw['الاجمالي'] || raw['الإجمالي'] || (wrk11 + emp1875));
+      const wage = readNumberField(raw, 'insured_wage') ?? 0;
+      const emp1875 = readNumberField(raw, 'employer_share') ?? Math.round(wage * rules.employerShare * 100) / 100;
+      const wrk11 = readNumberField(raw, 'employee_share') ?? Math.round(wage * rules.employeeShare * 100) / 100;
+      const tot2975 = readNumberField(raw, 'total_contribution') ?? readNumberField(raw, 'gross_total') ?? Math.round((wrk11 + emp1875) * 100) / 100;
 
       prevInsWage += wage;
       prevEmployer1875 += emp1875;
@@ -1231,6 +1238,13 @@ export async function generateReportData(
 
 // Generate Blank Template with Sample Row
 export function generateBlankTemplate(reportType: ReportType, account: CompanyAccount) {
+  // a blank template only needs the labels, so the defaults are enough here
+  const insWageHeader = `الأجر التأميني (${DEFAULT_RULES.insuranceWageMin}-${DEFAULT_RULES.insuranceWageMax})`;
+  const minWageHeader = `الراتب الفعلي الشامل (≥ ${DEFAULT_RULES.minWage})`;
+  // the example row in a blank template follows the same rules
+  const sampleWage = DEFAULT_RULES.defaultInsuranceWage;
+  const sampleEmployer = Math.round(sampleWage * DEFAULT_RULES.employerShare * 100) / 100;
+  const sampleWorker = Math.round(sampleWage * DEFAULT_RULES.employeeShare * 100) / 100;
   const wb = XLSX.utils.book_new();
 
   let headers: string[] = [];
@@ -1254,18 +1268,18 @@ export function generateBlankTemplate(reportType: ReportType, account: CompanyAc
       'ملاحظات',
     ];
     sampleRow = {
-      'الكود': '31003',
-      'الاسم': 'اسم الموظف الثلاثي',
-      'الرقم القومى': '29603010203053',
-      'الوظيفه': 'براد منتج',
-      'الوظيفه في التامينات': 'عامل',
-      'تاريخ بدايه الاشتراك': '2024-02-01',
-      'الاجر التامينى': '5401',
-      'متوسط Q1': '7500',
-      'متوسط Q2': '7427',
-      'متوسط Q3': '7653',
+      'الكود': '',
+      'الاسم': '',
+      'الرقم القومى': '',
+      'الوظيفه': '',
+      'الوظيفه في التامينات': '',
+      'تاريخ بدايه الاشتراك': '',
+      'الاجر التامينى': '',
+      'متوسط Q1': '',
+      'متوسط Q2': '',
+      'متوسط Q3': '',
       'متوسط Q4': '',
-      'ملاحظات': 'نموذج استرشادي',
+      'ملاحظات': '',
     };
   } else if (reportType === 'insurance_invoice') {
     sheetName = 'شيت التأمينات الاجتماعية';
@@ -1283,20 +1297,20 @@ export function generateBlankTemplate(reportType: ReportType, account: CompanyAc
       'الاجمالي',
     ];
     sampleRow = {
-      'الكود': '52127',
-      'الاسم': 'علي  عبدالكريم احمد حسن',
-      'الرقم القومي': '28607112102792',
-      'الوظيفة': 'سائق كلارك',
-      'المنطقة': 'العين السخنة',
-      'الإدارة': 'المصنع',
-      'الرقم التأميني': '0',
-      'الأجر التأميني': '5385.00',
-      'حصة صاحب العمل': '1009.69',
-      'حصة العامل': '592.35',
-      'الاجمالي': '1602.04',
+      'الكود': '',
+      'الاسم': '',
+      'الرقم القومي': '',
+      'الوظيفة': '',
+      'المنطقة': '',
+      'الإدارة': '',
+      'الرقم التأميني': '',
+      'الأجر التأميني': '',
+      'حصة صاحب العمل': '',
+      'حصة العامل': '',
+      'الاجمالي': '',
     };
   } else if (reportType === 'compliance_2026') {
-    sheetName = 'قالب التدقيق التأميني 2026';
+    sheetName = `قالب التدقيق التأميني ${new Date().getFullYear()}`;
     headers = [
       'الكود',
       'الاسم',
@@ -1304,22 +1318,22 @@ export function generateBlankTemplate(reportType: ReportType, account: CompanyAc
       'الشركة (Account)',
       'الوظيفة الفعلية',
       'الوظيفة في التأمينات',
-      'الأجر التأميني (2700-16700)',
-      'الراتب الفعلي الشامل (≥ 7000)',
+      insWageHeader,
+      minWageHeader,
       'أيام الحضور',
       'ملاحظات المراجعة',
     ];
     sampleRow = {
-      'الكود': '50012',
-      'الاسم': 'أحمد إبراهيم محمود',
-      'الرقم القومى': '29405010101234',
-      'الشركة (Account)': account === 'ALL' ? 'الكل' : account,
-      'الوظيفة الفعلية': 'مهندس شبكات',
-      'الوظيفة في التأمينات': 'مهندس',
-      'الأجر التأميني (2700-16700)': '7500',
-      'الراتب الفعلي الشامل (≥ 7000)': '11200',
-      'أيام الحضور': '26',
-      'ملاحظات المراجعة': 'مثال لقيد صحيح',
+      'الكود': '',
+      'الاسم': '',
+      'الرقم القومى': '',
+      'الشركة (Account)': '',
+      'الوظيفة الفعلية': '',
+      'الوظيفة في التأمينات': '',
+      [insWageHeader]: '7500',
+      [minWageHeader]: '11200',
+      'أيام الحضور': '',
+      'ملاحظات المراجعة': '',
     };
   } else if (reportType === 'tcoe_costs') {
     sheetName = 'قالب تكاليف العمالة TCOE';
@@ -1336,16 +1350,16 @@ export function generateBlankTemplate(reportType: ReportType, account: CompanyAc
       'البدلات الإضافية',
     ];
     sampleRow = {
-      'الكود': '40120',
-      'الاسم': 'محمد السيد حسن',
-      'الرقم القومى': '28912120104321',
-      'الإدارة': 'الشبكات',
-      'المنطقة': 'العبور',
-      'الوظيفة': 'فني',
-      'الراتب الشهري': '8500',
-      'الأجر التأميني': '6000',
-      'التأمين الطبي (الميديكال)': '150',
-      'البدلات الإضافية': '500',
+      'الكود': '',
+      'الاسم': '',
+      'الرقم القومى': '',
+      'الإدارة': '',
+      'المنطقة': '',
+      'الوظيفة': '',
+      'الراتب الشهري': '',
+      'الأجر التأميني': '',
+      'التأمين الطبي (الميديكال)': '',
+      'البدلات الإضافية': '',
     };
   } else if (reportType === 'resignation_audit') {
     sheetName = 'قالب الاستقالات وتوريد س6';
@@ -1361,15 +1375,15 @@ export function generateBlankTemplate(reportType: ReportType, account: CompanyAc
       'ملاحظات الشؤون القانونية',
     ];
     sampleRow = {
-      'الكود': '38090',
-      'الاسم': 'محمود علي حسن',
-      'الرقم القومى': '29001010105678',
-      'تاريخ الاستقالة (YYYY-MM-DD)': '2026-08-15',
-      'آخر يوم عمل': '2026-08-31',
-      'نوع الاستقالة': 'استقالة بمحض الإرادة',
-      'تاريخ توريد استمارة 6': '2026-09-10',
-      'رقم استمارة 6': 'S6-9921',
-      'ملاحظات الشؤون القانونية': 'تمت التسوية',
+      'الكود': '',
+      'الاسم': '',
+      'الرقم القومى': '',
+      'تاريخ الاستقالة (YYYY-MM-DD)': '',
+      'آخر يوم عمل': '',
+      'نوع الاستقالة': '',
+      'تاريخ توريد استمارة 6': '',
+      'رقم استمارة 6': '',
+      'ملاحظات الشؤون القانونية': '',
     };
   } else {
     sheetName = 'قالب إدخال الرواتب الشامل';
@@ -1397,25 +1411,25 @@ export function generateBlankTemplate(reportType: ReportType, account: CompanyAc
       'راتب شهر 12',
     ];
     sampleRow = {
-      'الكود': '1001',
-      'الاسم': 'مثال لاسم الموظف',
-      'الرقم القومى': '29001010100000',
-      'الشركة (Account)': account === 'ALL' ? 'الكل' : account,
-      'الإدارة': 'المحطات',
-      'المنطقة': 'غرب النيل',
-      'الوظيفة': 'مساعد فني',
-      'تاريخ بداية الاشتراك': '2024-01-01',
-      'الأجر التأميني': '5000',
-      'راتب شهر 1': '7200',
-      'راتب شهر 2': '7200',
-      'راتب شهر 3': '7200',
-      'راتب شهر 4': '7500',
-      'راتب شهر 5': '7500',
-      'راتب شهر 6': '7500',
-      'راتب شهر 7': '7800',
-      'راتب شهر 8': '7800',
-      'راتب شهر 9': '7800',
-      'راتب شهر 10': '7800',
+      'الكود': '',
+      'الاسم': '',
+      'الرقم القومى': '',
+      'الشركة (Account)': '',
+      'الإدارة': '',
+      'المنطقة': '',
+      'الوظيفة': '',
+      'تاريخ بداية الاشتراك': '',
+      'الأجر التأميني': '',
+      'راتب شهر 1': '',
+      'راتب شهر 2': '',
+      'راتب شهر 3': '',
+      'راتب شهر 4': '',
+      'راتب شهر 5': '',
+      'راتب شهر 6': '',
+      'راتب شهر 7': '',
+      'راتب شهر 8': '',
+      'راتب شهر 9': '',
+      'راتب شهر 10': '',
       'راتب شهر 11': '',
       'راتب شهر 12': '',
     };

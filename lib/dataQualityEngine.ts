@@ -8,6 +8,7 @@
  */
 
 import { supabaseService } from './supabaseServer';
+import { getSnapshot } from './employeeSnapshot';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -161,14 +162,22 @@ async function upsertDiscrepancies(records: DiscrepancyRecord[]): Promise<number
 // CHECK 1: موظفون Active في Master بلا رقم تأميني
 // ═══════════════════════════════════════════════════════════════════════════
 
+/**
+ * Master rows whose COMPUTED state is Active. Since 2026-12-07 the stored
+ * current_status is no longer the source of truth, so the checks filter here.
+ */
+async function activeMasterRows<T extends { id: string }>(rows: T[]): Promise<T[]> {
+  const snap = await getSnapshot();
+  return rows.filter((r) => snap.activity.get(r.id)?.state === 'active');
+}
+
 async function checkActiveMissingInsurance(): Promise<DiscrepancyRecord[]> {
   const { data } = await supabaseService
     .from('employees_master')
     .select('id, employee_code, national_id, employee_name, company_account, current_status, insurance_number')
-    .in('current_status', ['Active', 'نشط', 'مستمر'])
     .is('insurance_number', null);
 
-  return (data || []).map((emp) => ({
+  return (await activeMasterRows(data || [])).map((emp) => ({
     employee_id: emp.id,
     raw_employee_code: emp.employee_code,
     raw_national_id: emp.national_id,
@@ -219,10 +228,9 @@ async function checkMissingPhone(): Promise<DiscrepancyRecord[]> {
   const { data } = await supabaseService
     .from('employees_master')
     .select('id, employee_code, employee_name, company_account, current_status')
-    .is('phone_number', null)
-    .in('current_status', ['Active', 'نشط', 'مستمر']);
+    .is('phone_number', null);
 
-  return (data || []).map((emp) => ({
+  return (await activeMasterRows(data || [])).map((emp) => ({
     employee_id: emp.id,
     raw_employee_code: emp.employee_code,
     raw_national_id: null,
@@ -246,10 +254,9 @@ async function checkMissingHireDate(): Promise<DiscrepancyRecord[]> {
   const { data } = await supabaseService
     .from('employees_master')
     .select('id, employee_code, employee_name, company_account, current_status')
-    .is('hire_date', null)
-    .in('current_status', ['Active', 'نشط', 'مستمر']);
+    .is('hire_date', null);
 
-  return (data || []).map((emp) => ({
+  return (await activeMasterRows(data || [])).map((emp) => ({
     employee_id: emp.id,
     raw_employee_code: emp.employee_code,
     raw_national_id: null,

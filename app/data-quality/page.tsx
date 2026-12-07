@@ -67,15 +67,15 @@ const SEVERITY_LABELS: Record<string, string> = {
 };
 
 const TYPE_LABELS: Record<string, string> = {
-  active_in_db_resigned_in_res: 'Active في DB ومستقيل في RES',
-  active_no_insurance_number: 'Active بلا رقم تأميني',
+  active_in_db_resigned_in_res: 'أكتيف في الماستر ومستقيل في الاستقالات',
+  active_no_insurance_number: 'أكتيف بلا رقم تأميني',
   national_id_multiple_codes: 'رقم قومي متكرر في أكثر من كود',
   insurance_number_multiple_employees: 'رقم تأميني لأكثر من موظف',
-  in_insurance_not_in_db: 'في التأمينات وغير موجود في DB',
-  in_db_not_in_insurance: 'في DB وغير موجود في التأمينات',
+  in_insurance_not_in_db: 'في التأمينات وغير موجود في الماستر',
+  in_db_not_in_insurance: 'في الماستر وغير موجود في التأمينات',
   duplicate_bank_account: 'حساب بنكي مكرر',
   multiple_job_titles: 'أكثر من وظيفة بين الملفات',
-  insurance_ended_still_active: 'انتهى التأمين والموظف لا يزال Active',
+  insurance_ended_still_active: 'انتهى التأمين والموظف لا يزال أكتيف',
   job_title_mismatch_insurance: 'اختلاف الوظيفة في التأمينات',
   salary_mismatch: 'اختلاف الأجر بين المصادر',
   missing_national_id: 'بلا رقم قومي',
@@ -83,7 +83,7 @@ const TYPE_LABELS: Record<string, string> = {
   missing_hire_date: 'بلا تاريخ استلام عمل',
   missing_insurance_number: 'بلا رقم تأميني',
   name_variation_same_code: 'تغيير اسم لنفس الكود',
-  code_in_insurance_not_in_master: 'كود في التأمينات غير موجود في Master',
+  code_in_insurance_not_in_master: 'كود في التأمينات غير موجود في الماستر',
 };
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -99,7 +99,7 @@ function StatCard({ label, value, color, icon }: {
         {icon}
       </div>
       <div>
-        <div style={{ fontSize: 24, fontWeight: 900, color, lineHeight: 1 }}>{value.toLocaleString('ar-EG')}</div>
+        <div style={{ fontSize: 24, fontWeight: 900, color, lineHeight: 1 }}>{value.toLocaleString('en-GB')}</div>
         <div style={{ fontSize: 11, color: 'var(--ink-4)', fontWeight: 700, marginTop: 2 }}>{label}</div>
       </div>
     </div>
@@ -195,7 +195,7 @@ export default function DataQualityPage() {
               اكتشاف وتتبع التعارضات والبيانات الناقصة والأخطاء عبر جميع المصادر
               {stats?.last_run_at && (
                 <span style={{ marginRight: 8, color: 'var(--ink-4)' }}>
-                  · آخر فحص: {new Date(stats.last_run_at).toLocaleString('ar-EG')}
+                  · آخر فحص: {new Date(stats.last_run_at).toLocaleString('en-GB')}
                 </span>
               )}
             </p>
@@ -357,7 +357,7 @@ export default function DataQualityPage() {
 
                     {/* Meta */}
                     <div style={{ display: 'flex', gap: 12, marginTop: 10, fontSize: 10, color: 'var(--ink-4)', flexWrap: 'wrap' }}>
-                      <span><Clock style={{ width: 9, height: 9, display: 'inline', marginLeft: 2 }} />اكتشف: {new Date(d.first_detected_at).toLocaleDateString('ar-EG')}</span>
+                      <span><Clock style={{ width: 9, height: 9, display: 'inline', marginLeft: 2 }} />اكتشف: {new Date(d.first_detected_at).toLocaleDateString('en-GB')}</span>
                       {d.field_name && <span>الحقل: {d.field_name}</span>}
                     </div>
 

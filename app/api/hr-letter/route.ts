@@ -80,7 +80,7 @@ export async function GET(request: Request) {
     const download = searchParams.get('download') === 'docx';
 
     if (!/^\d{14}$/.test(nid)) {
-      return NextResponse.json({ error: 'الرقم القومي لازم يكون ١٤ رقم' }, { status: 400 });
+      return NextResponse.json({ error: 'الرقم القومي لازم يكون 14 رقم' }, { status: 400 });
     }
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

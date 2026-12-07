@@ -1,3 +1,4 @@
+import { getOfficialPrintRecord } from '@/lib/officialPrintRecord';
 import { NextResponse } from 'next/server';
 import * as XLSX from 'xlsx';
 import { SourceType } from '@/lib/excelParser';
@@ -65,6 +66,9 @@ async function runImport(request: Request, progress: Progress) {
     const formData = await request.formData();
     const inlineFile = formData.get('file') as File | null;
     const hasFile = !!inlineFile || !!formData.get('storage_path');
+    const importDateISO = new Date().toISOString().slice(0, 10); // the real import day, never typed in
+    // The print's own date comes from the print record (the file and the date printed on it).
+    const printDateISO = (await getOfficialPrintRecord())?.print_date || '';
     const uploadedName = inlineFile?.name || String(formData.get('file_name') || 'upload.xlsx');
     const sourceType = formData.get('source_type') as SourceType | null;
     const sheetName = formData.get('sheet_name') as string | null;
@@ -238,7 +242,7 @@ async function runImport(request: Request, progress: Progress) {
         const isOfficialPrint = (sourceType as string) === 'official_insurance_print';
         const insWage = getVal(row, 'insurance_salary') || rawRowObj['قيمة الاجر'] || rawRowObj['الاجر التأمينى'] || '';
         const insJob = getVal(row, 'insurance_job_title') || rawRowObj['المهنة'] || rawRowObj['المهنه'] || null;
-        const formT = isOfficialPrint ? 'برنت تأمينات رسمي (22/09/2026)' : (getVal(row, 'form_type') || null);
+        const formT = getVal(row, 'form_type') || (isOfficialPrint ? 'برنت تأمينات رسمي' : null);
 
         // The row always belongs to the account the operator chose. A row whose own company cell names a
         // DIFFERENT account is not loaded: it goes to the review list (never silently moved or overridden).
@@ -277,7 +281,7 @@ async function runImport(request: Request, progress: Progress) {
           // unresolved (review) or when the sheet has no company column.
           company_account: rowAccountCode,
           insurance_number: getVal(row, 'insurance_number') || rawRowObj['الرقم التأميني للمؤمن علية'] || rawRowObj['الرقم التاميني للمؤمن علية'] || null,
-          insurance_status: getVal(row, 'insurance_status') || 'مؤمن عليه',
+          insurance_status: getVal(row, 'insurance_status') || (isOfficialPrint ? 'مؤمن عليه' : null), // the print itself says the person is insured
           termination_reason: getVal(row, 'termination_reason') || null,
           form_type: formT,
           insurance_job_title: insJob,
@@ -285,7 +289,7 @@ async function runImport(request: Request, progress: Progress) {
           subscription_end_date: getVal(row, 'subscription_end_date') || null,
           supply_method: getVal(row, 'supply_method') || (isOfficialPrint ? 'سيستم التأمينات الاجتماعية' : null),
           crm_number: getVal(row, 'crm_number') || null,
-          record_date: getVal(row, 'record_date') || (isOfficialPrint ? '2026-09-22' : null),
+          record_date: getVal(row, 'record_date') || (isOfficialPrint ? (printDateISO || importDateISO) : null),
           note: insWage ? `الأجر التأميني: ${insWage}` : (getVal(row, 'note') || null),
           raw_data: rawRowObj,
         };
@@ -361,12 +365,23 @@ async function runImport(request: Request, progress: Progress) {
       new: 0, updated: 0, unchanged: 0, skipped_national_id_only: 0, repeats_in_same_file: 0,
       review: {} as Record<string, number>,
     };
+    // Person linking is a whole-database reconciliation, not a step of one batch.
+    // It used to run inside import_source_records on every 1,000-row call and
+    // cost 10.2 s of the 8 s statement budget by itself (measured 2026-12-07 on
+    // the month-11 payroll file), so it runs once here, before the batches, and
+    // the function only maps each batch row to the identifiers it just linked.
+    const { error: linkBeforeSaveErr } = await (supabaseService as any).rpc('link_source_person_ids');
+    if (linkBeforeSaveErr) throw new Error(`ربط الأشخاص قبل الحفظ فشل: ${linkBeforeSaveErr.message}`);
+
     const RPC_CHUNK = 1000;
     for (let i = 0; i < recordsToInsert.length; i += RPC_CHUNK) {
       const chunk = recordsToInsert.slice(i, i + RPC_CHUNK);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data: res, error: rpcErr } = await (supabaseService as any).rpc('import_source_records', {
         p_table: targetTable, p_import_id: importId, p_rows: chunk, p_preview: previewOnly,
+        // The re-link already ran once for this import, above. Without this the
+        // batch would repeat the whole-database reconciliation (20261207130000).
+        p_link_done: true,
       });
       if (rpcErr) {
         throw new Error(`خطأ أثناء حفظ الدفعة (${i + 1} إلى ${i + chunk.length}): ${rpcErr.message}`);
@@ -430,9 +445,6 @@ async function runImport(request: Request, progress: Progress) {
           const c = String(emp.employee_code).trim();
           if (emp.account_id !== null && emp.account_id !== undefined) {
             byCodeAccountDetect.set(`${emp.account_id}:${c}`, emp);
-          }
-          if (emp.company_account) {
-            byCodeAccountDetect.set(`txt:${emp.company_account.trim().toLowerCase()}:${c}`, emp);
           }
         }
       });
@@ -575,7 +587,7 @@ async function runImport(request: Request, progress: Progress) {
                 consolidated_data: {
                   ...newConsolidated,
                   official_print_data: raw,
-                  last_official_print_update: '2026-09-22',
+                  last_official_print_update: printDateISO || now.slice(0, 10),
                 },
               },
             });
@@ -613,10 +625,10 @@ async function runImport(request: Request, progress: Progress) {
             continue;
           }
           if (code) {
-            const codeHolder =
-              byCodeAccountDetect.get(`${rowAccountId}:${code}`) ||
-              byCodeAccountDetect.get(`txt:${acc.toLowerCase()}:${code}`) ||
-              null;
+            // Contradiction detection inside the row's own account only. The
+            // company cell is free text and never decides which account a code
+            // belongs to, so it is not used as a key here.
+            const codeHolder = rowAccountId === null ? null : byCodeAccountDetect.get(`${rowAccountId}:${code}`) || null;
             if (codeHolder && codeHolder.national_id && String(codeHolder.national_id).trim() !== nid) {
               // Same account+code but a DIFFERENT national ID: identity
               // contradiction (schema also forbids two masters on the same
@@ -700,7 +712,7 @@ async function runImport(request: Request, progress: Progress) {
             employee_code: code || null,
             national_id: nid || null,
             employee_name: name || 'بدون اسم',
-            current_status: 'Active',
+            current_status: null,
             current_job_title: (rec.job_title as string) || null,
             current_department: (rec.department as string) || null,
             current_region: (rec.region as string) || null,

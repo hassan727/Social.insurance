@@ -533,7 +533,7 @@ export async function upsertEmployee(
         employee_code: row_code,
         national_id: row_national_id,
         employee_name: row_name || 'بدون اسم',
-        current_status: (row_data.status as string) || (row_data.الحاله as string) || 'Active',
+        current_status: (row_data.status as string) || (row_data.الحاله as string) || null,
         current_job_title: (row_data.job_title as string) || (row_data.الوظيفه as string) || null,
         current_region: (row_data.region as string) || (row_data.المنطقه as string) || null,
         current_department: (row_data.department as string) || (row_data.الاداره as string) || null,
@@ -1132,7 +1132,7 @@ export async function importSheet(
             employee_name: rawName,
             national_id: rawNatId,
             job_title: (rowData.job_title as string) || (rowData['الوظيفه'] as string) || (rowData['الوظيفة'] as string) || null,
-            status: (rowData.status as string) || (rowData['الحاله'] as string) || (rowData['الحالة'] as string) || 'Active',
+            status: (rowData.status as string) || (rowData['الحاله'] as string) || (rowData['الحالة'] as string) || null,
             company_account: (rowData.company_account as string) || (rowData['الشركه'] as string) || (rowData['الشركة'] as string) || companyAccount,
             insurance_number: (rowData.insurance_number as string) || (rowData['الرقم التاميني'] as string) || (rowData['الرقم التأميني'] as string) || (rowData['الرقم التامينى'] as string) || (rowData['الرقم التأمينى'] as string) || null,
             insurance_status: (rowData.insurance_status as string) || (rowData['الحاله التامينية'] as string) || (rowData['الحالة التأمينية'] as string) || (rowData['الحاله التامينيه'] as string) || (rowData['الحالة التأمينية'] as string) || null,
@@ -1165,6 +1165,7 @@ export async function importSheet(
           const insWage = rowData['الاجر التامينى'] ?? rowData['الاجر التاميني'] ?? rowData['الاجر التأميني'];
           const insNum = rowData.insurance_number || rowData['الرقم التاميني'] || rowData['الرقم التأميني'];
 
+          const rowYear = Number(rowData['السنة'] ?? rowData.year ?? rowData.period_year) || new Date().getFullYear();
           // Dynamically scan for all 12 months in this sheet
           const monthEntries: Array<{ m: number; days: unknown; wage?: unknown }> = [];
           for (let m = 1; m <= 12; m++) {
@@ -1178,7 +1179,7 @@ export async function importSheet(
           for (const item of monthEntries) {
             payrollBatch.push({
               import_id: importLogId,
-              period_year: 2026,
+              period_year: rowYear,
               period_month: item.m,
               employee_code: rawCode,
               national_id: rawNatId,
@@ -1190,7 +1191,7 @@ export async function importSheet(
             if (insNum || insWage) {
               insuranceBatch.push({
                 import_id: importLogId,
-                period_year: 2026,
+                period_year: rowYear,
                 period_month: item.m,
                 employee_code: rawCode,
                 employee_name: rawName,
@@ -1384,7 +1385,7 @@ export async function importSheet(
               employee_code: rawCode,
               national_id: rawNatId,
               employee_name: rawName || 'بدون اسم',
-              current_status: (rowData.status as string) || (rowData['الحاله'] as string) || 'Active',
+              current_status: (rowData.status as string) || (rowData['الحاله'] as string) || null,
               current_job_title: (rowData.job_title as string) || (rowData['الوظيفه'] as string) || null,
               current_region: (rowData.region as string) || (rowData['المنطقه'] as string) || null,
               current_department: (rowData.department as string) || (rowData['الاداره'] as string) || null,

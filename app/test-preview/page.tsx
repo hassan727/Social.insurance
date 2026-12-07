@@ -11,8 +11,8 @@ import { useState } from 'react';
 import { Calendar, AlertTriangle } from 'lucide-react';
 
 const FIXTURE_ACCOUNTS = [
-  { id: 1, account_code: 'EG', account_name: 'شركة غاز مصر (Egypt Gas)' },
-  { id: 2, account_code: 'MG', account_name: 'شركة مودرن جاس (Modern Gas)' },
+  { id: 1, account_code: 'EG', account_name: 'شركة غاز مصر' },
+  { id: 2, account_code: 'MG', account_name: 'شركة مودرن جاس' },
 ];
 
 const FIXTURE_FIELDS = [
@@ -36,7 +36,7 @@ export default function TestPreviewPage() {
 
   return (
     <div dir="rtl" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 24, maxWidth: 900, margin: '0 auto' }}>
-      <h1 style={{ fontSize: 16, color: '#f1f5f9' }}>معاينة اختبار — بيانات synthetic فقط</h1>
+      <h1 style={{ fontSize: 16, color: '#f1f5f9' }}>معاينة اختبار — بيانات تجريبية فقط</h1>
 
       {/* ── Import context controls (new: explicit account + period, no defaults) ── */}
       <div style={{ padding: '1rem 1.25rem', borderRadius: 16, background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.2)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
@@ -88,7 +88,7 @@ export default function TestPreviewPage() {
       {/* ── Source-separated status fields (new labels) ── */}
       <div style={{ borderRadius: 18, background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(148,163,184,0.12)', overflow: 'hidden' }}>
         <div style={{ padding: '10px 18px', borderBottom: '1px solid rgba(148,163,184,0.1)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ fontSize: 13, fontWeight: 800, color: '#f1f5f9' }}>موظف اختبار (بيانات synthetic)</span>
+          <span style={{ fontSize: 13, fontWeight: 800, color: '#f1f5f9' }}>موظف اختبار (بيانات تجريبية)</span>
           <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'rgba(244,63,94,0.18)', border: '1.5px solid rgba(244,63,94,0.5)', color: '#fda4af' }}>
             ⚠️ شيت الرزاين: مسجل (1 سجل)
           </span>

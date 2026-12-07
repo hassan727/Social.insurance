@@ -1,0 +1,67 @@
+// Two independent chips, each coloured by its own value.
+//   insurance chip: مؤمن عليه (green) / غير مؤمن عليه (red) / مش موجود في البرنت (neutral)
+//   activity chip : أكتيف (green) / نوت أكتيف (red) / استقالة (red)
+export type Tone = 'danger' | 'success' | 'neutral';
+export interface Chip { label: string; tone: Tone }
+export interface EmployeeChips { insurance: Chip | null; activity: Chip | null; resigned: boolean }
+
+const NEG = /غير|ملغ|منته|not|inactive/i;
+
+export function insuredFromText(v?: string | null): boolean | null {
+  const s = (v || '').trim();
+  if (!s || s === '—') return null;
+  if (NEG.test(s)) return false;
+  if (/مؤمن|active|مشترك|نشط|مستمر/i.test(s)) return true;
+  return null;
+}
+
+/** Activity comes from payroll presence in the account's last imported payroll months. */
+export type Activity = 'active' | 'not_active' | 'unknown';
+
+export function activityFromText(v?: string | null): Activity {
+  const s = (v || '').trim();
+  if (!s || s === '—') return 'unknown';
+  if (/غير|not active|inactive|منته|ملغ/i.test(s)) return 'not_active';
+  if (/active|نشط|مستمر|أكتيف/i.test(s)) return 'active';
+  return 'unknown';
+}
+
+export type InsuranceState = 'insured' | 'not_insured' | 'unknown';
+
+export interface InsuranceInput {
+  state: InsuranceState;
+  source?: 'print' | 'warad' | null;
+  sourceLabel?: string;
+  printAvailable?: boolean;
+}
+
+export function resolveChips(input: {
+  resigned?: boolean | null;
+  insuranceStatus?: string | null;
+  inBothSelectedMonth?: boolean | null;
+  /** resolved from the print, then وارد التأمين — wins when present */
+  insurance?: InsuranceInput | null;
+  activity?: Activity | null;
+}): EmployeeChips {
+  let insurance: Chip | null;
+  if (input.insurance) {
+    if (input.insurance.state === 'insured') insurance = { label: 'مؤمن عليه', tone: 'success' };
+    else if (input.insurance.state === 'not_insured') insurance = { label: 'غير مؤمن عليه', tone: 'danger' };
+    // No print row and nothing in وارد التأمين: never a verdict.
+    else insurance = input.insurance.printAvailable === false ? { label: 'مش موجود في البرنت', tone: 'neutral' } : null;
+  } else {
+    const insured = input.inBothSelectedMonth ? true : insuredFromText(input.insuranceStatus);
+    insurance = insured === null ? null : insured ? { label: 'مؤمن عليه', tone: 'success' } : { label: 'غير مؤمن عليه', tone: 'danger' };
+  }
+  let activity: Chip | null = null;
+  if (input.resigned) activity = { label: 'استقالة', tone: 'danger' };
+  else if (input.activity === 'active') activity = { label: 'Active', tone: 'success' };
+  else if (input.activity === 'not_active') activity = { label: 'Not active', tone: 'danger' };
+  return { insurance, activity, resigned: !!input.resigned };
+}
+
+export const chipColors: Record<Tone, { fg: string; bg: string; border: string }> = {
+  danger: { fg: 'var(--danger)', bg: 'rgba(244,63,94,0.15)', border: 'rgba(244,63,94,0.5)' },
+  success: { fg: 'var(--success)', bg: 'rgba(16,185,129,0.13)', border: 'rgba(16,185,129,0.4)' },
+  neutral: { fg: 'var(--ink-3)', bg: 'rgba(15,23,42,0.05)', border: 'rgba(15,23,42,0.08)' },
+};

@@ -264,18 +264,18 @@ export default function HrLetterPage() {
         </span>
       </div>
       <p style={{ fontSize: 12, color: 'var(--ink-4)', margin: '0 0 20px' }}>
-        خطاب مفردات المرتب لموظف بالرقم القومي: بنوك، تمويل استهلاكي، تقسيط، أو جهة حكومية — مع تصدير إكسل بنفس أعمدة شيت الطلبات.
+        خطاب مفردات المرتب لموظف بالرقم القومي: بنوك، تمويل استهلاكي، تقسيط، أو جهة حكومية — مع تصدير Excel بنفس أعمدة شيت الطلبات.
       </p>
 
       {/* 1) Employee */}
       <div style={card}>
-        <h2 style={h2style}><Search style={{ width: 15, height: 15, color: 'var(--primary)' }} /> ١) الموظف</h2>
+        <h2 style={h2style}><Search style={{ width: 15, height: 15, color: 'var(--primary)' }} /> 1) الموظف</h2>
         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
           <div style={{ flex: 1, minWidth: 240 }}>
             <label style={labelStyle}>الرقم القومي</label>
             <input style={inputStyle} value={nid} maxLength={14} inputMode="numeric"
               onChange={(e) => setNid(e.target.value.replace(/\D/g, ''))}
-              onKeyDown={(e) => e.key === 'Enter' && search()} placeholder="١٤ رقم" />
+              onKeyDown={(e) => e.key === 'Enter' && search()} placeholder="14 رقم" />
           </div>
           <button onClick={search} disabled={loading || nid.length !== 14} style={primaryBtn(loading || nid.length !== 14)}>
             <Search style={{ width: 14, height: 14 }} />
@@ -310,7 +310,7 @@ export default function HrLetterPage() {
       {/* 2) Entity & period */}
       {preview && (
         <div style={card}>
-          <h2 style={h2style}><Landmark style={{ width: 15, height: 15, color: 'var(--primary)' }} /> ٢) الجهة والفترة</h2>
+          <h2 style={h2style}><Landmark style={{ width: 15, height: 15, color: 'var(--primary)' }} /> 2) الجهة والفترة</h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
             <div>
               <label style={labelStyle}>القطاع</label>
@@ -327,7 +327,7 @@ export default function HrLetterPage() {
               </select>
             </div>
             <div>
-              <label style={labelStyle}>الربع (٢٠٢٦)</label>
+              <label style={labelStyle}>الربع (2026)</label>
               <select style={selectStyle} value={quarter} onChange={(e) => reselect(sector, entity, e.target.value)}>
                 {QUARTERS.map((q) => <option key={q.id} value={q.id} style={optionStyle}>{q.label}</option>)}
               </select>
@@ -356,14 +356,14 @@ export default function HrLetterPage() {
       {/* 3) Result */}
       {preview && (
         <div style={card}>
-          <h2 style={h2style}><FileSpreadsheet style={{ width: 15, height: 15, color: 'var(--primary)' }} /> ٣) النتيجة</h2>
+          <h2 style={h2style}><FileSpreadsheet style={{ width: 15, height: 15, color: 'var(--primary)' }} /> 3) النتيجة</h2>
           <div style={{ borderRadius: 12, border: '1px solid rgba(180,83,9,0.25)', background: 'rgba(251,191,36,0.07)', padding: '12px 14px', fontSize: 14, lineHeight: 2.1, color: 'var(--ink-1)' }}>
             {sector === 'gov' ? (
               <>الأجر التأميني: <span style={{ fontSize: 19, fontWeight: 900, color: 'var(--warn)' }}>{preview.amount.toLocaleString('en-US')} جنيه</span></>
             ) : (
               <>
                 صافي التحويل: {preview.months.filter((m) => m.net > 0).map((m) => `${m.name} ${m.net.toLocaleString('en-US')}`).join(' + ')}
-                {' → '}المتوسط ({preview.workedMonths === 3 ? '٣ شهور' : preview.workedMonths === 2 ? 'شهرين' : 'شهر واحد'} عمل):
+                {' → '}المتوسط ({preview.workedMonths === 3 ? '3 شهور' : preview.workedMonths === 2 ? 'شهرين' : 'شهر واحد'} عمل):
                 <span style={{ fontSize: 19, fontWeight: 900, color: 'var(--warn)' }}> {preview.amount.toLocaleString('en-US')} جنيه</span>
               </>
             )}
@@ -388,15 +388,15 @@ export default function HrLetterPage() {
             </button>
             <button onClick={addToExcel} disabled={!effectiveEntity} style={secondaryBtn(!effectiveEntity)}>
               <Plus style={{ width: 14, height: 14 }} />
-              إضافة لملف الإكسل
+              إضافة لملف Excel
             </button>
             <button onClick={exportExcel} disabled={!printed.length} style={secondaryBtn(!printed.length)}>
               <FileSpreadsheet style={{ width: 14, height: 14 }} />
-              تصدير إكسل{printed.length ? ` (${printed.length})` : ''}
+              تصدير Excel{printed.length ? ` (${printed.length})` : ''}
             </button>
           </div>
           <p style={{ fontSize: 12, color: 'var(--ink-4)', margin: '10px 0 0' }}>
-            المعاينة فوق هي الورقتين زي ما هيطلعوا. «تحميل PDF» بينزّل الورقتين ملف جاهز من السيستم نفسه — من غير وقت طباعة ولا لينك ولا رقم صفحة بتوع المتصفح، و«طباعة وورد» بتنزل ملف وورد: الوش الخطاب، والضهر الأبيض عليه سطر خفيف فيه المحافظة والمنطقة والإدارة وتاريخ الطباعة والأكونت. الإكسل بنفس أعمدة شيت الطلبات.
+            المعاينة فوق هي الورقتين زي ما هيطلعوا. «تحميل PDF» بينزّل الورقتين ملف جاهز من السيستم نفسه — من غير وقت طباعة ولا لينك ولا رقم صفحة بتوع المتصفح، و«طباعة وورد» بتنزل ملف وورد: الوش الخطاب، والضهر الأبيض عليه سطر خفيف فيه المحافظة والمنطقة والإدارة وتاريخ الطباعة والأكونت. Excel بنفس أعمدة شيت الطلبات.
           </p>
         </div>
       )}

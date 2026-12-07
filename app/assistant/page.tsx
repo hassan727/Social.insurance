@@ -11,6 +11,7 @@ type AssistantAnswer = {
   params?: Record<string, unknown>;
   rows?: AssistantRow[];
   count?: number;
+  total?: number;
   message?: string | null;
   error_code?: string;
   model?: string;
@@ -83,7 +84,7 @@ function spokenAnswer(answer: AssistantAnswer): string {
   const columns = columnsOf(rows);
   const readRow = (row: AssistantRow) =>
     columns.map((column) => `${COLUMN_LABELS[column] ?? column} ${cell(row[column])}`).join('، ');
-  const total = answer.count ?? rows.length;
+  const total = answer.total ?? answer.count ?? rows.length;
   if (rows.length <= 8) return `${total} نتيجة. ${rows.map(readRow).join('. ')}.`;
   return `${total} نتيجة. أول ثلاثة: ${rows.slice(0, 3).map(readRow).join('. ')}.`;
 }
@@ -205,7 +206,7 @@ export default function AssistantPage() {
           </span>
           <div>
             <h1 style={{ margin: 0, fontSize: '1.35rem', fontWeight: 800, color: '#f1f5f9' }}>
-              اسأل السيستم
+              Ask the system
             </h1>
             <p style={{ margin: '4px 0 0', fontSize: '0.9rem', color: '#94a3b8' }}>
               اسأل بالعامية عن بيانات الموظفين والتأمينات.
@@ -398,8 +399,8 @@ export default function AssistantPage() {
               {turn.answer.ok && rows.length > 0 && (
                 <>
                   <p style={{ margin: '0.6rem 0 0', fontSize: '0.9rem', color: '#94a3b8' }}>
-                    {turn.answer.count} نتيجة
-                    {turn.answer.count && turn.answer.count > shown.length
+                    {turn.answer.total ?? turn.answer.count} نتيجة
+                    {(turn.answer.total ?? rows.length) > shown.length
                       ? ` (معروض أول ${shown.length})`
                       : ''}
                   </p>

@@ -1,4 +1,5 @@
 'use client';
+import { dmy } from '@/lib/dates';
 import ActivityBadge, { type ActivityInfo } from '@/components/ActivityBadge';
 import CopyValue from '@/components/CopyValue';
 
@@ -33,6 +34,12 @@ interface EmployeeSummary {
   insurance_start_date: string | null;
   hire_date: string | null;
   resignation_date: string | null;
+  status_line?: string;
+  gap_line?: string;
+  s6_date?: string | null;
+  s1_date?: string | null;
+  job_title_resolved?: string | null;
+  insurance_state?: string;
   last_working_day: string | null;
   data_completeness_score: number | null;
   has_duplicate_risk: boolean | null;
@@ -58,6 +65,14 @@ interface ApiResponse {
 // ═══════════════════════════════════════════════════════════════════════════
 // HELPERS
 // ═══════════════════════════════════════════════════════════════════════════
+
+function activityBadge(activity: ActivityInfo | null | undefined) {
+  const state = activity?.state;
+  if (state === 'active') return { text: 'Active', bg: 'rgba(52,211,153,0.12)', color: 'var(--success)', border: 'rgba(52,211,153,0.3)' };
+  if (state === 'not_active') return { text: 'Not active', bg: '#fee2e2', color: '#991b1b', border: '#dc2626' };
+  if (state === 'resigned') return { text: 'استقالة', bg: 'rgba(251,113,133,0.12)', color: 'var(--danger)', border: 'rgba(251,113,133,0.3)' };
+  return { text: 'لا توجد بيانات مرتبات للحساب', bg: 'rgba(100,116,139,0.15)', color: 'var(--ink-3)', border: 'rgba(100,116,139,0.3)' };
+}
 
 function statusBadge(status: string | null) {
   if (!status) return { text: 'غير محدد', bg: 'rgba(100,116,139,0.15)', color: 'var(--ink-3)', border: 'rgba(100,116,139,0.3)' };
@@ -231,18 +246,11 @@ export default function EmployeesListPage() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <h1 style={{ fontSize: 22, fontWeight: 900, color: 'var(--ink-0)', margin: 0 }}>الدليل الموحد للموظفين</h1>
             <span style={{ padding: '3px 10px', borderRadius: 9999, fontSize: 12, fontFamily: "'JetBrains Mono', monospace", fontWeight: 700, background: 'rgba(79,70,229,0.08)', color: 'var(--primary)', border: '1px solid rgba(79,70,229,0.22)' }}>
-              {loadError ? '—' : total.toLocaleString('ar-EG')} سجل موحد
+              {loading && total === 0 ? 'جارٍ التحميل…' : loadError ? '—' : total.toLocaleString('en-US')} سجل موحد
             </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 6, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 12, color: 'var(--ink-4)' }}>المرجع الشامل لاستمارات س1 / س6 والمطابقة الرقمية واستدعاء الموظف 360°</span>
-            <button
-              onClick={() => setShowCompletenessModal(true)}
-              style={{ background: 'none', border: 'none', color: 'var(--primary)', fontSize: 12, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4, textDecoration: 'underline', padding: 0 }}
-            >
-              <HelpCircle style={{ width: 14, height: 14 }} />
-              كيف تُحسب نسبة الاكتمال؟
-            </button>
           </div>
         </div>
 
@@ -259,7 +267,7 @@ export default function EmployeesListPage() {
               transition: 'all 0.15s ease',
             }}
           >
-            الكل ({total.toLocaleString('ar-EG')})
+            الكل ({loading && total === 0 ? '…' : total.toLocaleString('en-US')})
           </button>
           {Object.entries(aggregates.by_account).map(([acc, cnt]) => (
             <button
@@ -274,7 +282,7 @@ export default function EmployeesListPage() {
                 transition: 'all 0.15s ease',
               }}
             >
-              {acc}: {cnt.toLocaleString('ar-EG')}
+              {acc}: {cnt.toLocaleString('en-US')}
             </button>
           ))}
         </div>
@@ -433,7 +441,7 @@ export default function EmployeesListPage() {
             {/* Table Header */}
             <div style={{
               display: 'grid',
-              gridTemplateColumns: '120px 2.2fr 2fr 1.7fr 1.6fr 210px 110px 55px',
+              gridTemplateColumns: '120px 2.2fr 2fr 1.7fr 1.6fr 210px 55px',
               padding: '12px 16px',
               background: 'var(--surface)',
               borderBottom: '1px solid rgba(15,23,42,0.06)',
@@ -447,7 +455,6 @@ export default function EmployeesListPage() {
                 { label: 'الوظيفة والإدارة', field: 'current_job_title' },
                 { label: 'التواصل والتواريخ', field: '' },
                 { label: 'الحالة', field: 'current_status', center: true },
-                { label: 'الاكتمال', field: 'data_completeness_score', center: true },
                 { label: 'فتح', field: '', center: true },
               ].map(({ label, field, center }) => (
                 <button
@@ -490,20 +497,18 @@ export default function EmployeesListPage() {
             ) : employees.length === 0 ? (
               <div style={{ padding: '60px 20px', textAlign: 'center', color: 'var(--ink-4)' }}>
                 <UserX style={{ width: 40, height: 40, opacity: 0.35, margin: '0 auto 12px' }} />
-                <div style={{ fontSize: 14, fontWeight: 700 }}>لا يوجد موظفون مطابقون لهذا البحث</div>
+                <div style={{ fontSize: 14, fontWeight: 700 }}>{loading ? 'جارٍ تحميل الموظفين…' : 'لا يوجد موظفون مطابقون لهذا البحث'}</div>
               </div>
             ) : (
               employees.map((emp, idx) => {
-                const sb = statusBadge(emp.current_status);
-                const cc = completenessColor(emp.data_completeness_score);
-                const score = emp.data_completeness_score ?? 0;
+                const sb = activityBadge(emp.activity);
 
                 return (
                   <div
                     key={emp.id}
                     style={{
                       display: 'grid',
-                      gridTemplateColumns: '120px 2.2fr 2fr 1.7fr 1.6fr 210px 110px 55px',
+                      gridTemplateColumns: '120px 2.2fr 2fr 1.7fr 1.6fr 210px 55px',
                       padding: '14px 16px',
                       borderBottom: idx < employees.length - 1 ? '1px solid rgba(15,23,42,0.04)' : 'none',
                       gap: 12,
@@ -534,9 +539,6 @@ export default function EmployeesListPage() {
                         >
                           {emp.employee_name}
                         </Link>
-                        {emp.has_duplicate_risk && (
-                          <span title="تنبيه: يوجد سجل مشابه بنفس الرقم القومي" style={{ fontSize: 12, color: 'var(--danger)' }}>⚠️</span>
-                        )}
                       </div>
                       {emp.national_id ? (
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -551,49 +553,35 @@ export default function EmployeesListPage() {
                       )}
                     </div>
 
-                    {/* Insurance Details (S1 / S6) */}
+                    {/* Insurance — resolved state only (no stored verdict, no raw dates) */}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      <span style={{
+                        alignSelf: 'flex-start',
+                        display: 'inline-flex', alignItems: 'center', gap: 3, padding: '2px 8px', borderRadius: 5, fontSize: 11, fontWeight: 800,
+                        background: emp.insurance_state === 'insured' ? 'rgba(52,211,153,0.12)' : 'rgba(251,113,133,0.12)',
+                        color: emp.insurance_state === 'insured' ? 'var(--success)' : 'var(--danger)',
+                        border: `1px solid ${emp.insurance_state === 'insured' ? 'rgba(52,211,153,0.3)' : 'rgba(251,113,133,0.3)'}`,
+                      }}>
+                        {emp.insurance_state === 'insured' ? <CheckCircle2 style={{ width: 11, height: 11 }} /> : <AlertTriangle style={{ width: 11, height: 11 }} />}
+                        {emp.insurance_state === 'insured' ? 'مؤمن عليه' : emp.insurance_state === 'not_insured' ? 'غير مؤمن عليه' : 'التأمين غير محدد'}
+                      </span>
+                      {emp.s1_date ? (
+                        <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>
+                          بداية الاشتراك: <strong style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>{dmy(emp.s1_date)}</strong>
+                        </div>
+                      ) : null}
                       {emp.insurance_number ? (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <span style={{ fontSize: 11, color: 'var(--ink-4)', fontWeight: 700 }}>التأمين:</span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11 }}>
+                          <span style={{ color: 'var(--ink-4)', fontWeight: 700 }}>رقم التأمين:</span>
                           <CopyPill text={emp.insurance_number} label="الرقم التأميني" />
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, padding: '2px 6px', borderRadius: 5, fontSize: 10, fontWeight: 800, background: 'rgba(52,211,153,0.12)', color: 'var(--success)', border: '1px solid rgba(52,211,153,0.3)' }}>
-                            <CheckCircle2 style={{ width: 10, height: 10 }} />
-                            مؤمّن
-                          </span>
                         </div>
-                      ) : (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, padding: '2px 8px', borderRadius: 5, fontSize: 11, fontWeight: 800, background: 'rgba(251,113,133,0.12)', color: 'var(--danger)', border: '1px solid rgba(251,113,133,0.3)' }}>
-                            <AlertTriangle style={{ width: 11, height: 11 }} />
-                            غير مؤمن
-                          </span>
-                        </div>
-                      )}
-
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, fontSize: 11, color: 'var(--ink-3)' }}>
-                        {emp.insurance_start_date && (
-                          <span title="تاريخ بداية الاشتراك التأميني (استمارة 1)">
-                            اشتراك: <strong style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>{emp.insurance_start_date}</strong>
-                          </span>
-                        )}
-                        {emp.insurance_salary != null && (
-                          <span title="الأجر التأميني">
-                            أجر: <strong style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>{Number(emp.insurance_salary).toLocaleString('ar-EG')} ج.م</strong>
-                          </span>
-                        )}
-                        {emp.insurance_job_title && !emp.insurance_start_date && (
-                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 140 }} title="الوظيفة التأمينية">
-                            {emp.insurance_job_title}
-                          </span>
-                        )}
-                      </div>
+                      ) : null}
                     </div>
 
                     {/* Job & Location */}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                       <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {emp.current_job_title ?? '—'}
+                        {emp.job_title_resolved ?? emp.current_job_title ?? '—'}
                       </span>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--ink-4)' }}>
                         {emp.current_department && (
@@ -623,13 +611,19 @@ export default function EmployeesListPage() {
                       {emp.resignation_date ? (
                         <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--danger)', fontFamily: 'monospace' }} title="تاريخ الاستقالة (استمارة 6)">
                           <Calendar style={{ width: 12, height: 12 }} />
-                          <span>استقالة: {emp.resignation_date}</span>
+                          <span>استقالة: {dmy(emp.resignation_date)}</span>
                         </div>
                       ) : emp.hire_date ? (
                         <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--ink-3)', fontFamily: 'monospace' }} title="تاريخ التعيين (استمارة 1)">
                           <Calendar style={{ width: 12, height: 12, color: 'var(--ink-4)' }} />
-                          <span>تعيين: {emp.hire_date}</span>
+                          <span>تعيين: {dmy(emp.hire_date)}</span>
                         </div>
+                      ) : null}
+                      {emp.status_line ? (
+                        <div style={{ fontSize: 11, color: 'var(--ink-3)', marginTop: 2 }}>{emp.status_line}</div>
+                      ) : null}
+                      {emp.gap_line ? (
+                        <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>{emp.gap_line}</div>
                       ) : null}
                     </div>
 
@@ -646,16 +640,6 @@ export default function EmployeesListPage() {
                       }}>
                         {sb.text}
                       </span>)}
-                    </div>
-
-                    {/* Completeness */}
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-                      <div style={{ width: '100%', height: 6, borderRadius: 3, background: 'rgba(148,163,184,0.15)', overflow: 'hidden' }}>
-                        <div style={{ width: `${score}%`, height: '100%', borderRadius: 3, background: cc, boxShadow: `0 0 6px ${cc}` }} />
-                      </div>
-                      <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11, fontWeight: 900, color: cc }}>
-                        {score}%
-                      </span>
                     </div>
 
                     {/* Actions */}
@@ -703,11 +687,11 @@ export default function EmployeesListPage() {
         ) : employees.length === 0 ? (
           <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--ink-4)', background: 'var(--surface-2)', borderRadius: 14, border: '1px solid rgba(15,23,42,0.06)' }}>
             <UserX style={{ width: 36, height: 36, opacity: 0.35, margin: '0 auto 10px' }} />
-            <div style={{ fontSize: 13, fontWeight: 700 }}>لا يوجد موظفون مطابقون لهذا البحث</div>
+            <div style={{ fontSize: 13, fontWeight: 700 }}>{loading ? 'جارٍ تحميل الموظفين…' : 'لا يوجد موظفون مطابقون لهذا البحث'}</div>
           </div>
         ) : (
           employees.map((emp) => {
-            const sb = statusBadge(emp.current_status);
+            const sb = activityBadge(emp.activity);
             const cc = completenessColor(emp.data_completeness_score);
             const score = emp.data_completeness_score ?? 0;
 
@@ -773,14 +757,25 @@ export default function EmployeesListPage() {
                   <div style={{ padding: '8px 10px', borderRadius: 8, background: 'rgba(0,0,0,0.25)', border: '1px solid rgba(148,163,184,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <span style={{ fontSize: 11, color: 'var(--ink-3)', fontWeight: 700 }}>رقم التأمين:</span>
                     {emp.insurance_number ? (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                        <CopyPill text={emp.insurance_number} label="الرقم التأميني" />
-                        <span style={{ fontSize: 9, padding: '1px 4px', borderRadius: 3, background: 'rgba(52,211,153,0.15)', color: 'var(--success)' }}>مؤمن</span>
-                      </div>
+                      <CopyPill text={emp.insurance_number} label="الرقم التأميني" />
                     ) : (
-                      <span style={{ fontSize: 10, color: 'var(--danger)' }}>غير مؤمن</span>
+                      <span style={{ fontSize: 10, color: 'var(--ink-4)' }}>—</span>
                     )}
                   </div>
+                </div>
+
+                {/* Card Resolved: one short line + gap */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11 }}>
+                  <span style={{
+                    alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 3, padding: '2px 8px', borderRadius: 5, fontWeight: 800,
+                    background: emp.insurance_state === 'insured' ? 'rgba(52,211,153,0.12)' : 'rgba(251,113,133,0.12)',
+                    color: emp.insurance_state === 'insured' ? 'var(--success)' : 'var(--danger)',
+                    border: `1px solid ${emp.insurance_state === 'insured' ? 'rgba(52,211,153,0.3)' : 'rgba(251,113,133,0.3)'}`,
+                  }}>
+                    {emp.insurance_state === 'insured' ? 'مؤمن عليه' : emp.insurance_state === 'not_insured' ? 'غير مؤمن عليه' : 'التأمين غير محدد'}
+                  </span>
+                  {emp.status_line ? <span style={{ color: 'var(--ink-3)' }}>{emp.status_line}</span> : null}
+                  {emp.gap_line ? <span style={{ color: 'var(--ink-3)' }}>{emp.gap_line}</span> : null}
                 </div>
 
                 {/* Card Job & Contact Strip */}
@@ -807,27 +802,18 @@ export default function EmployeesListPage() {
                   {emp.resignation_date ? (
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4, borderTop: '1px solid rgba(15,23,42,0.04)', color: 'var(--danger)', fontSize: 11 }}>
                       <span>تاريخ الاستقالة (س6):</span>
-                      <span style={{ fontFamily: 'monospace' }}>{emp.resignation_date}</span>
+                      <span style={{ fontFamily: 'monospace' }}>{dmy(emp.resignation_date)}</span>
                     </div>
                   ) : emp.hire_date ? (
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4, borderTop: '1px solid rgba(15,23,42,0.04)', color: 'var(--ink-3)', fontSize: 11 }}>
                       <span>تاريخ التعيين (س1):</span>
-                      <span style={{ fontFamily: 'monospace', color: 'var(--ink-1)' }}>{emp.hire_date}</span>
+                      <span style={{ fontFamily: 'monospace', color: 'var(--ink-1)' }}>{dmy(emp.hire_date)}</span>
                     </div>
                   ) : null}
                 </div>
 
-                {/* Card Footer: Completeness & Link */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingTop: 4 }}>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 11, marginBottom: 4 }}>
-                      <span style={{ color: 'var(--ink-3)' }}>اكتمال الملف:</span>
-                      <span style={{ fontFamily: 'monospace', fontWeight: 900, color: cc }}>{score}%</span>
-                    </div>
-                    <div style={{ width: '100%', height: 5, borderRadius: 3, background: 'rgba(148,163,184,0.15)', overflow: 'hidden' }}>
-                      <div style={{ width: `${score}%`, height: '100%', borderRadius: 3, background: cc }} />
-                    </div>
-                  </div>
+                {/* Card Footer: Open link */}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, paddingTop: 4 }}>
                   <Link
                     href={`/employee/${emp.id}`}
                     style={{
@@ -986,16 +972,6 @@ export default function EmployeesListPage() {
                 </div>
               </div>
 
-              {/* Mathematical Equation */}
-              <div style={{ padding: 12, borderRadius: 12, background: 'rgba(79,70,229,0.08)', border: '1px solid rgba(79,70,229,0.22)', textAlign: 'center' }}>
-                <div style={{ fontSize: 11, color: 'var(--primary)', fontWeight: 700, marginBottom: 4 }}>المعادلة الرياضية الدقيقة:</div>
-                <div style={{ fontFamily: 'monospace', fontSize: 14, fontWeight: 900, color: '#e0e7ff', marginBottom: 4 }}>
-                  النسبة = (عدد الحقول الممتلئة ÷ 14) × 100
-                </div>
-                <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>
-                  كل حقل مكتمل يرفع النسبة بمقدار <strong style={{ color: '#ffffff' }}>7.14%</strong> تماماً (مثال: 8 حقول = 57.14%).
-                </div>
-              </div>
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 18 }}>

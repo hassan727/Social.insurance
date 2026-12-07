@@ -2,7 +2,9 @@ import { getExactRowsForPerson, type ExactPersonRow } from './exactLookup';
 import { supabaseService } from '@/lib/supabaseServer';
 import { canonicalizeRow, baseSheetName, buildEmployeeSheetViews, displayPhone, type EmployeeSheetView } from './sheetFields';
 import { resolveAccountRecord } from '@/lib/accountResolver';
-import { monthLightsUp, accountNeedsBoth } from '@/lib/monthLighting';
+import { computeActivity, loadActivityContext, type ActivityInput } from '@/lib/activityStatus';
+import { accountNeedsBoth } from '@/lib/monthLighting';
+import { resolveEmployeeState, type ResolvedEmployeeState } from '@/lib/employeeReconciliation';
 
 export interface S1CalculationInfo {
   calculatedDate: string | null;
@@ -162,13 +164,13 @@ export function computeS6Date(
   if (!lastCommon) {
     return {
       calculatedDate: null,
-      formula: '',
       sourceMonth: null,
       sourceYear: null,
       daysInMonth: null,
       workDays: null,
       status: 'insufficient_data',
-      message: 'لا يوجد شهر مشترك بين المرتبات والتأمين الشهري للموظف',
+      formula: 'لا يوجد شهر مشترك بين المرتبات والتأمين الشهري للموظف',
+      message: 'مفيش شهر مشترك بين المرتبات والتأمين',
     };
   }
 
@@ -186,13 +188,15 @@ export function computeS6Date(
   if (att === null || att <= 0) {
     return {
       calculatedDate: null,
-      formula: '',
       sourceMonth: month,
       sourceYear: year,
       daysInMonth,
       workDays: att === null ? null : 0,
       status: 'insufficient_data',
-      message: `أيام الحضور في آخر شهر مشترك (${month}/${year}) غير مسجلة أو صفر`,
+      // Hassan 2026-12-07: never invent a day. Keep the month and say out loud
+      // that the attendance recorded for it is zero (or missing).
+      formula: `آخر شهر مرتبات ${month}/${year} — ${att === null ? 'أيام الحضور مش مسجلة' : 'أيام الحضور المسجلة صفر'}، فمفيش يوم نهاية خدمة محدد`,
+      message: `${month}/${year} — ${att === null ? 'الحضور مش مسجل' : 'الحضور المسجل صفر'}`,
     };
   }
 
@@ -230,6 +234,8 @@ export interface SearchCandidate {
   first_both_m?: number | null;
   attendance_days?: string | null;
   insurance_status?: string | null;
+  /** resolved by the employee resolver (print → وارد التأمين), never a stored value */
+  insurance_state?: 'insured' | 'not_insured' | 'unknown' | null;
   insurance_number?: string | null;
   job_title?: string | null;
   insurance_job_title?: string | null;
@@ -240,6 +246,10 @@ export interface SearchCandidate {
   status?: string | null;
   has_resignation?: boolean;
   resignation_summary?: string;
+  /** الحالة المحسوبة بقاعدة 4 ديسمبر: مستقيل / أكتيف / نوت أكتيف — لا تُقرأ من نص الحالة المخزن */
+  activity_state?: 'active' | 'not_active' | 'resigned' | 'no_data';
+  activity_reason?: string;
+  activity_months?: string[];
   sources?: string[];
   joint_periods?: string[];
   target_month_status?: {
@@ -387,6 +397,9 @@ async function enrichPersonDrafts(
   targetYear?: number,
   targetMonth?: number
 ): Promise<SearchCandidate[]> {
+  // One activity context for the whole batch: the account's last two payroll
+  // months plus the resignation set. Never one load per person.
+  const actx = await loadActivityContext();
   return Promise.all(
     distinctPeople.map(async (p) => {
       // Build conditions for matching this person
@@ -420,6 +433,11 @@ async function enrichPersonDrafts(
         statusLabel: string;
       } | null = null;
       let accountDisplay: SearchCandidate['account_display'] = undefined;
+      // الحالة المحسوبة (قاعدة 4 ديسمبر): استقالة ثم آخر شهرين مرتبات. تُحسب مرة للبطاقة وللتفاصيل.
+      let act = computeActivity(
+        { company_account: p.company_account, employee_code: p.employee_code, national_id: p.national_id, employee_name: p.employee_name },
+        actx
+      );
 
       if (orConds.length > 0) {
         const orClause = orConds.join(',');
@@ -643,7 +661,12 @@ async function enrichPersonDrafts(
         const s1_info = computeS1Date(s1Common?.year, s1Common?.month, s1Common?.attendance_days, recordedS1);
 
         // ── S6 Calculation (نهاية الاشتراك): last month in both payroll and insurance ──
-        const isEmpActive = !hasResignation && !/استق|منته|resign/i.test(status || '');
+        // الحالة تأتي من القاعدة المحسوبة (استقالة ثم آخر شهرين مرتبات)، مش من نص الحالة المخزن.
+        act = computeActivity(
+          { company_account: companyAccount, employee_code: p.employee_code, national_id: p.national_id, employee_name: p.employee_name },
+          actx
+        );
+        const isEmpActive = act.state === 'active';
         const s6_info = computeS6Date(findCommonMonth(payrolls, insurances, 'last'), isEmpActive, hasResignation);
 
         // Fail-closed on unresolved account conflict: withhold every
@@ -680,6 +703,9 @@ async function enrichPersonDrafts(
           status: status || '—',
           has_resignation: hasResignation,
           resignation_summary: resignationSummary,
+          activity_state: act.state,
+          activity_reason: act.reason,
+          activity_months: act.months,
           source: 'consolidated',
           source_label: Array.from(p.sources).join(' • '),
           sources: Array.from(p.sources),
@@ -713,6 +739,9 @@ async function enrichPersonDrafts(
         status: status || '—',
         has_resignation: hasResignation,
         resignation_summary: resignationSummary,
+        activity_state: act.state,
+        activity_reason: act.reason,
+        activity_months: act.months,
         source: 'consolidated',
         source_label: Array.from(p.sources).join(' • '),
         sources: Array.from(p.sources),
@@ -1039,6 +1068,10 @@ export interface EmployeeDetailsResult {
     payrollRecord?: Record<string, unknown> | null;
     insuranceRecord?: Record<string, unknown> | null;
   };
+  activity?: { state: 'active' | 'not_active' | 'unknown'; months: string[] };
+  insurance?: _InsuranceResolution;
+  resolved?: ResolvedEmployeeState;
+  lastSalary?: { amount: number; month: number; year: number } | null;
   unifiedProfile?: UnifiedEmployeeProfile;
   masterStatus?: {
     value: string | null;
@@ -1047,6 +1080,47 @@ export interface EmployeeDetailsResult {
   };
   s1_calculation?: S1CalculationInfo;
   s6_calculation?: S6CalculationInfo;
+}
+
+
+export function plainMonthState(hasPayFile: boolean, hasInsFile: boolean, inPay: boolean, inIns: boolean): string {
+  if (inPay && inIns) return 'في الاتنين';
+  if (inPay) return 'في المرتبات بس';
+  if (inIns) return 'في التأمينات بس';
+  if (!hasPayFile && !hasInsFile) return 'ملفات الشهر غير مستوردة';
+  return 'مش موجود';
+}
+
+export function lastSalaryOf(rows: Record<string, unknown>[]): { amount: number; month: number; year: number } | null {
+  const toNum = (v: unknown): number | null => {
+    const t = String(v ?? '').replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[٫]/g, '.').replace(/[,\s]/g, '');
+    if (!/^\d+(\.\d+)?$/.test(t)) return null;
+    const n = Number(t);
+    return n > 0 ? n : null;
+  };
+  let best: { amount: number; month: number; year: number } | null = null;
+  for (const r of rows) {
+    const raw = (r.raw_data || {}) as Record<string, unknown>;
+    const key = Object.keys(raw).find((k) => /صافى\s*التحويل|صافي\s*التحويل/.test(k));
+    const n = key ? toNum(raw[key]) : null;
+    if (n === null) continue;
+    const y = Number(r.period_year), m = Number(r.period_month);
+    if (!best || y > best.year || (y === best.year && m > best.month)) best = { amount: n, month: m, year: y };
+  }
+  return best;
+}
+
+
+export type { InsuranceResolution, InsuranceState } from './employeeReconciliation';
+import type { InsuranceResolution as _InsuranceResolution } from './employeeReconciliation';
+
+async function activityOf(person: ActivityInput): Promise<{ state: 'active' | 'not_active' | 'unknown'; months: string[]; reason?: string }> {
+  try {
+    const r = computeActivity(person, await loadActivityContext());
+    return { state: r.state === 'active' ? 'active' : r.state === 'not_active' ? 'not_active' : 'unknown', months: r.months, reason: r.reason };
+  } catch {
+    return { state: 'unknown', months: [], reason: '' };
+  }
 }
 
 export async function getEmployeeFullDetails(params: {
@@ -1353,32 +1427,12 @@ export async function getEmployeeFullDetails(params: {
 
     const inPayroll = Boolean(payRec);
     const inInsurance = Boolean(insRec);
-    const lit = monthLightsUp(
-      resolvedAccountId === null ? null : ((allAccounts || []).find((a) => a.id === resolvedAccountId)?.account_code ?? null),
-      inPayroll,
-      inInsurance
-    );
+    const lit = inPayroll || inInsurance;
 
-    let statusSummary = '';
-    if (!period.hasPayroll && !period.hasInsurance) {
-      statusSummary = 'ملفات هذا الشهر غير مستوردة';
-    } else if (!period.hasPayroll) {
-      statusSummary = inInsurance ? 'موجود في التأمينات (ملف المرتبات غير مستورد)' : 'غير موجود في التأمينات (ملف المرتبات غير مستورد)';
-    } else if (!period.hasInsurance) {
-      statusSummary = inPayroll ? 'موجود في المرتبات (ملف التأمينات غير مستورد)' : 'غير موجود في المرتبات (ملف التأمينات غير مستورد)';
-    } else {
-      if (inPayroll && inInsurance) {
-        statusSummary = 'موجود في المرتبات والتأمينات';
-      } else if (inPayroll) {
-        statusSummary = 'موجود في المرتبات فقط';
-      } else if (inInsurance) {
-        statusSummary = 'موجود في التأمينات فقط';
-      } else {
-        statusSummary = 'غير موجود في المصدرين';
-      }
-    }
+    const statusSummary = plainMonthState(period.hasPayroll, period.hasInsurance, inPayroll, inInsurance);
 
-    return {
+
+  return {
       year: period.year,
       month: period.month,
       payrollImported: period.hasPayroll,
@@ -1408,33 +1462,8 @@ export async function getEmployeeFullDetails(params: {
       (m) => m.period_year === selected_year && m.period_month === selected_month
     );
 
-    let status = '';
-    let details = '';
-
-    if (!hasPayFile && !hasInsFile) {
-      status = 'ملفات هذا الشهر غير مستوردة';
-      details = `لم يتم استيراد أي ملفات (مرتبات أو تأمينات) لشهر ${selected_month}/${selected_year}. عدم وجود بيانات لا يعني عدم وجود الموظف في الملف الأصلي.`;
-    } else if (!hasPayFile) {
-      status = insRec ? 'موجود في التأمينات فقط (ملف المرتبات غير مستورد)' : 'غير موجود في التأمينات (ملف المرتبات غير مستورد)';
-      details = `ملف التأمينات لشهر ${selected_month}/${selected_year} تم فحصه (${insRec ? 'تم العثور على الموظف' : 'لم يتم العثور على الموظف'}). ملف المرتبات لهذا الشهر لم يتم استيراده بعد.`;
-    } else if (!hasInsFile) {
-      status = payRec ? 'موجود في المرتبات فقط (ملف التأمينات غير مستورد)' : 'غير موجود في المرتبات (ملف التأمينات غير مستورد)';
-      details = `ملف المرتبات لشهر ${selected_month}/${selected_year} تم فحصه (${payRec ? 'تم العثور على الموظف' : 'لم يتم العثور على الموظف'}). ملف التأمينات لهذا الشهر لم يتم استيراده بعد.`;
-    } else {
-      if (payRec && insRec) {
-        status = 'موجود في المرتبات والتأمينات';
-        details = `تم العثور على سجل مطابق في كلا المصدرين لشهر ${selected_month}/${selected_year}.`;
-      } else if (payRec) {
-        status = 'موجود في المرتبات فقط';
-        details = `تم العثور على سجل في المرتبات، ولم يتم العثور على سجل مطابق في التأمينات لشهر ${selected_month}/${selected_year}.`;
-      } else if (insRec) {
-        status = 'موجود في التأمينات فقط';
-        details = `تم العثور على سجل في التأمينات، ولم يتم العثور على سجل مطابق في المرتبات لشهر ${selected_month}/${selected_year}.`;
-      } else {
-        status = 'غير موجود في المصدرين';
-        details = `تم فحص ملفي المرتبات والتأمينات لشهر ${selected_month}/${selected_year} ولم يُعثر على سجل مطابق.`;
-      }
-    }
+    const status = plainMonthState(hasPayFile, hasInsFile, Boolean(payRec), Boolean(insRec));
+    const details = '';
 
     selectedMonthStatus = {
       year: selected_year,
@@ -1777,16 +1806,6 @@ export async function getEmployeeFullDetails(params: {
   const masterStatusStr = String(masterEmp?.current_status || '');
   const masterLooksInactive = /غير|not active|منته|ملغ/i.test(masterStatusStr);
   const masterLooksActive = /مستمر|active|نشط/i.test(masterStatusStr) && !/غير|not/i.test(masterStatusStr);
-  if (resignationRecords.length > 0 && waradLooksActive) {
-    conflicts.push(`تعارض حالة: يوجد ${resignationRecords.length} سجل استقالة بينما حالة وارد التأمين "${waradStatus}" — يحتاج مراجعة`);
-  }
-  if (masterLooksInactive && waradLooksActive) {
-    conflicts.push(`تعارض حالة: حالة الدليل "${masterStatusStr}" بينما حالة وارد التأمين "${waradStatus}" — يحتاج مراجعة`);
-  }
-  if (masterLooksActive && resignationRecords.length > 0) {
-    conflicts.push(`تعارض حالة: حالة الدليل "${masterStatusStr}" بينما يوجد سجل استقالة مسجل — يحتاج مراجعة`);
-  }
-
   // ── S1 Calculation (استمارة س1 - بداية الاشتراك) ──
   const s1Common = findCommonMonth(payrollRecords, monthlyInsRecords, 'first');
   const recordedS1Date = (incomingRecord?.subscription_start_date as string) || (masterEmp?.insurance_start_date as string) || (socialInsData?.subscriptionStartDate as string) || null;
@@ -1794,8 +1813,18 @@ export async function getEmployeeFullDetails(params: {
 
   // ── S6 Calculation (استمارة س6 - نهاية الاشتراك): last month in both payroll and insurance ──
   const hasResignation = resignationRecords.length > 0;
-  const empStatusStr = (masterEmp?.current_status as string) || (incomingRecord?.status as string) || 'Active';
-  const isActive = !hasResignation && !/استق|منته|resign/i.test(empStatusStr);
+  // The status is computed from the data, never read from the stored status text
+  // (Hassan, 2026-12-07: nothing stored may contradict the rule).
+  const computedActivity = computeActivity(
+    {
+      company_account: companyAccount,
+      employee_code: (masterEmp?.employee_code as string) || (incomingRecord?.employee_code as string) || null,
+      national_id: (masterEmp?.national_id as string) || (incomingRecord?.national_id as string) || null,
+      employee_name: (masterEmp?.employee_name as string) || (incomingRecord?.employee_name as string) || null,
+    },
+    await loadActivityContext()
+  );
+  const isActive = computedActivity.state === 'active';
   // When monthly inputs are withheld (unresolved account conflict) there is
   // NO basis for an affirmative employment/termination claim: absence of
   // evidence is not evidence. Report uncomputable, never "مستمر بالخدمة".
@@ -1808,7 +1837,7 @@ export async function getEmployeeFullDetails(params: {
         daysInMonth: null,
         workDays: null,
         status: 'insufficient_data' as const,
-        message: 'لا يمكن احتساب س6 — السجلات الشهرية محجوبة لحين حسم حساب الموظف. عدم توفر السجل لا يعني استمرار العمل أو انتهاءه — يحتاج مراجعة',
+        message: 'السجلات الشهرية محجوبة — يحتاج مراجعة',
       }
     : computeS6Date(findCommonMonth(payrollRecords, monthlyInsRecords, 'last'), isActive, hasResignation);
 
@@ -1857,6 +1886,26 @@ export async function getEmployeeFullDetails(params: {
 
   const exactRows = masterEmp?.person_uid ? await getExactRowsForPerson(String(masterEmp.person_uid)) : [];
 
+    const resolvedActivity = await activityOf({
+    company_account: (resolvedAccountId === null ? null : ((allAccounts || []).find((a) => a.id === resolvedAccountId)?.account_code ?? null)) ?? (requestedAccount || null),
+    employee_code: employee_code || null,
+    national_id: hasValidNid ? cleanNid : (national_id || null),
+    employee_name: employee_name || null,
+  });
+  const resignationRow = resignationRecords[0] as { resignation_date?: string | null; supply_date?: string | null } | undefined;
+  const resolvedState = await resolveEmployeeState({
+    national_id: hasValidNid ? cleanNid : (national_id || null),
+    s6ComputedDate: s6_calculation?.calculatedDate ?? null,
+    s1ComputedDate: s1_calculation?.calculatedDate ?? null,
+    s1RecordedDate: s1_calculation?.recordedDate ?? null,
+    resignation: {
+      found: hasResignation,
+      date: resignationRow?.resignation_date ?? null,
+      supplyDate: resignationRow?.supply_date ?? null,
+      crm: (incomingRecord?.crm_number as string | undefined) ?? null,
+    },
+    activity: resolvedActivity,
+  });
   return {
     exact_rows: exactRows,
     field_conflicts: fieldConflicts,
@@ -1907,6 +1956,10 @@ export async function getEmployeeFullDetails(params: {
     },
     allMonthsHistory,
     selectedMonthStatus,
+    lastSalary: lastSalaryOf(payrollRecords),
+    insurance: resolvedState.insurance,
+    activity: resolvedState.activity,
+    resolved: resolvedState,
     unifiedProfile,
     s1_calculation,
     s6_calculation,

@@ -28,10 +28,13 @@ const inp: React.CSSProperties = { width: '100%', padding: '8px 10px', borderRad
 const show = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v));
 
 const CORE_FIELDS: [string, string][] = [['employee_name', 'الاسم'], ['national_id', 'الرقم القومي'], ['employee_code', 'كود الموظف في الحساب'], ['insurance_job_title', 'المهنة التأمينية (ثابتة، تتغير بتعديلك فقط)']];
-const PROFILE_FIELDS: [string, string][] = [['current_status', 'الحالة'], ['current_job_title', 'المهنة (المرتبات)'], ['current_region', 'المنطقة'],
+const PROFILE_FIELDS: [string, string][] = [['current_job_title', 'المهنة (المرتبات)'], ['current_region', 'المنطقة'],
   ['current_department', 'القسم'], ['insurance_number', 'الرقم التأميني'], ['insurance_status', 'حالة التأمين'], ['insurance_salary', 'الأجر التأميني'],
   ['insurance_start_date', 'بداية الاشتراك'], ['hire_date', 'تاريخ التعيين'], ['resignation_date', 'تاريخ الاستقالة'], ['last_working_day', 'آخر يوم عمل'],
   ['phone_number', 'التليفون'], ['address', 'العنوان']];
+
+const STATUS_AR: Record<string, string> = { active: 'Active', 'not active': 'Not active', not_active: 'Not active', inactive: 'غير نشط', resigned: 'استقالة', new: 'جديد' };
+const statusAr = (v: unknown) => { const s = String(v ?? '').trim(); return s ? STATUS_AR[s.toLowerCase()] ?? s : '—'; };
 
 export function EmployeeCoreEditor({ id, employee, onSaved }: { id: string; employee: Record<string, unknown>; onSaved?: () => void }) {
   const init = () => Object.fromEntries([...CORE_FIELDS, ...PROFILE_FIELDS].map(([k]) => [k, employee[k] === null || employee[k] === undefined ? '' : String(employee[k])]));
@@ -58,8 +61,11 @@ export function EmployeeCoreEditor({ id, employee, onSaved }: { id: string; empl
       <input style={inp} value={vals[k] ?? ''} onChange={(e) => setVals((v) => ({ ...v, [k]: e.target.value }))} />
     </label>);
   return (
-    <div style={{ ...box, marginBottom: 16 }} dir="rtl">
-      <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 10 }}>تعديل بيانات الموظف (الماستر والملف الشخصي)</div>
+    <details style={{ ...box, marginBottom: 16 }} dir="rtl">
+      <summary style={{ cursor: 'pointer', fontWeight: 800, fontSize: 13, color: 'var(--ink-2)' }}>سجل الماستر المخزن — للمراجعة فقط، ليس مصدر الحقيقة</summary>
+      <div style={{ fontSize: 12, color: 'var(--ink-3)', margin: '8px 0' }}>
+        الحالة المخزنة: {statusAr(employee.current_status)} · القيم هنا كما هي في الماستر، والحالة المعتمدة هي اللي في البطاقات تحت.
+      </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
         <label style={{ fontSize: 12 }}>الرقم الموحد (ثابت)<input style={{ ...inp, opacity: 0.7 }} value={String(employee.operating_no || employee.person_uid || '')} readOnly /></label>
         <label style={{ fontSize: 12 }}>الحساب (يتغير بالنقل فقط)<input style={{ ...inp, opacity: 0.7 }} value={String(employee.company_account || '')} readOnly /></label>
@@ -77,7 +83,7 @@ export function EmployeeCoreEditor({ id, employee, onSaved }: { id: string; empl
         </button>
         {msg && <span style={{ color: msg.ok ? 'var(--success)' : 'var(--danger)', fontSize: 13 }}>{msg.text}</span>}
       </div>
-    </div>
+    </details>
   );
 }
 
@@ -110,7 +116,7 @@ export function EmployeeTimeline({ id }: { id: string }) {
             <div key={i} style={{ borderTop: i ? '1px solid rgba(15,23,42,0.06)' : 'none', padding: '8px 0' }}>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', fontSize: 12 }}>
                 <b style={{ color: 'var(--primary)' }}>{KIND[e.kind] || e.kind}</b>
-                <span style={{ color: 'var(--ink-4)' }}>{new Date(e.at).toLocaleString('ar-EG')}</span>
+                <span style={{ color: 'var(--ink-4)' }}>{new Date(e.at).toLocaleString('en-GB')}</span>
                 {e.by && <span style={{ color: 'var(--ink-3)' }}>بواسطة: {e.by}</span>}
                 {e.source && <span style={{ color: 'var(--ink-3)' }}>الملف: {e.source}</span>}
               </div>

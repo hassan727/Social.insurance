@@ -14,7 +14,15 @@ export async function GET() {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    return NextResponse.json({ success: true, accounts: data || [] });
+    // Display names are Arabic only: drop any latin parenthetical such as "(Egypt Gas)".
+    const stripLatinParen = (v: string) =>
+      v.replace(/\s*\([A-Za-z][A-Za-z0-9 &.\-]*\)\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
+    const accounts = (data || []).map((a) => ({
+      ...a,
+      account_name: stripLatinParen(String(a.account_name ?? '')) || a.account_name,
+    }));
+
+    return NextResponse.json({ success: true, accounts });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'حدث خطأ أثناء جلب الحسابات';
     return NextResponse.json({ error: message }, { status: 500 });

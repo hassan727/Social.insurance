@@ -6,6 +6,10 @@ import {
   ShieldAlert, ShieldCheck, FileText, CheckCircle2, Copy, AlertTriangle,
   User, Clock, Phone, MapPin, FileCheck, Calendar, Sparkles, Building2, HelpCircle
 } from 'lucide-react';
+import { resolveChips } from '@/lib/employeeState';
+import { formatEgp } from '@/lib/money';
+import { dmy } from '@/lib/dates';
+import StatusChips from '@/components/StatusChips';
 import type { EmployeeDetailsResult } from '@/lib/lookupService';
 
 interface Props {
@@ -112,13 +116,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                 <h3 style={{ fontSize: 18, fontWeight: 900, color: 'var(--ink-0)', margin: 0 }}>
                   بيانات استمارات التأمينات الاجتماعية (استمارة س1 واستمارة س6)
                 </h3>
-                <span className="badge-brand" style={{ fontSize: 10, padding: '2px 8px', borderRadius: 6, fontWeight: 800 }}>
-                  مرجع التعبئة السريع
-                </span>
               </div>
-              <p style={{ fontSize: 12, color: 'var(--ink-4)', margin: '4px 0 0' }}>
-                البيانات المعتمدة لنقلها مباشرة إلى نماذج الهيئة القومية للتأمين الاجتماعي مع حساب تواريخ الاشتراك
-              </p>
             </div>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
@@ -152,13 +150,8 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                 </span>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 4 }}>
                   <span className="font-mono-pro" style={{ fontSize: 24, fontWeight: 900, color: s1?.calculatedDate ? 'var(--info)' : s1?.recordedDate ? 'var(--ink-0)' : 'var(--warn)' }}>
-                    {s1?.calculatedDate || s1?.recordedDate || 'يحتاج مراجعة يدوية'}
+                    {s1?.calculatedDate || s1?.recordedDate || '—'}
                   </span>
-                  {s1?.calculatedDate && (
-                    <span className="badge-emerald" style={{ fontSize: 10, padding: '2px 6px', borderRadius: 6, fontWeight: 800 }}>
-                      محسوب بالمعادلة ✓
-                    </span>
-                  )}
                 </div>
               </div>
               {(s1?.calculatedDate || s1?.recordedDate) && (
@@ -187,21 +180,6 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                 </button>
               )}
             </div>
-
-            <div style={{ background: 'rgba(0,0,0,0.25)', borderRadius: 10, padding: '8px 12px', border: '1px solid rgba(15,23,42,0.05)', fontSize: 11 }}>
-              <div style={{ color: 'var(--ink-2)', marginBottom: 3 }}>
-                <strong>المعادلة: </strong>
-                <span className="font-mono-pro" style={{ color: 'var(--info)', fontWeight: 800 }}>
-                  {s1?.formula || 'تاريخ البداية = (أيام الشهر - أيام الحضور) + 1'}
-                </span>
-              </div>
-              <div style={{ color: 'var(--ink-4)' }}>{s1?.message}</div>
-              {s1?.recordedDate && s1?.calculatedDate && s1.recordedDate !== s1.calculatedDate && (
-                <div style={{ marginTop: 4, color: 'var(--warn)', fontSize: 10 }}>
-                  ملاحظة: التاريخ المسجل بالدفاتر: <strong className="font-mono-pro">{s1.recordedDate}</strong>
-                </div>
-              )}
-            </div>
           </div>
 
           {/* S6: تاريخ نهاية الاشتراك */}
@@ -221,18 +199,9 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                   استمارة س6 · تاريخ نهاية الاشتراك
                 </span>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 4 }}>
-                  <span className="font-mono-pro" style={{ fontSize: 24, fontWeight: 900, color: s6?.calculatedDate ? 'var(--danger)' : s6?.status === 'active' ? 'var(--success)' : 'var(--warn)' }}>
-                    {s6?.calculatedDate || (s6?.status === 'active' ? 'مستمر بالخدمة' : 'يحتاج مراجعة')}
+                  <span className="font-mono-pro" style={{ fontSize: 24, fontWeight: 900, color: s6?.calculatedDate || details.resignation?.found ? 'var(--danger)' : s6?.status === 'active' ? 'var(--success)' : 'var(--ink-3)' }}>
+                    {details.resolved?.s6?.date ? dmy(details.resolved.s6.date) : (s6?.calculatedDate ? dmy(s6.calculatedDate) : (details.resignation?.found ? 'استقالة' : s6?.status === 'active' ? 'مستمر بالخدمة' : (s6?.message || '—')))}
                   </span>
-                  {s6?.status === 'active' ? (
-                    <span className="badge-emerald" style={{ fontSize: 10, padding: '2px 6px', borderRadius: 6, fontWeight: 800 }}>
-                      لا تنطبق س6 حالياً ✓
-                    </span>
-                  ) : s6?.calculatedDate ? (
-                    <span className="badge-rose" style={{ fontSize: 10, padding: '2px 6px', borderRadius: 6, fontWeight: 800 }}>
-                      تاريخ إنهاء الخدمة
-                    </span>
-                  ) : null}
                 </div>
               </div>
               {s6?.calculatedDate && (
@@ -261,16 +230,6 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                 </button>
               )}
             </div>
-
-            <div style={{ background: 'rgba(0,0,0,0.25)', borderRadius: 10, padding: '8px 12px', border: '1px solid rgba(15,23,42,0.05)', fontSize: 11 }}>
-              <div style={{ color: 'var(--ink-2)', marginBottom: 3 }}>
-                <strong>المعادلة: </strong>
-                <span className="font-mono-pro" style={{ color: 'var(--danger)', fontWeight: 800 }}>
-                  {s6?.formula || 'اليوم = أيام الحضور في آخر شهر مشترك بين المرتبات والتأمين'}
-                </span>
-              </div>
-              <div style={{ color: 'var(--ink-4)' }}>{s6?.message}</div>
-            </div>
           </div>
 
         </div>
@@ -279,27 +238,31 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
         <div style={{ marginBottom: 12 }}>
           <h4 style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-1)', margin: '0 0 10px', display: 'flex', alignItems: 'center', gap: 6 }}>
             <Sparkles style={{ width: 14, height: 14, color: 'var(--info)' }} />
-            بيانات الموظف اللازمة لتعبئة الاستمارات (قابلة للنسخ المباشر):
+            بيانات الموظف للاستمارات
           </h4>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10 }}>
-            <CopyableBadge label="اسم الموظف رباعي" value={details.identifiers.employee_name} accent="var(--ink-0)" />
-            <CopyableBadge label="الرقم القومي (14 رقم)" value={details.identifiers.national_id} mono accent="var(--info)" />
+            <CopyableBadge label="الاسم" value={details.identifiers.employee_name} accent="var(--ink-0)" />
+            <CopyableBadge label="الرقم القومي" value={details.identifiers.national_id} mono accent="var(--info)" />
             <CopyableBadge label="كود الموظف" value={details.identifiers.employee_code} mono accent="var(--primary)" />
             <CopyableBadge label="الرقم التأميني الموحد" value={soc?.insuranceNumber || (details.incomingInsurance.record?.insurance_number as string)} mono accent="var(--success)" />
             <CopyableBadge label="الوظيفة الفعلية (بالشركة)" value={u?.jobTitle || (details.incomingInsurance.record?.job_title as string)} />
             <CopyableBadge label="الوظيفة في التأمينات (س1)" value={soc?.insuranceJobTitle || (details.incomingInsurance.record?.insurance_job_title as string) || '—'} accent="var(--violet)" />
-            <CopyableBadge label="الأجر التأميني" value={soc?.insuranceSalary !== undefined && soc?.insuranceSalary !== null && soc?.insuranceSalary !== '' && soc?.insuranceSalary !== '—' ? `${Number(soc.insuranceSalary).toLocaleString('ar-EG')} ج.م` : '—'} mono accent="var(--warn)" />
-            <CopyableBadge label="الشركة (Account)" value={u?.companyAccount || details.incomingInsurance.company_account} mono accent="var(--success)" />
+            <CopyableBadge label="الأجر التأميني" value={formatEgp(soc?.insuranceSalary)} mono accent="var(--warn)" />
+            <CopyableBadge label="الشركة" value={u?.companyAccount || details.incomingInsurance.company_account} mono accent="var(--success)" />
             <CopyableBadge label="تاريخ استلام العمل" value={u?.hireDate || (details.incomingInsurance.record?.hire_date as string) || '—'} mono />
             <CopyableBadge label="المنطقة / الفرع" value={u?.region || (details.incomingInsurance.record?.region as string) || '—'} />
             <CopyableBadge label="الإدارة التابع لها" value={u?.department || (details.incomingInsurance.record?.department as string) || '—'} />
-            <CopyableBadge label="الحالة التأمينية" value={soc?.insuranceStatus || (details.incomingInsurance.record?.insurance_status as string) || '—'} accent="var(--success)" />
-            <CopyableBadge label="رقم الهاتف" value={u?.phoneNumber || '—'} mono />
+                        <CopyableBadge label="رقم الهاتف" value={u?.phoneNumber || '—'} mono />
             <CopyableBadge label="العنوان" value={u?.address || '—'} />
             <CopyableBadge label="طريقة التوريد ومكتب التأمينات" value={soc?.supplyMethod || (details.incomingInsurance.record?.supply_method as string) || '—'} />
             <CopyableBadge label="رقم الـ CRM" value={soc?.crmNumber || (details.incomingInsurance.record?.crm_number as string) || '—'} mono />
-            <CopyableBadge label="سبب انتهاء الخدمة (س6)" value={(details.resignation?.records[0]?.resignation_type as string) || (details.incomingInsurance.record?.termination_reason as string) || 'مستمر بالخدمة'} accent="var(--danger)" />
-            <CopyableBadge label="نوع الاستمارة الموردة" value={(details.resignation?.records[0]?.insurance_supply_type as string) || (details.incomingInsurance.record?.form_type as string) || 'استمارة 1 / 6'} />
+            {(() => {
+              const res = details.resignation?.records?.[0];
+              const term = (details.incomingInsurance.record?.termination_reason as string) || '';
+              const resDate = res ? String(res.resignation_date ?? '') : '';
+              const value = res ? `استقالة${resDate ? ` (${resDate})` : ''}` : term || 'مستمر بالخدمة';
+              return <CopyableBadge label="سبب انتهاء الخدمة (س6)" value={value} accent={res || term ? 'var(--danger)' : 'var(--success)'} />;
+            })()}
           </div>
         </div>
 
@@ -314,23 +277,24 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             </div>
             <div>
               <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>
-                البيانات الوظيفية والأساسية (ورقة Database & New)
+                البيانات الوظيفية والأساسية (ورقة البيانات الأساسية والجدد)
               </h3>
               <p style={{ fontSize: 11, color: 'var(--ink-4)', margin: '2px 0 0' }}>
                 المصدر الأساسي لبيانات التعاقد والموقع الإداري
               </p>
             </div>
           </div>
-          <span className="badge-emerald font-mono-pro" style={{ fontSize: 12, padding: '4px 12px', borderRadius: 8, fontWeight: 800 }}>
-            الحالة: {String(u?.currentStatus || details.incomingInsurance.record?.status || 'Active')}
-          </span>
+          <StatusChips chips={resolveChips({ resigned: details.resignation?.found, insurance: details.insurance, insuranceStatus: soc?.insuranceStatus || (details.incomingInsurance.record?.insurance_status as string | undefined), inBothSelectedMonth: details.selectedMonthStatus?.inBoth, activity: details.activity?.state })} />
+          {details.insurance?.sourceLabel ? (
+            <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>مصدر التأمين: {details.insurance.sourceLabel}</span>
+          ) : null}
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 12 }}>
           <CopyableBadge label="كود الموظف" value={u?.employeeCode || details.identifiers.employee_code} mono accent="var(--primary)" />
           <CopyableBadge label="الرقم القومي" value={u?.nationalId || details.identifiers.national_id} mono accent="var(--info)" />
           <CopyableBadge label="الوظيفة الفعلية" value={u?.jobTitle || details.incomingInsurance.record?.job_title} accent="var(--ink-0)" />
-          <CopyableBadge label="الشركة (Account)" value={u?.companyAccount || details.incomingInsurance.company_account} mono accent="var(--success)" />
+          <CopyableBadge label="الشركة" value={u?.companyAccount || details.incomingInsurance.company_account} mono accent="var(--success)" />
           <CopyableBadge label="المنطقة / الفرع" value={u?.region || details.incomingInsurance.record?.region || '—'} />
           <CopyableBadge label="الإدارة" value={u?.department || details.incomingInsurance.record?.department || '—'} />
           <CopyableBadge label="تاريخ استلام العمل" value={u?.hireDate || details.incomingInsurance.record?.hire_date || '—'} mono />
@@ -349,7 +313,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             </div>
             <div>
               <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>
-                أرشيف المستندات واكتمال مسوغات التعيين (ورقة Archives)
+                أرشيف المستندات واكتمال مسوغات التعيين (ورقة الأرشيف)
               </h3>
               <p style={{ fontSize: 11, color: 'var(--ink-4)', margin: '2px 0 0' }}>
                 تدقيق العقد، الفيش، الجيش، المؤهل، ونواقص ملف الموظف
@@ -371,7 +335,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             </div>
           ) : (
             <span className="badge-slate" style={{ fontSize: 12, padding: '4px 10px', borderRadius: 8 }}>
-              بانتظار استيراد ورقة Archives
+              بانتظار استيراد ورقة الأرشيف
             </span>
           )}
         </div>
@@ -441,7 +405,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             </div>
             <div>
               <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>
-                الكشف الطبي ونماذج 111 والبطاقات العلاجية (ورقة Medical)
+                الكشف الطبي ونماذج 111 والبطاقات العلاجية (ورقة الكشف الطبي)
               </h3>
               <p style={{ fontSize: 11, color: 'var(--ink-4)', margin: '2px 0 0' }}>
                 حالة نموذج 111 والتأمين الطبي وإصدار وتجديد البطاقات العلاجية
@@ -473,7 +437,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
           </div>
         ) : (
           <div style={{ padding: '20px', textAlign: 'center', color: 'var(--ink-4)', fontSize: 13, background: 'rgba(15,23,42,0.02)', borderRadius: 12 }}>
-            لا توجد بيانات كشف طبي مسجلة في ورقة Medical لهذا الموظف بعد.
+            لا توجد بيانات كشف طبي مسجلة في ورقة الكشف الطبي لهذا الموظف بعد.
           </div>
         )}
       </div>
@@ -488,7 +452,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             </div>
             <div>
               <h3 style={{ fontSize: 15, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>
-                الحساب البنكي وتحويل الرواتب (ورقة Bank ACC.)
+                الحساب البنكي وتحويل الرواتب (ورقة الحساب البنكي)
               </h3>
               <p style={{ fontSize: 11, color: 'var(--ink-4)', margin: '2px 0 0' }}>
                 مصرف تحويل الراتب المعتمد
@@ -530,7 +494,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             </div>
           ) : (
             <div style={{ padding: '20px', textAlign: 'center', color: 'var(--ink-4)', fontSize: 12, background: 'rgba(15,23,42,0.02)', borderRadius: 12 }}>
-              لم يتم تسجيل بيانات حساب بنكي للموظف في شيت Bank ACC.
+              لم يتم تسجيل بيانات حساب بنكي للموظف في شيت الحساب البنكي
             </div>
           )}
         </div>
@@ -544,7 +508,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
               </div>
               <div>
                 <h3 style={{ fontSize: 15, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>
-                  استقطاعات النفقات والأحكام (ورقة Deductions)
+                  استقطاعات النفقات والأحكام (ورقة الاستقطاعات)
                 </h3>
                 <p style={{ fontSize: 11, color: 'var(--ink-4)', margin: '2px 0 0' }}>
                   الاستقطاعات القضائية وأسماء المستفيدين
@@ -572,7 +536,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                     {d.department && <div style={{ fontSize: 10, color: 'var(--ink-4)' }}>الإدارة: {d.department}</div>}
                   </div>
                   <div className="font-mono-pro" style={{ fontSize: 16, fontWeight: 900, color: 'var(--danger)' }}>
-                    {Number(d.amount).toLocaleString('ar-EG')} ج.م
+                    {formatEgp(d.amount)}
                   </div>
                 </div>
               ))}
@@ -599,7 +563,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                 تدقيق المناقضات والتنبيهات الرقابية (ورقة شيت المنقاضات)
               </h3>
               <p style={{ fontSize: 11, color: 'var(--ink-4)', margin: '2px 0 0' }}>
-                كارت النقابة، مؤمن خارج المؤسسة، رخص القيادة والملاحظات
+                بطاقة النقابة، مؤمن خارج المؤسسة، رخص القيادة والملاحظات
               </p>
             </div>
           </div>
@@ -633,8 +597,8 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
         ) : (
           <div style={{ padding: '20px 16px', textAlign: 'center', background: 'rgba(16,185,129,0.05)', borderRadius: 12, border: '1px solid rgba(5,150,105,0.08)' }}>
             <CheckCircle2 style={{ width: 28, height: 28, color: 'var(--success)', margin: '0 auto 8px' }} />
-            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--success)' }}>تم فحص شيت المناقضات — لا توجد أي تعارضات أو ملاحظات رقابية نشطة</div>
-            <div style={{ fontSize: 11, color: 'var(--ink-4)', marginTop: 2 }}>كارت النقابة والرخص والتأمين سليم ولا يحتاج لتسويات.</div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--success)' }}>تم فحص شيت المناقضات — سليم</div>
+            <div style={{ fontSize: 11, color: 'var(--ink-4)', marginTop: 2 }}>بطاقة النقابة والرخص والتأمين سليم ولا يحتاج لتسويات.</div>
           </div>
         )}
       </div>
@@ -659,16 +623,15 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 12 }}>
           <CopyableBadge label="الرقم التأميني" value={soc?.insuranceNumber || details.incomingInsurance.record?.insurance_number} mono accent="var(--violet)" />
-          <CopyableBadge label="الحالة التأمينية" value={soc?.insuranceStatus || details.incomingInsurance.record?.insurance_status} accent="var(--success)" />
-          <CopyableBadge label="الأجر التأميني" value={soc?.insuranceSalary !== undefined && soc?.insuranceSalary !== null && soc?.insuranceSalary !== '' && soc?.insuranceSalary !== '—' ? `${Number(soc.insuranceSalary).toLocaleString('ar-EG')} ج.م` : '—'} mono accent="var(--info)" />
+          <CopyableBadge label="الحالة التأمينية" value={details.resolved?.insurance?.state === 'insured' ? 'مؤمن عليه' : details.resolved?.insurance?.state === 'not_insured' ? 'غير مؤمن عليه' : 'غير محدد'} accent="var(--success)" />
+          <CopyableBadge label="الأجر التأميني" value={formatEgp(soc?.insuranceSalary)} mono accent="var(--info)" />
           <CopyableBadge label="الوظيفة في التأمينات" value={soc?.insuranceJobTitle || details.incomingInsurance.record?.insurance_job_title} />
-          <CopyableBadge label="تاريخ بداية الاشتراك" value={soc?.subscriptionStartDate || details.incomingInsurance.record?.subscription_start_date} mono />
+          <CopyableBadge label="تاريخ بداية الاشتراك" value={details.resolved?.s1?.date ? dmy(details.resolved.s1.date) : '—'} mono />
           <CopyableBadge label="طريقة التوريد ومكتب التأمين" value={soc?.supplyMethod || details.incomingInsurance.record?.supply_method || '—'} />
           <CopyableBadge label="رقم الـ CRM" value={soc?.crmNumber || details.incomingInsurance.record?.crm_number || '—'} mono />
           {workIns && (
             <>
-              <CopyableBadge label="الأجر الشامل (شغل تأمينات)" value={workIns.totalSalary !== undefined && workIns.totalSalary !== null && workIns.totalSalary !== '' && workIns.totalSalary !== '—' ? `${Number(workIns.totalSalary).toLocaleString('ar-EG')} ج.م` : '—'} mono accent="var(--warn)" />
-              <CopyableBadge label="أيام عمل شهور (5 - 6 - 7)" value={`ش5: ${workIns.month5} | ش6: ${workIns.month6} | ش7: ${workIns.month7}`} mono accent="var(--success)" />
+              <CopyableBadge label="الأجر الشامل (شغل تأمينات)" value={formatEgp(workIns.totalSalary)} mono accent="var(--warn)" />
             </>
           )}
         </div>
@@ -680,7 +643,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
             <FileText style={{ width: 18, height: 18, color: 'var(--primary)' }} />
             <h3 style={{ fontSize: 15, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>
-              سجل طلبات الموظف (ورقة Requests)
+              سجل طلبات الموظف (ورقة الطلبات)
             </h3>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

@@ -74,9 +74,9 @@ export async function POST(request: NextRequest) {
       archives_supply_status,   // حالة التوريد
       archives_supply_date,     // تاريخ التوريد
       // RES
-      res_ready_for_s6,         // boolean (جاهز لتوريد سن 6)
-      res_supplied_s6,          // boolean (تم توريد سن 6 فعلياً)
-      res_supply_date,          // تاريخ توريد سن 6
+      res_ready_for_s6,         // boolean (جاهز لتوريد س6)
+      res_supplied_s6,          // boolean (تم توريد س6 فعلياً)
+      res_supply_date,          // تاريخ توريد س6
       res_supply_type,          // نوع التوريد
       res_notes,                // ملاحظات
       // New employee sheet
@@ -371,7 +371,7 @@ export async function POST(request: NextRequest) {
       });
       if (resWarn) sideEffects.push(resWarn);
 
-      const resStateLabel = res_supplied_s6 ? 'تم التوريد' : 'جاهز لتوريد سن 6';
+      const resStateLabel = res_supplied_s6 ? 'تم التوريد' : 'جاهز لتوريد س6';
 
       if (resSheet) {
         const { data: existingRes } = await supabaseService
@@ -432,7 +432,7 @@ export async function POST(request: NextRequest) {
       }
 
       if (employeeAccountId !== null) {
-        sideEffects.push(`تم تأشير استمارة سن 6 كـ "${resStateLabel}" للموظف في شيت RES.`);
+        sideEffects.push(`تم تأشير استمارة س6 كـ "${resStateLabel}" للموظف في شيت RES.`);
       }
     }
 

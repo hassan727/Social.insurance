@@ -33,7 +33,7 @@ const NAV_GROUPS: NavGroup[] = [
     // Gated by its own passcode, so a visible link is fine. First in the bar
     // because it is the page he asks about employees from.
     id: 'assistant',
-    label: 'اسأل السيستم',
+    label: 'Ask the system',
     icon: Bot,
     color: '#7c3aed',
     href: '/assistant',
@@ -46,16 +46,16 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       {
         href: '/employees',
-        label: 'دليل الموظفين Master',
+        label: 'دليل الموظفين',
         desc: 'استعراض السجلات الشاملة، الفلترة حسب الشركة والحالة، والتصدير',
         icon: Users,
-        badge: 'Master',
+        badge: 'الدليل',
         badgeColor: '#4338ca',
       },
       {
         href: '/lookup',
         label: 'استدعاء وفحص 360°',
-        desc: 'البحث الفوري وكارت الموظف الموحد وجدول المرتبات والتأمينات 1..12',
+        desc: 'البحث الفوري وبطاقة الموظف الموحد وجدول المرتبات والتأمينات 1..12',
         icon: Search,
         badge: '360°',
         badgeColor: '#a78bfa',
@@ -63,7 +63,7 @@ const NAV_GROUPS: NavGroup[] = [
       {
         href: '/hr-letter',
         label: 'مفردات مرتب',
-        desc: 'طباعة خطاب مفردات المرتب لموظف (رقم قومي + جهة + ربع) مع تصدير إكسل للطلبات',
+        desc: 'طباعة خطاب مفردات المرتب لموظف (رقم قومي + جهة + ربع) مع تصدير Excel للطلبات',
         icon: FileSpreadsheet,
         badge: 'جديد',
         badgeColor: '#34d399',
@@ -77,17 +77,24 @@ const NAV_GROUPS: NavGroup[] = [
     color: '#075985',
     items: [
       {
-        href: '/reports',
-        label: 'التقارير المعتمدة 2026',
-        desc: 'HR Letter، المطابقة الشاملة، الحد الأدنى 7000، الفاتورة، وTCOE',
+        href: '/reports/statement',
+        label: 'الكشف الشهري (حساب وشهر)',
+        desc: 'حساب واحد وشهر واحد، كل رقم من قاعدة البيانات، وتصدير Excel',
         icon: FileSpreadsheet,
-        badge: '2026',
+        badge: 'جديد',
+        badgeColor: '#0f766e',
+      },
+      {
+        href: '/reports',
+        label: 'التقارير المعتمدة',
+        desc: 'خطاب الموارد البشرية، المطابقة الشاملة، الفاتورة، وTCOE',
+        icon: FileSpreadsheet,
         badgeColor: '#075985',
       },
       {
         href: '/reports?tab=official_print_audit',
         label: '🔍 التدقيق الجنائي لبرنت التأمينات',
-        desc: 'مطابقة برنت 22/09/2026 مع المرتبات، كشف التعارض الوظيفي، وتعديل المهن',
+        desc: 'مطابقة البرنت الرسمي مع المرتبات، كشف التعارض الوظيفي، وتعديل المهن',
         icon: ShieldCheck,
         badge: 'جديد 22/9',
         badgeColor: '#f43f5e',
@@ -97,7 +104,7 @@ const NAV_GROUPS: NavGroup[] = [
         label: 'مصمم التقارير المخصصة',
         desc: 'بناء استعلام حر باختيار الأعمدة والفلاتر واستخراج شيتات مخصصة',
         icon: Sliders,
-        badge: 'Builder',
+        badge: 'منشئ التقارير',
         badgeColor: '#06b6d4',
       },
     ],
@@ -113,7 +120,7 @@ const NAV_GROUPS: NavGroup[] = [
         label: 'جودة ونقاء البيانات',
         desc: 'كشف الحقول التالفة، البطاقات القومية الشاذة، وتضارب التواريخ',
         icon: ShieldAlert,
-        badge: 'Audit',
+        badge: 'تدقيق',
         badgeColor: '#b45309',
       },
       {
@@ -145,7 +152,7 @@ const NAV_GROUPS: NavGroup[] = [
         label: 'استيراد الشيت الشامل',
         desc: 'رفع شيت غاز مصر المجمع متعدد الأوراق مع التوزيع الذكي والمطابقة',
         icon: Sparkles,
-        badge: 'Multi-Sheet',
+        badge: 'متعدد الشيتات',
         badgeColor: '#34d399',
       },
       {
@@ -157,6 +164,13 @@ const NAV_GROUPS: NavGroup[] = [
         badgeColor: '#10b981',
       },
     ],
+  },
+  {
+    id: 'person-search',
+    label: 'بحث الأشخاص',
+    icon: Search,
+    color: '#0ea5e9',
+    href: '/person-search',
   },
   {
     id: 'history',
@@ -342,21 +356,7 @@ export default function Navbar() {
                     color: '#f1f5f9',
                     letterSpacing: '-0.02em'
                   }}>
-                    Employee Lookup
-                  </span>
-                  <span 
-                    className="hide-mobile badge-brand" 
-                    style={{ 
-                      fontSize: '10px',
-                      padding: '1px 7px',
-                      borderRadius: '9999px',
-                      fontWeight: 700,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '3px'
-                    }}
-                  >
-                    <Sparkles style={{ width: 9, height: 9 }} /> PRO
+                    استدعاء الموظفين
                   </span>
                 </div>
                 <span 
@@ -891,7 +891,7 @@ export default function Navbar() {
                   color: 'var(--ink-3)',
                   fontWeight: 600
                 }}>
-                  منظومة تدقيق الموظفين PRO © 2026
+                  منظومة تدقيق الموظفين
                 </span>
               </div>
             </motion.div>

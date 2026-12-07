@@ -254,7 +254,7 @@ export default function CrossSheetReportsView() {
           <div>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 9999, background: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', fontSize: '0.75rem', fontWeight: 800, marginBottom: 8 }}>
               <Database style={{ width: 14, height: 14 }} />
-              منظومة الـ 13 شيت الموحدة (Cross-Sheet Intelligence)
+              منظومة الـ 13 شيت الموحدة
             </div>
             <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#f8fafc', margin: '0 0 6px 0' }}>
               تقارير الربط الذكي والرادار الرقابي الموحد
@@ -269,14 +269,14 @@ export default function CrossSheetReportsView() {
             <div style={{ padding: '10px 16px', background: 'rgba(15, 23, 42, 0.6)', border: '1px solid rgba(148, 163, 184, 0.15)', borderRadius: 12, textAlign: 'center' }}>
               <div style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600 }}>إجمالي السجلات المستدعاة</div>
               <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#38bdf8' }}>
-                {reportResult?.total_count ? reportResult.total_count.toLocaleString('ar-EG') : '0'}
+                {reportResult?.total_count ? reportResult.total_count.toLocaleString('en-GB') : '0'}
               </div>
             </div>
 
             <div style={{ padding: '10px 16px', background: 'rgba(15, 23, 42, 0.6)', border: '1px solid rgba(148, 163, 184, 0.15)', borderRadius: 12, textAlign: 'center' }}>
               <div style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600 }}>نتائج البحث الحالي</div>
               <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#10b981' }}>
-                {filteredRows.length.toLocaleString('ar-EG')}
+                {filteredRows.length.toLocaleString('en-GB')}
               </div>
             </div>
           </div>
@@ -385,8 +385,8 @@ export default function CrossSheetReportsView() {
               }}
             >
               <option value="ALL">🌐 جميع الحسابات (E.G + m.g)</option>
-              <option value="E.G">🏢 Egypt Gas (E.G)</option>
-              <option value="m.g">🏢 Modern Gas (m.g)</option>
+              <option value="E.G">🏢 غاز مصر (E.G)</option>
+              <option value="m.g">🏢 مودرن جاز (m.g)</option>
             </select>
           </div>
 

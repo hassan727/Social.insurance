@@ -98,7 +98,7 @@ export default function LoginPage() {
               >
                 <span className="badge-brand" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 700, padding: '4px 12px', borderRadius: 9999 }}>
                   <Sparkles style={{ width: 12, height: 12 }} />
-                  Employee Insurance &amp; Payroll Lookup
+                  استدعاء وتدقيق ملفات التأمينات والمرتبات
                 </span>
               </motion.div>
 
@@ -225,7 +225,7 @@ export default function LoginPage() {
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 10 }}>
                 <KeyRound style={{ width: 14, height: 14, color: '#6366f1' }} />
-                <span style={{ fontSize: 11, color: '#475569' }}>محمي بتشفير JWT وفق معايير الأمان المؤسسي</span>
+                <span style={{ fontSize: 11, color: '#475569' }}>محمي بتشفير آمن وفق معايير الأمان المؤسسي</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
                 {['JWT', 'HTTPS', 'AES-256', 'TLS 1.3'].map((tag) => (
@@ -257,7 +257,7 @@ export default function LoginPage() {
         className="font-mono-pro"
         style={{ position: 'absolute', bottom: 20, fontSize: 10, color: '#334155', zIndex: 10 }}
       >
-        v2.0 PRO — Employee Lookup System © 2026
+        نظام استدعاء الموظفين
       </motion.p>
 
     </div>

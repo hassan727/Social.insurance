@@ -294,7 +294,7 @@ export async function POST(request: NextRequest) {
       insurance_number,
       phone_number,
       checklist_note,
-      status = 'Active',
+      status,
       has_resignation = false,
       attendance_days,
       subscription_start_date,
@@ -323,7 +323,7 @@ export async function POST(request: NextRequest) {
       attendance_days: attendance_days || null,
       first_both_month: first_both_month || null,
       subscription_start_date: subscription_start_date || first_both_month || null,
-      status: status || 'Active',
+      status: status || null,
       has_resignation: Boolean(has_resignation),
       _search_purpose: search_purpose,
       checklist_action: {

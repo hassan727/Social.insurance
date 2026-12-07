@@ -28,7 +28,7 @@ const SOURCE_TYPES = [
   {
     id: 'incoming_insurance' as SourceType,
     title: 'أرقام وارد التأمين',
-    desc: 'ملف وارد التأمين والشركات (Account)',
+    desc: 'ملف وارد التأمين والشركات',
     icon: Database,
     color: 'var(--primary)',
     bg: 'rgba(79,70,229,0.06)',
@@ -37,7 +37,7 @@ const SOURCE_TYPES = [
   },
   {
     id: 'res' as SourceType,
-    title: 'ملف RES.',
+    title: 'ملف الاستقالات',
     desc: 'سجل الاستقالات وآخر يوم عمل',
     icon: FileText,
     color: 'var(--danger)',
@@ -529,7 +529,7 @@ export default function ImportPage() {
                     </div>
                     {isMonthly && [
                       { label: 'الشهر', value: periodMonth, onChange: setPeriodMonth, options: Array.from({ length: 12 }, (_, i) => ({ v: i + 1, l: `${i + 1} · ${new Date(2026, i).toLocaleString('ar-EG', { month: 'long' })}` })) },
-                      { label: 'السنة',  value: periodYear,  onChange: setPeriodYear,  options: [2024, 2025, 2026, 2027].map((y) => ({ v: y, l: String(y) })) },
+                      { label: 'السنة',  value: periodYear,  onChange: setPeriodYear,  options: Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - 3 + i).map((y) => ({ v: y, l: String(y) })) },
                     ].map((sel) => (
                       <div key={sel.label} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', borderRadius: 12, background: 'rgba(15,23,42,0.05)', border: `1px solid ${sel.value === null ? 'rgba(251,113,133,0.4)' : 'rgba(15,23,42,0.06)'}` }}>
                         <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-4)' }}>{sel.label}:</label>
@@ -601,7 +601,7 @@ export default function ImportPage() {
                     {isDragging ? 'أفلت الملف هنا...' : 'اسحب وأفلت ملف Excel أو اضغط للتصفح'}
                   </p>
                   <p style={{ fontSize: 12, color: 'var(--ink-3)', margin: 0, maxWidth: 380, marginInline: 'auto', lineHeight: 1.6 }}>
-                    يدعم .xlsx و .xls — الحد الأقصى 50 MB
+                    يدعم .xlsx و .xls — الحد الأقصى 50 ميجابايت
                   </p>
                   <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginTop: 14 }}>
                     {['.xlsx', '.xls', '.csv'].map((ext) => (

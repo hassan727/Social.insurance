@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { resolveEmployeeState } from '@/lib/employeeReconciliation';
 import { supabaseService } from '@/lib/supabaseServer';
 import { computeActivity, loadActivityContext } from '@/lib/activityStatus';
 import { getDiscrepancies } from '@/lib/dataQualityEngine';
@@ -169,11 +170,36 @@ export async function GET(
       console.error('activity compute failed:', e);
     }
 
+    // One decision function: the same rules the employee file uses.
+    const resRows = await supabaseService
+      .from('resignation_records')
+      .select('resignation_date, supply_date')
+      .eq('national_id', (employee as { national_id?: string | null }).national_id ?? '')
+      .limit(1);
+    const resRow = resRows?.data?.[0] as { resignation_date?: string | null; supply_date?: string | null } | undefined;
+    const supplyDate = resRow?.supply_date ?? null;
+    const masterResignation = (employee as { resignation_date?: string | null }).resignation_date ?? null;
+    const resignationDate = masterResignation ?? resRow?.resignation_date ?? null;
+    const resolved = await resolveEmployeeState({
+      national_id: (employee as { national_id?: string | null }).national_id ?? null,
+      jobTitleMaster: (employee as { current_job_title?: string | null }).current_job_title ?? null,
+      resignation: {
+        found: !!resignationDate,
+        date: resignationDate,
+        supplyDate,
+      },
+      activity: {
+        state: activity?.state === 'active' ? 'active' : activity?.state === 'not_active' ? 'not_active' : 'unknown',
+        months: [],
+      },
+    });
+
     // Compile response
     const response = {
       employee: {
         ...employee,
         activity,
+        resolved,
         completeness_score: completenessScore,
       },
       sheet_data: sheetDataMap,

@@ -233,7 +233,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
     const labelMap: Record<string, string> = {
       all: 'سجل العمليات الشامل',
       s1: 'استمارات سن 1 - تسجيل جديد',
-      s6: 'استمارات سن 6 - إنهاء اشتراك',
+      s6: 'استمارات س6 - إنهاء اشتراك',
       discrepancy: 'شيت المناقضات',
       supplied: 'أرقام وارد التأمين - تم التوريد',
       archives: 'سجل الأرشيف والمستندات',
@@ -1000,7 +1000,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
 
                 const dateObj = new Date(r.search_timestamp);
                 const formattedTime = dateObj.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
-                const formattedDate = dateObj.toLocaleDateString('ar-EG', { month: '2-digit', day: '2-digit' });
+                const formattedDate = dateObj.toLocaleDateString('en-GB', { month: '2-digit', day: '2-digit' });
 
                 return (
                   <tr
@@ -1431,7 +1431,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                       onChange={(e) => setEditForm((p) => ({ ...p, status: e.target.value }))}
                       style={{ width: '100%', padding: '8px 10px', borderRadius: 8, background: 'var(--surface)', border: '1px solid rgba(15,23,42,0.1)', color: 'var(--ink-0)', fontSize: 12, outline: 'none' }}
                     >
-                      <option value="Active" style={{ background: 'var(--surface)' }}>✅ نشط (Active)</option>
+                      <option value="Active" style={{ background: 'var(--surface)' }}>✅ نشط</option>
                       <option value="Inactive" style={{ background: 'var(--surface)' }}>⛔ غير نشط</option>
                       <option value="منتهي" style={{ background: 'var(--surface)' }}>🔴 منتهية الخدمة</option>
                       <option value="إجازة" style={{ background: 'var(--surface)' }}>🟡 إجازة</option>

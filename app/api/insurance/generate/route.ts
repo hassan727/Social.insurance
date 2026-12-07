@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseService } from '@/lib/supabaseServer';
+import { loadReportRules } from '@/lib/reportSettings';
 
 /**
  * POST /api/insurance/generate
@@ -12,9 +13,10 @@ import { supabaseService } from '@/lib/supabaseServer';
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const period_year = Number(body.period_year) || 2026;
+    const period_year = Number(body.period_year) || new Date().getFullYear();
     const period_month = Number(body.period_month);
-    const default_wage = Number(body.default_wage) || 5385;
+    const rules = await loadReportRules();
+    const default_wage = Number(body.default_wage) || rules.defaultInsuranceWage;
 
     if (!period_month || period_month < 1 || period_month > 12) {
       return NextResponse.json({ error: 'يجب تحديد شهر صالح (1 - 12)' }, { status: 400 });
@@ -179,8 +181,8 @@ export async function POST(request: Request) {
 
       const insNum = hist?.insNum || inc?.insNum || '0';
 
-      const worker11 = Math.round(insWage * 0.11 * 100) / 100;
-      const employer1875 = Math.round(insWage * 0.1875 * 10000) / 10000;
+      const worker11 = Math.round(insWage * rules.employeeShare * 100) / 100;
+      const employer1875 = Math.round(insWage * rules.employerShare * 10000) / 10000;
       const total2975 = Math.round((worker11 + employer1875) * 10000) / 10000;
 
       totalInsuranceWages += insWage;

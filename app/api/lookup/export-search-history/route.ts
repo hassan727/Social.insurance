@@ -136,9 +136,8 @@ function resolveS6EndDate(result: AnyRecord, rec: AnyRecord, s6Info: AnyRecord, 
   const clDate = extractExactDate(cl.res_supply_date);
   if (clDate) return clDate;
 
-  // أولوية 3: استخراج من نص رسالة أو ملاحظات س6
-  const fromMsg = extractExactDate(s6Info.formula) || extractExactDate(s6Info.message) || extractExactDate(cl.res_notes);
-  if (fromMsg) return fromMsg;
+  // أولوية 3 محذوفة: كان يستخرج تاريخاً من نص الرسالة أو الملاحظات، وهذا يخترع
+  // يوم نهاية خدمة من جملة. الحقول المحسوبة فقط هي المصدر.
 
   return '—';
 }
@@ -467,7 +466,7 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
       { wch: 18 }, { wch: 18 }, { wch: 16 }, { wch: 24 }, { wch: 30 },
       { wch: 22 }
     ];
-    XLSX.utils.book_append_sheet(workbook, sheet, 'استمارات سن 6 - إنهاء اشتراك');
+    XLSX.utils.book_append_sheet(workbook, sheet, 'استمارات س6 - إنهاء اشتراك');
   }
 
   // ── Mode 3: شيت المناقضات ──

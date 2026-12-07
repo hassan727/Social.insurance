@@ -27,7 +27,8 @@ const AVAILABLE_FIELDS = [
   { key: 'national_id', label: 'الرقم القومي', group: 'المعلومات الأساسية' },
   { key: 'employee_name', label: 'اسم الموظف', group: 'المعلومات الأساسية' },
   { key: 'company_account', label: 'الحساب (Account)', group: 'المعلومات الأساسية' },
-  { key: 'current_status', label: 'الحالة الوظيفية', group: 'المعلومات الأساسية' },
+  { key: 'current_status', label: 'الحالة المخزنة في السجل', group: 'المعلومات الأساسية' },
+  { key: 'activity_state', label: 'الحالة (محسوبة)', group: 'المعلومات الأساسية' },
   { key: 'current_job_title', label: 'الوظيفة الحالية', group: 'المعلومات الوظيفية' },
   { key: 'current_department', label: 'الإدارة', group: 'المعلومات الوظيفية' },
   { key: 'current_region', label: 'المنطقة / الفرع', group: 'المعلومات الوظيفية' },
@@ -52,7 +53,7 @@ export default function ReportBuilderPage() {
     'current_job_title', 'insurance_number', 'insurance_status'
   ]);
   const [filters, setFilters] = useState<FilterRow[]>([
-    { field: 'current_status', operator: 'eq', value: 'Active' }
+    { field: 'activity_state', operator: 'eq', value: 'active' }
   ]);
   const [reportTitle, setReportTitle] = useState('تقرير مخصص جديد');
   const [results, setResults] = useState<any[]>([]);
@@ -86,7 +87,7 @@ export default function ReportBuilderPage() {
   };
 
   const addFilter = () => {
-    setFilters((prev) => [...prev, { field: 'current_status', operator: 'eq', value: '' }]);
+    setFilters((prev) => [...prev, { field: 'activity_state', operator: 'eq', value: '' }]);
   };
 
   const removeFilter = (index: number) => {
@@ -239,7 +240,7 @@ export default function ReportBuilderPage() {
             </div>
             <div>
               <h1 style={{ fontSize: 24, fontWeight: 900, margin: 0, color: 'var(--ink-0)' }}>
-                مصنع ومصمم التقارير الديناميكي (Dynamic Report Builder)
+                مصنع ومصمم التقارير الديناميكي
               </h1>
               <p style={{ fontSize: 13, color: 'var(--ink-3)', margin: '4px 0 0' }}>
                 بناء وتخصيص استعلامات وتقارير مركبة بدون أكواد مع تصدير مباشر لإكسيل وحفظ التكوينات
@@ -321,7 +322,7 @@ export default function ReportBuilderPage() {
 
             <div style={{ marginBottom: 18 }}>
               <label style={{ fontSize: 12, fontWeight: 800, color: 'var(--ink-2)', display: 'block', marginBottom: 6 }}>
-                الحساب المستهدف (Account)
+                الحساب المستهدف
               </label>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
                 {(['ALL', 'E.G', 'm.g'] as const).map((acc) => (
@@ -484,7 +485,7 @@ export default function ReportBuilderPage() {
                         <option value="like">يحتوي على</option>
                         <option value="gt">أكبر من (&gt;)</option>
                         <option value="lt">أصغر من (&lt;)</option>
-                        <option value="is_null">فارغ (Null)</option>
+                        <option value="is_null">فارغ</option>
                         <option value="is_not_null">غير فارغ</option>
                       </select>
 

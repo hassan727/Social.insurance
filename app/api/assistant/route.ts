@@ -13,7 +13,7 @@ const MAX_QUESTION_CHARS = 500;
 // Two failures, two different sentences. Never show the provider's busy as our
 // daily cap, or the reverse.
 const MESSAGES: Record<AssistantErrorCode | 'RATE_LOCAL', string> = {
-  DAILY_CAP: 'خلصت الأسئلة المجانية النهارده. الحد ٥٠ سؤال في اليوم، والعدّاد بيرجع من جديد بكرة. ارجع اسأل بكرة.',
+  DAILY_CAP: 'خلصت الأسئلة المجانية النهارده. الحد 50 سؤال في اليوم، والعدّاد بيرجع من جديد بكرة. ارجع اسأل بكرة.',
   PROVIDER_BUSY: 'خدمة الموديل المجاني مشغولة دلوقتي من عند المزوّد. جرّب بعد دقيقة كمان.',
   MODEL_ERROR: 'حصلت مشكلة في الموديل. جرّب تصيغ السؤال بطريقة تانية.',
   BAD_OUTPUT: 'الموديل مردّش باستعلام مفهوم. جرّب تصيغ السؤال بطريقة تانية.',
@@ -105,7 +105,7 @@ async function resolveEmployeeId(employeeId: string): Promise<{ nid?: string; co
 }
 
 function todayInCairo(): string {
-  return new Intl.DateTimeFormat('ar-EG', {
+  return new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
     timeZone: 'Africa/Cairo',
     dateStyle: 'full',
   }).format(new Date());
@@ -251,7 +251,26 @@ export async function POST(request: Request) {
       );
     }
 
-    const rows = Array.isArray(data) ? data : [];
+    const rawRows = Array.isArray(data) ? data : [];
+    // The RPC counts the whole matching set before its page limit, so a "how
+    // many" question gets the real number instead of the size of the page.
+    const rawTotal = Number((rawRows[0] as Record<string, unknown> | undefined)?.total_count ?? NaN);
+    const cleaned = rawRows.map((row) => {
+      const copy = { ...(row as Record<string, unknown>) };
+      delete copy.total_count;
+      return copy;
+    });
+    // A row with no name, no code and no national id is not a person: it is an
+    // import placeholder. It never reaches the table.
+    const isPerson = (row: unknown) => {
+      const r = (row ?? {}) as Record<string, unknown>;
+      const name = String(r.employee_name ?? '').trim();
+      const code = String(r.employee_code ?? '').trim();
+      const nid = String(r.national_id ?? '').trim();
+      const placeholderName = name === '' || name === '-' || name === '—';
+      return !(placeholderName && code === '' && nid === '');
+    };
+    const rows = cleaned.filter(isPerson);
     await logQuestion({
       questionChars: question.length,
       queryId,
@@ -262,12 +281,16 @@ export async function POST(request: Request) {
       model,
     });
 
+    const dropped = cleaned.length - rows.length;
+    const total = Math.max(rows.length, (Number.isFinite(rawTotal) ? rawTotal : rows.length) - dropped);
     return NextResponse.json({
       ok: true,
       query_id: queryId,
       params,
       rows,
       count: rows.length,
+      total,
+      dropped_rows: dropped,
       message: rows.length === 0 ? 'مفيش نتائج مطابقة.' : null,
       model,
     });

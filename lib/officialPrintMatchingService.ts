@@ -1,14 +1,14 @@
 /**
  * Official Print Matching & Multi-Sheet Forensic Audit Service
  *
- * المنظومة الرقابية المتكاملة لمطابقة برنت التأمينات الاجتماعية (مرجع 22/09/2026)
+ * المنظومة الرقابية المتكاملة لمطابقة برنت التأمينات الاجتماعية
  * مع شيتات المرتبات، وارد التأمين (س1 ورقم CRM)، الاستقالات (س6)، والتأمينات الشهرية.
  *
  * القواعد الصارمة:
  * 1. المطابقة بالمرحلة الأولى: الرقم القومي (14 رقم) كمفتاح أساسي لا يتكرر.
  * 2. المطابقة بالمرحلة الثانية: فحص الاسم الرباعي وتحديد تباين الهوية.
  * 3. فحص كافة الشيتات: عدم اتهام أي موظف بمخالفة إذا كان له س1 في "وارد التأمين" برقم CRM ومكتب توريد،
- *    أو كان له استقالة في شيت "الاستقالات"، أو كان تعيينه بعد 22/09/2026.
+ *    أو كان له استقالة في شيت "الاستقالات"، أو كان تعيينه بعد تاريخ البرنت.
  * 4. إدارة الأكونتات: ربط كل شركة بكود ومعرف فريد مركب يمنع خلط الموظفين بين الشركات.
  */
 
@@ -17,6 +17,10 @@ import * as XLSX from 'xlsx';
 import { supabaseService } from './supabaseServer';
 import { normalizeArabicText } from './matchingEngine';
 import { cleanNationalId } from './smartImportService';
+import { getOfficialPrintDate } from './officialPrintRecord';
+import { loadJobDictionary, compareTitles, familiesFromDictionary } from './jobDictionary';
+import { latestPrintImport, printRowsOf } from './printStore';
+import { printAccountAliases } from './printParser';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 1. معمارية الحسابات والشركات الفريدة (Company Accounts Architecture)
@@ -33,7 +37,7 @@ export const REGISTERED_ACCOUNTS: Record<string, CompanyAccountDefinition> = {
   'E.G': {
     id: 'ACC-01-EG',
     code: 'E.G',
-    name: 'شركة غاز مصر (Egypt Gas)',
+    name: 'شركة غاز مصر',
     facilityNumber: '10023451',
   },
   'm.g': {
@@ -247,17 +251,19 @@ export interface OfficialInsurancePrintRow {
 export interface MatchedForensicRecord {
   // المعرفات
   nationalId: string;
+  // ملف الموظف نفسه، عشان كل صف في الشاشة يفتح ملفه ويحل التعارض من هناك.
+  employeeId: string | null;
   employeeCode: string;
   compositeKey: string;
   companyAccount: string;
   employeeName: string;
   insuredNameInPrint: string;
-  nameMatchConfidence: 'متطابق تماماً' | 'تباين طفيف بالحروف' | 'تعارض أسماء يحتاج تدقيق' | 'غير مسجل بالبرنت';
+  nameMatchConfidence: 'متطابق تماماً' | 'تباين طفيف بالحروف' | 'تعارض أسماء يحتاج تدقيق' | 'غير مسجل بالبرنت' | 'غير مسجل بالماستر';
 
   // الوظائف
   actualJobTitle: string;
   insuranceJobTitle: string;
-  jobConflictStatus: 'متطابق' | 'تعارض مسميات' | 'غير محدد';
+  jobConflictStatus: 'متطابق' | 'تعارض مسميات' | 'غير محدد' | 'غير مصنف';
   jobConflictDetails: string;
 
   // التأمينات والأجور
@@ -280,13 +286,25 @@ export interface MatchedForensicRecord {
   foundInIncomingInsurance: boolean;
   foundInResignation: boolean;
   foundInMonthlyInsurance: boolean;
+  // شيت New: المسجلون قبل بدء العمل — على البرنت والمرتبات لسه مش موجودين.
+  foundInNew: boolean;
+  newSheetDetails?: {
+    status?: string;
+    insuranceStatus?: string;
+    code?: string;
+    insuranceNumber?: string;
+    signedDate?: string;
+    phone?: string;
+  };
 
   // تفاصيل وارد التأمين والاستقالات
   incomingDetails?: {
     formType?: string;          // س1 أو س6
     crmNumber?: string;         // رقم الـ CRM
     supplyMethod?: string;      // مكتب التوريد (هرم، عجوزة، الخ)
-    recordDate?: string;        // تاريخ التسجيل والتوريد
+    recordDate?: string;        // تاريخ التسجيل والتوريد كما هو في الشيت
+    movementDate?: string | null; // نفس التاريخ بصيغة yyyy-mm-dd
+    afterPrint?: boolean;       // الحركة بعد تاريخ البرنت: مش البرنت اللي قالها
     insuranceStatus?: string;   // تم التوريد، تم التأمين
   };
 
@@ -299,30 +317,40 @@ export interface MatchedForensicRecord {
   // التصنيف النهائي الدقيق
   finalForensicStatus:
     | 'مطابق ومعتمد'
-    | 'تعيين جديد بعد تاريخ البرنت (22/09/2026)'
+    | 'تعيين جديد بعد تاريخ البرنت'
     | 'تم توريد س1 بوارد التأمين وجارٍ الاعتماد'
+    | 'تم توريد س1 بعد تاريخ البرنت'
     | 'مستقيل في شيت الاستقالات (RES)'
     | 'مخالفة تأمينية مؤكدة (غير مؤمن عليه ولم يُرصد له توريد س1)'
     | 'مسجل بالتأمينات ولا يتقاضى راتباً بالمرتبات'
     | 'تعارض مسميات وظيفية رسمي'
-    | 'تعارض أرقام تأمينية أو أسماء';
+    | 'تعارض أرقام تأمينية أو أسماء'
+    | 'تعيين جديد لم يبدأ العمل بعد (شيت New)'
+    | 'مفيش سجل في أي مصدر';
 
   actionRequired: string;
 }
 
 export interface ForensicAuditSummary {
   auditDate: string;
-  printReferenceDate: string; // 22/09/2026
+  printReferenceDate: string; // the date printed on the official print record, '' when none
   totalUniqueEmployeesAnalyzed: number;
   matchedCount: number;
   jobTitleConflictCount: number;
-  missingInPrintCount: number;
+  missingInPrintCount: number;    // في المرتبات ومش في البرنت — بعد استبعاد المستقيلين
+  resignedCount: number;          // في شيت الاستقالات (RES): لافتة مستقيل، مش مخالفة ولا فرق برنت
   suppliedS1Count: number;        // تم توريد س1 بوارد التأمين ولم يظهر بالبرنت بعد
-  hiredAfterPrintDateCount: number; // معينين بعد 22/09/2026
+  suppliedS1AfterPrintCount: number; // توريد س1 بتاريخ بعد تاريخ البرنت نفسه
+  unclassifiedJobCount: number; // مسميات الوظائف اللي قاموس المهن ما عرفهاش
+  printReferenceSource: 'recorded' | 'file' | 'none'; // من فين جه تاريخ البرنت
+  fileLatestPeriodStart: string | null; // أحدث بداية مدة داخل الملف (دليل، مش التاريخ)
+  hiredAfterPrintDateCount: number; // معينين بعد تاريخ البرنت
   confirmedUninsuredCount: number;  // مخالفة مؤكدة تستلزم س1
   missingInPayrollCount: number;    // مسجلين بالتأمينات ولا رواتب لهم
   dataDiscrepancyCount: number;
   duplicateNationalIdsCount: number;
+  newSheetOnlyCount: number;   // في شيت New وبس: معين لسه ما بدأش
+  noRecordAnywhereCount: number; // مفيش سجل في أي مصدر خالص
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -330,23 +358,44 @@ export interface ForensicAuditSummary {
 // ═══════════════════════════════════════════════════════════════════════════
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function fetchAllRows<T = Record<string, any>>(tableName: string, selectFields = '*'): Promise<T[]> {
+async function fetchAllRows<T = Record<string, any>>(
+  tableName: string,
+  selectFields = '*',
+  pageSize = 300
+): Promise<T[]> {
   const all: T[] = [];
-  let from = 0;
-  const step = 1000;
+  const step = pageSize;
+  let lastId: string | null = null;
   while (true) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data, error } = await (supabaseService.from(tableName as any) as any)
-      .select(selectFields)
-      .range(from, from + step - 1);
+    // Keyset paging on the primary key: page N+1 starts after the last id of
+    // page N, so a deep offset can never be slow enough to time out and no row
+    // is skipped or read twice. Every page is ordered, unlike a bare .range().
+    const runPage = async () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      let query: any = (supabaseService.from(tableName as any) as any)
+        .select(selectFields)
+        .order('id', { ascending: true })
+        .limit(step);
+      if (lastId) query = query.gt('id', lastId);
+      return await query;
+    };
+    let { data, error } = await runPage();
     if (error) {
-      console.error(`Error querying ${tableName}:`, error.message);
-      break;
+      // A page can lose a race with the database's statement timeout while the
+      // five sources are read together. One retry of the same page, then the
+      // read is genuinely broken and the audit stops instead of counting less.
+      await new Promise((r) => setTimeout(r, 600));
+      ({ data, error } = await runPage());
     }
-    if (!data || data.length === 0) break;
-    all.push(...data);
-    if (data.length < step) break;
-    from += step;
+    if (error) {
+      throw new Error(`قراءة ${tableName} وقفت عند ${all.length} صف: ${error.message}`);
+    }
+    const rows = (data ?? []) as T[];
+    all.push(...rows);
+    if (rows.length < step) break;
+    const tail = (rows[rows.length - 1] as unknown as { id?: string }).id;
+    if (!tail) throw new Error(`قراءة ${tableName} مش قادرة تكمل: مفيش id في الصف`);
+    lastId = tail;
   }
   return all;
 }
@@ -358,13 +407,70 @@ interface CachedAuditResult {
   data: {
     summary: ForensicAuditSummary;
     records: MatchedForensicRecord[];
+    inputCounts: Record<string, number>;
+    printSource: PrintSource;
   };
 }
+
+// Where the numbers came from: the print file the audit was measured against.
+// Kept with the result so every screen can show the file and its date.
+export type PrintSource = {
+  fileName: string;
+  sheetName: string | null;
+  uploadedAt: string;
+  rows: number;
+  rowsWithNationalId: number;
+  distinctNationalIds: number;
+  duplicateNationalIds: number;
+  latestPeriodStart: string | null;
+  printDateUsed: string | null;
+  printDateRecorded: string | null;
+  printReferenceDate: string | null;
+  printReferenceSource: 'recorded' | 'file' | 'none';
+  accounts: Record<string, number> | null;
+  columnsFound: Record<string, number> | null;
+  headersUnused: string[] | null;
+} | null;
 
 const auditCache = new Map<string, CachedAuditResult>();
 
 export function invalidateForensicAuditCache() {
   auditCache.clear();
+}
+
+/**
+ * شيت «New»: الناس اللي بتتسجل قبل ما تبدأ شغل. مالهمش صف في البرنت ولا في
+ * المرتبات، فمن غير المصدر ده كانوا بيقعوا من كل فرع وياخدوا اللافتة
+ * الافتراضية «مطابق ومعتمد» وهم مش مطابقين ولا معتمدين.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function fetchNewSheetRows(): Promise<Record<string, any>[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const sb: any = supabaseService;
+  const { data: sheets, error: sheetError } = await sb
+    .from('dynamic_sheets')
+    .select('id, sheet_name, display_name, account_id')
+    .eq('sheet_name', 'New');
+  if (sheetError) throw new Error(`قراءة شيت New فشلت: ${sheetError.message}`);
+  const ids = ((sheets ?? []) as { id: string }[]).map((s) => s.id);
+  if (!ids.length) return [];
+  const all: Record<string, unknown>[] = [];
+  const page = 1000;
+  for (let from = 0; ; from += page) {
+    const { data, error } = await sb
+      .from('sheet_data')
+      .select('id, row_data, sheet_id')
+      .in('sheet_id', ids)
+      .eq('is_latest', true)
+      .order('id', { ascending: true })
+      .range(from, from + page - 1);
+    if (error) throw new Error(`قراءة صفوف شيت New فشلت: ${error.message}`);
+    const rows = (data ?? []) as Record<string, unknown>[];
+    all.push(...rows);
+    if (rows.length < page) break;
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return all as Record<string, any>[];
 }
 
 export async function runOfficialPrintForensicAudit(
@@ -373,6 +479,8 @@ export async function runOfficialPrintForensicAudit(
 ): Promise<{
   summary: ForensicAuditSummary;
   records: MatchedForensicRecord[];
+  inputCounts: Record<string, number>;
+  printSource: PrintSource;
 }> {
   const cacheKey = targetAccount.toUpperCase();
   const now = Date.now();
@@ -381,97 +489,86 @@ export async function runOfficialPrintForensicAudit(
     return cached.data;
   }
 
-  const PRINT_CUTOFF_DATE = new Date('2026-09-22');
 
   // جلب كافة مصادر البيانات بالتوازي مع جلب كامل السجلات دون اقتطاع
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [incomingRecords, payrollRecords, monthlyInsRecords, resignationRecords, masterRecords] = await Promise.all([
-    fetchAllRows<Record<string, any>>('incoming_insurance_records'),
-    fetchAllRows<Record<string, any>>('monthly_payroll_records'),
-    fetchAllRows<Record<string, any>>('monthly_insurance_records'),
-    fetchAllRows<Record<string, any>>('resignation_records'),
-    fetchAllRows<Record<string, any>>('employees_master'),
+  const [incomingRecords, payrollRecords, monthlyInsRecords, resignationRecords, masterRecords, newSheetRecords] = await Promise.all([
+    // Only the columns the audit actually reads: a narrow row is a small page,
+    // and a small page is what keeps the read inside the statement timeout.
+    fetchAllRows<Record<string, any>>(
+      'incoming_insurance_records',
+      'id, national_id, employee_code, employee_name, job_title, insurance_number, insurance_job_title, company_account, form_type, crm_number, supply_method, record_date, insurance_status, raw_data'
+    ),
+    fetchAllRows<Record<string, any>>(
+      'monthly_payroll_records',
+      'id, national_id, employee_code, employee_name, job_title, raw_data'
+    ),
+    // The audit only asks whether a national id exists in the monthly insurance
+    // sheet and how many rows there are, so one column is enough.
+    fetchAllRows<Record<string, any>>('monthly_insurance_records', 'id, national_id', 1000),
+    fetchAllRows<Record<string, any>>(
+      'resignation_records',
+      'id, national_id, resignation_date, last_working_day, resignation_type, raw_data'
+    ),
+    fetchAllRows<Record<string, any>>(
+      'employees_master',
+      'id, national_id, employee_code, employee_name, company_account, current_status, current_job_title, insurance_number, insurance_job_title, insurance_start_date, hire_date, consolidated_data'
+    ),
+    fetchNewSheetRows(),
   ]);
 
-  // 1. فهرسة برنت العمالة الرسمي
+  // قاموس المهن: مبنى من عناوين الوظائف اللي في المرتبات والماستر والبرنت نفسهم،
+  // ومحفوظ في بيانات البرنامج مش في الكود.
+  const jobDictionary = await loadJobDictionary();
+
+  // 1. فهرسة برنت العمالة الرسمي — من الملف اللي اترفع فعلاً.
+  //    مش من وارد التأمين، ومش من مسار على جهاز: البرنت بيتقرأ من الصفوف
+  //    المخزنة لآخر ملف اترفع، وكل رقم في التدقيق بيتحسب عليه.
+  const printImport = await latestPrintImport();
   const officialPrintMap = new Map<string, OfficialInsurancePrintRow>();
-
-  // أ) فحص ملف برنت التأمينات الرسمي المباشر من القرص إن وجد (المؤسسه العربيه للتوريدات.xlsx)
-  const defaultPrintPath = 'F:\\المرتبات والتامينات\\المؤسسه العربيه للتوريدات.xlsx';
-  if (fs.existsSync(defaultPrintPath)) {
-    try {
-      const wb = XLSX.readFile(defaultPrintPath);
-      const firstSheet = wb.Sheets[wb.SheetNames[0]];
-      const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(firstSheet, { defval: '' });
-      rawRows.forEach((row) => {
-        const rawNid = cleanNationalId(row['الرقم القومى 2'] || row['الرقم القومي'] || row['الرقم القومى']) || '';
-        if (rawNid.length !== 14) return;
-        const comp = String(row['الشركه '] || row['الشركه'] || row['الشركة'] || '').trim();
-        if (targetAccount !== 'ALL' && comp.toUpperCase() !== targetAccount.toUpperCase()) return;
-
-        const sal = parseFloat(String(row['قيمة الاجر'] || row['الاجر التأمينى'] || 0).replace(/[^\d.]/g, '')) || 0;
-        let subDate = '';
-        if (typeof row['تاريخ بداية المده'] === 'number') {
-          const d = new Date(Math.round(((row['تاريخ بداية المده'] as number) - 25569) * 86400 * 1000));
-          subDate = !isNaN(d.getTime()) ? d.toISOString().split('T')[0] : '';
-        } else {
-          subDate = String(row['تاريخ بداية المده'] || '').trim();
-        }
-
-        let wageDate = '';
-        if (typeof row['تاريخ بداية الاجر'] === 'number') {
-          const d = new Date(Math.round(((row['تاريخ بداية الاجر'] as number) - 25569) * 86400 * 1000));
-          wageDate = !isNaN(d.getTime()) ? d.toISOString().split('T')[0] : '';
-        } else {
-          wageDate = String(row['تاريخ بداية الاجر'] || '').trim();
-        }
-
-        officialPrintMap.set(rawNid, {
-          national_id: rawNid,
-          employee_name: String(row['اسم المؤمن عليه '] || row['اسم المؤمن عليه'] || '').trim(),
-          insurance_number: String(row['الرقم التأميني للمؤمن علية'] || row['الرقم التأميني'] || row['الرقم التاميني'] || '').trim(),
-          insurance_job_title: String(row['المهنة'] || row['المهنه'] || '').trim(),
-          company_account: comp,
-          subscription_start_date: subDate,
-          wage_start_date: wageDate,
-          insurance_salary: sal,
-          performance_number: String(row['رقم الاداء'] || row['رقم الأداء'] || '').trim(),
-          status: String(row['الحاله '] || row['الحالة'] || 'Active').trim(),
-          raw_data: row,
-        });
+  if (printImport) {
+    const printRows = await printRowsOf(printImport.id);
+    printRows.forEach((r) => {
+      if (!r.national_id) return;
+      const aliases = printAccountAliases(r.company_account);
+      if (targetAccount !== 'ALL' && aliases && !aliases.includes(targetAccount.toUpperCase())) return;
+      officialPrintMap.set(r.national_id, {
+        national_id: r.national_id,
+        employee_name: r.employee_name ?? '',
+        insurance_number: r.insurance_number ?? '',
+        insurance_job_title: r.insurance_job_title ?? '',
+        company_account: r.company_account ?? '',
+        subscription_start_date: r.subscription_start_date ?? '',
+        wage_start_date: r.wage_start_date ?? '',
+        insurance_salary: r.insurance_salary ?? 0,
+        performance_number: r.performance_number ?? '',
+        status: r.status ?? '',
+        raw_data: r.raw ?? {},
       });
-    } catch (e) {
-      console.warn('Error reading default print file from disk:', e);
-    }
+    });
   }
 
-  // ب) فحص وارد التأمين والسجلات المرفوعة عبر واجهة الاستيراد (برنت التأمينات الرسمي)
-  incomingRecords.forEach((r) => {
-    const raw = (r.raw_data as Record<string, string>) || {};
-    const nid = cleanNationalId(r.national_id || raw['الرقم القومى 2'] || raw['الرقم القومى'] || raw['الرقم القومي']) || '';
-    if (!nid || nid.length !== 14) return;
-
-    const acc = (r.company_account || raw['الشركه'] || raw['الشركة'] || '').trim();
-    if (targetAccount !== 'ALL' && acc.toUpperCase() !== targetAccount.toUpperCase()) return;
-
-    // إذا لم يكن بالخريطة أو كان قادماً من استيراد برنت تأمينات رسمي صريح
-    const isExplicitPrint = String(r.form_type || '').includes('برنت') || !!raw['المهنة'];
-    if (!officialPrintMap.has(nid) || isExplicitPrint) {
-      officialPrintMap.set(nid, {
-        national_id: nid,
-        employee_name: String(r.employee_name || raw['اسم المؤمن عليه'] || raw['الاسم'] || '').trim(),
-        insurance_number: String(r.insurance_number || raw['الرقم التأميني للمؤمن علية'] || raw['الرقم التاميني'] || '').trim(),
-        insurance_job_title: String(r.insurance_job_title || raw['المهنة'] || raw['الوظيفه في التامينات'] || '').trim(),
-        company_account: acc,
-        subscription_start_date: String(r.subscription_start_date || raw['تاريخ بداية المده'] || raw['تاريخ بدايه الاشتراك'] || '').trim(),
-        wage_start_date: raw['تاريخ بداية الاجر'] || raw['تاريخ بداية الأجر'] || '',
-        insurance_salary: parseFloat(String(raw['قيمة الاجر'] || raw['الاجر التاميني'] || raw['الاجر التامينى'] || '0').replace(/[^\d.]/g, '')) || 0,
-        performance_number: String(r.employee_code || raw['رقم الاداء'] || raw['الكود'] || '').trim(),
-        status: String(r.insurance_status || r.status || raw['الحاله'] || 'Active').trim(),
-        raw_data: raw,
-      });
-    }
-  });
+  // The print's as-of date comes from the print file itself: the latest period
+  // start written inside it. A movement recorded after that date is not the
+  // print speaking, so nothing here treats it as if the print said it.
+  // Two dates, kept apart on purpose:
+  //  - the print date: when the print was issued. Hassan's recorded print date
+  //    wins; the newest period start inside the file is only the fallback when
+  //    no print date was ever recorded.
+  //  - the newest period start inside the file: shown as evidence of what the
+  //    file covers, never presented as the print date.
+  const recordedPrintDate = String((await getOfficialPrintDate()) || '').trim();
+  const filePeriodStart = printImport?.latest_period_start ?? null;
+  const printReferenceISO = recordedPrintDate || printImport?.print_date_used || filePeriodStart || null;
+  const printReferenceSource: 'recorded' | 'file' | 'none' = recordedPrintDate
+    ? 'recorded'
+    : printImport?.print_date_used || filePeriodStart
+      ? 'file'
+      : 'none';
+  // Compared as dates (yyyy-mm-dd), never as instants, so a movement or a hire
+  // one day after the print is always after it whatever the server timezone is.
+  const isAfterPrintDate = (iso: string | null): boolean =>
+    !!iso && !!printReferenceISO && iso > printReferenceISO;
 
   // 2. فهرسة شيت وارد التأمين (Incoming Insurance S1)
   // Identity linkage is by 14-digit national ID ONLY (user rule): no
@@ -550,11 +647,33 @@ export async function runOfficialPrintForensicAudit(
     if (m.national_id) masterByNid.set(m.national_id.trim(), m);
   });
 
+  // شيت New بالرقم القومي، وبالاسم كاحتياطي (الصفوف الجديدة بتتكتب قبل ما
+  // الرقم القومي يتظبط في الماستر).
+  const squashNameKey = (v: string) => normalizeArabicText(v || '').replace(/\s+/g, '');
+  // A set, not a scan per record: the monthly insurance sheet has 40k rows and
+  // the audit walks every person, so a scan here was 480 million comparisons.
+  const monthlyInsNids = new Set<string>(
+    monthlyInsRecords.map((m) => String(m.national_id || '').trim()).filter(Boolean)
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const newByNid = new Map<string, Record<string, any>>();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const newByName = new Map<string, Record<string, any>>();
+  newSheetRecords.forEach((r) => {
+    const raw = (r.row_data || {}) as Record<string, string>;
+    const nid = String(raw['الرقم القومى'] || raw['الرقم القومي'] || raw['national_id'] || '').replace(/\D/g, '');
+    const nm = squashNameKey(String(raw['الاسم'] || raw['employee_name'] || ''));
+    if (nid) newByNid.set(nid, r);
+    if (nm) newByName.set(nm, r);
+  });
+
   // جمع كافة الأرقام القومية والأكواد الفريدة لفحصها
   const allNids = new Set<string>();
   officialPrintMap.forEach((_, nid) => allNids.add(nid));
   payrollMap.forEach((p) => { if (p.nid) allNids.add(p.nid); });
   masterRecords.forEach((m) => { if (m.national_id) allNids.add(m.national_id.trim()); });
+  // A person who exists only in New is a person the audit must still see.
+  newByNid.forEach((_, nid) => allNids.add(nid));
 
   // ═══════════════════════════════════════════════════════════════════════════
   // 6. تشغيل خوارزمية المطابقة والتدقيق الجنائي
@@ -564,11 +683,16 @@ export async function runOfficialPrintForensicAudit(
   let matchedCount = 0;
   let jobTitleConflictCount = 0;
   let missingInPrintCount = 0;
+  let resignedCount = 0;
   let suppliedS1Count = 0;
+  let suppliedS1AfterPrintCount = 0;
+  let unclassifiedJobCount = 0;
   let hiredAfterPrintDateCount = 0;
   let confirmedUninsuredCount = 0;
   let missingInPayrollCount = 0;
   let dataDiscrepancyCount = 0;
+  let newSheetCount = 0;
+  let noRecordCount = 0;
 
   for (const nid of Array.from(allNids)) {
     const printRec = officialPrintMap.get(nid);
@@ -577,9 +701,15 @@ export async function runOfficialPrintForensicAudit(
     const incomingRec = incomingByNid.get(nid);
     const resRec = resignationByNid.get(nid);
 
-    const empCode = masterRec?.employee_code || payRec?.code || printRec?.performance_number || incomingRec?.employee_code || '';
-    const empName = masterRec?.employee_name || payRec?.name || incomingRec?.employee_name || printRec?.employee_name || 'بدون اسم';
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const newRecByNid: Record<string, any> | undefined = newByNid.get(nid);
+    const empCode = masterRec?.employee_code || payRec?.code || printRec?.performance_number || incomingRec?.employee_code
+      || (newRecByNid?.row_data as Record<string, string> | undefined)?.['الكود'] || '';
+    const empName = masterRec?.employee_name || payRec?.name || incomingRec?.employee_name || printRec?.employee_name
+      || (newRecByNid?.row_data as Record<string, string> | undefined)?.['الاسم'] || 'بدون اسم';
     const compAccount = masterRec?.company_account || payRec?.companyAccount || printRec?.company_account || incomingRec?.company_account || '';
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const newRec: Record<string, any> | undefined = newRecByNid || newByName.get(squashNameKey(empName));
 
     if (targetAccount !== 'ALL' && compAccount.toUpperCase() !== targetAccount.toUpperCase()) {
       continue;
@@ -594,14 +724,30 @@ export async function runOfficialPrintForensicAudit(
     } else {
       const normEmpName = normalizeArabicText(empName);
       const normPrintName = normalizeArabicText(printRec.employee_name);
-      if (normEmpName === normPrintName) {
+      // Arabic names are written both joined and split: عبد العزيز / عبدالعزيز,
+      // عبد الحميد / عبدالحميد. Same name, same letters, so the spaces inside
+      // the name are not a difference and never count as a conflict.
+      const squashName = (v: string) => v.replace(/\s+/g, '');
+      const flatEmp = squashName(normEmpName);
+      const flatPrint = squashName(normPrintName);
+      const noName = !flatEmp || flatEmp === squashName(normalizeArabicText('بدون اسم'));
+      if (noName) {
+        // The company side has no name at all: a missing name, not a clash of
+        // two names. It stays visible, but it is not a name conflict.
+        nameConfidence = 'غير مسجل بالماستر';
+      } else if (flatEmp === flatPrint) {
         nameConfidence = 'متطابق تماماً';
       } else {
-        // فحص التشابه: إذا كان يتطابق في مقطعين أو أكثر
         const p1 = normEmpName.split(' ').filter(Boolean);
         const p2 = normPrintName.split(' ').filter(Boolean);
         const commonWords = p1.filter((w) => p2.includes(w)).length;
-        if (commonWords >= 2) {
+        // One name carrying an extra family name, or the same name written with
+        // different word breaks, is the same person: the shorter name sits
+        // inside the longer one.
+        const shorter = flatEmp.length <= flatPrint.length ? flatEmp : flatPrint;
+        const longer = flatEmp.length <= flatPrint.length ? flatPrint : flatEmp;
+        const containedName = shorter.length >= 8 && longer.includes(shorter);
+        if (commonWords >= 2 || containedName) {
           nameConfidence = 'تباين طفيف بالحروف';
         } else {
           nameConfidence = 'تعارض أسماء يحتاج تدقيق';
@@ -614,12 +760,16 @@ export async function runOfficialPrintForensicAudit(
     const actualJob = cleanJobTitle(masterRec?.current_job_title || payRec?.jobTitle || incomingRec?.job_title);
     const insJob = cleanJobTitle(printRec?.insurance_job_title || masterRec?.insurance_job_title || incomingRec?.insurance_job_title);
     
-    const jobEval = evaluateJobEquivalence(actualJob, insJob);
+    const jobEval = compareTitles(actualJob, insJob, jobDictionary);
     const jobConflictStatus: MatchedForensicRecord['jobConflictStatus'] = jobEval.status;
     const jobConflictDetails = jobEval.details;
 
     if (jobConflictStatus === 'تعارض مسميات') {
       jobTitleConflictCount++;
+    } else if (jobConflictStatus === 'غير مصنف') {
+      // A title whose wording fits no family: counted on its own, never
+      // silently treated as a match or a conflict.
+      unclassifiedJobCount++;
     }
 
     // الأرقام التأمينية
@@ -650,19 +800,27 @@ export async function runOfficialPrintForensicAudit(
     let isHiredAfterCutoff = false;
     let formattedHireDate = rawHire ? String(rawHire).trim() : '—';
     if (parsedHire) {
-      isHiredAfterCutoff = parsedHire.getTime() > PRINT_CUTOFF_DATE.getTime();
       formattedHireDate = `${parsedHire.getFullYear()}-${String(parsedHire.getMonth() + 1).padStart(2, '0')}-${String(parsedHire.getDate()).padStart(2, '0')}`;
+      isHiredAfterCutoff = isAfterPrintDate(formattedHireDate);
     }
 
     // تجهيز تفاصيل وارد التأمين إن وجدت
     let incDetails: MatchedForensicRecord['incomingDetails'] = undefined;
     if (incomingRec) {
       const rawInc = (incomingRec.raw_data as Record<string, string>) || {};
+      const rawRecordDate = incomingRec.record_date || rawInc['التاريخ'] || undefined;
+      const parsedMovement = parseEgyptianDate(rawRecordDate);
+      const movementISO = parsedMovement
+        ? `${parsedMovement.getFullYear()}-${String(parsedMovement.getMonth() + 1).padStart(2, '0')}-${String(parsedMovement.getDate()).padStart(2, '0')}`
+        : null;
       incDetails = {
         formType: incomingRec.form_type || rawInc['نوع الاستماره'] || rawInc['نوع الاستمارة'] || undefined,
         crmNumber: incomingRec.crm_number || rawInc['رقم ال CRM'] || rawInc['رقم CRM'] || undefined,
         supplyMethod: incomingRec.supply_method || rawInc['طريقه التوريد'] || rawInc['طريقة التوريد'] || undefined,
-        recordDate: incomingRec.record_date || rawInc['التاريخ'] || undefined,
+        recordDate: rawRecordDate,
+        movementDate: movementISO,
+        // A movement dated after the print is not the print speaking.
+        afterPrint: isAfterPrintDate(movementISO),
         insuranceStatus: incomingRec.insurance_status || rawInc['الحاله التامينية'] || rawInc['الحالة التأمينية'] || undefined,
       };
     }
@@ -679,8 +837,12 @@ export async function runOfficialPrintForensicAudit(
     }
 
     // ── تحديد التصنيف النهائي والإجراء المطلوب الصارم ──
-    let finalStatus: MatchedForensicRecord['finalForensicStatus'] = 'مطابق ومعتمد';
-    let actionRequired = 'البيانات سليمة ومطابقة ✓';
+    // The default is NOT «مطابق ومعتمد»: falling through every branch used to
+    // leave 1,469 people labelled as matched and approved when they had no
+    // record in any source. A person is matched only when the matched branch
+    // says so.
+    let finalStatus: MatchedForensicRecord['finalForensicStatus'] = 'مفيش سجل في أي مصدر';
+    let actionRequired = 'مراجعة: مفيش سجل في أي مصدر';
 
     const inPrint = !!printRec;
     // A payroll record with an EXPLICIT 0 salary is still present evidence;
@@ -694,9 +856,19 @@ export async function runOfficialPrintForensicAudit(
       incDetails?.insuranceStatus?.includes('تامين') ||
       incomingRec
     );
-    const isResigned = !!(resRec || masterRec?.current_status === 'Resigned' || masterRec?.current_status === 'مستقيل');
+    const isResigned = !!resRec;
 
-    if (inPrint && inPay) {
+    if (isResigned) {
+      // Hassan's rule (Dec 4, restated Dec 7): anyone whose national id is in the
+      // resignations record is «مستقيل», whatever the dates say and whatever the
+      // other sources hold. A leaver is not a print gap, not a new hire, not a
+      // supplied form, not a confirmed violation and not an approved match.
+      finalStatus = 'مستقيل في شيت الاستقالات (RES)';
+      actionRequired = inPay
+        ? 'الموظف مستقيل بالشركة - مراجعة عدم صرف رواتب بعد الاستقالة'
+        : 'الموظف مستقيل - يلزم توريد استمارة 6 لغلق مدته التأمينية';
+      resignedCount++;
+    } else if (inPrint && inPay) {
       if (jobConflictStatus === 'تعارض مسميات') {
         finalStatus = 'تعارض مسميات وظيفية رسمي';
         actionRequired = `تقديم طلب تعديل مهنة بالتأمينات من (${insJob}) إلى (${actualJob})`;
@@ -711,16 +883,13 @@ export async function runOfficialPrintForensicAudit(
     } else if (!inPrint && inPay) {
       missingInPrintCount++;
       if (isHiredAfterCutoff) {
-        finalStatus = 'تعيين جديد بعد تاريخ البرنت (22/09/2026)';
+        finalStatus = 'تعيين جديد بعد تاريخ البرنت';
         actionRequired = 'الموظف عُين بعد تاريخ تحديث البرنت - متابعة ظهوره في برنت الدورة القادمة';
         hiredAfterPrintDateCount++;
       } else if (hasIncomingS1) {
         finalStatus = 'تم توريد س1 بوارد التأمين وجارٍ الاعتماد';
         actionRequired = `تم التوريد لمكتب (${incDetails?.supplyMethod || 'التأمينات'}) برقم CRM (${incDetails?.crmNumber || '—'}) - متابعة قيد الرقم التأميني`;
         suppliedS1Count++;
-      } else if (isResigned) {
-        finalStatus = 'مستقيل في شيت الاستقالات (RES)';
-        actionRequired = 'الموظف مستقيل بالشركة ولم يسجل بالتأمينات - مراجعة عدم صرف رواتب بعد الاستقالة';
       } else {
         finalStatus = 'مخالفة تأمينية مؤكدة (غير مؤمن عليه ولم يُرصد له توريد س1)';
         actionRequired = '⚠️ يلزم تحرير وتوريد استمارة 1 تأمينات فوراً لتجنب غرامات التأخير';
@@ -728,21 +897,52 @@ export async function runOfficialPrintForensicAudit(
       }
     } else if (inPrint && !inPay) {
       missingInPayrollCount++;
-      if (isResigned) {
-        finalStatus = 'مستقيل في شيت الاستقالات (RES)';
-        actionRequired = 'الموظف ترك الخدمة وما زال مسجلاً بالتأمينات - يلزم توريد استمارة 6 لغلق مدته';
-      } else {
-        finalStatus = 'مسجل بالتأمينات ولا يتقاضى راتباً بالمرتبات';
-        actionRequired = 'فحص موقف الموظف: هل هو إجازة بدون أجر أم ترك العمل دون س6 لتحاشي سداد حصة الشركة';
-      }
+      finalStatus = 'مسجل بالتأمينات ولا يتقاضى راتباً بالمرتبات';
+      actionRequired = 'فحص موقف الموظف: هل هو إجازة بدون أجر أم ترك العمل دون س6 لتحاشي سداد حصة الشركة';
     } else if (!inPrint && !inPay && hasIncomingS1) {
-      finalStatus = 'تم توريد س1 بوارد التأمين وجارٍ الاعتماد';
-      actionRequired = `استمارة س1 موردة بوارد التأمين (CRM: ${incDetails?.crmNumber || '—'}) في انتظار صدور الرقم`;
       suppliedS1Count++;
+      if (incDetails?.afterPrint) {
+        // The supply happened after the print was issued: the print never saw
+        // it, so it is reported as a movement after the print, not as the
+        // print's own record.
+        finalStatus = 'تم توريد س1 بعد تاريخ البرنت';
+        actionRequired = `توريد س1 بتاريخ ${incDetails.movementDate || incDetails.recordDate || '—'} — بعد تاريخ البرنت (${printReferenceISO}) — متابعة ظهوره في البرنت الجاي`;
+        suppliedS1AfterPrintCount++;
+      } else {
+        finalStatus = 'تم توريد س1 بوارد التأمين وجارٍ الاعتماد';
+        actionRequired = `استمارة س1 موردة بوارد التأمين (CRM: ${incDetails?.crmNumber || '—'}) في انتظار صدور الرقم`;
+      }
+    } else if (!inPrint && !inPay && !hasIncomingS1) {
+      // مفيش برنت، مفيش مرتبات، مفيش وارد تأمين: إما مسجل في New ولسه ما بدأش،
+      // أو مستقيل، أو مفيش له سجل خالص. كل واحد منهم بياخد لافتته الحقيقية.
+      if (newRec) {
+        const rawNew = (newRec.row_data || {}) as Record<string, string>;
+        finalStatus = 'تعيين جديد لم يبدأ العمل بعد (شيت New)';
+        actionRequired = `مسجل في شيت New (${rawNew['الحاله'] || rawNew['الحاله التامينيه'] || 'بدون حالة'}) — تاريخ الإمضاء ${rawNew['تاريخ الامضاء'] || '—'} — يلزم توريد س1 عند بدء العمل`;
+        newSheetCount++;
+      } else {
+        finalStatus = 'مفيش سجل في أي مصدر';
+        actionRequired = 'مراجعة: مفيش سجل في البرنت ولا المرتبات ولا وارد التأمين ولا شيت New — تحقق من الكود والرقم القومي قبل أي إجراء';
+        noRecordCount++;
+      }
+    }
+
+    let newDetails: MatchedForensicRecord['newSheetDetails'] = undefined;
+    if (newRec) {
+      const rawNew = (newRec.row_data || {}) as Record<string, string>;
+      newDetails = {
+        status: rawNew['الحاله'] || undefined,
+        insuranceStatus: rawNew['الحاله التامينيه'] || undefined,
+        code: rawNew['الكود'] || rawNew['employee_code'] || undefined,
+        insuranceNumber: rawNew['الرقم التامينى'] || undefined,
+        signedDate: rawNew['تاريخ الامضاء'] || undefined,
+        phone: rawNew['رقم الهاتف'] || undefined,
+      };
     }
 
     records.push({
       nationalId: nid,
+      employeeId: masterRec?.id ?? null,
       employeeCode: empCode,
       compositeKey,
       companyAccount: compAccount,
@@ -763,12 +963,20 @@ export async function runOfficialPrintForensicAudit(
         : '—',
       hireDate: hireWithheld ? 'متعارض — يحتاج مراجعة' : formattedHireDate,
       insuranceStartDate: printRec?.subscription_start_date || masterRec?.insurance_start_date || '—',
-      dateNotes: hireWithheld ? 'تاريخ الاستلام متعارض بين المصادر — يحتاج مراجعة' : (isHiredAfterCutoff ? 'تعيين بعد تاريخ البرنت' : '—'),
+      dateNotes: hireWithheld
+        ? 'تاريخ الاستلام متعارض بين المصادر — يحتاج مراجعة'
+        : isHiredAfterCutoff
+          ? 'تعيين بعد تاريخ البرنت'
+          : incDetails?.afterPrint
+            ? 'حركة س1 بعد تاريخ البرنت'
+            : '—',
       foundInPrint: inPrint,
       foundInPayroll: inPay,
       foundInIncomingInsurance: !!incomingRec,
       foundInResignation: !!resRec,
-      foundInMonthlyInsurance: monthlyInsRecords.some((m) => m.national_id === nid),
+      foundInMonthlyInsurance: monthlyInsNids.has(nid),
+      foundInNew: !!newRec,
+      newSheetDetails: newDetails,
       incomingDetails: incDetails,
       resignationDetails: resDetails,
       finalForensicStatus: finalStatus,
@@ -787,21 +995,58 @@ export async function runOfficialPrintForensicAudit(
   });
 
   const summary: ForensicAuditSummary = {
-    auditDate: new Date().toLocaleDateString('ar-EG'),
-    printReferenceDate: '2026-09-22',
+    auditDate: new Date().toLocaleDateString('en-GB'),
+    printReferenceDate: printReferenceISO ?? '',
     totalUniqueEmployeesAnalyzed: records.length,
     matchedCount,
     jobTitleConflictCount,
     missingInPrintCount,
+    resignedCount,
     suppliedS1Count,
+    suppliedS1AfterPrintCount,
+    unclassifiedJobCount,
+    printReferenceSource,
+    fileLatestPeriodStart: filePeriodStart,
     hiredAfterPrintDateCount,
     confirmedUninsuredCount,
     missingInPayrollCount,
     dataDiscrepancyCount,
+    newSheetOnlyCount: newSheetCount,
+    noRecordAnywhereCount: noRecordCount,
     duplicateNationalIdsCount: 0,
   };
 
-  const result = { summary, records };
+  const inputCounts: Record<string, number> = {
+    incoming_insurance_records: incomingRecords.length,
+    monthly_payroll_records: payrollRecords.length,
+    monthly_insurance_records: monthlyInsRecords.length,
+    resignation_records: resignationRecords.length,
+    employees_master: masterRecords.length,
+    official_print_rows: officialPrintMap.size,
+  };
+  const printSource = printImport
+    ? {
+        fileName: printImport.file_name,
+        sheetName: printImport.sheet_name,
+        uploadedAt: printImport.uploaded_at,
+        rows: printImport.row_count,
+        rowsWithNationalId: printImport.rows_with_national_id,
+        distinctNationalIds: printImport.distinct_national_ids,
+        duplicateNationalIds: printImport.duplicate_national_ids,
+        latestPeriodStart: printImport.latest_period_start,
+        printDateUsed: printImport.print_date_used,
+        printDateRecorded: recordedPrintDate || null,
+        printReferenceDate: printReferenceISO,
+        printReferenceSource,
+        accounts: printImport.accounts,
+        columnsFound: printImport.columns_found,
+        headersUnused: printImport.headers_unused,
+      }
+    : null;
+  const jobFamilies = familiesFromDictionary(jobDictionary).map((f) => ({
+    key: f.key, label: f.label, klass: f.klass, titles: f.titles.length, count: f.count,
+  }));
+  const result = { summary, records, inputCounts, printSource, jobFamilies };
   auditCache.set(cacheKey, { account: targetAccount, timestamp: Date.now(), data: result });
 
   return result;
@@ -878,9 +1123,10 @@ export async function generateOfficialPrintForensicWorkbook(
     }));
   const ws3 = XLSX.utils.json_to_sheet(discrepancyRows.length > 0 ? discrepancyRows : [{ 'ملاحظة': 'لا توجد تناقضات بيانات' }]);
 
-  // ── Sheet 4: بالمرتبات وغير مسجل بالبرنت (مع بيان وارد التأمين وتاريخ 22/09/2026) ──
+  // ── Sheet 4: بالمرتبات وغير مسجل بالبرنت (مع بيان وارد التأمين) ──
   const missingInPrintRows = records
-    .filter((r) => !r.foundInPrint && r.foundInPayroll)
+    // مستقيل لا يُحسب فرق برنت: هو خارج الخدمة، وحالته لها لافتة مستقيل وسطرها الخاص.
+    .filter((r) => !r.foundInPrint && r.foundInPayroll && !r.foundInResignation)
     .map((r, i) => ({
       'م': i + 1,
       'المعرف المركب': r.compositeKey,

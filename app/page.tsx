@@ -284,7 +284,7 @@ export default function HomePage() {
                   <ArrowUpRight style={{ width: 18, height: 18, color: '#64748b' }} />
                 </div>
                 <h3 style={{ fontSize: 17, fontWeight: 800, color: '#ffffff', margin: '0 0 6px' }}>
-                  استدعاء وتدقيق موظف (360° Lookup)
+                  استدعاء وتدقيق موظف
                 </h3>
                 <p style={{ fontSize: 13, color: '#94a3b8', margin: 0, lineHeight: 1.5 }}>
                   بحث فوري بالرقم القومي أو الكود أو الاسم، وسحب بيانات الموظف من كافة الشيتات التاريخية والمالية.
@@ -306,7 +306,7 @@ export default function HomePage() {
                   <ArrowUpRight style={{ width: 18, height: 18, color: '#64748b' }} />
                 </div>
                 <h3 style={{ fontSize: 17, fontWeight: 800, color: '#ffffff', margin: '0 0 6px' }}>
-                  مصنع التقارير الديناميكي (Report Builder)
+                  مصنع التقارير الديناميكي
                 </h3>
                 <p style={{ fontSize: 13, color: '#94a3b8', margin: 0, lineHeight: 1.5 }}>
                   تصميم استعلامات مخصصة، اختيار الأعمدة، إضافة شروط الفلترة المتقدمة، وتصدير إكسيل بنقرة واحدة.
@@ -372,7 +372,7 @@ export default function HomePage() {
                   <ArrowUpRight style={{ width: 18, height: 18, color: '#64748b' }} />
                 </div>
                 <h3 style={{ fontSize: 17, fontWeight: 800, color: '#ffffff', margin: '0 0 6px' }}>
-                  مركز الاستيراد الذكي (Smart Import)
+                  مركز الاستيراد الذكي
                 </h3>
                 <p style={{ fontSize: 13, color: '#94a3b8', margin: 0, lineHeight: 1.5 }}>
                   رفع شيتات إكسيل متعددة الأوراق مع التعرف التلقائي على الأعمدة وحماية البيانات من الكتابة العشوائية.
