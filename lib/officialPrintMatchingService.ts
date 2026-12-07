@@ -856,7 +856,7 @@ export async function runOfficialPrintForensicAudit(
       incDetails?.insuranceStatus?.includes('تامين') ||
       incomingRec
     );
-    const isResigned = !!(resRec || masterRec?.current_status === 'Resigned' || masterRec?.current_status === 'مستقيل');
+    const isResigned = !!resRec;
 
     if (isResigned) {
       // Hassan's rule (Dec 4, restated Dec 7): anyone whose national id is in the
