@@ -244,6 +244,10 @@ export interface SearchCandidate {
   status?: string | null;
   has_resignation?: boolean;
   resignation_summary?: string;
+  /** الحالة المحسوبة بقاعدة 4 ديسمبر: مستقيل / أكتيف / نوت أكتيف — لا تُقرأ من نص الحالة المخزن */
+  activity_state?: 'active' | 'not_active' | 'resigned' | 'no_data';
+  activity_reason?: string;
+  activity_months?: string[];
   sources?: string[];
   joint_periods?: string[];
   target_month_status?: {
@@ -391,6 +395,9 @@ async function enrichPersonDrafts(
   targetYear?: number,
   targetMonth?: number
 ): Promise<SearchCandidate[]> {
+  // One activity context for the whole batch: the account's last two payroll
+  // months plus the resignation set. Never one load per person.
+  const actx = await loadActivityContext();
   return Promise.all(
     distinctPeople.map(async (p) => {
       // Build conditions for matching this person
@@ -424,6 +431,11 @@ async function enrichPersonDrafts(
         statusLabel: string;
       } | null = null;
       let accountDisplay: SearchCandidate['account_display'] = undefined;
+      // الحالة المحسوبة (قاعدة 4 ديسمبر): استقالة ثم آخر شهرين مرتبات. تُحسب مرة للبطاقة وللتفاصيل.
+      let act = computeActivity(
+        { company_account: p.company_account, employee_code: p.employee_code, national_id: p.national_id, employee_name: p.employee_name },
+        actx
+      );
 
       if (orConds.length > 0) {
         const orClause = orConds.join(',');
@@ -647,7 +659,12 @@ async function enrichPersonDrafts(
         const s1_info = computeS1Date(s1Common?.year, s1Common?.month, s1Common?.attendance_days, recordedS1);
 
         // ── S6 Calculation (نهاية الاشتراك): last month in both payroll and insurance ──
-        const isEmpActive = !hasResignation && !/استق|منته|resign/i.test(status || '');
+        // الحالة تأتي من القاعدة المحسوبة (استقالة ثم آخر شهرين مرتبات)، مش من نص الحالة المخزن.
+        act = computeActivity(
+          { company_account: companyAccount, employee_code: p.employee_code, national_id: p.national_id, employee_name: p.employee_name },
+          actx
+        );
+        const isEmpActive = act.state === 'active';
         const s6_info = computeS6Date(findCommonMonth(payrolls, insurances, 'last'), isEmpActive, hasResignation);
 
         // Fail-closed on unresolved account conflict: withhold every
@@ -684,6 +701,9 @@ async function enrichPersonDrafts(
           status: status || '—',
           has_resignation: hasResignation,
           resignation_summary: resignationSummary,
+          activity_state: act.state,
+          activity_reason: act.reason,
+          activity_months: act.months,
           source: 'consolidated',
           source_label: Array.from(p.sources).join(' • '),
           sources: Array.from(p.sources),
@@ -717,6 +737,9 @@ async function enrichPersonDrafts(
         status: status || '—',
         has_resignation: hasResignation,
         resignation_summary: resignationSummary,
+        activity_state: act.state,
+        activity_reason: act.reason,
+        activity_months: act.months,
         source: 'consolidated',
         source_label: Array.from(p.sources).join(' • '),
         sources: Array.from(p.sources),
