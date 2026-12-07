@@ -71,10 +71,22 @@ export async function GET(request: NextRequest) {
       });
     } else counts.print = 0;
 
-    const pay = await match(db.from('monthly_payroll_records')
-      .select('national_id, employee_name, employee_code, job_title, period_year, period_month, raw_data')
-      .limit(400), 'employee_name');
-    if (pay.error) throw new Error(`قراءة المرتبات فشلت: ${pay.error.message}`);
+    // مسح الاسم في المرتبات بيلف على 65,460 صف (حوالي 9 ثواني لو الكاش بارد)
+    // وحد الدور 8 ثواني، فسقوطه مش هيمنع باقي المصادر من إنها ترد. المصدر
+    // اللي ما اتقراش بيتقال صريح على الشاشة بدل ما يظهر صفر كأنه اتقرا وفيه
+    // ولا حاجة. الحل الجذري فهرس trigram على عمود الاسم.
+    let pay: any = { data: [] };
+    const warnings: string[] = [];
+    try {
+      pay = await match(db.from('monthly_payroll_records')
+        .select('national_id, employee_name, employee_code, job_title, period_year, period_month, raw_data')
+        .limit(400), 'employee_name');
+      if (pay.error) throw new Error(pay.error.message);
+    } catch (e) {
+      warnings.push(`المرتبات لم تُقرأ: ${e instanceof Error ? e.message : 'خطأ'}`);
+      pay = { data: [] };
+      counts.payroll = -1;
+    }
     const byNid = new Map<string, Record<string, any>[]>();
     for (const r of pay.data ?? []) {
       const nid = digitsOf(r.national_id);
@@ -152,7 +164,7 @@ export async function GET(request: NextRequest) {
     const list = Array.from(people.values())
       .map((p) => ({ ...p, sourceCount: Object.keys(p.sources).length }))
       .sort((a, b) => b.sourceCount - a.sourceCount || a.name.localeCompare(b.name));
-    return NextResponse.json({ query: raw, mode, people: list.slice(0, 100), total: list.length, counts });
+    return NextResponse.json({ query: raw, mode, people: list.slice(0, 100), total: list.length, counts, warnings });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'بحث الأشخاص فشل';
     return NextResponse.json({ error: message }, { status: 500 });
