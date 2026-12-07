@@ -2,7 +2,7 @@
  * One date format on every screen: DD/MM/YYYY. Pure, so client components can
  * use it — the reconciliation module (server-only) imports it from here.
  */
-const pad2 = (v: string) => String(v).padStart(2, '0');
+const pad2 = (v: string | number) => String(v).padStart(2, '0');
 
 /** Any date the sources carry, as yyyy-mm-dd: 2026-09-22, 22-09-2026, 22/9/2026, or an Excel serial. */
 export function parseAnyDate(v: unknown): string | null {
