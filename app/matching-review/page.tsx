@@ -32,6 +32,7 @@ interface Candidate {
     company_account: string;
     current_status: string | null;
     current_job_title: string | null;
+    activity_state?: string | null;
   } | null;
 }
 
@@ -307,7 +308,7 @@ export default function MatchingReviewPage() {
                           </div>
                           <div>
                             <span style={{ color: 'var(--ink-3)' }}>الوظيفة / الحالة: </span>
-                            <span style={{ color: 'var(--ink-2)' }}>{emp.current_job_title || '—'} ({emp.current_status || 'Active'})</span>
+                            <span style={{ color: 'var(--ink-2)' }}>{emp.current_job_title || '—'} ({emp.activity_state === 'active' ? 'Active' : emp.activity_state === 'not_active' ? 'Not active' : emp.activity_state === 'resigned' ? 'استقالة' : (emp.current_status || '—')})</span>
                           </div>
                         </div>
                       ) : (
