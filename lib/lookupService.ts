@@ -164,13 +164,13 @@ export function computeS6Date(
   if (!lastCommon) {
     return {
       calculatedDate: null,
-      formula: '',
       sourceMonth: null,
       sourceYear: null,
       daysInMonth: null,
       workDays: null,
       status: 'insufficient_data',
-      message: 'لا يوجد شهر مشترك بين المرتبات والتأمين الشهري للموظف',
+      formula: 'لا يوجد شهر مشترك بين المرتبات والتأمين الشهري للموظف',
+      message: 'مفيش شهر مشترك بين المرتبات والتأمين',
     };
   }
 
@@ -188,13 +188,15 @@ export function computeS6Date(
   if (att === null || att <= 0) {
     return {
       calculatedDate: null,
-      formula: '',
       sourceMonth: month,
       sourceYear: year,
       daysInMonth,
       workDays: att === null ? null : 0,
       status: 'insufficient_data',
-      message: `أيام الحضور في آخر شهر مشترك (${month}/${year}) غير مسجلة أو صفر`,
+      // Hassan 2026-12-07: never invent a day. Keep the month and say out loud
+      // that the attendance recorded for it is zero (or missing).
+      formula: `آخر شهر مرتبات ${month}/${year} — ${att === null ? 'أيام الحضور مش مسجلة' : 'أيام الحضور المسجلة صفر'}، فمفيش يوم نهاية خدمة محدد`,
+      message: `${month}/${year} — ${att === null ? 'الحضور مش مسجل' : 'الحضور المسجل صفر'}`,
     };
   }
 
@@ -1835,7 +1837,7 @@ export async function getEmployeeFullDetails(params: {
         daysInMonth: null,
         workDays: null,
         status: 'insufficient_data' as const,
-        message: 'لا يمكن احتساب س6 — السجلات الشهرية محجوبة لحين حسم حساب الموظف. عدم توفر السجل لا يعني استمرار العمل أو انتهاءه — يحتاج مراجعة',
+        message: 'السجلات الشهرية محجوبة — يحتاج مراجعة',
       }
     : computeS6Date(findCommonMonth(payrollRecords, monthlyInsRecords, 'last'), isActive, hasResignation);
 
