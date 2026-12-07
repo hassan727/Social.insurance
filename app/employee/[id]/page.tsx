@@ -338,8 +338,8 @@ const SHEET_GROUPS: { label: string; aliases: string[] }[] = [
 /* A stored status is a flag, not a verdict: it shows in Arabic, never as «Active». */
 const AR_STORED_STATUS: Record<string, string> = {
   active: 'نشط',
-  'not active': 'نوت أكتيف',
-  not_active: 'نوت أكتيف',
+  'not active': 'Not active',
+  not_active: 'Not active',
   inactive: 'غير نشط',
   resigned: 'استقالة',
   new: 'جديد',
@@ -605,9 +605,9 @@ export default function EmployeeProfilePage({
                 {(emp.resolved?.activityLabel) ? (
                   <span style={{
                     display: 'inline-flex', alignItems: 'center', padding: '3px 10px', borderRadius: 8, fontSize: 11, fontWeight: 800, whiteSpace: 'nowrap',
-                    color: emp.resolved.activityLabel === 'أكتيف' ? 'var(--success)' : 'var(--danger)',
-                    background: emp.resolved.activityLabel === 'أكتيف' ? 'rgba(52,211,153,0.12)' : 'rgba(251,113,133,0.12)',
-                    border: `1px solid ${emp.resolved.activityLabel === 'أكتيف' ? 'rgba(52,211,153,0.3)' : 'rgba(251,113,133,0.3)'}`,
+                    color: emp.resolved.activityLabel === 'Active' ? 'var(--success)' : 'var(--danger)',
+                    background: emp.resolved.activityLabel === 'Active' ? 'rgba(52,211,153,0.12)' : 'rgba(251,113,133,0.12)',
+                    border: `1px solid ${emp.resolved.activityLabel === 'Active' ? 'rgba(52,211,153,0.3)' : 'rgba(251,113,133,0.3)'}`,
                   }}>
                     {emp.resolved.activityLabel}
                   </span>
