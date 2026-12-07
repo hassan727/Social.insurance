@@ -457,7 +457,7 @@ async function enrichPersonDrafts(
           // Fetch all payroll records ordered ascending
           supabaseService
             .from('monthly_payroll_records')
-            .select('period_year, period_month, attendance_days')
+            .select('period_year, period_month, attendance_days, account_id')
             .or(orClause)
             .order('period_year', { ascending: true })
             .order('period_month', { ascending: true }),
@@ -465,7 +465,7 @@ async function enrichPersonDrafts(
           // Fetch all monthly insurance records ordered ascending
           supabaseService
             .from('monthly_insurance_records')
-            .select('period_year, period_month')
+            .select('period_year, period_month, account_id')
             .or(orClause)
             .order('period_year', { ascending: true })
             .order('period_month', { ascending: true }),
@@ -531,21 +531,38 @@ async function enrichPersonDrafts(
         // rows are withheld while the account is unresolved.
         const masterRaw = p.masterAccountRaw || (masterData.data?.company_account as string) || null;
         const waradRaw = p.waradAccountRaw || (incomingData.data?.company_account as string) || null;
-        const [masterAcc, waradAcc] = await Promise.all([
+        // Account decision (owner rule, 2026-12-07): the monthly rows decide,
+        // because those are the actual transactions; when they sit in more than
+        // one account the most recent month wins. With no monthly rows at all,
+        // the 13-tab workbook decides. The warad sheet never decides on its own:
+        // it stays visible as a warning when it disagrees.
+        const monthlyRows = [
+          ...(payData.data || []).map((r) => ({ y: Number(r.period_year), m: Number(r.period_month), a: Number(r.account_id), pay: true })),
+          ...(miData.data || []).map((r) => ({ y: Number(r.period_year), m: Number(r.period_month), a: Number(r.account_id), pay: false })),
+        ].filter((r) => Number.isInteger(r.a) && r.a > 0);
+        monthlyRows.sort((x, y) => (y.y - x.y) || (y.m - x.m) || (Number(y.pay) - Number(x.pay)));
+        const monthlyAccountId = monthlyRows.length ? monthlyRows[0].a : null;
+
+        const [masterAcc, waradAcc, monthlyAcc] = await Promise.all([
           masterRaw ? resolveAccountRecord(masterRaw) : Promise.resolve(null),
           waradRaw ? resolveAccountRecord(waradRaw) : Promise.resolve(null),
+          monthlyAccountId !== null ? resolveAccountRecord(String(monthlyAccountId)) : Promise.resolve(null),
         ]);
-        const isConflict = Boolean(masterAcc && waradAcc && masterAcc.id !== waradAcc.id);
-        const resolvedAcc = masterAcc && waradAcc && masterAcc.id === waradAcc.id ? masterAcc : (masterAcc || waradAcc);
-        accountDisplay = isConflict
-          ? { status: 'conflict' as const, code: null, masterCode: masterAcc?.account_code ?? null, waradCode: waradAcc?.account_code ?? null }
-          : resolvedAcc
-            ? { status: (masterAcc && waradAcc ? 'resolved' : 'single') as 'resolved' | 'single', code: resolvedAcc.account_code, masterCode: masterAcc?.account_code ?? null, waradCode: waradAcc?.account_code ?? null }
-            : { status: 'unknown' as const, code: null, masterCode: null, waradCode: null };
-        if (isConflict) {
-          companyAccount = null;
-        } else if (resolvedAcc) {
-          companyAccount = resolvedAcc.account_code;
+        const decidedAcc = monthlyAcc || masterAcc || null;
+        const accountWarning = Boolean(
+          decidedAcc &&
+            ((masterAcc && masterAcc.id !== decidedAcc.id) || (waradAcc && waradAcc.id !== decidedAcc.id))
+        );
+        accountDisplay = decidedAcc
+          ? {
+              status: (accountWarning ? 'conflict' : monthlyAcc && masterAcc ? 'resolved' : 'single') as 'conflict' | 'resolved' | 'single',
+              code: decidedAcc.account_code,
+              masterCode: masterAcc?.account_code ?? null,
+              waradCode: waradAcc?.account_code ?? null,
+            }
+          : { status: 'unknown' as const, code: null, masterCode: masterAcc?.account_code ?? null, waradCode: waradAcc?.account_code ?? null };
+        if (decidedAcc) {
+          companyAccount = decidedAcc.account_code;
         }
 
         const payrolls = payData.data || [];
@@ -678,7 +695,11 @@ async function enrichPersonDrafts(
         // monthly-derived claim (they are computed from rows that are NOT
         // account-scoped at this level) and never present absence of monthly
         // evidence as affirmative employment/termination.
-        const withhold = accountDisplay?.status === 'conflict';
+        // A disagreement between the sheets is a warning, not a block (owner
+        // rule, 2026-12-07): which month a person is in, and his computed
+        // status, are facts about the person, not about a spelling of the
+        // account. The warning badge stays on the card through account_display.
+        const withhold = false;
         const withheldS6: S6CalculationInfo = {
           calculatedDate: null, formula: '—', sourceMonth: null, sourceYear: null,
           daysInMonth: null, workDays: null,
