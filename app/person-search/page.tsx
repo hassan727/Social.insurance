@@ -48,8 +48,8 @@ export default function PersonSearchPage() {
 
   return (
     <main style={{ padding: 24, direction: 'rtl', maxWidth: 1100, margin: '0 auto' }}>
-      <h1 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--ink-0)', marginBottom: 4 }}>بحث عن شخص في كل المصادر</h1>
-      <p style={{ fontSize: '0.82rem', color: 'var(--ink-3)', marginBottom: 16 }}>
+      <h1 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#f1f5f9', marginBottom: 4 }}>بحث عن شخص في كل المصادر</h1>
+      <p style={{ fontSize: '0.82rem', color: '#94a3b8', marginBottom: 16 }}>
         بالرقم القومي أو بالاسم. البحث على السيرفر في: الماستر · برنت التأمينات · المرتبات · وارد التأمين · شيت الاستقالات · التأمينات الشهري · شيت New.
       </p>
 
@@ -59,12 +59,12 @@ export default function PersonSearchPage() {
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') void run(); }}
           placeholder="الاسم أو الرقم القومي..."
-          style={{ flex: 1, padding: '9px 12px', borderRadius: 10, border: '1px solid rgba(148,163,184,0.25)', background: 'var(--surface-2)', color: 'var(--ink-0)', fontSize: '0.9rem' }}
+          style={{ flex: 1, padding: '9px 12px', borderRadius: 10, border: '1px solid rgba(148,163,184,0.25)', background: 'rgba(148,163,184,0.12)', color: '#f1f5f9', fontSize: '0.9rem' }}
         />
         <button
           onClick={() => void run()}
           disabled={busy || q.trim().length < 2}
-          style={{ padding: '9px 18px', borderRadius: 10, border: 'none', cursor: 'pointer', background: 'var(--primary)', color: '#04121f', fontWeight: 800, opacity: busy || q.trim().length < 2 ? 0.55 : 1 }}
+          style={{ padding: '9px 18px', borderRadius: 10, border: 'none', cursor: 'pointer', background: '#38bdf8', color: '#04121f', fontWeight: 800, opacity: busy || q.trim().length < 2 ? 0.55 : 1 }}
         >{busy ? 'بيدور…' : 'ابحث'}</button>
       </div>
 
@@ -72,44 +72,44 @@ export default function PersonSearchPage() {
 
       {data && !busy && (
         <div>
-          <div style={{ fontSize: '0.78rem', color: 'var(--ink-3)', marginBottom: 10 }}>
+          <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginBottom: 10 }}>
             {data.total ? `${data.total} شخص` : 'مفيش نتائج'} · {Object.entries(data.counts || {}).map(([k, v]) => `${SRC[k] || k}: ${v}`).join(' · ')}
           </div>
 
           {data.people.length === 0 && (
-            <div style={{ padding: 14, borderRadius: 10, background: 'var(--surface-2)', border: '1px dashed rgba(148,163,184,0.25)', fontSize: '0.85rem', color: 'var(--ink-2)' }}>
+            <div style={{ padding: 14, borderRadius: 10, background: 'rgba(148,163,184,0.08)', border: '1px dashed rgba(148,163,184,0.25)', fontSize: '0.85rem', color: '#cbd5e1' }}>
               مفيش أي مصدر فيه الاسم أو الرقم ده. جرّب الرقم القومي كامل، أو اسم أقصر.
             </div>
           )}
 
           {data.people.map((p) => (
-            <div key={p.nationalId} style={{ border: '1px solid rgba(148,163,184,0.18)', borderRadius: 12, background: 'var(--surface-2)', marginBottom: 8 }}>
+            <div key={p.nationalId} style={{ border: '1px solid rgba(148,163,184,0.18)', borderRadius: 12, background: 'rgba(148,163,184,0.08)', marginBottom: 8 }}>
               <button
                 onClick={() => setOpen(open === p.nationalId ? null : p.nationalId)}
                 style={{ width: '100%', textAlign: 'right', background: 'transparent', border: 'none', padding: '11px 13px', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}
               >
                 <span style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
-                  <strong style={{ color: 'var(--ink-0)', fontSize: '0.9rem' }}>{p.name || 'بدون اسم'}</strong>
-                  <span style={{ fontFamily: 'IBM Plex Mono, monospace', fontSize: '0.76rem', color: 'var(--ink-3)' }}>{p.nationalId || '—'}</span>
-                  {p.companyAccount && <span style={{ fontSize: '0.74rem', color: 'var(--ink-3)' }}>{p.companyAccount}</span>}
-                  {p.employeeCode && <span style={{ fontSize: '0.74rem', color: 'var(--ink-3)' }}>كود {p.employeeCode}</span>}
+                  <strong style={{ color: '#f1f5f9', fontSize: '0.9rem' }}>{p.name || 'بدون اسم'}</strong>
+                  <span style={{ fontFamily: 'IBM Plex Mono, monospace', fontSize: '0.76rem', color: '#94a3b8' }}>{p.nationalId || '—'}</span>
+                  {p.companyAccount && <span style={{ fontSize: '0.74rem', color: '#94a3b8' }}>{p.companyAccount}</span>}
+                  {p.employeeCode && <span style={{ fontSize: '0.74rem', color: '#94a3b8' }}>كود {p.employeeCode}</span>}
                 </span>
                 <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   {Object.keys(p.sources).map((s) => (
-                    <span key={s} style={{ fontSize: '0.71rem', fontWeight: 700, padding: '2px 8px', borderRadius: 8, background: 'rgba(56,189,248,0.12)', color: 'var(--primary)' }}>{SRC[s] || s}</span>
+                    <span key={s} style={{ fontSize: '0.71rem', fontWeight: 700, padding: '2px 8px', borderRadius: 8, background: 'rgba(56,189,248,0.14)', color: '#38bdf8' }}>{SRC[s] || s}</span>
                   ))}
-                  <span style={{ fontSize: '0.71rem', color: 'var(--ink-4)' }}>{p.sourceCount} مصادر</span>
+                  <span style={{ fontSize: '0.71rem', color: '#94a3b8' }}>{p.sourceCount} مصادر</span>
                 </span>
               </button>
 
               {open === p.nationalId && (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 8, padding: '0 13px 13px' }}>
                   {Object.entries(p.sources).map(([s, hit]) => (
-                    <div key={s} style={{ border: '1px solid rgba(148,163,184,0.15)', borderRadius: 10, padding: 10, background: 'var(--surface-1)' }}>
-                      <div style={{ fontSize: '0.79rem', fontWeight: 800, color: 'var(--ink-0)', marginBottom: 6 }}>{SRC[s] || s}</div>
+                    <div key={s} style={{ border: '1px solid rgba(148,163,184,0.15)', borderRadius: 10, padding: 10, background: 'rgba(148,163,184,0.06)' }}>
+                      <div style={{ fontSize: '0.79rem', fontWeight: 800, color: '#f1f5f9', marginBottom: 6 }}>{SRC[s] || s}</div>
                       {Object.entries(hit).map(([k, v]) => (
-                        <div key={k} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: '0.75rem', color: 'var(--ink-2)' }}>
-                          <span style={{ color: 'var(--ink-4)' }}>{FLD[k] || k}</span>
+                        <div key={k} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: '0.75rem', color: '#cbd5e1' }}>
+                          <span style={{ color: '#94a3b8' }}>{FLD[k] || k}</span>
                           <span style={{ textAlign: 'left' }}>{show(v)}</span>
                         </div>
                       ))}
