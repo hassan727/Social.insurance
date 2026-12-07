@@ -4,6 +4,7 @@
  */
 
 import { supabaseService } from './supabaseServer';
+import { getSnapshot } from './employeeSnapshot';
 import * as XLSX from 'xlsx';
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -63,6 +64,14 @@ export interface ReportExportRequest extends QueryRequest {
 /**
  * Build and execute dynamic query
  */
+// The one place the computed activity state is named for reports and exports.
+const ACTIVITY_LABEL: Record<string, string> = {
+  active: 'Active',
+  not_active: 'Not active',
+  resigned: 'استقالة',
+  no_data: 'لا توجد بيانات مرتبات للحساب',
+};
+
 export async function executeQuery(request: QueryRequest): Promise<QueryResult> {
   try {
     const {
@@ -76,6 +85,13 @@ export async function executeQuery(request: QueryRequest): Promise<QueryResult> 
       offset = 0,
     } = request;
 
+    // activity_state is derived (payroll + insurance + الرزاين), so it can never
+    // be a SQL filter. Everything else stays in the database.
+    const COMPUTED_FIELDS = ['activity_state', 'activity_label'];
+    const sqlFilters = filters.filter((f) => !COMPUTED_FIELDS.includes(f.field));
+    const activityFilters = filters.filter((f) => f.field === 'activity_state');
+    const hasActivityFilter = activityFilters.length > 0;
+
     // Start building query
     let query = supabaseService
       .from('employees_master')
@@ -87,7 +103,7 @@ export async function executeQuery(request: QueryRequest): Promise<QueryResult> 
     }
 
     // Apply custom filters
-    for (const filter of filters) {
+    for (const filter of sqlFilters) {
       const val = filter.value as any;
       switch (filter.operator) {
         case 'eq':
@@ -126,21 +142,43 @@ export async function executeQuery(request: QueryRequest): Promise<QueryResult> 
     // Apply sorting
     query = query.order(sort_by, { ascending: sort_order === 'asc' });
 
-    // Apply pagination
-    query = query.range(offset, offset + limit - 1);
+    // Paginate in SQL unless the filter is computed, in which case the page is
+    // taken after the in-memory filter so totals and pages stay honest.
+    query = hasActivityFilter ? query.range(0, 19999) : query.range(offset, offset + limit - 1);
 
     // Execute query
-    const { data: employees, error, count } = await query;
+    const { data: fetchedEmployees, error, count } = await query;
 
     if (error) {
       throw new Error(`فشل تنفيذ الاستعلام: ${error.message}`);
+    }
+
+    const snap = await getSnapshot();
+    let employees = fetchedEmployees ?? [];
+    let totalCount = count ?? 0;
+
+    if (hasActivityFilter) {
+      employees = employees.filter((e) => {
+        const st = snap.activity.get(e.id)?.state;
+        return activityFilters.every((f) => (f.operator === 'neq' ? st !== f.value : st === f.value));
+      });
+      const dir = sort_order === 'asc' ? 1 : -1;
+      employees = employees.slice().sort((a, b) => {
+        const x = (a as unknown as Record<string, unknown>)[sort_by];
+        const y = (b as unknown as Record<string, unknown>)[sort_by];
+        if (x === null || x === undefined) return 1;
+        if (y === null || y === undefined) return -1;
+        return String(x).localeCompare(String(y), 'ar') * dir;
+      });
+      totalCount = employees.length;
+      employees = employees.slice(offset, offset + limit);
     }
 
     if (!employees || employees.length === 0) {
       return {
         success: true,
         data: [],
-        total_count: 0,
+        total_count: totalCount,
         columns: master_columns,
         query_info: {
           company_account,
@@ -160,6 +198,12 @@ export async function executeQuery(request: QueryRequest): Promise<QueryResult> 
       for (const col of master_columns) {
         empData[col] = emp[col as keyof typeof emp];
       }
+
+      // Every row carries the computed state so no export has to fall back to
+      // the stored label.
+      const act = snap.activity.get((emp as unknown as { id: string }).id);
+      empData.activity_state = act?.state ?? null;
+      empData.activity_label = act ? ACTIVITY_LABEL[act.state] ?? act.state : null;
 
       // Merge consolidated_data
       if (emp.consolidated_data && typeof emp.consolidated_data === 'object') {
@@ -220,7 +264,7 @@ export async function executeQuery(request: QueryRequest): Promise<QueryResult> 
     return {
       success: true,
       data: enrichedData,
-      total_count: count || 0,
+      total_count: totalCount,
       columns: Array.from(allColumns),
       query_info: {
         company_account,
@@ -286,7 +330,7 @@ export async function generateDynamicReport(
     // Calculate statistics by status
     const statusCounts: Record<string, number> = {};
     for (const row of queryResult.data) {
-      const status = (row.current_status as string) || 'غير محدد';
+      const status = (row.activity_label as string) || (row.current_status as string) || 'غير محدد';
       statusCounts[status] = (statusCounts[status] || 0) + 1;
     }
 
@@ -363,7 +407,7 @@ export const REPORT_TEMPLATES: ReportTemplate[] = [
         'phone_number',
       ],
       filters: [
-        { field: 'current_status', operator: 'like', value: 'Active' },
+        { field: 'activity_state', operator: 'eq', value: 'active' },
       ],
       sort_by: 'employee_name',
       sort_order: 'asc',
@@ -453,7 +497,7 @@ export const REPORT_TEMPLATES: ReportTemplate[] = [
         'phone_number',
       ],
       filters: [
-        { field: 'current_status', operator: 'like', value: 'Active' },
+        { field: 'activity_state', operator: 'eq', value: 'active' },
         { field: 'insurance_number', operator: 'is_null' },
       ],
       sort_by: 'employee_code',
@@ -506,7 +550,7 @@ export const REPORT_TEMPLATES: ReportTemplate[] = [
   {
     id: 'discrepancy_and_alerts',
     name: 'رادار شيت المناقضات والملاحظات الحرجة',
-    description: 'الملاحظات الرقابية الحساسة مثل انتهاء كارت النقابة، مؤمن عليه خارج المؤسسة ق5/ق3، رخص القيادة',
+    description: 'الملاحظات الرقابية الحساسة مثل انتهاء بطاقة النقابة، مؤمن عليه خارج المؤسسة ق5/ق3، رخص القيادة',
     query: {
       company_account: 'ALL',
       include_sheets: ['المنقاضات'],
@@ -563,7 +607,7 @@ export const REPORT_TEMPLATES: ReportTemplate[] = [
       ],
       filters: [
         { field: 'resignation_date', operator: 'is_not_null' },
-        { field: 'current_status', operator: 'like', value: 'Active' },
+        { field: 'activity_state', operator: 'eq', value: 'active' },
       ],
       sort_by: 'resignation_date',
       sort_order: 'desc',
