@@ -286,6 +286,16 @@ export interface MatchedForensicRecord {
   foundInIncomingInsurance: boolean;
   foundInResignation: boolean;
   foundInMonthlyInsurance: boolean;
+  // شيت New: المسجلون قبل بدء العمل — على البرنت والمرتبات لسه مش موجودين.
+  foundInNew: boolean;
+  newSheetDetails?: {
+    status?: string;
+    insuranceStatus?: string;
+    code?: string;
+    insuranceNumber?: string;
+    signedDate?: string;
+    phone?: string;
+  };
 
   // تفاصيل وارد التأمين والاستقالات
   incomingDetails?: {
@@ -314,7 +324,9 @@ export interface MatchedForensicRecord {
     | 'مخالفة تأمينية مؤكدة (غير مؤمن عليه ولم يُرصد له توريد س1)'
     | 'مسجل بالتأمينات ولا يتقاضى راتباً بالمرتبات'
     | 'تعارض مسميات وظيفية رسمي'
-    | 'تعارض أرقام تأمينية أو أسماء';
+    | 'تعارض أرقام تأمينية أو أسماء'
+    | 'تعيين جديد لم يبدأ العمل بعد (شيت New)'
+    | 'مفيش سجل في أي مصدر';
 
   actionRequired: string;
 }
@@ -336,6 +348,8 @@ export interface ForensicAuditSummary {
   missingInPayrollCount: number;    // مسجلين بالتأمينات ولا رواتب لهم
   dataDiscrepancyCount: number;
   duplicateNationalIdsCount: number;
+  newSheetOnlyCount: number;   // في شيت New وبس: معين لسه ما بدأش
+  noRecordAnywhereCount: number; // مفيش سجل في أي مصدر خالص
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -423,6 +437,41 @@ export function invalidateForensicAuditCache() {
   auditCache.clear();
 }
 
+/**
+ * شيت «New»: الناس اللي بتتسجل قبل ما تبدأ شغل. مالهمش صف في البرنت ولا في
+ * المرتبات، فمن غير المصدر ده كانوا بيقعوا من كل فرع وياخدوا اللافتة
+ * الافتراضية «مطابق ومعتمد» وهم مش مطابقين ولا معتمدين.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function fetchNewSheetRows(): Promise<Record<string, any>[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const sb: any = supabaseService;
+  const { data: sheets, error: sheetError } = await sb
+    .from('dynamic_sheets')
+    .select('id, sheet_name, display_name, account_id')
+    .eq('sheet_name', 'New');
+  if (sheetError) throw new Error(`قراءة شيت New فشلت: ${sheetError.message}`);
+  const ids = ((sheets ?? []) as { id: string }[]).map((s) => s.id);
+  if (!ids.length) return [];
+  const all: Record<string, unknown>[] = [];
+  const page = 1000;
+  for (let from = 0; ; from += page) {
+    const { data, error } = await sb
+      .from('sheet_data')
+      .select('id, row_data, sheet_id')
+      .in('sheet_id', ids)
+      .eq('is_latest', true)
+      .order('id', { ascending: true })
+      .range(from, from + page - 1);
+    if (error) throw new Error(`قراءة صفوف شيت New فشلت: ${error.message}`);
+    const rows = (data ?? []) as Record<string, unknown>[];
+    all.push(...rows);
+    if (rows.length < page) break;
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return all as Record<string, any>[];
+}
+
 export async function runOfficialPrintForensicAudit(
   targetAccount: 'E.G' | 'm.g' | 'ALL' = 'ALL',
   forceRefresh = false
@@ -442,7 +491,7 @@ export async function runOfficialPrintForensicAudit(
 
   // جلب كافة مصادر البيانات بالتوازي مع جلب كامل السجلات دون اقتطاع
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [incomingRecords, payrollRecords, monthlyInsRecords, resignationRecords, masterRecords] = await Promise.all([
+  const [incomingRecords, payrollRecords, monthlyInsRecords, resignationRecords, masterRecords, newSheetRecords] = await Promise.all([
     // Only the columns the audit actually reads: a narrow row is a small page,
     // and a small page is what keeps the read inside the statement timeout.
     fetchAllRows<Record<string, any>>(
@@ -464,6 +513,7 @@ export async function runOfficialPrintForensicAudit(
       'employees_master',
       'id, national_id, employee_code, employee_name, company_account, current_status, current_job_title, insurance_number, insurance_job_title, insurance_start_date, hire_date, consolidated_data'
     ),
+    fetchNewSheetRows(),
   ]);
 
   // قاموس المهن: مبنى من عناوين الوظائف اللي في المرتبات والماستر والبرنت نفسهم،
@@ -596,11 +646,28 @@ export async function runOfficialPrintForensicAudit(
     if (m.national_id) masterByNid.set(m.national_id.trim(), m);
   });
 
+  // شيت New بالرقم القومي، وبالاسم كاحتياطي (الصفوف الجديدة بتتكتب قبل ما
+  // الرقم القومي يتظبط في الماستر).
+  const squashNameKey = (v: string) => normalizeArabicText(v || '').replace(/\s+/g, '');
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const newByNid = new Map<string, Record<string, any>>();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const newByName = new Map<string, Record<string, any>>();
+  newSheetRecords.forEach((r) => {
+    const raw = (r.row_data || {}) as Record<string, string>;
+    const nid = String(raw['الرقم القومى'] || raw['الرقم القومي'] || raw['national_id'] || '').replace(/\D/g, '');
+    const nm = squashNameKey(String(raw['الاسم'] || raw['employee_name'] || ''));
+    if (nid) newByNid.set(nid, r);
+    if (nm) newByName.set(nm, r);
+  });
+
   // جمع كافة الأرقام القومية والأكواد الفريدة لفحصها
   const allNids = new Set<string>();
   officialPrintMap.forEach((_, nid) => allNids.add(nid));
   payrollMap.forEach((p) => { if (p.nid) allNids.add(p.nid); });
   masterRecords.forEach((m) => { if (m.national_id) allNids.add(m.national_id.trim()); });
+  // A person who exists only in New is a person the audit must still see.
+  newByNid.forEach((_, nid) => allNids.add(nid));
 
   // ═══════════════════════════════════════════════════════════════════════════
   // 6. تشغيل خوارزمية المطابقة والتدقيق الجنائي
@@ -617,6 +684,8 @@ export async function runOfficialPrintForensicAudit(
   let confirmedUninsuredCount = 0;
   let missingInPayrollCount = 0;
   let dataDiscrepancyCount = 0;
+  let newSheetCount = 0;
+  let noRecordCount = 0;
 
   for (const nid of Array.from(allNids)) {
     const printRec = officialPrintMap.get(nid);
@@ -625,9 +694,15 @@ export async function runOfficialPrintForensicAudit(
     const incomingRec = incomingByNid.get(nid);
     const resRec = resignationByNid.get(nid);
 
-    const empCode = masterRec?.employee_code || payRec?.code || printRec?.performance_number || incomingRec?.employee_code || '';
-    const empName = masterRec?.employee_name || payRec?.name || incomingRec?.employee_name || printRec?.employee_name || 'بدون اسم';
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const newRecByNid: Record<string, any> | undefined = newByNid.get(nid);
+    const empCode = masterRec?.employee_code || payRec?.code || printRec?.performance_number || incomingRec?.employee_code
+      || (newRecByNid?.row_data as Record<string, string> | undefined)?.['الكود'] || '';
+    const empName = masterRec?.employee_name || payRec?.name || incomingRec?.employee_name || printRec?.employee_name
+      || (newRecByNid?.row_data as Record<string, string> | undefined)?.['الاسم'] || 'بدون اسم';
     const compAccount = masterRec?.company_account || payRec?.companyAccount || printRec?.company_account || incomingRec?.company_account || '';
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const newRec: Record<string, any> | undefined = newRecByNid || newByName.get(squashNameKey(empName));
 
     if (targetAccount !== 'ALL' && compAccount.toUpperCase() !== targetAccount.toUpperCase()) {
       continue;
@@ -755,8 +830,12 @@ export async function runOfficialPrintForensicAudit(
     }
 
     // ── تحديد التصنيف النهائي والإجراء المطلوب الصارم ──
-    let finalStatus: MatchedForensicRecord['finalForensicStatus'] = 'مطابق ومعتمد';
-    let actionRequired = 'البيانات سليمة ومطابقة ✓';
+    // The default is NOT «مطابق ومعتمد»: falling through every branch used to
+    // leave 1,469 people labelled as matched and approved when they had no
+    // record in any source. A person is matched only when the matched branch
+    // says so.
+    let finalStatus: MatchedForensicRecord['finalForensicStatus'] = 'مفيش سجل في أي مصدر';
+    let actionRequired = 'مراجعة: مفيش سجل في أي مصدر';
 
     const inPrint = !!printRec;
     // A payroll record with an EXPLICIT 0 salary is still present evidence;
@@ -824,6 +903,35 @@ export async function runOfficialPrintForensicAudit(
         finalStatus = 'تم توريد س1 بوارد التأمين وجارٍ الاعتماد';
         actionRequired = `استمارة س1 موردة بوارد التأمين (CRM: ${incDetails?.crmNumber || '—'}) في انتظار صدور الرقم`;
       }
+    } else if (!inPrint && !inPay && !hasIncomingS1) {
+      // مفيش برنت، مفيش مرتبات، مفيش وارد تأمين: إما مسجل في New ولسه ما بدأش،
+      // أو مستقيل، أو مفيش له سجل خالص. كل واحد منهم بياخد لافتته الحقيقية.
+      if (isResigned) {
+        finalStatus = 'مستقيل في شيت الاستقالات (RES)';
+        actionRequired = 'الموظف مستقيل ولا سجل له بالبرنت ولا بالمرتبات — مراجعة إغلاق المدة وتوريد س6 لو لزم';
+      } else if (newRec) {
+        const rawNew = (newRec.row_data || {}) as Record<string, string>;
+        finalStatus = 'تعيين جديد لم يبدأ العمل بعد (شيت New)';
+        actionRequired = `مسجل في شيت New (${rawNew['الحاله'] || rawNew['الحاله التامينيه'] || 'بدون حالة'}) — تاريخ الإمضاء ${rawNew['تاريخ الامضاء'] || '—'} — يلزم توريد س1 عند بدء العمل`;
+        newSheetCount++;
+      } else {
+        finalStatus = 'مفيش سجل في أي مصدر';
+        actionRequired = 'مراجعة: مفيش سجل في البرنت ولا المرتبات ولا وارد التأمين ولا شيت New — تحقق من الكود والرقم القومي قبل أي إجراء';
+        noRecordCount++;
+      }
+    }
+
+    let newDetails: MatchedForensicRecord['newSheetDetails'] = undefined;
+    if (newRec) {
+      const rawNew = (newRec.row_data || {}) as Record<string, string>;
+      newDetails = {
+        status: rawNew['الحاله'] || undefined,
+        insuranceStatus: rawNew['الحاله التامينيه'] || undefined,
+        code: rawNew['الكود'] || rawNew['employee_code'] || undefined,
+        insuranceNumber: rawNew['الرقم التامينى'] || undefined,
+        signedDate: rawNew['تاريخ الامضاء'] || undefined,
+        phone: rawNew['رقم الهاتف'] || undefined,
+      };
     }
 
     records.push({
@@ -861,6 +969,8 @@ export async function runOfficialPrintForensicAudit(
       foundInIncomingInsurance: !!incomingRec,
       foundInResignation: !!resRec,
       foundInMonthlyInsurance: monthlyInsRecords.some((m) => m.national_id === nid),
+      foundInNew: !!newRec,
+      newSheetDetails: newDetails,
       incomingDetails: incDetails,
       resignationDetails: resDetails,
       finalForensicStatus: finalStatus,
@@ -894,6 +1004,8 @@ export async function runOfficialPrintForensicAudit(
     confirmedUninsuredCount,
     missingInPayrollCount,
     dataDiscrepancyCount,
+    newSheetOnlyCount: newSheetCount,
+    noRecordAnywhereCount: noRecordCount,
     duplicateNationalIdsCount: 0,
   };
 
