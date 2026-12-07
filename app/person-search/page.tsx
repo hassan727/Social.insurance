@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 type Hit = Record<string, unknown>;
 type Person = { nationalId: string; name: string; employeeCode: string; companyAccount: string; sourceCount: number; sources: Record<string, Hit> };
-type Res = { query: string; mode: string; people: Person[]; total?: number; counts?: Record<string, number>; error?: string };
+type Res = { query: string; mode: string; people: Person[]; total?: number; counts?: Record<string, number>; warnings?: string[]; error?: string };
 
 const SRC: Record<string, string> = {
   master: 'الماستر', print: 'برنت التأمينات', payroll: 'المرتبات', incoming: 'وارد التأمين',
@@ -73,8 +73,14 @@ export default function PersonSearchPage() {
       {data && !busy && (
         <div>
           <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginBottom: 10 }}>
-            {data.total ? `${data.total} شخص` : 'مفيش نتائج'} · {Object.entries(data.counts || {}).map(([k, v]) => `${SRC[k] || k}: ${v}`).join(' · ')}
+            {data.total ? `${data.total} شخص` : 'مفيش نتائج'} · {Object.entries(data.counts || {}).map(([k, v]) => `${SRC[k] || k}: ${v === -1 ? 'لم تُقرأ' : v}`).join(' · ')}
           </div>
+
+          {!!data.warnings?.length && (
+            <div style={{ fontSize: '0.78rem', color: '#fbbf24', marginBottom: 8 }}>
+              {data.warnings.join(' · ')}
+            </div>
+          )}
 
           {data.people.length === 0 && (
             <div style={{ padding: 14, borderRadius: 10, background: 'rgba(148,163,184,0.08)', border: '1px dashed rgba(148,163,184,0.25)', fontSize: '0.85rem', color: '#cbd5e1' }}>
