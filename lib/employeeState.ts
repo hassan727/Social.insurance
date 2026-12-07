@@ -55,8 +55,8 @@ export function resolveChips(input: {
   }
   let activity: Chip | null = null;
   if (input.resigned) activity = { label: 'استقالة', tone: 'danger' };
-  else if (input.activity === 'active') activity = { label: 'أكتيف', tone: 'success' };
-  else if (input.activity === 'not_active') activity = { label: 'نوت أكتيف', tone: 'danger' };
+  else if (input.activity === 'active') activity = { label: 'Active', tone: 'success' };
+  else if (input.activity === 'not_active') activity = { label: 'Not active', tone: 'danger' };
   return { insurance, activity, resigned: !!input.resigned };
 }
 
