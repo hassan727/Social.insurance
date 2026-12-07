@@ -33,7 +33,7 @@ const NAV_GROUPS: NavGroup[] = [
     // Gated by its own passcode, so a visible link is fine. First in the bar
     // because it is the page he asks about employees from.
     id: 'assistant',
-    label: 'اسأل السيستم',
+    label: 'Ask the system',
     icon: Bot,
     color: '#7c3aed',
     href: '/assistant',
@@ -55,7 +55,7 @@ const NAV_GROUPS: NavGroup[] = [
       {
         href: '/lookup',
         label: 'استدعاء وفحص 360°',
-        desc: 'البحث الفوري وكارت الموظف الموحد وجدول المرتبات والتأمينات 1..12',
+        desc: 'البحث الفوري وبطاقة الموظف الموحد وجدول المرتبات والتأمينات 1..12',
         icon: Search,
         badge: '360°',
         badgeColor: '#a78bfa',
@@ -63,7 +63,7 @@ const NAV_GROUPS: NavGroup[] = [
       {
         href: '/hr-letter',
         label: 'مفردات مرتب',
-        desc: 'طباعة خطاب مفردات المرتب لموظف (رقم قومي + جهة + ربع) مع تصدير إكسل للطلبات',
+        desc: 'طباعة خطاب مفردات المرتب لموظف (رقم قومي + جهة + ربع) مع تصدير Excel للطلبات',
         icon: FileSpreadsheet,
         badge: 'جديد',
         badgeColor: '#34d399',
@@ -79,7 +79,7 @@ const NAV_GROUPS: NavGroup[] = [
       {
         href: '/reports/statement',
         label: 'الكشف الشهري (حساب وشهر)',
-        desc: 'حساب واحد وشهر واحد، كل رقم من الداتابيز، وتصدير Excel',
+        desc: 'حساب واحد وشهر واحد، كل رقم من قاعدة البيانات، وتصدير Excel',
         icon: FileSpreadsheet,
         badge: 'جديد',
         badgeColor: '#0f766e',
