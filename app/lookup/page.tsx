@@ -13,6 +13,7 @@ import { dmy } from '@/lib/dates';
 import { motion, AnimatePresence } from 'framer-motion';
 import * as XLSX from 'xlsx';
 import type { SearchCandidate, EmployeeDetailsResult, MonthAvailability } from '@/lib/lookupService';
+import { monthSourceLabel, type MonthSource } from '@/lib/monthLighting';
 import { resolveChips, activityFromText } from '@/lib/employeeState';
 import StatusChips from '@/components/StatusChips';
 import UnifiedEmployeeCard from '@/components/UnifiedEmployeeCard';
@@ -723,6 +724,32 @@ export default function LookupPage() {
     return false;
   };
 
+  // What a lit month actually holds for the person on screen: payroll, insurance
+  // or both (owner rule, 2026-12-07). Falls back to the month being lit when the
+  // source map is missing (older payloads).
+  const periodSource = (year: number, month: number): MonthSource | null => {
+    const key = `${year}-${month}`;
+    const fromCandidate = (c: SearchCandidate | null | undefined): MonthSource | null => {
+      if (!c) return null;
+      const src = c.joint_period_sources?.[key];
+      if (src === 'payroll' || src === 'insurance' || src === 'both') return src;
+      return c.joint_periods?.includes(key) ? 'both' : null;
+    };
+    if (selectedCandidate) return fromCandidate(selectedCandidate);
+    if (candidates.length > 0) {
+      for (const c of candidates) {
+        const src = fromCandidate(c);
+        if (src) return src;
+      }
+      return null;
+    }
+    if (details?.allMonthsHistory) {
+      const h = details.allMonthsHistory.find((m) => m.year === year && m.month === month);
+      if (h?.lit) return h.inPayroll && h.inInsurance ? 'both' : h.inPayroll ? 'payroll' : 'insurance';
+    }
+    return null;
+  };
+
   const hasAnyJointPeriod = (): boolean => {
     if (selectedCandidate?.joint_periods) {
       return selectedCandidate.joint_periods.length > 0;
@@ -920,7 +947,7 @@ export default function LookupPage() {
                       أول شهر ظهور مشترك (تلقائي)
                       {hasAnyJointPeriod() && (
                         <span
-                          title="الموظف متوفر في كلا الشيتين (مرتبات + تأمينات)"
+                          title="الموظف ظاهر في شهر واحد على الأقل (مرتبات أو تأمينات أو كلاهما)"
                           className="online-dot-container"
                           style={{ marginRight: 2 }}
                         >
@@ -933,7 +960,8 @@ export default function LookupPage() {
                     {availablePeriods.map((p) => {
                       const val = `${p.year}-${p.month}`;
                       const isActive = effS1Ov ? (effS1Ov.year === p.year && effS1Ov.month === p.month) : searchTargetPeriod === val;
-                      const isBoth = isPeriodBothAvailable(p.year, p.month);
+                      const litSrc = periodSource(p.year, p.month);
+                      const isBoth = Boolean(litSrc) || isPeriodBothAvailable(p.year, p.month);
                       return (
                         <button
                           key={`hero_target_${val}`}
@@ -964,11 +992,16 @@ export default function LookupPage() {
                           }}
                           title={
                             isBoth
-                              ? `متوفر في كلا الشيتين (مرتبات + تأمينات) لشهر ${p.month}/${p.year}`
+                              ? `${monthSourceLabel(litSrc) || 'متوفر'} في شهر ${p.month}/${p.year}`
                               : `فحص شهر ${p.month}/${p.year}`
                           }
                         >
                           <span className="font-mono-pro">شهر {p.month}/{p.year}</span>
+                          {litSrc && (
+                            <span style={{ fontSize: 9, fontWeight: 700, opacity: 0.9 }}>
+                              {monthSourceLabel(litSrc)}
+                            </span>
+                          )}
                           {isBoth && (
                             <span
                               className="online-dot-container"
