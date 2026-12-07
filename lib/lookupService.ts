@@ -1112,12 +1112,12 @@ export function lastSalaryOf(rows: Record<string, unknown>[]): { amount: number;
 export type { InsuranceResolution, InsuranceState } from './employeeReconciliation';
 import type { InsuranceResolution as _InsuranceResolution } from './employeeReconciliation';
 
-async function activityOf(person: ActivityInput): Promise<{ state: 'active' | 'not_active' | 'unknown'; months: string[] }> {
+async function activityOf(person: ActivityInput): Promise<{ state: 'active' | 'not_active' | 'unknown'; months: string[]; reason?: string }> {
   try {
     const r = computeActivity(person, await loadActivityContext());
-    return { state: r.state === 'active' ? 'active' : r.state === 'not_active' ? 'not_active' : 'unknown', months: r.months };
+    return { state: r.state === 'active' ? 'active' : r.state === 'not_active' ? 'not_active' : 'unknown', months: r.months, reason: r.reason };
   } catch {
-    return { state: 'unknown', months: [] };
+    return { state: 'unknown', months: [], reason: '' };
   }
 }
 
