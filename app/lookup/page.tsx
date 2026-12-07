@@ -1768,13 +1768,17 @@ export default function LookupPage() {
                         <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
                           <StatusChips chips={headerStateOf(details)} size={14} />
                           {details.resolved?.statusLine ? (
-                            <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>{details.resolved.statusLine}</span>
-                          ) : null}
-                          {details.resolved?.gapLine ? (
-                            <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>{details.resolved.gapLine}</span>
+                            <span style={{ fontSize: 12, color: 'var(--ink-3)', marginInlineStart: 8 }}>{details.resolved.statusLine}</span>
                           ) : null}
                         </div>
                       </div>
+
+                      {/* Readiness sentence: one plain line from what the checks actually found */}
+                      {details.resolved?.gapLine ? (
+                        <div style={{ padding: '10px 18px', borderBottom: '1px solid rgba(15,23,42,0.05)', background: 'rgba(79,70,229,0.05)' }}>
+                          <span style={{ fontSize: 12.5, color: 'var(--ink-2)', lineHeight: 1.8 }}>{details.resolved.gapLine}</span>
+                        </div>
+                      ) : null}
 
                       {/* Bottom row: key fields grid */}
                       <div style={{ padding: '10px 18px', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 8 }}>
