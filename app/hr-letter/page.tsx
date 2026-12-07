@@ -264,7 +264,7 @@ export default function HrLetterPage() {
         </span>
       </div>
       <p style={{ fontSize: 12, color: 'var(--ink-4)', margin: '0 0 20px' }}>
-        خطاب مفردات المرتب لموظف بالرقم القومي: بنوك، تمويل استهلاكي، تقسيط، أو جهة حكومية — مع تصدير إكسل بنفس أعمدة شيت الطلبات.
+        خطاب مفردات المرتب لموظف بالرقم القومي: بنوك، تمويل استهلاكي، تقسيط، أو جهة حكومية — مع تصدير Excel بنفس أعمدة شيت الطلبات.
       </p>
 
       {/* 1) Employee */}
@@ -388,15 +388,15 @@ export default function HrLetterPage() {
             </button>
             <button onClick={addToExcel} disabled={!effectiveEntity} style={secondaryBtn(!effectiveEntity)}>
               <Plus style={{ width: 14, height: 14 }} />
-              إضافة لملف الإكسل
+              إضافة لملف Excel
             </button>
             <button onClick={exportExcel} disabled={!printed.length} style={secondaryBtn(!printed.length)}>
               <FileSpreadsheet style={{ width: 14, height: 14 }} />
-              تصدير إكسل{printed.length ? ` (${printed.length})` : ''}
+              تصدير Excel{printed.length ? ` (${printed.length})` : ''}
             </button>
           </div>
           <p style={{ fontSize: 12, color: 'var(--ink-4)', margin: '10px 0 0' }}>
-            المعاينة فوق هي الورقتين زي ما هيطلعوا. «تحميل PDF» بينزّل الورقتين ملف جاهز من السيستم نفسه — من غير وقت طباعة ولا لينك ولا رقم صفحة بتوع المتصفح، و«طباعة وورد» بتنزل ملف وورد: الوش الخطاب، والضهر الأبيض عليه سطر خفيف فيه المحافظة والمنطقة والإدارة وتاريخ الطباعة والأكونت. الإكسل بنفس أعمدة شيت الطلبات.
+            المعاينة فوق هي الورقتين زي ما هيطلعوا. «تحميل PDF» بينزّل الورقتين ملف جاهز من السيستم نفسه — من غير وقت طباعة ولا لينك ولا رقم صفحة بتوع المتصفح، و«طباعة وورد» بتنزل ملف وورد: الوش الخطاب، والضهر الأبيض عليه سطر خفيف فيه المحافظة والمنطقة والإدارة وتاريخ الطباعة والأكونت. Excel بنفس أعمدة شيت الطلبات.
           </p>
         </div>
       )}
