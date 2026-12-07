@@ -620,7 +620,7 @@ export default function LookupPage() {
 
     const exportRows = candidates.map((c, idx) => {
       const s1Date = s1OverrideFor(c)?.date || c.s1_info?.calculatedDate || c.s1_info?.recordedDate || '—';
-      const s6Date = c.s6_info?.calculatedDate || (c.s6_info?.status === 'active' ? 'مستمر' : '—');
+      const s6Date = c.s6_info?.calculatedDate || (c.s6_info?.status === 'active' ? 'مستمر' : (c.s6_info?.message || '—'));
 
       return {
         'م': idx + 1,
@@ -1324,7 +1324,7 @@ export default function LookupPage() {
                           نتائج البحث الموحدة ({candidates.length} موظف)
                         </h3>
                         <p style={{ fontSize: 12, color: 'var(--ink-2)', margin: 0, display: compactSearch ? 'none' : 'block' }}>
-                          أول شهر ظهور مشترك، وأيام الحضور، والشركة، وحالة التأمين، وموقف الاستقالات • اضغط على الكارت لفتح الملف الكامل
+                          أول شهر ظهور مشترك، وأيام الحضور، والشركة، وحالة التأمين، وموقف الاستقالات • اضغط على البطاقة لفتح الملف الكامل
                           {candidates.length > 1 && (
                             <span style={{ color: 'var(--primary)' }}> • لاختيار شهر موظف معين: اضغط الدائرة على كارته ثم اضغط الشهر من الأعلى</span>
                           )}
@@ -1339,7 +1339,7 @@ export default function LookupPage() {
                           style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, padding: '7px 14px', borderRadius: 10, background: 'rgba(15,23,42,0.05)', color: 'var(--ink-2)', border: '1px solid rgba(15,23,42,0.1)', cursor: 'pointer' }}
                           title="إظهار أو إخفاء كارت نتيجة البحث (الملف مفتوح تحت)"
                         >
-                          {showResultsCardBody ? 'إخفاء الكارت' : 'عرض الكارت'}
+                          {showResultsCardBody ? 'إخفاء البطاقة' : 'عرض البطاقة'}
                         </button>
                       )}
                       <button
@@ -1403,7 +1403,7 @@ export default function LookupPage() {
                         : '';
                       const s1Ov = s1OverrideFor(c);
                       const s1Date = s1Ov?.date || c.s1_info?.calculatedDate || c.s1_info?.recordedDate;
-                      const s6Date = c.s6_info?.calculatedDate || (c.s6_info?.status === 'active' ? 'مستمر' : null);
+                      const s6Date = c.s6_info?.calculatedDate || (c.s6_info?.status === 'active' ? 'مستمر' : (c.s6_info?.message || null));
                       const isRowSelected = selectedCandidate && (
                         selectedCandidate.id === c.id ||
                         ((selectedCandidate.account_id ?? null) === (c.account_id ?? null) && (
@@ -1808,11 +1808,9 @@ export default function LookupPage() {
                               ? dmy(details.resolved.s6.date)
                               : details.resignation?.found
                                 ? 'استقالة'
-                                : details.resolved?.activity?.state === 'not_active' && details.latest_evidence && !details.latest_evidence.withheld && details.latest_evidence.payroll
-                                  ? `آخر شهر مرتبات ${details.latest_evidence.payroll.month}/${details.latest_evidence.payroll.year}`
-                                  : details.s6_calculation?.status === 'active'
-                                    ? 'مستمر بالخدمة'
-                                    : dmy(details.incomingInsurance.record?.subscription_end_date ?? null),
+                                : details.s6_calculation?.status === 'active'
+                                  ? 'مستمر بالخدمة'
+                                  : (details.s6_calculation?.message || '—'),
                             mono: true,
                             colorFn: (_v?: string) => details.resignation?.found || details.s6_calculation?.calculatedDate ? 'var(--danger)' : details.s6_calculation?.status === 'active' ? 'var(--success)' : 'var(--ink-3)',
                             copy: !!details.s6_calculation?.calculatedDate
