@@ -1558,6 +1558,23 @@ export default function LookupPage() {
                             <FieldCard label="رقم الهاتف" accent="var(--success)">
                               <InsJobEditField value={c.phone_number} label="رقم الهاتف" saving={insJobSaving} placeholder="اكتب رقم الهاتف…" onSave={(v) => saveMasterField(c.id, c.national_id || '', 'phone_number', v)} />
                             </FieldCard>
+                            {(() => {
+                              const mb = monthStatusFor(c);
+                              if (!mb) return null;
+                              const tone = mb.src === 'both'
+                                ? { bg: 'rgba(16,185,129,0.10)', bd: 'rgba(16,185,129,0.45)', fg: 'var(--success)' }
+                                : mb.src === 'payroll'
+                                  ? { bg: 'rgba(79,70,229,0.10)', bd: 'rgba(79,70,229,0.40)', fg: 'var(--primary)' }
+                                  : { bg: 'rgba(245,158,11,0.12)', bd: 'rgba(245,158,11,0.45)', fg: 'var(--warn)' };
+                              return (
+                                <FieldCard label={`حالة الشهر ${mb.m}/${mb.y}`} accent={tone.fg}>
+                                  <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 800, background: tone.bg, border: `1px solid ${tone.bd}`, color: tone.fg }}>
+                                    {mb.phrase}
+                                  </span>
+                                </FieldCard>
+                              );
+                            })()}
+
                             <FieldCard label="الوظيفة">
                               <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-0)', overflowWrap: 'anywhere' }}>{c.job_title || '—'}</div>
                               {c.insurance_job_title && c.insurance_job_title !== c.job_title && (
@@ -1742,23 +1759,6 @@ export default function LookupPage() {
                                 </span>
                               </FieldCard>
                             )}
-
-                            {(() => {
-                              const mb = monthStatusFor(c);
-                              if (!mb) return null;
-                              const tone = mb.src === 'both'
-                                ? { bg: 'rgba(16,185,129,0.10)', bd: 'rgba(16,185,129,0.45)', fg: 'var(--success)' }
-                                : mb.src === 'payroll'
-                                  ? { bg: 'rgba(79,70,229,0.10)', bd: 'rgba(79,70,229,0.40)', fg: 'var(--primary)' }
-                                  : { bg: 'rgba(245,158,11,0.12)', bd: 'rgba(245,158,11,0.45)', fg: 'var(--warn)' };
-                              return (
-                                <FieldCard label={`حالة الشهر ${mb.m}/${mb.y}`} accent={tone.fg}>
-                                  <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 800, background: tone.bg, border: `1px solid ${tone.bd}`, color: tone.fg }}>
-                                    {mb.phrase}
-                                  </span>
-                                </FieldCard>
-                              );
-                            })()}
 
                             <FieldCard label="الموقف">
                               <StatusChips chips={resolveChips({ resigned: c.has_resignation, insuranceStatus: c.insurance_status, insurance: c.insurance_state ? { state: c.insurance_state } : null, activity: (c.activity_state === 'active' || c.activity_state === 'not_active') ? c.activity_state : activityFromText(c.status) })} />
