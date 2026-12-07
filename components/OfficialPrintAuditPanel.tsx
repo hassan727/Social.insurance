@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   ShieldCheck,
   AlertTriangle,
@@ -31,6 +31,7 @@ interface AuditApiResponse {
   account: AccountFilter;
   summary: ForensicAuditSummary;
   recordsCount: number;
+  filteredCount?: number;
   printRecord?: { id: string; file_name: string; print_date: string } | null;
   printSource?: {
     fileName: string;
@@ -169,6 +170,7 @@ export default function OfficialPrintAuditPanel() {
   const [summary, setSummary] = useState<ForensicAuditSummary | null>(null);
   const [sampleRecords, setSampleRecords] = useState<MatchedForensicRecord[]>([]);
   const [recordsCount, setRecordsCount] = useState(0);
+  const [filteredCount, setFilteredCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [searchQuery, setSearchQuery] = useState('');
@@ -186,10 +188,17 @@ export default function OfficialPrintAuditPanel() {
   const [printDateDraft, setPrintDateDraft] = useState('');
   const [savingPrintDate, setSavingPrintDate] = useState(false);
   const rowsPerPage = 15;
+  const [listLoading, setListLoading] = useState(false);
+  const summaryRef = useRef<ForensicAuditSummary | null>(null);
+  summaryRef.current = summary;
 
   // ── Fetch summary & filtered records ───────────────────────────────────────
   const fetchSummary = useCallback(async (acc: AccountFilter, filt = selectedFilter, forceRefresh = false) => {
-    setLoading(true);
+    // The first load shows the engine block. Switching between cards keeps the
+    // rows already on screen and only marks the list as refreshing, so a click
+    // never blanks the page while the audit answers.
+    setLoading((wasLoading) => wasLoading || summaryRef.current === null);
+    setListLoading(true);
     setError(null);
     try {
       const res = await fetch(`/api/official-print-audit?action=summary&account=${acc}&filter=${filt}${forceRefresh ? '&refresh=true' : ''}`);
@@ -202,11 +211,13 @@ export default function OfficialPrintAuditPanel() {
       setPrintDateDraft(json.printRecord?.print_date || '');
       setSampleRecords(json.sampleRecords || []);
       setRecordsCount(json.recordsCount || 0);
+      setFilteredCount(json.filteredCount ?? (json.sampleRecords || []).length);
       setCurrentPage(1);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'حدث خطأ غير متوقع');
     } finally {
       setLoading(false);
+      setListLoading(false);
     }
   }, [selectedFilter]);
 
@@ -250,8 +261,11 @@ export default function OfficialPrintAuditPanel() {
       });
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.success) throw new Error(json?.error || 'تعذر حفظ التعديل');
+      // The row reads actualJobTitle / insuranceJobTitle; writing the database
+      // column name left the row showing the old title after a successful save.
+      const rowField = editField === 'current_job_title' ? 'actualJobTitle' : 'insuranceJobTitle';
       setSampleRecords((rows) => rows.map((r) => (r.employeeId === editing.employeeId
-        ? { ...r, [editField]: editValue }
+        ? { ...r, [rowField]: editValue }
         : r)));
       setEditing(null);
     } catch (err: unknown) {
@@ -261,9 +275,14 @@ export default function OfficialPrintAuditPanel() {
     }
   };
 
+  // Setting the filter is enough: the effect on selectedFilter runs the one
+  // request. Calling fetchSummary here too sent every card click twice.
   const handleFilterClick = (filt: typeof selectedFilter) => {
+    if (filt === selectedFilter) {
+      fetchSummary(account, filt);
+      return;
+    }
     setSelectedFilter(filt);
-    fetchSummary(account, filt);
   };
 
   // ── Export ─────────────────────────────────────────────────────────────────
@@ -656,7 +675,12 @@ export default function OfficialPrintAuditPanel() {
           }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <FileText size={14} />
-              ملف البرنت: <strong style={{ color: '#e2e8f0' }}>{printRecord?.file_name || '—'}</strong>
+              ملف البرنت: <strong style={{ color: '#e2e8f0' }}>{printSource?.fileName || printRecord?.file_name || '—'}</strong>
+              {printSource?.fileName && printRecord?.file_name && printSource.fileName !== printRecord.file_name && (
+                <span style={{ fontSize: '0.72rem', color: 'var(--ink-4)' }}>
+                  (تاريخ البرنت مسجل على ملف: {printRecord.file_name})
+                </span>
+              )}
             </span>
             <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               تاريخ البرنت:
@@ -733,7 +757,7 @@ export default function OfficialPrintAuditPanel() {
                   fontSize: '0.75rem', color: 'var(--primary)', background: 'rgba(56,189,248,0.1)',
                   padding: '2px 8px', borderRadius: 8, fontWeight: 700, fontFamily: 'IBM Plex Mono, monospace'
                 }}>
-                  {sampleRecords.length} سجل معروض
+                  {listLoading ? 'جارٍ تحميل القائمة…' : `${sampleRecords.length} من ${filteredCount} سجل`}
                 </span>
               </div>
 
