@@ -106,13 +106,21 @@ export async function GET(request: NextRequest) {
       resignationDate: r.resignation_date, lastWorkingDay: r.last_working_day, resignationType: r.resignation_type,
     });
 
-    if (isNid) {
-      const mi = digits.length === 14
-        ? await db.from('monthly_insurance_records').select('national_id').eq('national_id', digits).limit(200)
-        : await db.from('monthly_insurance_records').select('national_id').like('national_id', `${digits}%`).limit(200);
+    // شيت التأمينات الشهري فيه اسم كمان، فالاسم بيتدور فيه بالاسم مش بس بالرقم.
+    {
+      const cols = 'national_id, employee_name, job_title, insurance_number';
+      const mi = !isNid
+        ? await db.from('monthly_insurance_records').select(cols).ilike('employee_name', `%${raw}%`).limit(PER_SOURCE)
+        : digits.length === 14
+          ? await db.from('monthly_insurance_records').select(cols).eq('national_id', digits).limit(200)
+          : await db.from('monthly_insurance_records').select(cols).like('national_id', `${digits}%`).limit(200);
       if (mi.error) throw new Error(`قراءة التأمينات الشهري فشلت: ${mi.error.message}`);
       counts.monthlyInsurance = (mi.data ?? []).length;
-      for (const r of mi.data ?? []) put(people, digitsOf(r.national_id), {}, 'monthlyInsurance', { present: true });
+      for (const r of mi.data ?? []) {
+        put(people, digitsOf(r.national_id), { name: r.employee_name ?? '' }, 'monthlyInsurance', {
+          jobTitle: r.job_title, insuranceNumber: r.insurance_number, present: true,
+        });
+      }
     }
 
     const sheets = await db.from('dynamic_sheets').select('id').eq('sheet_name', 'New');
