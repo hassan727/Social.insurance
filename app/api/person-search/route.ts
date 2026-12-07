@@ -32,6 +32,7 @@ export async function GET(request: NextRequest) {
     const mode = isNid ? 'nid' : 'name';
     const people = new Map<string, Person>();
     const counts: Record<string, number> = {};
+
     // الرقم القومي مطابقة كاملة على 14 رقم (مفهرسة)، أو بادئة بدون % في الأول
     // لأن % في أول الرقم بتمنع الفهرس وتخلي القراءة تلف على كل الجدول.
     const match = (q: any, col: string) => {
@@ -39,9 +40,55 @@ export async function GET(request: NextRequest) {
       return digits.length === 14 ? q.eq('national_id', digits) : q.like('national_id', `${digits}%`);
     };
 
-    const master = await match(db.from('employees_master')
+    // المصادر بتتقري كلها في نفس الوقت. كل واحدة بتاخد من ثانية لأربع (اسم
+    // بيدور على 65 ألف صف في المرتبات)، فلو استنيناها واحدة ورا التانية
+    // الثواني بتتجمع والبحث بياخد 12 ثانية بدل أطول مصدر واحد.
+    const masterQ = match(db.from('employees_master')
       .select('id, national_id, employee_code, employee_name, company_account, current_job_title, insurance_number, hire_date, current_status')
       .limit(PER_SOURCE), 'employee_name');
+
+    const printQ = (async () => {
+      const imp = await db.from('official_print_imports').select('id, file_name, print_date_used').order('uploaded_at', { ascending: false }).limit(1);
+      const importId = imp.data?.[0]?.id;
+      if (!importId) return { imp: imp.data, rows: [] as Record<string, any>[], error: imp.error };
+      const pr = await match(db.from('official_print_rows')
+        .select('national_id, employee_name, insurance_number, insurance_job_title, company_account, insurance_salary, subscription_start_date, status')
+        .eq('import_id', importId).limit(PER_SOURCE), 'employee_name');
+      return { imp: imp.data, rows: (pr.data ?? []) as Record<string, any>[], error: pr.error };
+    })();
+
+    const payrollQ = match(db.from('monthly_payroll_records')
+      .select('national_id, employee_name, employee_code, job_title, period_year, period_month, raw_data')
+      .limit(400), 'employee_name');
+
+    const incomingQ = match(db.from('incoming_insurance_records')
+      .select('national_id, employee_name, employee_code, job_title, insurance_number, insurance_job_title, company_account, form_type, crm_number, supply_method, record_date, insurance_status')
+      .limit(PER_SOURCE), 'employee_name');
+
+    const resignationQ = match(db.from('resignation_records')
+      .select('national_id, employee_name, resignation_date, last_working_day, resignation_type')
+      .limit(PER_SOURCE), 'employee_name');
+
+    // شيت التأمينات الشهري فيه اسم كمان، فالاسم بيتدور فيه بالاسم مش بس بالرقم.
+    const monthlyInsCols = 'national_id, employee_name, job_title, insurance_number';
+    const monthlyInsQ = !isNid
+      ? db.from('monthly_insurance_records').select(monthlyInsCols).ilike('employee_name', `%${raw}%`).limit(PER_SOURCE)
+      : digits.length === 14
+        ? db.from('monthly_insurance_records').select(monthlyInsCols).eq('national_id', digits).limit(200)
+        : db.from('monthly_insurance_records').select(monthlyInsCols).like('national_id', `${digits}%`).limit(200);
+
+    const newSheetQ = (async () => {
+      const sheets = await db.from('dynamic_sheets').select('id').eq('sheet_name', 'New');
+      const ids = ((sheets.data ?? []) as { id: string }[]).map((s) => s.id);
+      if (!ids.length) return { rows: [] as { row_data: Record<string, string> }[], error: null };
+      const ns = await db.from('sheet_data').select('row_data').in('sheet_id', ids).eq('is_latest', true).limit(20000);
+      return { rows: ((ns.data ?? []) as { row_data: Record<string, string> }[]), error: ns.error };
+    })();
+
+    const [master, printRes, pay, inc, res, mi, ns] = await Promise.all([
+      masterQ, printQ, payrollQ, incomingQ, resignationQ, monthlyInsQ, newSheetQ,
+    ]);
+
     if (master.error) throw new Error(`قراءة الماستر فشلت: ${master.error.message}`);
     counts.master = (master.data ?? []).length;
     for (const r of master.data ?? []) put(people, digitsOf(r.national_id), { name: r.employee_name ?? '', employeeCode: r.employee_code ?? '', companyAccount: r.company_account ?? '' }, 'master', {
@@ -49,24 +96,14 @@ export async function GET(request: NextRequest) {
       insuranceNumber: r.insurance_number, hireDate: r.hire_date, storedStatus: r.current_status,
     });
 
-    const imp = await db.from('official_print_imports').select('id, file_name, print_date_used').order('uploaded_at', { ascending: false }).limit(1);
-    const importId = imp.data?.[0]?.id;
-    if (importId) {
-      const pr = await match(db.from('official_print_rows')
-        .select('national_id, employee_name, insurance_number, insurance_job_title, company_account, insurance_salary, subscription_start_date, status')
-        .eq('import_id', importId).limit(PER_SOURCE), 'employee_name');
-      if (pr.error) throw new Error(`قراءة البرنت فشلت: ${pr.error.message}`);
-      counts.print = (pr.data ?? []).length;
-      for (const r of pr.data ?? []) put(people, digitsOf(r.national_id), { name: r.employee_name ?? '', companyAccount: r.company_account ?? '' }, 'print', {
-        insuranceNumber: r.insurance_number, insuranceJobTitle: r.insurance_job_title, account: r.company_account,
-        insuranceSalary: r.insurance_salary, subscriptionStart: r.subscription_start_date, status: r.status,
-        printFile: imp.data?.[0]?.file_name, printDate: imp.data?.[0]?.print_date_used,
-      });
-    } else counts.print = 0;
+    if (printRes.error) throw new Error(`قراءة البرنت فشلت: ${printRes.error.message}`);
+    counts.print = printRes.rows.length;
+    for (const r of printRes.rows) put(people, digitsOf(r.national_id), { name: r.employee_name ?? '', companyAccount: r.company_account ?? '' }, 'print', {
+      insuranceNumber: r.insurance_number, insuranceJobTitle: r.insurance_job_title, account: r.company_account,
+      insuranceSalary: r.insurance_salary, subscriptionStart: r.subscription_start_date, status: r.status,
+      printFile: printRes.imp?.[0]?.file_name, printDate: printRes.imp?.[0]?.print_date_used,
+    });
 
-    const pay = await match(db.from('monthly_payroll_records')
-      .select('national_id, employee_name, employee_code, job_title, period_year, period_month, raw_data')
-      .limit(400), 'employee_name');
     if (pay.error) throw new Error(`قراءة المرتبات فشلت: ${pay.error.message}`);
     const byNid = new Map<string, Record<string, any>[]>();
     for (const r of pay.data ?? []) {
@@ -87,9 +124,6 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    const inc = await match(db.from('incoming_insurance_records')
-      .select('national_id, employee_name, employee_code, job_title, insurance_number, insurance_job_title, company_account, form_type, crm_number, supply_method, record_date, insurance_status')
-      .limit(PER_SOURCE), 'employee_name');
     if (inc.error) throw new Error(`قراءة وارد التأمين فشلت: ${inc.error.message}`);
     counts.incoming = (inc.data ?? []).length;
     for (const r of inc.data ?? []) put(people, digitsOf(r.national_id), { name: r.employee_name ?? '', employeeCode: r.employee_code ?? '', companyAccount: r.company_account ?? '' }, 'incoming', {
@@ -97,50 +131,33 @@ export async function GET(request: NextRequest) {
       insuranceStatus: r.insurance_status, jobTitle: r.job_title, insuranceJobTitle: r.insurance_job_title,
     });
 
-    const res = await match(db.from('resignation_records')
-      .select('national_id, employee_name, resignation_date, last_working_day, resignation_type')
-      .limit(PER_SOURCE), 'employee_name');
     if (res.error) throw new Error(`قراءة الاستقالات فشلت: ${res.error.message}`);
     counts.resignation = (res.data ?? []).length;
     for (const r of res.data ?? []) put(people, digitsOf(r.national_id), { name: r.employee_name ?? '' }, 'resignation', {
       resignationDate: r.resignation_date, lastWorkingDay: r.last_working_day, resignationType: r.resignation_type,
     });
 
-    // شيت التأمينات الشهري فيه اسم كمان، فالاسم بيتدور فيه بالاسم مش بس بالرقم.
-    {
-      const cols = 'national_id, employee_name, job_title, insurance_number';
-      const mi = !isNid
-        ? await db.from('monthly_insurance_records').select(cols).ilike('employee_name', `%${raw}%`).limit(PER_SOURCE)
-        : digits.length === 14
-          ? await db.from('monthly_insurance_records').select(cols).eq('national_id', digits).limit(200)
-          : await db.from('monthly_insurance_records').select(cols).like('national_id', `${digits}%`).limit(200);
-      if (mi.error) throw new Error(`قراءة التأمينات الشهري فشلت: ${mi.error.message}`);
-      counts.monthlyInsurance = (mi.data ?? []).length;
-      for (const r of mi.data ?? []) {
-        put(people, digitsOf(r.national_id), { name: r.employee_name ?? '' }, 'monthlyInsurance', {
-          jobTitle: r.job_title, insuranceNumber: r.insurance_number, present: true,
-        });
-      }
+    if (mi.error) throw new Error(`قراءة التأمينات الشهري فشلت: ${mi.error.message}`);
+    counts.monthlyInsurance = (mi.data ?? []).length;
+    for (const r of mi.data ?? []) {
+      put(people, digitsOf(r.national_id), { name: r.employee_name ?? '' }, 'monthlyInsurance', {
+        jobTitle: r.job_title, insuranceNumber: r.insurance_number, present: true,
+      });
     }
 
-    const sheets = await db.from('dynamic_sheets').select('id').eq('sheet_name', 'New');
-    const ids = ((sheets.data ?? []) as { id: string }[]).map((s) => s.id);
-    if (ids.length) {
-      const ns = await db.from('sheet_data').select('row_data').in('sheet_id', ids).eq('is_latest', true).limit(20000);
-      if (ns.error) throw new Error(`قراءة شيت New فشلت: ${ns.error.message}`);
-      const hits = ((ns.data ?? []) as { row_data: Record<string, string> }[]).filter((r) => {
-        const nid = digitsOf(r.row_data?.['الرقم القومى'] ?? r.row_data?.['الرقم القومي']);
-        return isNid ? nid.includes(digits) : normName(r.row_data?.['الاسم']).includes(normName(raw));
+    if (ns.error) throw new Error(`قراءة شيت New فشلت: ${ns.error.message}`);
+    const newHits = ns.rows.filter((r) => {
+      const nid = digitsOf(r.row_data?.['الرقم القومى'] ?? r.row_data?.['الرقم القومي']);
+      return isNid ? nid.includes(digits) : normName(r.row_data?.['الاسم']).includes(normName(raw));
+    });
+    counts.newSheet = newHits.length;
+    for (const r of newHits.slice(0, PER_SOURCE)) {
+      const d = r.row_data || {};
+      put(people, digitsOf(d['الرقم القومى'] ?? d['الرقم القومي']), { name: d['الاسم'] ?? '' }, 'newSheet', {
+        status: d['الحاله'], insuranceStatus: d['الحاله التامينيه'], code: d['الكود'],
+        insuranceNumber: d['الرقم التامينى'], signedDate: d['تاريخ الامضاء'], phone: d['رقم الهاتف'],
       });
-      counts.newSheet = hits.length;
-      for (const r of hits.slice(0, PER_SOURCE)) {
-        const d = r.row_data || {};
-        put(people, digitsOf(d['الرقم القومى'] ?? d['الرقم القومي']), { name: d['الاسم'] ?? '' }, 'newSheet', {
-          status: d['الحاله'], insuranceStatus: d['الحاله التامينيه'], code: d['الكود'],
-          insuranceNumber: d['الرقم التامينى'], signedDate: d['تاريخ الامضاء'], phone: d['رقم الهاتف'],
-        });
-      }
-    } else counts.newSheet = 0;
+    }
 
     const list = Array.from(people.values())
       .map((p) => ({ ...p, sourceCount: Object.keys(p.sources).length }))
