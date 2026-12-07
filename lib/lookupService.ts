@@ -5,6 +5,13 @@ import { resolveAccountRecord } from '@/lib/accountResolver';
 import { computeActivity, loadActivityContext, type ActivityInput } from '@/lib/activityStatus';
 import { buildLitMonths } from '@/lib/monthLighting';
 import { resolveEmployeeState, type ResolvedEmployeeState } from '@/lib/employeeReconciliation';
+import { parseAnyDate } from '@/lib/dates';
+
+/** A date cell from any source as yyyy-mm-dd; other values keep their text. */
+const isoDateOrNull = (v: unknown): string | null => {
+  if (v === null || v === undefined || v === '') return null;
+  return parseAnyDate(v) ?? String(v).trim();
+};
 
 export interface S1CalculationInfo {
   calculatedDate: string | null;
@@ -338,9 +345,9 @@ function mergeIntoPersonMap(
       insurance_number: raw.insurance_number ? String(raw.insurance_number).trim() : null,
       job_title: (raw.current_job_title || raw.job_title) ? String(raw.current_job_title || raw.job_title).trim() : null,
       insurance_job_title: raw.insurance_job_title ? String(raw.insurance_job_title).trim() : null,
-      subscription_start_date: (raw.insurance_start_date || raw.subscription_start_date) ? String(raw.insurance_start_date || raw.subscription_start_date).trim() : null,
-      subscription_end_date: raw.subscription_end_date ? String(raw.subscription_end_date).trim() : null,
-      hire_date: raw.hire_date ? String(raw.hire_date).trim() : null,
+      subscription_start_date: isoDateOrNull(raw.insurance_start_date || raw.subscription_start_date),
+      subscription_end_date: isoDateOrNull(raw.subscription_end_date),
+      hire_date: isoDateOrNull(raw.hire_date),
       phone_number: raw.phone_number ? String(raw.phone_number).trim() : null,
     };
 
