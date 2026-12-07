@@ -33,7 +33,7 @@ const PROFILE_FIELDS: [string, string][] = [['current_job_title', 'المهنة 
   ['insurance_start_date', 'بداية الاشتراك'], ['hire_date', 'تاريخ التعيين'], ['resignation_date', 'تاريخ الاستقالة'], ['last_working_day', 'آخر يوم عمل'],
   ['phone_number', 'التليفون'], ['address', 'العنوان']];
 
-const STATUS_AR: Record<string, string> = { active: 'نشط', 'not active': 'نوت أكتيف', not_active: 'نوت أكتيف', inactive: 'غير نشط', resigned: 'استقالة', new: 'جديد' };
+const STATUS_AR: Record<string, string> = { active: 'Active', 'not active': 'Not active', not_active: 'Not active', inactive: 'غير نشط', resigned: 'استقالة', new: 'جديد' };
 const statusAr = (v: unknown) => { const s = String(v ?? '').trim(); return s ? STATUS_AR[s.toLowerCase()] ?? s : '—'; };
 
 export function EmployeeCoreEditor({ id, employee, onSaved }: { id: string; employee: Record<string, unknown>; onSaved?: () => void }) {
