@@ -1457,8 +1457,8 @@ export default function LookupPage() {
                         ? `حالة شهر (${searchTargetPeriod.split('-')[1]}/${searchTargetPeriod.split('-')[0]})`
                         : '';
                       const s1Ov = s1OverrideFor(c);
-                      const s1Date = s1Ov?.date || c.s1_info?.calculatedDate || c.s1_info?.recordedDate;
-                      const s6Date = c.s6_info?.calculatedDate || (c.s6_info?.status === 'active' ? 'مستمر' : (c.s6_info?.message || null));
+                      const s1Date = dmy(s1Ov?.date || c.s1_info?.calculatedDate || c.s1_info?.recordedDate || '');
+                      const s6Date = c.s6_info?.calculatedDate ? dmy(c.s6_info.calculatedDate) : (c.s6_info?.status === 'active' ? 'مستمر' : (c.s6_info?.message || null));
                       const isRowSelected = selectedCandidate && (
                         selectedCandidate.id === c.id ||
                         ((selectedCandidate.account_id ?? null) === (c.account_id ?? null) && (
@@ -1704,7 +1704,7 @@ export default function LookupPage() {
                                   const dt = s1Ov?.date || c.s1_info?.calculatedDate || c.s1_info?.recordedDate;
                                   if (s1Ov || st === 'calculated' || c.s1_info?.recordedDate) return (
                                     <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'rgba(56,189,248,0.15)', border: '1px solid rgba(56,189,248,0.4)', color: 'var(--info)' }}>
-                                      ✅ جاهز ({dt})
+                                      ✅ جاهز ({dt ? dmy(dt) : '—'})
                                     </span>
                                   );
                                   return (
@@ -1727,7 +1727,7 @@ export default function LookupPage() {
                                   );
                                   if (st === 'calculated') return (
                                     <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'rgba(253,164,175,0.15)', border: '1px solid rgba(253,164,175,0.4)', color: 'var(--danger)' }}>
-                                      ✅ جاهز ({dt})
+                                      ✅ جاهز ({dt ? dmy(dt) : '—'})
                                     </span>
                                   );
                                   return (
@@ -1884,7 +1884,11 @@ export default function LookupPage() {
                           {
                             icon: '📅',
                             label: 'بداية الاشتراك (س1)',
-                            value: details.s1_calculation?.calculatedDate || details.incomingInsurance.record?.subscription_start_date || (details.s1_calculation?.status === 'insufficient_data' ? '—' : null),
+                            value: (() => {
+                              const v = details.s1_calculation?.calculatedDate || details.incomingInsurance.record?.subscription_start_date;
+                              if (v) return dmy(v);
+                              return details.s1_calculation?.status === 'insufficient_data' ? '—' : null;
+                            })(),
                             mono: true,
                             colorFn: (_v?: string) => 'var(--info)',
                             copy: !!(details.s1_calculation?.calculatedDate || details.incomingInsurance.record?.subscription_start_date)
@@ -2282,8 +2286,8 @@ export default function LookupPage() {
                                 { label: 'الوظيفة', value: details.incomingInsurance.record?.job_title },
                                 { label: 'الرقم التأميني', value: details.incomingInsurance.record?.insurance_number, mono: true, accent: 'var(--primary)' },
                                 { label: 'التأمين في الدليل', value: details.masterStatus?.insuranceValue },
-                                { label: 'بداية الاشتراك', value: details.incomingInsurance.record?.subscription_start_date, mono: true },
-                                { label: 'نهاية الاشتراك', value: details.incomingInsurance.record?.subscription_end_date, mono: true },
+                                { label: 'بداية الاشتراك', value: details.incomingInsurance.record?.subscription_start_date ? dmy(details.incomingInsurance.record.subscription_start_date) : undefined, mono: true },
+                                { label: 'نهاية الاشتراك', value: details.incomingInsurance.record?.subscription_end_date ? dmy(details.incomingInsurance.record.subscription_end_date) : undefined, mono: true },
                                 { label: 'سبب الانتهاء', value: details.incomingInsurance.record?.termination_reason },
                               ].map((item, i) => <DataRow key={i} {...item} />)}
                             </div>
