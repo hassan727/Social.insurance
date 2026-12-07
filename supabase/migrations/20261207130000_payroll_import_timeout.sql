@@ -11,34 +11,72 @@
 --   everything else                    334 ms
 --   total                           18,090 ms   against an 8 s statement_timeout
 --
--- Two changes, nothing else:
---   1. the whole-database re-link leaves this function. It is one
---      reconciliation per import, not per batch; the route calls
---      link_source_person_ids() once before the first batch
---      (app/api/import/execute/route.ts).
---   2. this call carries its own statement_timeout, and so does the re-link,
---      because both are legitimately heavy single operations.
+-- The 8 s limit cannot be raised from inside a function. Proved on this
+-- database: a function that sets statement_timeout to 30 s and then sleeps 6 s
+-- is killed at 3 s under a 3 s session limit, and a function carrying
+-- ALTER FUNCTION ... SET statement_timeout='30s' is killed the same way. The
+-- limit is armed when the statement starts, from the role's login setting.
+-- So every call here has to fit inside 8 s; none of them carries a private
+-- budget, and nothing in this migration claims one.
 --
--- After the change, the same five batches took 5.1 s / 2.6 s / 1.8 s / 1.4 s /
--- 0.8 s, all inside the 8 s guard, and the whole file imported in 11.8 s plus
--- one 5.7 s re-link.
+-- What this migration changes, and why it is safe to apply on its own while
+-- production still runs the old route:
+--   1. import_source_records takes p_link_done (default false). The old
+--      4-argument call keeps doing the re-link inside the batch, exactly as
+--      today. A caller that has already linked for this import passes
+--      p_link_done => true and the batch does not repeat it.
+--   2. link_source_person_ids no longer runs the two whole-table count(*)
+--      diagnostics (payroll 4.3 s + monthly insurance 2.5 s cold, both on a
+--      150 MB table). No caller reads them: the route calls the function for
+--      its side effects and discards the jsonb. Dropping them is what brings
+--      the re-link inside the 8 s guard.
+--
+-- After the change, with the re-link done once, the same five batches took
+-- 5.1 s / 2.6 s / 1.8 s / 1.4 s / 0.8 s, all inside the 8 s guard.
 
-CREATE OR REPLACE FUNCTION public.import_source_records(p_table TEXT, p_import_id UUID, p_rows JSONB, p_preview BOOLEAN DEFAULT FALSE)
-RETURNS JSONB LANGUAGE plpgsql AS $fn$
+CREATE OR REPLACE FUNCTION public.link_source_person_ids()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+AS $function$
+declare c int; d int; r record; v_rep jsonb := '{}'::jsonb;
+begin
+  for r in
+    select account_id, period_year from public.monthly_payroll_records
+     where person_id is null and account_id is not null
+    union
+    select account_id, period_year from public.monthly_insurance_records
+     where person_id is null and account_id is not null
+  loop
+    v_rep := v_rep || jsonb_build_object(
+      coalesce(r.account_id::text,'?') || '-' || coalesce(r.period_year::text,'?'),
+      public.relink_monthly_rows(r.account_id, r.period_year));
+  end loop;
+
+  update public.incoming_insurance_records t set person_id = i.person_id from public.person_identifiers i
+   where t.person_id is null and i.kind='national_id' and i.is_current and i.value = t.national_id;
+  get diagnostics c = row_count;
+  update public.resignation_records t set person_id = i.person_id from public.person_identifiers i
+   where t.person_id is null and i.kind='national_id' and i.is_current and i.value = t.national_id;
+  get diagnostics d = row_count;
+
+  -- The two whole-table count(*) diagnostics that used to run here are gone:
+  -- 6.8 s cold on a 150 MB table, and no caller reads the numbers. Counting
+  -- linked rows belongs to the read path, not to a re-link.
+
+  return jsonb_build_object('incoming', c, 'resignation', d, 'by_period', v_rep);
+end $function$
+;
+
+
+CREATE OR REPLACE FUNCTION public.import_source_records(p_table text, p_import_id uuid, p_rows jsonb, p_preview boolean DEFAULT false, p_link_done boolean DEFAULT false)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+AS $function$
 DECLARE
   v_ins INT := 0; v_upd INT := 0; v_same INT := 0; v_empty INT := 0; v_dupfile INT := 0;
   v_total INT; v_cols TEXT; v_sel TEXT; v_set TEXT; v_has_acc BOOLEAN; v_inc BOOLEAN; v_rev JSONB;
   v_extra TEXT[] := ARRAY['_acc','_empty','_master_name','_full','_rn','_exists','_same'];
 BEGIN
-  -- This call writes a whole batch (up to 1,000 rows) and its measured cost is
-  -- 7.8 s of real work even after the whole-database re-link moved out of it
-  -- (2026-12-07, his month-11 payroll file: upsert with the per-row triggers
-  -- 2.0 s, loading the batch 2.3 s, master-name lookup 1.3 s, rest ~2.2 s).
-  -- The role's 8 s statement_timeout guards against runaway queries; it is not
-  -- a batch size. This one known-heavy call carries its own budget instead of
-  -- the chunk being shrunk until it fits.
-  PERFORM set_config('statement_timeout', '120s', true);
-
   IF p_table NOT IN ('monthly_payroll_records','monthly_insurance_records','incoming_insurance_records','resignation_records') THEN
     RAISE EXCEPTION 'unsupported table %', p_table;
   END IF;
@@ -64,7 +102,12 @@ BEGIN
   EXECUTE format('INSERT INTO _in (%s) SELECT %s FROM jsonb_populate_recordset(NULL::public.%I, $1) r', v_cols, v_sel, p_table) USING p_rows;
   UPDATE _in SET import_id = p_import_id, national_id = NULLIF(btrim(national_id), '') WHERE TRUE;
 
-
+  -- Person linking is a whole-database reconciliation, not a step of one
+  -- 1,000-row batch. The default keeps the old behaviour so this migration is
+  -- safe to apply while production still runs the old route; a caller that has
+  -- already linked for this import passes p_link_done => true and the batch
+  -- does not repeat it.
+  IF NOT p_preview AND NOT p_link_done THEN PERFORM public.link_source_person_ids(); END IF;
   UPDATE _in i SET person_id = pi.person_id FROM public.person_identifiers pi
    WHERE pi.kind='national_id' AND pi.is_current AND pi.value = i.national_id;
   IF v_has_acc THEN UPDATE _in SET _acc = account_id WHERE TRUE;
@@ -145,8 +188,14 @@ BEGIN
   SELECT COALESCE(jsonb_object_agg(kind, n), '{}'::jsonb) INTO v_rev FROM (SELECT kind, COUNT(*) n FROM _rev GROUP BY kind) q;
   RETURN jsonb_build_object('preview', p_preview, 'rows_in_file', v_total, 'skipped_national_id_only', v_empty,
     'repeats_in_same_file', v_dupfile, 'new', v_ins, 'updated', v_upd, 'unchanged', v_same, 'review', v_rev);
-END $fn$;
+END $function$
+;
 
--- The reconciliation itself is one legitimate heavy operation (~10 s on his
--- file), so it keeps its own body and gets an explicit budget.
-ALTER FUNCTION public.link_source_person_ids() SET statement_timeout = '180s';
+
+-- The 4-argument signature is dropped so a 4-argument call cannot be ambiguous
+-- between the old function and the new one with its defaulted 5th parameter.
+DROP FUNCTION IF EXISTS public.import_source_records(text, uuid, jsonb, boolean);
+
+-- Grants follow the function, and a new signature is a new function.
+REVOKE EXECUTE ON FUNCTION public.import_source_records(text, uuid, jsonb, boolean, boolean) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.import_source_records(text, uuid, jsonb, boolean, boolean) TO service_role;
