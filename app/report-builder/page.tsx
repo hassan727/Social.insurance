@@ -27,7 +27,8 @@ const AVAILABLE_FIELDS = [
   { key: 'national_id', label: 'الرقم القومي', group: 'المعلومات الأساسية' },
   { key: 'employee_name', label: 'اسم الموظف', group: 'المعلومات الأساسية' },
   { key: 'company_account', label: 'الحساب (Account)', group: 'المعلومات الأساسية' },
-  { key: 'current_status', label: 'الحالة الوظيفية', group: 'المعلومات الأساسية' },
+  { key: 'current_status', label: 'الحالة المخزنة في السجل', group: 'المعلومات الأساسية' },
+  { key: 'activity_state', label: 'الحالة (محسوبة)', group: 'المعلومات الأساسية' },
   { key: 'current_job_title', label: 'الوظيفة الحالية', group: 'المعلومات الوظيفية' },
   { key: 'current_department', label: 'الإدارة', group: 'المعلومات الوظيفية' },
   { key: 'current_region', label: 'المنطقة / الفرع', group: 'المعلومات الوظيفية' },
@@ -52,7 +53,7 @@ export default function ReportBuilderPage() {
     'current_job_title', 'insurance_number', 'insurance_status'
   ]);
   const [filters, setFilters] = useState<FilterRow[]>([
-    { field: 'current_status', operator: 'eq', value: 'Active' }
+    { field: 'activity_state', operator: 'eq', value: 'active' }
   ]);
   const [reportTitle, setReportTitle] = useState('تقرير مخصص جديد');
   const [results, setResults] = useState<any[]>([]);
@@ -86,7 +87,7 @@ export default function ReportBuilderPage() {
   };
 
   const addFilter = () => {
-    setFilters((prev) => [...prev, { field: 'current_status', operator: 'eq', value: '' }]);
+    setFilters((prev) => [...prev, { field: 'activity_state', operator: 'eq', value: '' }]);
   };
 
   const removeFilter = (index: number) => {
