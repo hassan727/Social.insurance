@@ -185,6 +185,9 @@ export default function OfficialPrintAuditPanel() {
   const [editField, setEditField] = useState<'current_job_title' | 'insurance_job_title'>('current_job_title');
   const [savingEdit, setSavingEdit] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
+  // The master edit route records who made the change; without a name it refuses.
+  const [editorName, setEditorName] = useState('');
+  const [notice, setNotice] = useState<string | null>(null);
   const [printDateDraft, setPrintDateDraft] = useState('');
   const [savingPrintDate, setSavingPrintDate] = useState(false);
   const rowsPerPage = 15;
@@ -246,21 +249,27 @@ export default function OfficialPrintAuditPanel() {
 
   const saveJobTitle = async () => {
     if (!editing) return;
+    if (!editorName.trim()) {
+      setEditError('اكتب اسم من يعدّل — التعديل بيتسجل باسمه في سجل الموظف');
+      return;
+    }
     setSavingEdit(true);
     setEditError(null);
     try {
-      const res = await fetch('/api/official-print-audit/job-title', {
-        method: 'POST',
+      // The app's one write path for the master: it checks the value, tests for
+      // duplicates, writes the employee history row and marks the edit as a
+      // manual one in the same transaction. There is no second endpoint.
+      const res = await fetch(`/api/employee/${editing.employeeId}/master`, {
+        method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          employeeId: editing.employeeId,
-          field: editField,
-          newValue: editValue,
-          printTitle: editing.insuranceJobTitle,
+          [editField]: editValue,
+          confirmed_by: editorName.trim(),
+          reason: 'تعديل المسمى من شاشة التدقيق الجنائي',
         }),
       });
       const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.success) throw new Error(json?.error || 'تعذر حفظ التعديل');
+      if (!res.ok || !json?.success) throw new Error(json?.message || json?.error || 'تعذر حفظ التعديل');
       // The row reads actualJobTitle / insuranceJobTitle; writing the database
       // column name left the row showing the old title after a successful save.
       const rowField = editField === 'current_job_title' ? 'actualJobTitle' : 'insuranceJobTitle';
@@ -268,6 +277,10 @@ export default function OfficialPrintAuditPanel() {
         ? { ...r, [rowField]: editValue }
         : r)));
       setEditing(null);
+      // The numbers on the cards come from a saved run: they move on the next
+      // audit, not on this edit, so say so instead of leaving a stale count
+      // looking live.
+      setNotice('تم حفظ التعديل في الماستر واتسجل في سجل الموظف. أرقام الكروت هتتحدث مع التدقيق الجاي.');
     } catch (err: unknown) {
       setEditError(err instanceof Error ? err.message : 'تعذر حفظ التعديل');
     } finally {
@@ -550,6 +563,18 @@ export default function OfficialPrintAuditPanel() {
         }}>
           <AlertTriangle size={18} />
           <span style={{ fontWeight: 600 }}>{error}</span>
+        </div>
+      )}
+
+      {/* ── Notice after a saved edit ─────────────────────────────────────── */}
+      {notice && (
+        <div style={{
+          background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.3)',
+          borderRadius: 14, padding: '0.85rem 1.25rem',
+          display: 'flex', alignItems: 'center', gap: 10, color: 'var(--ink-2)',
+        }}>
+          <CheckCircle2 size={18} color="#059669" />
+          <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>{notice}</span>
         </div>
       )}
 
@@ -1149,6 +1174,19 @@ export default function OfficialPrintAuditPanel() {
               ))}
             </div>
 
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <span style={{ fontSize: '0.78rem', color: 'var(--ink-3)' }}>من يعدّل (مطلوب)</span>
+              <input
+                value={editorName}
+                onChange={(e) => setEditorName(e.target.value)}
+                placeholder="اسم الشخص اللي بيعدّل"
+                style={{
+                  padding: '10px 12px', borderRadius: 10, border: '1px solid var(--border)',
+                  background: 'var(--surface)', color: 'var(--ink-0)', fontSize: '0.9rem',
+                }}
+              />
+            </label>
+
             {editError && <div style={{ color: 'var(--danger)', fontSize: '0.8rem', fontWeight: 700 }}>{editError}</div>}
 
             <div style={{ display: 'flex', justifyContent: 'flex-start', gap: 8 }}>
@@ -1178,7 +1216,8 @@ export default function OfficialPrintAuditPanel() {
               </button>
             </div>
             <span style={{ fontSize: '0.72rem', color: 'var(--ink-4)' }}>
-              الحفظ في قاعدة بيانات البرنامج فقط. شيتات جوجل مش بتتكتب من هنا.
+              الحفظ بيمشي على نفس مسار تعديل الماستر (فحص القيمة، منع التكرار، وسجل باسم من عدّل).
+              في قاعدة بيانات البرنامج فقط — شيتات جوجل مش بتتكتب من هنا.
             </span>
           </div>
         </div>
