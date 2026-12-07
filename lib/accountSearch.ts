@@ -7,6 +7,7 @@
 
 import { supabaseService } from '@/lib/supabaseServer';
 import { monthLightsUp } from '@/lib/monthLighting';
+import { getSnapshot } from '@/lib/employeeSnapshot';
 import type { SearchCandidate } from '@/lib/lookupService';
 import { nidProblem, holdReason } from '@/lib/reviewFlags';
 
@@ -169,6 +170,7 @@ export async function searchRecords(term: string, scope?: string | null, mode?: 
   ]);
 
   const out: SearchCandidate[] = [];
+  const snap = await getSnapshot();
   const monthKey = (y: number, m: number) => `${y}-${m}`;
   const latest = (keys: string[]) => keys
     .map((k) => k.split('-').map(Number) as [number, number])
@@ -199,6 +201,7 @@ export async function searchRecords(term: string, scope?: string | null, mode?: 
       record_kind: 'master',
       operating_no: m.operating_no,
       status: m.current_status,
+      activity_state: snap.activity.get(m.id)?.state ?? null,
       insurance_status: m.insurance_status,
       insurance_number: m.insurance_number,
       job_title: m.current_job_title,
