@@ -66,6 +66,14 @@ interface ApiResponse {
 // HELPERS
 // ═══════════════════════════════════════════════════════════════════════════
 
+function activityBadge(activity: ActivityInfo | null | undefined) {
+  const state = activity?.state;
+  if (state === 'active') return { text: 'Active', bg: 'rgba(52,211,153,0.12)', color: 'var(--success)', border: 'rgba(52,211,153,0.3)' };
+  if (state === 'not_active') return { text: 'Not active', bg: '#fee2e2', color: '#991b1b', border: '#dc2626' };
+  if (state === 'resigned') return { text: 'استقالة', bg: 'rgba(251,113,133,0.12)', color: 'var(--danger)', border: 'rgba(251,113,133,0.3)' };
+  return { text: 'لا توجد بيانات مرتبات للحساب', bg: 'rgba(100,116,139,0.15)', color: 'var(--ink-3)', border: 'rgba(100,116,139,0.3)' };
+}
+
 function statusBadge(status: string | null) {
   if (!status) return { text: 'غير محدد', bg: 'rgba(100,116,139,0.15)', color: 'var(--ink-3)', border: 'rgba(100,116,139,0.3)' };
   const s = status.trim();
@@ -493,7 +501,7 @@ export default function EmployeesListPage() {
               </div>
             ) : (
               employees.map((emp, idx) => {
-                const sb = statusBadge(emp.current_status);
+                const sb = activityBadge(emp.activity);
 
                 return (
                   <div
@@ -683,7 +691,7 @@ export default function EmployeesListPage() {
           </div>
         ) : (
           employees.map((emp) => {
-            const sb = statusBadge(emp.current_status);
+            const sb = activityBadge(emp.activity);
             const cc = completenessColor(emp.data_completeness_score);
             const score = emp.data_completeness_score ?? 0;
 
