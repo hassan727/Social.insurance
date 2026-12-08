@@ -13,17 +13,10 @@ import { supabaseService } from './supabaseServer';
 import { cleanNationalId } from './smartImportService';
 import type { Json } from '@/types/supabase';
 
-export function normalizeArabicText(text: string): string {
-  if (!text) return '';
-  return text
-    .trim()
-    .replace(/[أإآء]/g, 'ا')
-    .replace(/ة/g, 'ه')
-    .replace(/ى/g, 'ي')
-    .replace(/[\u064B-\u065F]/g, '')
-    .replace(/\s+/g, ' ')
-    .toLowerCase();
-}
+// One implementation, in lib/arabicText.ts, so duplicate detection can use it
+// without pulling in the database client.
+import { normalizeArabicText } from './arabicText';
+export { normalizeArabicText };
 
 export type MatchConfidence = 'exact_national_id' | 'exact_account_code' | 'exact_insurance_no' | 'candidate_review' | 'no_match';
 

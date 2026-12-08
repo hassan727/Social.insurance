@@ -1,4 +1,6 @@
 import { getExactRowsForPerson, type ExactPersonRow } from './exactLookup';
+import { compareSourcedCodes, type CodeDisagreement } from './sourceDisagreement';
+import { classifySamePerson, type PossibleDuplicate } from './duplicatePeople';
 import { supabaseService } from '@/lib/supabaseServer';
 import { canonicalizeRow, baseSheetName, buildEmployeeSheetViews, displayPhone, type EmployeeSheetView } from './sheetFields';
 import { resolveAccountRecord } from '@/lib/accountResolver';
@@ -87,6 +89,8 @@ export interface SearchCandidate {
   s1_months?: { year: number; month: number; attendance_days: string | null; inBoth: boolean }[];
   /** months that carry his national id but not his employee code (never lit; a data gap) */
   nid_only_months?: string[];
+  /** other master rows that look like the same man under a different national id (never merged here) */
+  possible_duplicates?: PossibleDuplicate[];
   // Account-scoped search results (lib/accountSearch.ts): one result per employee record inside one account.
   account_id?: number | null;
   account_name?: string | null;
@@ -882,9 +886,15 @@ export interface EmployeeDetailsResult {
   identifiers: {
     national_id: string | null;
     employee_code: string | null;
+    /** plain words naming where employee_code was taken from when the row itself had none */
+    employee_code_source?: string | null;
     employee_name: string | null;
   };
   conflicts: string[];
+  /** other master rows that look like the same man under a different national id (never merged here) */
+  possible_duplicates?: PossibleDuplicate[];
+  /** where the sources disagree about the employee code: both codes, each with its source */
+  code_disagreement?: CodeDisagreement;
   // Cross-source field disagreements detected by the consolidation merge:
   // field key -> per-source newest values. The scalar value is WITHHELD
   // (never auto-selected); every competing value is shown with its source.
@@ -1834,12 +1844,210 @@ export async function getEmployeeFullDetails(params: {
     activity: resolvedActivity,
     systemNumber: (incomingRecord?.insurance_number as string) || (masterEmp?.insurance_number as string) || null,
   });
+  // A code that two sources disagree about is shown, never resolved by the app.
+  const payrollCodeRow = hasValidNid
+    ? await supabaseService
+        .from('monthly_payroll_records')
+        .select('employee_code')
+        .eq('national_id', cleanNid)
+        .not('employee_code', 'is', null)
+        .limit(5)
+    : { data: [] as { employee_code: string | null }[] };
+  const payrollCode = (payrollCodeRow.data || [])
+    .map((r: { employee_code: string | null }) => r.employee_code)
+    .find((c) => normCode(c)) || null;
+  const codeDisagreement = compareSourcedCodes([
+    { source: 'الماستر', code: (masterEmp?.employee_code as string) || null },
+    { source: 'وارد التأمينات', code: (incomingRecord?.employee_code as string) || null },
+    { source: 'شيت الريزاين', code: (resignationRecords[0]?.employee_code as string) || null },
+    { source: 'المرتبات', code: payrollCode },
+  ]);
+
+  // Person-level code resolution. A single row can be code-less while the same
+  // person's own records carry the code (the برنت row, the master). Take it from
+  // the person, and say in plain words where it came from, so the source is
+  // visible and nothing looks invented. Only a person with no code anywhere
+  // stays without one.
+  // Same man under a second national id: surface it, never merge it and never
+  // delete a row. The id that carries the payroll and the insurance is the one
+  // treated as the person; a near-identical id carrying nothing is its variant.
+  let possibleDuplicates: PossibleDuplicate[] = [];
+  if (hasValidNid && masterEmp) {
+    const masterName = String(masterEmp.employee_name || '').trim();
+    const nameHead = masterName.split(/\s+/).slice(0, 3).join(' ');
+    if (nameHead.length >= 4) {
+      // Accounts are written «M.G» in one row and «MG» in another, so compare the
+      // resolved account, not the text.
+      const acctKey = (v: unknown): string | null => {
+        const id = resolveAccountText(v);
+        return id !== null ? String(id) : (String(v || '').trim().toLowerCase() || null);
+      };
+      const hasDataOf = async (nid: string): Promise<boolean> => {
+        const [pay, ins] = await Promise.all([
+          supabaseService.from('monthly_payroll_records').select('id', { head: true, count: 'exact' }).eq('national_id', nid),
+          supabaseService.from('monthly_insurance_records').select('id', { head: true, count: 'exact' }).eq('national_id', nid),
+        ]);
+        return (pay.count ?? 0) + (ins.count ?? 0) > 0;
+      };
+      const { data: nameRows } = await supabaseService
+        .from('employees_master')
+        .select('national_id, employee_code, employee_name, company_account')
+        .ilike('employee_name', `%${nameHead}%`)
+        .limit(60);
+      const target = {
+        national_id: cleanNid,
+        employee_name: masterName,
+        company_account: acctKey(masterEmp.company_account),
+        employee_code: (masterEmp.employee_code as string) || null,
+        has_data: await hasDataOf(cleanNid),
+      };
+      for (const row of ((nameRows || []) as { national_id: string | null; employee_code: string | null; employee_name: string | null; company_account: string | null }[])) {
+        if (!row.national_id || row.national_id === cleanNid) continue;
+        if (possibleDuplicates.some((d) => d.national_id === row.national_id)) continue;
+        const candidate = {
+          national_id: row.national_id,
+          employee_name: row.employee_name,
+          company_account: acctKey(row.company_account),
+          employee_code: row.employee_code,
+          has_data: false,
+        };
+        // Cheap filters first, so the payroll/insurance check only runs on a real candidate.
+        const pre = classifySamePerson(target, candidate);
+        if (!pre) continue;
+        candidate.has_data = await hasDataOf(row.national_id);
+        const relation = classifySamePerson(target, candidate);
+        if (!relation) continue;
+        possibleDuplicates.push({
+          national_id: row.national_id,
+          employee_name: row.employee_name,
+          employee_code: row.employee_code,
+          company_account: row.company_account,
+          tier: relation.tier,
+          relation: relation.relation,
+          digit_distance: relation.digitDistance,
+          has_data: candidate.has_data,
+        });
+      }
+    }
+  }
+
+  // A code that two sources disagree about is shown, never resolved by the app.
+  const payrollCodeRow = hasValidNid
+    ? await supabaseService
+        .from('monthly_payroll_records')
+        .select('employee_code')
+        .eq('national_id', cleanNid)
+        .not('employee_code', 'is', null)
+        .limit(5)
+    : { data: [] as { employee_code: string | null }[] };
+  const payrollCode = (payrollCodeRow.data || [])
+    .map((r: { employee_code: string | null }) => r.employee_code)
+    .find((c) => normCode(c)) || null;
+  const codeDisagreement = compareSourcedCodes([
+    { source: 'الماستر', code: (masterEmp?.employee_code as string) || null },
+    { source: 'وارد التأمينات', code: (incomingRecord?.employee_code as string) || null },
+    { source: 'شيت الريزاين', code: (resignationRecords[0]?.employee_code as string) || null },
+    { source: 'المرتبات', code: payrollCode },
+  ]);
+
+  // Person-level code resolution. A single row can be code-less while the same
+  // person's own records carry the code (the برنت row, the master). Take it from
+  // the person, and say in plain words where it came from, so the source is
+  // visible and nothing looks invented. Only a person with no code anywhere
+  // stays without one.
+  // Same man under a second national id: surface it, never merge it and never
+  // delete a row. The id that carries the payroll and the insurance is the one
+  // treated as the person; a near-identical id carrying nothing is its variant.
+  let possibleDuplicates: PossibleDuplicate[] = [];
+  if (hasValidNid && masterEmp) {
+    const masterName = String(masterEmp.employee_name || '').trim();
+    const nameHead = masterName.split(/\s+/).slice(0, 3).join(' ');
+    if (nameHead.length >= 4) {
+      // Accounts are written «M.G» in one row and «MG» in another, so compare the
+      // resolved account, not the text.
+      const acctKey = (v: unknown): string | null => {
+        const id = resolveAccountText(v);
+        return id !== null ? String(id) : (String(v || '').trim().toLowerCase() || null);
+      };
+      const hasDataOf = async (nid: string): Promise<boolean> => {
+        const [pay, ins] = await Promise.all([
+          supabaseService.from('monthly_payroll_records').select('id', { head: true, count: 'exact' }).eq('national_id', nid),
+          supabaseService.from('monthly_insurance_records').select('id', { head: true, count: 'exact' }).eq('national_id', nid),
+        ]);
+        return (pay.count ?? 0) + (ins.count ?? 0) > 0;
+      };
+      const { data: nameRows } = await supabaseService
+        .from('employees_master')
+        .select('national_id, employee_code, employee_name, company_account')
+        .ilike('employee_name', `%${nameHead}%`)
+        .limit(60);
+      const target = {
+        national_id: cleanNid,
+        employee_name: masterName,
+        company_account: acctKey(masterEmp.company_account),
+        employee_code: (masterEmp.employee_code as string) || null,
+        has_data: await hasDataOf(cleanNid),
+      };
+      for (const row of ((nameRows || []) as { national_id: string | null; employee_code: string | null; employee_name: string | null; company_account: string | null }[])) {
+        if (!row.national_id || row.national_id === cleanNid) continue;
+        if (possibleDuplicates.some((d) => d.national_id === row.national_id)) continue;
+        const candidate = {
+          national_id: row.national_id,
+          employee_name: row.employee_name,
+          company_account: acctKey(row.company_account),
+          employee_code: row.employee_code,
+          has_data: false,
+        };
+        // Cheap filters first, so the payroll/insurance check only runs on a real candidate.
+        if (!classifySamePerson(target, candidate)) continue;
+        candidate.has_data = await hasDataOf(row.national_id);
+        const relation = classifySamePerson(target, candidate);
+        if (!relation) continue;
+        possibleDuplicates.push({
+          national_id: row.national_id,
+          employee_name: row.employee_name,
+          employee_code: row.employee_code,
+          company_account: row.company_account,
+          tier: relation.tier,
+          relation: relation.relation,
+          digit_distance: relation.digitDistance,
+          has_data: candidate.has_data,
+        });
+      }
+    }
+  }
+
+  const personCodeOf = (v: unknown): string | null => normCode(v) || null;
+  const personRowCode = personCodeOf(incomingRecord?.employee_code);
+  let personCode: string | null = null;
+  let personCodeSource: string | null = null;
+  if (personRowCode) {
+    personCode = personRowCode;
+    personCodeSource = null; // the row under the person's own eyes needs no explanation
+  } else {
+    const masterCode = personCodeOf(masterEmp?.employee_code) || personCodeOf(cleanDbCode);
+    if (masterCode) {
+      personCode = masterCode;
+      personCodeSource = 'من الماستر';
+    } else {
+      const otherRow = (data || []).find((r) => personCodeOf(r.employee_code));
+      if (otherRow) {
+        personCode = personCodeOf(otherRow.employee_code);
+        const ft = String(otherRow.form_type || '').trim();
+        personCodeSource = ft ? `من سجل آخر لنفس الرقم القومي: ${ft}` : 'من سجل آخر لنفس الرقم القومي';
+      }
+    }
+  }
+
   return {
     exact_rows: exactRows,
     field_conflicts: fieldConflicts,
+    possible_duplicates: possibleDuplicates,
+    code_disagreement: codeDisagreement,
     identifiers: {
       national_id: national_id || (incomingRecord?.national_id as string) || cleanDbNid || null,
-      employee_code: employee_code || (incomingRecord?.employee_code as string) || cleanDbCode || null,
+      employee_code: personCode || employee_code || (incomingRecord?.employee_code as string) || cleanDbCode || null,
+      employee_code_source: personCodeSource,
       employee_name: employee_name || (incomingRecord?.employee_name as string) || cleanDbName || null,
     },
     conflicts,

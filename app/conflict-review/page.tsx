@@ -4,13 +4,15 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, RefreshCw, FileSpreadsheet, MapPin } from 'lucide-react';
 import { toast } from 'sonner';
 
-interface Provenance { sheet: string; row: number; column: string; lastImport: string | null }
+interface Provenance { sheet: string; row: number; column: string; lastImport: string | null; source?: string; value?: string }
 interface Conflict {
   id: string;
   type: string;
   typeLabel: string;
   account: string;
   field: string | null;
+  canReview?: boolean;
+  canReview?: boolean;
   employee: { id: string | null; name: string | null; code: string | null; nationalId: string | null; account: string | null };
   currentValue: string;
   proposedValue: string;
@@ -58,18 +60,18 @@ export default function ConflictReviewPage() {
 
   useEffect(() => { load(); }, [load]);
 
-  const resolve = async (row: Conflict, value: string, note: string) => {
-    if (!row.field) { toast.error('هذا التعارض يحتاج قرارًا في الشيت نفسه'); return; }
+  const resolve = async (row: Conflict, value: string, note: string, action?: 'reviewed') => {
+    if (!row.field && action !== 'reviewed') { toast.error('هذا التعارض يحتاج قرارًا في الشيت نفسه'); return; }
     setSaving(row.id);
     try {
       const res = await fetch('/api/conflicts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: row.id, field: row.field, value, note }),
+        body: JSON.stringify(action === 'reviewed' ? { id: row.id, action, note } : { id: row.id, field: row.field, value, note }),
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.error || 'تعذر الحفظ');
-      toast.success('تم الحفظ في الماستر');
+      toast.success(action === 'reviewed' ? 'تم تسجيل المراجعة، ولم يُغيَّر شيء في الماستر' : 'تم الحفظ في الماستر');
       await load();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'تعذر الحفظ');
@@ -183,8 +185,10 @@ export default function ConflictReviewPage() {
                       <li key={`${p.sheet}-${p.row}-${i}`} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                         <FileSpreadsheet style={{ width: 12, height: 12, color: '#0ea5e9' }} />
                         <span>
-                          {p.sheet} — صف {p.row}
-                          {p.column ? ` — عمود «${p.column}»` : ''}
+                          {p.source ? `${p.source} — ` : ''}
+                          {p.sheet ? `${p.sheet} — صف ${p.row}` : 'المصدر نفسه'}
+                          {p.value ? ` — القيمة «${p.value}»` : ''}
+                          {p.column && p.sheet ? ` — عمود «${p.column}»` : ''}
                           {p.lastImport ? ` — آخر استيراد ${dmy(p.lastImport)}` : ''}
                         </span>
                       </li>
@@ -215,7 +219,20 @@ export default function ConflictReviewPage() {
                   </button>
                 </div>
               )}
-              {!row.resolved && !row.field && (
+              {!row.resolved && !row.field && row.canReview && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    disabled={saving === row.id}
+                    onClick={() => resolve(row, '', 'تمت المراجعة من صفحة التعارضات، ولم يُغيَّر شيء في الماستر', 'reviewed')}
+                    style={{ padding: '7px 12px', borderRadius: 8, border: '1px solid #e2e8f0', background: '#fff', fontWeight: 800, fontSize: 12, cursor: 'pointer' }}
+                  >
+                    {saving === row.id ? 'جارٍ التسجيل…' : 'تمت المراجعة — لا تغيير'}
+                  </button>
+                  <span style={{ fontSize: 11.5, color: '#92400e' }}>لا توجد قيمة أخرى تُعتمد هنا، والقرار في الرقم القومي أو الكود ليس من هذه الصفحة.</span>
+                </div>
+              )}
+              {!row.resolved && !row.field && !row.canReview && (
                 <div style={{ fontSize: 11.5, color: '#92400e' }}>هذا التعارض يحتاج قرارًا في رقم قومي أو كود، ولا يُحسم من هذه الصفحة.</div>
               )}
             </div>

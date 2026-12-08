@@ -1587,7 +1587,16 @@ export default function LookupPage() {
                           {/* Fields grid: every label+value is its own card; wraps responsively, never scrolls sideways */}
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
                             <FieldCard label="كود الموظف">
-                              <CopyableCellNumber value={c.employee_code} label="كود الموظف" />
+                              {c.employee_code ? (
+                                <>
+                                  <CopyableCellNumber value={c.employee_code} label="كود الموظف" />
+                                  {details?.identifiers?.employee_code_source ? (
+                                    <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-3)', marginTop: 2 }}>{details.identifiers.employee_code_source}</div>
+                                  ) : null}
+                                </>
+                              ) : (
+                                <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--warn)' }}>لا يوجد كود</span>
+                              )}
                             </FieldCard>
                             <FieldCard label="الرقم القومي" span={2} nowrap>
                               <CopyableCellNumber value={c.national_id} label="الرقم القومي" />
@@ -1879,11 +1888,24 @@ export default function LookupPage() {
                             </div>
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                               <span className="badge-brand font-mono-pro" style={{ fontSize: 11, padding: '2px 9px', borderRadius: 7, fontWeight: 800 }}>
-                                كود: {details.identifiers.employee_code || '—'}
+                                كود: {details.identifiers.employee_code || 'لا يوجد كود'}
+                                {details.identifiers.employee_code_source ? ` · ${details.identifiers.employee_code_source}` : ''}
                               </span>
                               <span className="badge-slate font-mono-pro" style={{ fontSize: 11, padding: '2px 9px', borderRadius: 7, fontWeight: 800, whiteSpace: 'nowrap' }}>
                                 ق.ق: {details.identifiers.national_id || '—'}
                               </span>
+                              {!!details.possible_duplicates?.length && (
+                                <span style={{ fontSize: 11, padding: '2px 9px', borderRadius: 7, fontWeight: 800, background: 'rgba(251,191,36,0.15)', border: '1px solid rgba(251,191,36,0.5)', color: 'var(--warn)' }}>
+                                  {details.possible_duplicates.map((d) => d.relation === 'variant'
+                                    ? `رقم قومي مكرر لنفس الشخص (فرق ${d.digit_distance} ${d.digit_distance === 1 ? 'رقم' : 'رقمين'}): ${d.national_id} — الرقم المعتمد: ${d.has_data ? d.national_id : details.identifiers.national_id}`
+                                    : `احتمال تكرار: ${d.national_id} — لا بيانات على أي من الرقمين`).join(' · ')} — للمراجعة، لم يُحذف صف ولم يُدمج
+                                </span>
+                              )}
+                              {details.code_disagreement?.status === 'disagree' && (
+                                <span style={{ fontSize: 11, padding: '2px 9px', borderRadius: 7, fontWeight: 800, background: 'rgba(251,191,36,0.15)', border: '1px solid rgba(251,191,36,0.5)', color: 'var(--warn)' }}>
+                                  تعارض في الكود: {details.code_disagreement.values.map((v) => `${v.code} (${v.sources.join(' / ')})`).join(' مقابل ')} — للمراجعة، لم يُختر واحد
+                                </span>
+                              )}
                               {details.accountDisplay?.status === 'conflict' ? (
                                 <span style={{ fontSize: 11, padding: '2px 9px', borderRadius: 7, fontWeight: 800, background: 'rgba(251,191,36,0.15)', border: '1px solid rgba(251,191,36,0.5)', color: 'var(--warn)' }}>
                                   الحساب: غير محسوم — دليل: {details.accountDisplay.masterCode || '—'} / وارد: {details.accountDisplay.waradCode || '—'}
@@ -2312,7 +2334,7 @@ export default function LookupPage() {
                                 </h3>
                                 <div style={{ display: 'flex', gap: 8 }}>
                                   <span className="badge-brand font-mono-pro" style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700 }}>
-                                    كود: {details.identifiers.employee_code || '—'}
+                                    كود: {details.identifiers.employee_code || 'لا يوجد كود'}
                                   </span>
                                   <span className="badge-slate font-mono-pro" style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700 }}>
                                     ق.ق: {details.identifiers.national_id || '—'}
@@ -2342,7 +2364,7 @@ export default function LookupPage() {
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10 }}>
                               {[
                                 { label: 'الاسم الكامل', value: details.incomingInsurance.record?.employee_name || details.identifiers.employee_name },
-                                { label: 'كود الموظف', value: details.incomingInsurance.record?.employee_code || details.identifiers.employee_code, mono: true },
+                                { label: 'كود الموظف', value: details.incomingInsurance.record?.employee_code || details.identifiers.employee_code || 'لا يوجد كود', mono: true },
                                 { label: 'الرقم القومي', value: details.incomingInsurance.record?.national_id || details.identifiers.national_id, mono: true },
                                 { label: 'Account (الشركة)', value: details.incomingInsurance.company_account, accent: 'var(--success)' },
                                 { label: 'الوظيفة', value: details.incomingInsurance.record?.job_title },

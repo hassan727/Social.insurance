@@ -25,6 +25,9 @@ const TYPE_LABEL: Record<string, string> = {
   register_code_taken: 'كود مستخدم بالفعل',
   register_bad_or_missing_nid: 'رقم قومي ناقص أو غير صحيح',
   code_nid_conflict: 'نفس الكود برقمين قوميين',
+  code_source_disagreement: 'الكود يختلف بين مصدرين',
+  duplicate_person_variant: 'رقم قومي مكرر لنفس الشخص',
+  no_code_anywhere: 'بلا كود في أي مصدر',
 };
 
 /** Which sheet tab holds the value the conflict is about, and under which column header. */
@@ -34,9 +37,16 @@ const COLUMN_FOR_TYPE: Record<string, string> = {
   import_code_conflict: 'الكود',
   import_no_national_id: 'الرقم القومى',
   code_nid_conflict: 'الرقم القومي',
+  code_source_disagreement: 'الكود',
+  duplicate_person_variant: 'الكود',
+  no_code_anywhere: 'الكود',
 };
 
 /** The master column a conflict can be settled into. */
+/** Types with nothing to accept: a duplicate variant has no second code, a no-code person has no code at all.
+ *  They are reviewed, not settled into a column, so the page offers one button and the master is left alone. */
+const REVIEW_ONLY_TYPES = new Set(['duplicate_person_variant', 'no_code_anywhere']);
+
 const FIELD_FOR_TYPE: Record<string, string> = {
   job_title_conflict: 'current_job_title',
   import_name_differs: 'employee_name',
@@ -158,7 +168,19 @@ export async function GET(request: NextRequest) {
       const empAccount = str(emp?.company_account) || str(data.company_account);
       const allowedSheets = ACCOUNT_SHEET_IDS[empAccount] || [];
 
-      const provenance = sheetRows
+      const declared = (Array.isArray(data.sources) ? data.sources : []) as Array<{ value?: string | null; source?: string; sheet?: string | null; row?: number | null; lastImport?: string | null }>;
+      const declaredProvenance = declared
+        .filter((x) => x && x.source)
+        .map((x) => ({
+          sheet: str(x.sheet),
+          row: Number(x.row) || 0,
+          column: COLUMN_FOR_TYPE[c.conflict_type] || '',
+          lastImport: x.lastImport ? str(x.lastImport) : null,
+          source: str(x.source),
+          value: str(x.value),
+        }));
+
+      const fromMirror = sheetRows
         .filter((r) => {
           const acc = r.dynamic_sheets?.account_id ?? null;
           if (allowedSheets.length && acc !== null && !allowedSheets.includes(acc)) return false;
@@ -174,14 +196,27 @@ export async function GET(request: NextRequest) {
         }))
         .filter((p, i, arr) => arr.findIndex((x) => x.sheet === p.sheet && x.row === p.row) === i)
         .sort((a, b) => a.sheet.localeCompare(b.sheet, 'ar'));
+      const provenance = [...declaredProvenance, ...fromMirror];
+
+      const isCodeDisagreement = c.conflict_type === 'code_source_disagreement';
+      const isDuplicateVariant = c.conflict_type === 'duplicate_person_variant';
+      const isNoCode = c.conflict_type === 'no_code_anywhere';
 
       const proposed =
+        (isCodeDisagreement ? str(data.other_code) : '') ||
+        (isDuplicateVariant
+          ? `${str(data.keep_national_id)}${data.keep_code ? ` — كود ${str(data.keep_code)}` : ''} (الرقم الذي يحمل البيانات)`
+          : '') ||
+        (isNoCode ? 'لا يوجد كود في أي مصدر' : '') ||
         str(data.actual_job_title) ||
         str(data.file_name) ||
         str(data.incoming_employee_code) ||
         str(data.incoming_national_id) ||
         str(data.national_id);
       const current =
+        (isCodeDisagreement ? str(data.master_code) : '') ||
+        (isDuplicateVariant ? `${str(data.national_id)} — بلا كود ولا بيانات` : '') ||
+        (isNoCode ? 'بلا كود' : '') ||
         (FIELD_FOR_TYPE[c.conflict_type] === 'current_job_title' ? str(emp?.current_job_title) : '') ||
         (FIELD_FOR_TYPE[c.conflict_type] === 'employee_name' ? str(emp?.employee_name) : '') ||
         (FIELD_FOR_TYPE[c.conflict_type] === 'employee_code' ? str(emp?.employee_code) : '') ||
@@ -193,7 +228,8 @@ export async function GET(request: NextRequest) {
         type: c.conflict_type,
         typeLabel: TYPE_LABEL[c.conflict_type] || c.conflict_type,
         account: empAccount || '—',
-        field: FIELD_FOR_TYPE[c.conflict_type] || null,
+        field: REVIEW_ONLY_TYPES.has(c.conflict_type) ? null : FIELD_FOR_TYPE[c.conflict_type] || null,
+        canReview: REVIEW_ONLY_TYPES.has(c.conflict_type),
         employee: emp
           ? { id: emp.id, name: emp.employee_name, code: emp.employee_code, nationalId: emp.national_id, account: emp.company_account }
           : { id: null, name: str(data.employee_name) || null, code: str(data.employee_code) || null, nationalId: str(data.national_id) || null, account: empAccount || null },
@@ -216,6 +252,37 @@ export async function GET(request: NextRequest) {
   }
 }
 
+/**
+ * A row with nothing to accept: the duplicate variant and the no-code person.
+ * His click records that he looked and left it as it is. It writes no value into
+ * employees_master, merges nobody and deletes nobody.
+ */
+async function markReviewed(id: string, note: string) {
+  const { data: conflict, error } = await supabaseService
+    .from('matching_conflicts')
+    .select('id, conflict_type, resolved')
+    .eq('id', id)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!conflict) return NextResponse.json({ success: false, error: 'التعارض غير موجود' }, { status: 404 });
+  if (!REVIEW_ONLY_TYPES.has(conflict.conflict_type)) {
+    return NextResponse.json({ success: false, error: 'هذا التعارض يُحسم باعتماد قيمة' }, { status: 400 });
+  }
+  if (conflict.resolved) return NextResponse.json({ success: false, error: 'التعارض محسوم بالفعل' }, { status: 409 });
+  const { error: resolveError } = await supabaseService
+    .from('matching_conflicts')
+    .update({
+      resolved: true,
+      resolved_by: 'conflicts-page',
+      resolved_at: new Date().toISOString(),
+      resolution_action: 'reviewed_no_change',
+      resolution_notes: note || 'تمت المراجعة ولم يُغيَّر شيء في الماستر',
+    })
+    .eq('id', id);
+  if (resolveError) throw new Error(resolveError.message);
+  return NextResponse.json({ success: true, reviewed: { id } });
+}
+
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
@@ -225,6 +292,7 @@ export async function POST(request: NextRequest) {
     const note = str(body.note);
 
     if (!id) return NextResponse.json({ success: false, error: 'معرّف التعارض مطلوب' }, { status: 400 });
+    if (str(body.action) === 'reviewed') return markReviewed(id, note);
     if (!['current_job_title', 'employee_name', 'employee_code'].includes(field)) {
       return NextResponse.json({ success: false, error: 'هذا التعارض لا يُحسم من هنا' }, { status: 400 });
     }

@@ -1,4 +1,6 @@
 import { getOfficialPrintRecord } from '@/lib/officialPrintRecord';
+import { codeFromRawRow } from '@/lib/employeeCode';
+import { normCode } from '@/lib/monthLighting';
 import { NextResponse } from 'next/server';
 import * as XLSX from 'xlsx';
 import { SourceType } from '@/lib/excelParser';
@@ -461,7 +463,11 @@ async function runImport(request: Request, progress: Progress) {
         // Row Account (explicit cell) wins; otherwise the operator default.
         const rowAccountId: number | null = recRowAccount.has(rec) ? (recRowAccount.get(rec) ?? null) : accountId;
         const raw = (rec.raw_data as Record<string, string>) || {};
-        const code = (rec.employee_code ? String(rec.employee_code).trim() : '') || raw['الكود'] || '';
+        // A code that exists in the row is never lost. Different files name the
+        // column differently (الكود in the warad sheet, رقم الاداء in برنت العمالة,
+        // employee_code in an export), so read every known spelling before giving
+        // up. An empty answer stays empty: the app then says there is no code.
+        const code = normCode(rec.employee_code) || codeFromRawRow(raw);
         let nid = (rec.national_id ? String(rec.national_id).trim() : '') || raw['الرقم القومي'] || raw['القومي'] || '';
         const name = (rec.employee_name ? String(rec.employee_name).trim() : '') || raw['الاسم'] || '';
         const acc = (rec.company_account ? String(rec.company_account).trim() : '') || raw['الشركة'] || raw['الشركه'] || '';
