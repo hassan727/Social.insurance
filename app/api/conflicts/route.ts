@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseService } from '@/lib/supabaseServer';
+import { isVisibleAccountLabel, visibleAccountOf } from '@/lib/visibleAccounts';
 
 /**
  * GET /api/conflicts
@@ -59,8 +60,6 @@ const ACCOUNT_SHEET_IDS: Record<string, number[]> = {
   'EGYPT GAS': [1],
   MG: [2],
   'M.G': [2],
-  GASCO: [3],
-  DMC: [4],
 };
 
 type ConflictRow = {
@@ -82,6 +81,9 @@ function chunk<T>(items: T[], size: number): T[][] {
   return out;
 }
 
+/** nid -> company_account, rebuilt at most every 10 minutes. */
+let accountCache: { at: number; map: Map<string, string> } | null = null;
+
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
@@ -102,15 +104,45 @@ export async function GET(request: NextRequest) {
       all.push(...page);
       if (page.length < 1000) break;
     }
+    // Which account a conflict belongs to: the master row's company_account, else the
+    // account the conflict itself records. One light read per 150 national ids.
+    const nidOf = (c: ConflictRow) => str(c.conflict_data?.national_id);
+    const allNids = [...new Set(all.map(nidOf).filter((v) => v.length === 14))];
+    // The nid -> account map changes only when an import runs, so one read serves the
+    // page and the requests after it instead of a per-row lookup (2026-12-08: 5.5 s).
+    let masterAccount = accountCache && Date.now() - accountCache.at < 10 * 60_000 ? accountCache.map : null;
+    if (!masterAccount) {
+      masterAccount = new Map<string, string>();
+      for (const part of chunk(allNids, 400)) {
+        const { data } = await supabaseService
+          .from('employees_master')
+          .select('national_id, company_account')
+          .in('national_id', part);
+        for (const r of (data || []) as Array<{ national_id: string | null; company_account: string | null }>) {
+          if (r.national_id && r.company_account) masterAccount.set(String(r.national_id), String(r.company_account));
+        }
+      }
+      accountCache = { at: Date.now(), map: masterAccount };
+    }
+    const accountOf = (c: ConflictRow) => masterAccount.get(nidOf(c)) || str(c.conflict_data?.company_account);
+
+    // Everything that is not غاز مصر or مودرن جاز leaves this page. Rows whose account
+    // nothing in the data names stay, shown as '—', rather than being guessed away.
+    const scoped = all.filter((c) => {
+      const a = accountOf(c);
+      return !a || isVisibleAccountLabel(a);
+    });
     const counts = {
-      open: all.filter((c) => !c.resolved).length,
-      resolved: all.filter((c) => c.resolved).length,
-      total: all.length,
+      open: scoped.filter((c) => !c.resolved).length,
+      resolved: scoped.filter((c) => c.resolved).length,
+      total: scoped.length,
+      outOfScope: all.length - scoped.length,
     };
 
-    let rows = all;
+    let rows = scoped;
     if (account !== 'ALL') {
-      rows = rows.filter((c) => str(c.conflict_data?.company_account) === account);
+      const want = visibleAccountOf(account);
+      rows = rows.filter((c) => want !== null && visibleAccountOf(accountOf(c)) === want);
     }
     if (status === 'open') rows = rows.filter((c) => !c.resolved);
     else if (status === 'resolved') rows = rows.filter((c) => c.resolved);
@@ -165,7 +197,7 @@ export async function GET(request: NextRequest) {
       const data = (c.conflict_data || {}) as Record<string, unknown>;
       const empId = str(data.employee_id);
       const emp = (empId ? byId.get(empId) : undefined) || byNid.get(str(data.national_id)) || null;
-      const empAccount = str(emp?.company_account) || str(data.company_account);
+      const empAccount = str(emp?.company_account) || str(data.company_account) || accountOf(c);
       const allowedSheets = ACCOUNT_SHEET_IDS[empAccount] || [];
 
       const declared = (Array.isArray(data.sources) ? data.sources : []) as Array<{ value?: string | null; source?: string; sheet?: string | null; row?: number | null; lastImport?: string | null }>;
@@ -229,7 +261,7 @@ export async function GET(request: NextRequest) {
         id: c.id,
         type: c.conflict_type,
         typeLabel: TYPE_LABEL[c.conflict_type] || c.conflict_type,
-        account: empAccount || '—',
+        account: visibleAccountOf(empAccount) || empAccount || '—',
         field: REVIEW_ONLY_TYPES.has(c.conflict_type) ? null : FIELD_FOR_TYPE[c.conflict_type] || null,
         canReview: REVIEW_ONLY_TYPES.has(c.conflict_type),
         employee: emp

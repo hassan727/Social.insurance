@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { searchEmployees } from '@/lib/lookupService';
 import { resolveEmployeeState } from '@/lib/employeeReconciliation';
 import { searchRecords } from '@/lib/accountSearch';
+import { visibleAccountOf } from '@/lib/visibleAccounts';
 import { supabaseService } from '@/lib/supabaseServer';
 import { nidProblem, holdReason } from '@/lib/reviewFlags';
 
@@ -49,6 +50,12 @@ export async function GET(request: Request) {
 
     // Perform the search
     let results = await searchEmployees(query, targetYear, targetMonth);
+    // Only غاز مصر and مودرن جاز come back. A row that names no account is kept,
+    // so a person is never hidden just because a label is missing.
+    results = results.filter((r) => {
+      const label = String(r.company_account ?? '').trim() || String(r.account_display?.code ?? '').trim();
+      return !label || visibleAccountOf(label) !== null;
+    });
     if (accountScope && accountScope.toLowerCase() !== 'all') {
       const want = accountScope.trim().toLowerCase();
       results = results.filter((r) => String(r.company_account || '').trim().toLowerCase() === want ||

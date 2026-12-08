@@ -233,6 +233,9 @@ function InfoRow({ label, value, mono = false, accent, icon }: {
   label: string; value?: string | number | null; mono?: boolean; accent?: string; icon?: React.ReactNode;
 }) {
   const str = value != null ? String(value) : '';
+  // A missing employee code is stated, never shown as a dash: a placeholder is
+  // not a code (Hassan, 2026-12-08).
+  const empty = label.includes('كود') ? 'لا يوجد كود' : '—';
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '10px 14px', borderRadius: 10, background: 'rgba(15,23,42,0.02)', border: '1px solid rgba(15,23,42,0.07)' }}>
       <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--ink-4)', display: 'flex', alignItems: 'center', gap: 4, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
@@ -245,7 +248,7 @@ function InfoRow({ label, value, mono = false, accent, icon }: {
           color: str ? (accent ?? 'var(--ink-1)') : 'var(--ink-4)',
           fontFamily: mono ? "'JetBrains Mono', monospace" : 'inherit',
         }}>
-          {str || '—'}
+          {str || empty}
         </span>
         {str && <CopyBtn value={str} label={label} />}
       </div>
@@ -438,6 +441,15 @@ function SheetDataPanel({ sheetName, entry }: { sheetName: string; entry: SheetE
 // ═══════════════════════════════════════════════════════════════════════════
 // MAIN PAGE
 // ═══════════════════════════════════════════════════════════════════════════
+
+/** The insurance state in the sheet's own words plus the form that decided it.
+ *  One rule for every card: «غير مؤمن · س6», never a longer phrase the sheet
+ *  does not use (Hassan, 2026-12-08). */
+function insuranceWords(ins?: { state?: string | null; movement?: string | null; sheetStatus?: string | null } | null): string {
+  if (!ins || !ins.state || ins.state === 'unknown') return '';
+  const words = String(ins.sheetStatus ?? '').trim() || (ins.state === 'insured' ? 'مؤمن عليه' : 'غير مؤمن');
+  return ins.movement ? `${words} · ${ins.movement}` : words;
+}
 
 export default function EmployeeProfilePage({
   params,
@@ -747,7 +759,7 @@ export default function EmployeeProfilePage({
                 <InfoRow label="الرقم التأميني" value={cv('insurance_number', emp.insurance_number)} mono accent={ca('insurance_number', 'var(--success)')} />
                 <InfoRow
                   label="الحالة التأمينية"
-                  value={emp.resolved?.insurance?.state === 'insured' ? 'مؤمن عليه' : emp.resolved?.insurance?.state === 'not_insured' ? 'غير مؤمن عليه' : emp.resolved?.insurance?.state === 'unknown' ? 'غير محدد' : cv('insurance_status', emp.insurance_status)}
+                  value={insuranceWords(emp.resolved?.insurance) || cv('insurance_status', emp.insurance_status)}
                   accent={emp.resolved?.insurance?.state === 'insured' ? 'var(--success)' : emp.resolved?.insurance?.state === 'not_insured' ? 'var(--danger)' : ca('insurance_status', 'var(--success)')}
                 />
                 <InfoRow label="الأجر التأميني" value={cv('insurance_salary', emp.insurance_salary != null ? formatEgp(emp.insurance_salary) : null)} accent={ca('insurance_salary', '#a3e635')} />

@@ -1,12 +1,17 @@
 -- 2026-12-08 · every import stamps its sheet registration, and the review queue
 -- learns one more kind of row.
 --
--- Why: sheet_data holds 62,127 rows and not one of the 48 tab registrations
--- carried a last_import_date, so the conflicts page had no import date to show.
--- The app updated the date in one code path only, and that path was skipped
--- whenever the sheet row was resolved late or the write failed silently. One
--- database rule covers every path: the app importer, the exact_sheets loader and
--- any script. Safe to run twice.
+-- Why: not one of the 48 tab registrations carried a last_import_date, so the
+-- conflicts page always fell back to "تاريخ الصف" (the row's own timestamp).
+-- The app wrote the date in one code path only, and that path was skipped
+-- whenever the sheet row resolved late or the write failed quietly. One database
+-- rule covers every path: the app importer, the exact_sheets loader, any script.
+--
+-- Count rule: rows of the import that just landed (sheet_data.import_id), not
+-- is_latest, because the importer marks the previous rows not-latest only after
+-- the insert returns. Bulk loads carry no import_id; for those the statement's
+-- own rows are counted.
+-- Safe to run twice.
 
 create or replace function public.stamp_sheet_import()
 returns trigger
@@ -15,10 +20,24 @@ security definer
 set search_path to 'public'
 as $fn$
 begin
+  with touched as (
+    select distinct sheet_id, import_id from new_rows where sheet_id is not null
+  ), counts as (
+    select t.sheet_id,
+           case when t.import_id is not null
+                then (select count(*) from public.sheet_data s
+                       where s.sheet_id = t.sheet_id and s.import_id = t.import_id)
+                else (select count(*) from new_rows n where n.sheet_id = t.sheet_id)
+           end as n
+      from touched t
+  ), per_sheet as (
+    select sheet_id, max(n) as n from counts group by sheet_id
+  )
   update public.dynamic_sheets d
      set last_import_date = now(),
-         total_records_imported = (select count(*) from public.sheet_data s where s.sheet_id = d.id and s.is_latest)
-   where d.id in (select distinct sheet_id from new_rows where sheet_id is not null);
+         total_records_imported = p.n
+    from per_sheet p
+   where p.sheet_id = d.id;
   return null;
 end
 $fn$;
@@ -29,17 +48,22 @@ create trigger zz_sheet_data_import_stamp
   referencing new table as new_rows
   for each statement execute function public.stamp_sheet_import();
 
--- Backfill what the old paths never wrote, from the rows themselves.
+-- Backfill from the rows themselves, recomputed (no now(), so re-running is a
+-- no-op once the trigger keeps it current). The date is the last time anything
+-- wrote the sheet: the newest row, or the import log that produced it.
+with facts as (
+  select s.sheet_id,
+         greatest(max(s.created_at), max(l.created_at)) as last_at,
+         count(*) filter (where s.is_latest) as latest
+    from public.sheet_data s
+    left join public.import_logs l on l.id = s.import_id
+   group by s.sheet_id
+)
 update public.dynamic_sheets d
-   set last_import_date = coalesce(d.last_import_date, s.last_at),
-       total_records_imported = s.latest
-  from (
-    select sheet_id, max(created_at) as last_at, count(*) filter (where is_latest) as latest
-      from public.sheet_data
-     group by sheet_id
-  ) s
- where s.sheet_id = d.id
-   and (d.last_import_date is null or coalesce(d.total_records_imported, 0) = 0);
+   set last_import_date = f.last_at,
+       total_records_imported = f.latest
+  from facts f
+ where f.sheet_id = d.id;
 
 -- One more review kind: two people with near-identical names, different ids and
 -- different codes. Nothing is merged and nothing is resolved; he decides.

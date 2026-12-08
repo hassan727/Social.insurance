@@ -12,7 +12,7 @@
 //     account AND the same four-part name. Both must match. Nothing else.
 //  7. Accounts with no payroll data are not judged ("no_data").
 import { supabaseService } from '@/lib/supabaseServer';
-import { fetchAllRows } from '@/lib/pagedSelect';
+import { fetchAllRows, fetchAllRowsParallel } from '@/lib/pagedSelect';
 
 export type ActivityState = 'active' | 'not_active' | 'resigned' | 'no_data';
 export type Activity = {
@@ -79,6 +79,77 @@ function monthSort(a: string, b: string) {
 
 let cache: ActivityContext | null = null;
 let inflight: Promise<ActivityContext> | null = null;
+
+/**
+ * The same context, but only the last two months of the accounts asked for.
+ * The activity rule reads the two most recent months that exist for the account,
+ * so older rows can never change a verdict — and reading the whole table cost
+ * the employee list ~60 s on a cold start (measured 2026-12-08).
+ */
+export async function loadActivityContextRecent(accountIds: number[]): Promise<ActivityContext> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const sb: any = supabaseService;
+  const accounts = new Map<number, AccountCtx>();
+
+  // Which two months each account is judged on. Two small probes per account, together.
+  const monthsByAccount = new Map<number, string[]>();
+  await Promise.all(accountIds.map(async (accountId) => {
+    const months = await lastTwoPayrollMonths(sb, accountId);
+    if (months.length) monthsByAccount.set(accountId, months);
+  }));
+  const pairs = new Set<string>();
+  for (const months of monthsByAccount.values()) for (const k of months) pairs.add(k);
+  for (const [accountId, months] of monthsByAccount) {
+    const ctx = emptyAccountCtx();
+    ctx.months = months;
+    ctx.latest = months[months.length - 1];
+    accounts.set(accountId, ctx);
+  }
+
+  if (pairs.size && accounts.size) {
+    const orFilter = [...pairs].map((k) => {
+      const [m, y] = k.split('/').map(Number);
+      return `and(period_year.eq.${y},period_month.eq.${m})`;
+    }).join(',');
+    // One read per sheet for every account at once, pages in parallel.
+    for (const table of ['monthly_payroll_records', 'monthly_insurance_records'] as const) {
+      const sheet = table === 'monthly_payroll_records' ? 'payroll' : 'insurance';
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const filtered = (q: any) => q.in('account_id', [...accounts.keys()]).or(orFilter);
+      const rows = await fetchAllRowsParallel<KeyRow & { account_id: number }>(
+        (from, to) => filtered(sb.from(table)
+          .select('account_id, national_id, employee_code, employee_name, period_year, period_month')
+          .order('id', { ascending: true })
+          .range(from, to)),
+        () => filtered(sb.from(table).select('id', { count: 'exact', head: true }))
+      );
+      for (const r of rows) {
+        const ctx = accounts.get(Number(r.account_id));
+        if (!ctx) continue;
+        const key = ym(Number(r.period_year), Number(r.period_month));
+        if (!ctx.months.includes(key)) continue;
+        addRow(ctx, r, sheet);
+      }
+    }
+  }
+
+  const resignedNids = new Set<string>();
+  const resignedNames = new Map<string, Set<string>>();
+  const res = await fetchAllRows<{ national_id: string | null; employee_code: string | null; employee_name: string | null }>(
+    (from, to) => sb.from('resignation_records').select('national_id, employee_code, employee_name').order('id', { ascending: true }).range(from, to)
+  );
+  for (const r of res) {
+    const nid = normNid(r.national_id);
+    if (nid.length === 14) resignedNids.add(nid);
+    const code = normCode(r.employee_code);
+    if (code) {
+      const names = resignedNames.get(code) ?? new Set<string>();
+      names.add(normName(r.employee_name));
+      resignedNames.set(code, names);
+    }
+  }
+  return { accounts, resignedNids, resignedNames, loadedAt: Date.now() };
+}
 
 export async function loadActivityContext(): Promise<ActivityContext> {
   if (cache && Date.now() - cache.loadedAt < Number(process.env.ACTIVITY_TTL_MS ?? 15 * 60_000)) return cache;

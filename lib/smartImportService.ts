@@ -71,7 +71,9 @@ export interface ImportedRow {
 export interface MatchResult {
   matched: boolean;
   employee_id: string | null;
-  match_type: 'code' | 'national_id' | 'insurance_number' | 'name' | 'new';
+  // 'code_needs_account' = a code arrived with no account to hold it: no match,
+  // the row goes to review (codes repeat across accounts).
+  match_type: 'code' | 'code_needs_account' | 'national_id' | 'insurance_number' | 'name' | 'new';
   confidence: number;
 }
 
@@ -360,12 +362,24 @@ export async function findMatchingEmployee(
     }
   }
 
-  // Priority 3: Match by employee_code (Universal Employee Code across accounts)
+  // Priority 3: Match by employee_code — INSIDE the row's own account only.
+  // Codes repeat across accounts (1,685 of them, measured 2026-12-08), so a code
+  // with no account is not an identity: the row goes to review instead.
   if (row_code) {
+    const accountText = String(companyAccount || '').trim();
+    if (!accountText) {
+      return {
+        matched: false,
+        employee_id: null,
+        match_type: 'code_needs_account',
+        confidence: 0,
+      };
+    }
     const { data: byCodeList } = await supabaseService
       .from('employees_master')
       .select('id, company_account, employee_code, employee_name')
       .eq('employee_code', row_code)
+      .ilike('company_account', accountText)
       .limit(5);
 
     if (byCodeList && byCodeList.length === 1) {
@@ -1120,7 +1134,23 @@ export async function importSheet(
             continue;
           }
         }
-        const effectiveAccountId: number | null = rowAccountId ?? accountId;
+        // One clean file is one account (Hassan, 2026-12-08): the account comes
+        // from the FILE, never from the row's company cell. A row whose cell names
+        // another account is a row to review, not a row to believe — it is stored
+        // under the file's account and flagged, and the cell stays visible in
+        // raw_data as provenance.
+        if (rowAccountId !== null && accountId !== null && rowAccountId !== accountId) {
+          // The file decides the account, and a row that names another account is
+          // NOT believed and NOT stored: it goes to review with both values, so a
+          // man whose row sits in the wrong file is never re-labelled by it.
+          errors.push(
+            `صف ${rowNumber}: الشركه في الصف تقول «${rowAccCell}» بينما الملف يخص حساب «${accountCodeById.get(accountId) ?? accountId}» — لم يُستورد؛ يحتاج مراجعة`
+          );
+          processingFailures++;
+          skippedRows++;
+          continue;
+        }
+        const effectiveAccountId: number | null = accountId ?? rowAccountId;
         const effectiveAccText = (effectiveAccountId !== null && accountCodeById.get(effectiveAccountId)) || companyAccount.trim().toLowerCase();
         nonEmptyRows++;
 
@@ -1133,7 +1163,9 @@ export async function importSheet(
             national_id: rawNatId,
             job_title: (rowData.job_title as string) || (rowData['الوظيفه'] as string) || (rowData['الوظيفة'] as string) || null,
             status: (rowData.status as string) || (rowData['الحاله'] as string) || (rowData['الحالة'] as string) || null,
-            company_account: (rowData.company_account as string) || (rowData['الشركه'] as string) || (rowData['الشركة'] as string) || companyAccount,
+            // The account comes from the file; the row's own company cell stays in
+            // raw_data as provenance and is never the account (2026-12-08).
+            company_account: effectiveAccText,
             insurance_number: (rowData.insurance_number as string) || (rowData['الرقم التاميني'] as string) || (rowData['الرقم التأميني'] as string) || (rowData['الرقم التامينى'] as string) || (rowData['الرقم التأمينى'] as string) || null,
             insurance_status: (rowData.insurance_status as string) || (rowData['الحاله التامينية'] as string) || (rowData['الحالة التأمينية'] as string) || (rowData['الحاله التامينيه'] as string) || (rowData['الحالة التأمينية'] as string) || null,
             termination_reason: (rowData.termination_reason as string) || (rowData['سبب الانتهاء'] as string) || null,

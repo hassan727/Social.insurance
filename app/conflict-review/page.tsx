@@ -12,7 +12,6 @@ interface Conflict {
   account: string;
   field: string | null;
   canReview?: boolean;
-  canReview?: boolean;
   employee: { id: string | null; name: string | null; code: string | null; nationalId: string | null; account: string | null };
   currentValue: string;
   proposedValue: string;
@@ -25,7 +24,8 @@ interface Conflict {
   createdAt: string;
 }
 
-const ACCOUNTS = ['ALL', 'E.G', 'MG', 'M.G', 'EG', 'GASCO', 'DMC', 'D05'];
+// Only the two accounts the app works in. GASCO, DMC, UNK, INT and D05 never appear here.
+const ACCOUNTS = ['ALL', 'EG', 'MG'];
 
 const dmy = (v?: string | null) => {
   if (!v) return '—';

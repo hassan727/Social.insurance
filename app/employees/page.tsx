@@ -400,8 +400,10 @@ export default function EmployeesListPage() {
               style={{ width: '100%', padding: '8px 10px', borderRadius: 8, background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.08)', color: 'var(--ink-0)', fontSize: 12, fontFamily: 'inherit' }}
             >
               <option value="" style={{ background: 'var(--surface)' }}>الكل</option>
-              <option value="yes" style={{ background: 'var(--surface)' }}>مؤمن عليه (لديه رقم تأميني)</option>
-              <option value="no" style={{ background: 'var(--surface)' }}>غير مؤمن (بلا رقم تأميني)</option>
+              {/* This filter follows the master's insurance NUMBER, not the resolved
+                  insurance state — so it says exactly that. */}
+              <option value="yes" style={{ background: 'var(--surface)' }}>لديه رقم تأميني</option>
+              <option value="no" style={{ background: 'var(--surface)' }}>بلا رقم تأميني</option>
             </select>
           </div>
 
@@ -555,15 +557,17 @@ export default function EmployeesListPage() {
 
                     {/* Insurance — resolved state only (no stored verdict, no raw dates) */}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      {/* The sheet's own words, and an unknown state never wears the
+                          colour of a verdict (Hassan, 2026-12-08). */}
                       <span style={{
                         alignSelf: 'flex-start',
                         display: 'inline-flex', alignItems: 'center', gap: 3, padding: '2px 8px', borderRadius: 5, fontSize: 11, fontWeight: 800,
-                        background: emp.insurance_state === 'insured' ? 'rgba(52,211,153,0.12)' : 'rgba(251,113,133,0.12)',
-                        color: emp.insurance_state === 'insured' ? 'var(--success)' : 'var(--danger)',
-                        border: `1px solid ${emp.insurance_state === 'insured' ? 'rgba(52,211,153,0.3)' : 'rgba(251,113,133,0.3)'}`,
+                        background: emp.insurance_state === 'insured' ? 'rgba(52,211,153,0.12)' : emp.insurance_state === 'not_insured' ? 'rgba(251,113,133,0.12)' : 'rgba(100,116,139,0.15)',
+                        color: emp.insurance_state === 'insured' ? 'var(--success)' : emp.insurance_state === 'not_insured' ? 'var(--danger)' : 'var(--ink-3)',
+                        border: `1px solid ${emp.insurance_state === 'insured' ? 'rgba(52,211,153,0.3)' : emp.insurance_state === 'not_insured' ? 'rgba(251,113,133,0.3)' : 'rgba(100,116,139,0.3)'}`,
                       }}>
-                        {emp.insurance_state === 'insured' ? <CheckCircle2 style={{ width: 11, height: 11 }} /> : <AlertTriangle style={{ width: 11, height: 11 }} />}
-                        {emp.insurance_state === 'insured' ? 'مؤمن عليه' : emp.insurance_state === 'not_insured' ? 'غير مؤمن عليه' : 'التأمين غير محدد'}
+                        {emp.insurance_state === 'insured' ? <CheckCircle2 style={{ width: 11, height: 11 }} /> : emp.insurance_state === 'not_insured' ? <AlertTriangle style={{ width: 11, height: 11 }} /> : null}
+                        {emp.insurance_state === 'insured' ? 'مؤمن' : emp.insurance_state === 'not_insured' ? 'غير مؤمن' : 'غير محدد'}
                       </span>
                       {emp.s1_date ? (
                         <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>

@@ -73,3 +73,13 @@ export function buildLitMonths(
   const keys = Array.from(new Set([...p, ...i])).sort(monthSortKey);
   return keys.map((key) => ({ key, source: monthSource(p.has(key), i.has(key)) as MonthSource }));
 }
+
+/**
+ * A placeholder is not an employee code: 0, 00, -, — and empty all mean "no code
+ * on this row" (Hassan, 2026-12-07). Leading zeros are dropped so 0521 and 521 are
+ * the same code. Kept here because every sheet reader already imports this module.
+ */
+export const normCode = (c: unknown): string => {
+  const s = String(c ?? '').trim().replace(/^0+(?=\d)/, '');
+  return /^[0\-.—–]*$/.test(s) ? '' : s;
+};

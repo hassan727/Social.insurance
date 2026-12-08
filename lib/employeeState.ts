@@ -1,5 +1,6 @@
 // Two independent chips, each coloured by its own value.
-//   insurance chip: مؤمن عليه (green) / غير مؤمن عليه (red) / مش موجود في البرنت (neutral)
+//   insurance chip: مؤمن عليه (green) / غير مؤمن (red) / مش موجود في البرنت (neutral)
+//   The words echo the sheet's «الحاله التامينية» cell, which says «غير مؤمن» (2026-12-08).
 //   activity chip : أكتيف (green) / نوت أكتيف (red) / استقالة (red)
 export type Tone = 'danger' | 'success' | 'neutral';
 export interface Chip { label: string; tone: Tone }
@@ -46,12 +47,12 @@ export function resolveChips(input: {
   let insurance: Chip | null;
   if (input.insurance) {
     if (input.insurance.state === 'insured') insurance = { label: 'مؤمن عليه', tone: 'success' };
-    else if (input.insurance.state === 'not_insured') insurance = { label: 'غير مؤمن عليه', tone: 'danger' };
+    else if (input.insurance.state === 'not_insured') insurance = { label: 'غير مؤمن', tone: 'danger' };
     // No print row and nothing in وارد التأمين: never a verdict.
     else insurance = input.insurance.printAvailable === false ? { label: 'مش موجود في البرنت', tone: 'neutral' } : null;
   } else {
     const insured = input.inBothSelectedMonth ? true : insuredFromText(input.insuranceStatus);
-    insurance = insured === null ? null : insured ? { label: 'مؤمن عليه', tone: 'success' } : { label: 'غير مؤمن عليه', tone: 'danger' };
+    insurance = insured === null ? null : insured ? { label: 'مؤمن عليه', tone: 'success' } : { label: 'غير مؤمن', tone: 'danger' };
   }
   let activity: Chip | null = null;
   if (input.resigned) activity = { label: 'استقالة', tone: 'danger' };

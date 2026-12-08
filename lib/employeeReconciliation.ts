@@ -60,6 +60,9 @@ export interface InsuranceResolution {
   movement: Movement | null;
   sourceLabel: string;
   printAvailable: boolean;
+  /** The words his latest وارد التأمين row actually holds in «الحاله التامينية», so the
+   *  card echoes the sheet instead of a longer phrase the sheet never uses (2026-12-08). */
+  sheetStatus?: string | null;
 }
 
 export interface S6Resolution {
@@ -109,6 +112,7 @@ export interface WaradRow {
   subscription_end_date: string | null;
   crm_number: string | null;
   job_title?: string | null;
+  termination_reason?: string | null;
 }
 
 const normForm = (f: string | null) =>
@@ -123,7 +127,7 @@ async function loadWaradRows(nid: string | null): Promise<WaradRow[]> {
     const sb: any = supabaseService;
     const { data, error } = await sb
       .from('incoming_insurance_records')
-      .select('form_type, insurance_status, record_date, subscription_start_date, subscription_end_date, crm_number, job_title')
+      .select('form_type, insurance_status, record_date, subscription_start_date, subscription_end_date, crm_number, job_title, termination_reason')
       .eq('national_id', nid)
       .limit(50);
     if (error || !data) return [];
@@ -277,6 +281,12 @@ export function buildResolvedState(
     printAvailable: !!printDate,
   };
 
+  // The sheet's own words for his status, newest row first. Never invented: empty stays empty.
+  const statusFacts = rows
+    .map((r) => ({ value: String(r.insurance_status || '').trim(), date: ymd(r.record_date), source: 'وارد التأمين' }))
+    .filter((x) => x.value && x.value !== '—');
+  const sheetStatus = latestFact(statusFacts)?.value ?? null;
+
   const printRows = rows.filter((r) => String(r.form_type || '').includes('برنت'));
   if (printRows.length) {
     insurance = {
@@ -286,6 +296,7 @@ export function buildResolvedState(
       movement: null,
       sourceLabel: printDate ? `برنت العمالة (${fmtDMY(printDate)})` : 'برنت العمالة',
       printAvailable: !!printDate,
+      sheetStatus,
     };
   } else {
     const movements = rows
@@ -316,6 +327,7 @@ export function buildResolvedState(
           movement,
           sourceLabel: d ? `وارد التأمين — ${movement} (${d})` : `وارد التأمين — ${movement}`,
           printAvailable: !!printDate,
+          sheetStatus,
         };
       }
     } else {
@@ -339,6 +351,7 @@ export function buildResolvedState(
             movement: null,
             sourceLabel: d ? `وارد التأمين (${d})` : 'وارد التأمين',
             printAvailable: !!printDate,
+            sheetStatus: s,
           };
         }
       }
@@ -347,7 +360,9 @@ export function buildResolvedState(
 
   // ── س1: latest of the sheet date, the recorded date and the computed one ──
   const s1Winner = earliestFact([
-    { value: input.s1RecordedDate || null, date: ymd(input.s1RecordedDate), source: 'وارد التأمين' },
+    // The recorded date is the one the sheet carries, not a س1 form in وارد التأمين
+    // (a man can have the date with no س1 row at all). Named for what it is (2026-12-08).
+    { value: input.s1RecordedDate || null, date: ymd(input.s1RecordedDate), source: 'شيت التأمينات (Social.insurance)' },
     { value: input.s1SocialDate || null, date: ymd(input.s1SocialDate), source: 'شيت التأمينات' },
     { value: input.s1ComputedDate || null, date: ymd(input.s1ComputedDate), source: 'شهور المرتبات والتأمينات' },
   ].filter((f) => f.value));
@@ -356,6 +371,11 @@ export function buildResolvedState(
     : { date: null as string | null, source: '' };
   if (s1Winner) {
     dateNotes.push(`بداية الاشتراك (س1): ${fmtDMY(s1.date)} — من ${s1.source}`);
+    // A recorded date with a calculation that could not run is not an unclear date:
+    // say the date and say why the machine could not compute one (Hassan, 2026-12-08).
+    if (!input.s1ComputedDate) {
+      dateNotes.push('س1: التاريخ المعروض هو المسجل في الشيت. الحساب الآلي لم يُنفَّذ لأن حضور الشهر المرجعي غير مسجل أو صفر.');
+    }
   }
 
   // ── س6: latest of the movement in وارد التأمين, the computed month, the resignation ──
@@ -363,6 +383,14 @@ export function buildResolvedState(
   // sheet was keyed in, not the end of service (Hassan 2026-12-07). Rows whose
   // form type is literally س6 are preferred, but a missing form type must never
   // hide a date the sheet really holds.
+  // A date the calendar does not have (31/04/2026) is never used as س6, and it
+  // is never silently dropped either: it is named so the sheet can be fixed.
+  const impossible = rows
+    .map((r) => String(r.subscription_end_date ?? '').trim())
+    .filter((raw) => raw && raw !== '—' && !ymd(raw));
+  if (impossible.length) {
+    dateNotes.push(`تاريخ نهاية خدمة في وارد التأمين غير موجود في التقويم: ${impossible.join('، ')} — لم يُستخدم في س6`);
+  }
   const s6Rows = rows.filter((r) => ymd(r.subscription_end_date));
   const s6Typed = s6Rows.filter((r) => normForm(r.form_type) === 'س6');
   const waradS6 = latestFact(
@@ -397,7 +425,25 @@ export function buildResolvedState(
   // ── a resignation implies س6, a CRM number and a توريد date ───────────────
   const gaps: Gap[] = [];
   if (resignationFound) {
-    if (!waradS6) gaps.push({ code: 's6', label: 'س6 مش في وارد التأمين' });
+    // A س6 row without an end date is not a missing form. Saying «مش في وارد التأمين»
+    // over a row that exists is the app contradicting the sheet (Hassan, 2026-12-08).
+    const s6Row = rows.find((r) => normForm(r.form_type) === 'س6');
+    const s6RowExists = !!s6Row;
+    const s6Reason = s6Row
+      ? ['نوع الاستماره س6', s6Row.insurance_status ? `الحاله التامينية ${String(s6Row.insurance_status).trim()}` : null,
+         s6Row.termination_reason ? `سبب الانتهاء ${String(s6Row.termination_reason).trim()}` : null].filter(Boolean).join(' · ')
+      : '';
+    if (!waradS6) {
+      gaps.push({
+        code: 's6',
+        label: s6RowExists
+          ? `س6 موجودة في وارد التأمين بدون تاريخ نهاية اشتراك — خلية «تاريخ نهاية الاشتراك» فاضية (${s6Reason})`
+          : 'س6 مش في وارد التأمين',
+      });
+      if (s6RowExists) {
+        dateNotes.push('س6: الصف موجود في وارد التأمين ونوع الاستمارة س6، والخلية اللي اتقرأت وفاضية هي «تاريخ نهاية الاشتراك»');
+      }
+    }
     const crm = String(input.resignation?.crm || '').trim() ||
       String(rows.map((r) => r.crm_number).find((c) => c && String(c).trim()) || '').trim();
     if (!crm) gaps.push({ code: 'crm', label: 'رقم CRM' });
@@ -414,7 +460,13 @@ export function buildResolvedState(
     const hasSupply = !gaps.some((g) => g.code === 'supply');
     const hasCrm = !gaps.some((g) => g.code === 'crm');
     const clauses: string[] = ['الموظف ماضي استقالة'];
-    if (!hasWaradS6 && !hasSupply) {
+    // A س6 row that exists without an end date is not a missing form. The sentence
+    // says what is there and which cell is empty (Hassan, 2026-12-08).
+    const s6RowHere = rows.some((r) => normForm(r.form_type) === 'س6');
+    if (s6RowHere && !hasWaradS6) {
+      clauses.push('وس6 موجودة في شيت وارد التأمين (نوع الاستمارة س6) بدون تاريخ نهاية اشتراك — الخلية فاضية' +
+        (hasSupply ? '' : '، ومفيش تاريخ توريد مسجل'));
+    } else if (!hasWaradS6 && !hasSupply) {
       clauses.push('ومفيش س6 متوردة — راجعنا شيت وارد التأمينات وملقيناش أي بيانات توريد مسجلة له');
     } else if (!hasWaradS6) {
       clauses.push('وفيه تاريخ توريد مسجل، بس مفيش س6 متوردة — راجعنا شيت وارد التأمينات وملقيناش فيها س6 ليه');

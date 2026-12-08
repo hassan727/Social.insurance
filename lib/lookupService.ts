@@ -999,7 +999,10 @@ import type { InsuranceResolution as _InsuranceResolution } from './employeeReco
 
 async function activityOf(person: ActivityInput): Promise<{ state: 'active' | 'not_active' | 'unknown'; months: string[]; reason?: string }> {
   try {
-    const r = computeActivity(person, await loadActivityContext());
+    // One person's months, not every account's payroll table. The table-wide sweep
+    // cost the first request after a restart tens of seconds (measured 2026-12-08).
+    const ctx = await loadActivityContextForPeople([person]);
+    const r = computeActivity(person, ctx);
     return { state: r.state === 'active' ? 'active' : r.state === 'not_active' ? 'not_active' : 'unknown', months: r.months, reason: r.reason };
   } catch {
     return { state: 'unknown', months: [], reason: '' };
@@ -1014,6 +1017,8 @@ export async function getEmployeeFullDetails(params: {
   selected_year?: number;
   selected_month?: number;
 }): Promise<EmployeeDetailsResult> {
+  const __t0 = Date.now();
+  const lap = (l: string) => { if (process.env.DETAILS_TIMING) console.log(`[details] ${l} ${Date.now() - __t0}ms`); };
   const { national_id, employee_code, employee_name, company_account: requestedAccount, selected_year, selected_month } = params;
   const conflicts: string[] = [];
 
@@ -1177,7 +1182,9 @@ export async function getEmployeeFullDetails(params: {
   if (resolvedAccountId !== null) {
     const others: string[] = [];
     if (masterAccountId !== null && masterAccountId !== resolvedAccountId) others.push(`الدليل "${codeOf(masterAccountId)}"`);
-    if (waradAccountId !== null && waradAccountId !== resolvedAccountId) others.push(`وارد التأمين "${codeOf(waradAccountId)}"`);
+    // The warad row's company cell is provenance, not a contradiction: its tab can be
+    // named after another company inside the right company's file (Hassan, 2026-12-08).
+    // It is shown as a source line, never as a conflict over the employee's account.
     if (others.length) {
       conflicts.push(`تعارض حساب: السجلات الشهرية تنسب الموظف إلى "${codeOf(resolvedAccountId)}" بينما ${others.join(' و ')} — الحساب محسوم من الشهور والتعارض ظاهر للمراجعة`);
     } else if (masterAccountId === null && waradAccountId === null) {
@@ -1349,11 +1356,15 @@ export async function getEmployeeFullDetails(params: {
       (m) => m.period_year === period.year && m.period_month === period.month
     );
 
-    const inPayroll = Boolean(payRec);
-    const inInsurance = Boolean(insRec);
     // Lit by the one rule: the row has to carry both his national id and his
     // employee code. A row with only one of them is his data but not proof.
     const lit = profileLitKeys.has(`${period.year}-${period.month}`);
+    // The two flags come from the same rule as the month chip, never from a bare
+    // row match: an employee code is shared by several national ids in the same
+    // account, so a loose find lit another man's month (Hassan, 2026-12-08).
+    const litMonth = profileLitMonths.find((m) => m.key === `${period.year}-${period.month}`);
+    const inPayroll = litMonth ? litMonth.source === 'payroll' || litMonth.source === 'both' : false;
+    const inInsurance = litMonth ? litMonth.source === 'insurance' || litMonth.source === 'both' : false;
 
     const statusSummary = plainMonthState(period.hasPayroll, period.hasInsurance, inPayroll, inInsurance);
 
@@ -1668,7 +1679,8 @@ export async function getEmployeeFullDetails(params: {
   const unifiedProfile: UnifiedEmployeeProfile = {
     found: Boolean(masterEmp || allSheetRecords.length > 0 || incomingRecord),
     masterId: masterEmp?.id as string || null,
-    companyAccount: (incomingRecord?.company_account as string) || (masterEmp?.company_account as string) || (requestedAccount && requestedAccount !== '—' ? requestedAccount : null), // no default: unknown stays unknown
+    // The master is the settled account; the warad company cell is a label from its tab.
+    companyAccount: (masterEmp?.company_account as string) || (incomingRecord?.company_account as string) || (requestedAccount && requestedAccount !== '—' ? requestedAccount : null), // no default: unknown stays unknown
     employeeCode: cleanDbCode || targetCode,
     employeeName: cleanDbName || targetName,
     nationalId: cleanDbNid || targetNid,
@@ -1695,7 +1707,11 @@ export async function getEmployeeFullDetails(params: {
   };
 
   // Company account: only evidence-supported sources. No fallback.
-  const companyAccount = (incomingRecord?.company_account as string) || (masterEmp?.company_account as string) || (requestedAccount && requestedAccount !== '—' ? requestedAccount : null);
+  // The master's account is the settled one; the warad row's company cell is a label
+  // that can come from a tab name («... (من EGYPT GAS)») inside another company's file.
+  // The disagreement is still reported, but the file never shows the wrong company
+  // while the master says otherwise (Hassan, 2026-12-08).
+  const companyAccount = (masterEmp?.company_account as string) || (incomingRecord?.company_account as string) || (requestedAccount && requestedAccount !== '—' ? requestedAccount : null);
   // Explicit account display: an unresolved contradiction must NEVER render
   // as one definitive company. Surface both labeled sources + unresolved.
   const codeOfId = (id: number | null) => id === null ? null : ((allAccounts || []).find((a) => a.id === id)?.account_code ?? String(id));
@@ -1742,15 +1758,33 @@ export async function getEmployeeFullDetails(params: {
   const hasResignation = resignationRecords.length > 0;
   // The status is computed from the data, never read from the stored status text
   // (Hassan, 2026-12-07: nothing stored may contradict the rule).
+  const activityInput = {
+    company_account: resolvedAccountId !== null ? codeOf(resolvedAccountId) : companyAccount,
+    employee_code: (masterEmp?.employee_code as string) || (incomingRecord?.employee_code as string) || null,
+    national_id: (masterEmp?.national_id as string) || (incomingRecord?.national_id as string) || null,
+    employee_name: (masterEmp?.employee_name as string) || (incomingRecord?.employee_name as string) || null,
+  };
+  // One person's months, not the whole table: the table-wide sweep cost the
+  // first details request ~50s on a cold instance (measured 2026-12-08).
+  const activityAccountIds = monthAccountIds.size
+    ? [...monthAccountIds]
+    : (resolvedAccountId !== null ? [resolvedAccountId] : []);
   const computedActivity = computeActivity(
-    {
-      company_account: companyAccount,
-      employee_code: (masterEmp?.employee_code as string) || (incomingRecord?.employee_code as string) || null,
-      national_id: (masterEmp?.national_id as string) || (incomingRecord?.national_id as string) || null,
-      employee_name: (masterEmp?.employee_name as string) || (incomingRecord?.employee_name as string) || null,
-    },
-    await loadActivityContext()
+    activityInput,
+    await loadActivityContextForPeople(
+      activityAccountIds.length
+        ? activityAccountIds.map((id) => ({ ...activityInput, company_account: codeOf(id) }))
+        : [activityInput]
+    )
   );
+  lap('activity');
+  // Temporary equivalence check (DETAILS_TIMING only): the same person resolved
+  // from the table-wide sweep must land on the same state, or the cheaper read
+  // is not a drop-in replacement.
+  if (process.env.DETAILS_TIMING) {
+    const tableWide = computeActivity(activityInput, await loadActivityContext());
+    console.log(`[details] ${tableWide.state === computedActivity.state ? 'ACTIVITY MATCH' : 'ACTIVITY MISMATCH'} nid=${activityInput.national_id} perPerson=${computedActivity.state} table=${tableWide.state}`);
+  }
   const isActive = computedActivity.state === 'active';
   // When monthly inputs are withheld (unresolved account conflict) there is
   // NO basis for an affirmative employment/termination claim: absence of

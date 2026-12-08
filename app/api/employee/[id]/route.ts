@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { resolveEmployeeState } from '@/lib/employeeReconciliation';
 import { supabaseService } from '@/lib/supabaseServer';
-import { computeActivity, loadActivityContext } from '@/lib/activityStatus';
+import { computeActivity, loadActivityContext, loadActivityContextForPerson } from '@/lib/activityStatus';
 import { getDiscrepancies } from '@/lib/dataQualityEngine';
 
 /**
@@ -68,6 +68,22 @@ export async function GET(
     }
 
     const employee = masterResult.data;
+
+    // المنطقة: الماستر الأول، وبعده آخر «موقع العمل» في المرتبات — نفس قاعدة البروفايل،
+    // وبلا تخمين من كود ولا اسم (Hassan, 2026-12-08).
+    if (employee && !String((employee as { current_region?: string | null }).current_region ?? '').trim()) {
+      const { data: payRows } = await supabaseService
+        .from('monthly_payroll_records')
+        .select('raw_data, period_year, period_month')
+        .eq('national_id', String((employee as { national_id?: string | null }).national_id ?? ''))
+        .order('period_year', { ascending: false })
+        .order('period_month', { ascending: false })
+        .limit(5);
+      const site = ((payRows || []) as Array<{ raw_data?: Record<string, unknown> }>)
+        .map((r) => String(r.raw_data?.['موقع العمل'] ?? '').trim())
+        .find((v) => v && !['0', '—', '-'].includes(v));
+      if (site) (employee as { current_region?: string | null }).current_region = site;
+    }
 
     // Build per-sheet data map: sheet_name → row_data
     type LinkMethod = 'nid_exact' | 'code_and_name' | 'name_only' | 'unknown';
@@ -161,11 +177,35 @@ export async function GET(
       .map((f) => f.label);
 
     // Compute sources found
+    // الأجر التأميني والوظيفة في التأمينات: الماستر الأول، وبعده خلية صف Social.insurance
+    // نفسها — الكارت ما يوريش «—» وخلية الشيت فيها قيمة (Hassan, 2026-12-08).
+    {
+      const socialRow = (sheetDataMap['Social.insurance']?.row_data ?? {}) as Record<string, unknown>;
+      const salaryText = String(socialRow['الاجر التامينى'] ?? '').trim();
+      const insJob = String(socialRow['الوظيفه في التامينات'] ?? '').trim();
+      const salaryNum = (() => {
+        const cleaned = salaryText.replace(/[^\d.]/g, '');
+        return cleaned ? Number(cleaned) : null;
+      })();
+      const emp = employee as { insurance_salary?: number | null; insurance_job_title?: string | null };
+      if ((emp.insurance_salary === null || emp.insurance_salary === undefined) && salaryNum) emp.insurance_salary = salaryNum;
+      if (!String(emp.insurance_job_title ?? '').trim() && insJob) emp.insurance_job_title = insJob;
+    }
+
     const sourcesFound = Object.keys(sheetDataMap);
 
     let activity = null;
     try {
-      activity = computeActivity(employee as any, await loadActivityContext());
+      // One person's file needs one person's months, not every account's payroll
+      // table. The table-wide read cost 46.7 s on a cold instance (measured
+      // 2026-12-08); the same rules over a per-person read answer in about a second.
+      const actx = await loadActivityContextForPerson({
+        national_id: (employee as { national_id?: string | null }).national_id ?? null,
+        employee_code: (employee as { employee_code?: string | null }).employee_code ?? null,
+        employee_name: (employee as { employee_name?: string | null }).employee_name ?? null,
+        company_account: (employee as { company_account?: string | null }).company_account ?? null,
+      });
+      activity = computeActivity(employee as any, actx);
     } catch (e) {
       console.error('activity compute failed:', e);
     }
@@ -173,7 +213,7 @@ export async function GET(
     // One decision function: the same rules the employee file uses.
     const resRows = await supabaseService
       .from('resignation_records')
-      .select('resignation_date, supply_date')
+      .select('id, resignation_date, supply_date')
       .eq('national_id', (employee as { national_id?: string | null }).national_id ?? '')
       .limit(1);
     const resRow = resRows?.data?.[0] as { resignation_date?: string | null; supply_date?: string | null } | undefined;
@@ -184,7 +224,9 @@ export async function GET(
       national_id: (employee as { national_id?: string | null }).national_id ?? null,
       jobTitleMaster: (employee as { current_job_title?: string | null }).current_job_title ?? null,
       resignation: {
-        found: !!resignationDate,
+        // A resignation row is the fact; its date may be missing on the sheet.
+        // Reading "found" off the date made a resigned man show as غير محدد.
+        found: (resRows?.data?.length ?? 0) > 0,
         date: resignationDate,
         supplyDate,
       },

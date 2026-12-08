@@ -6,6 +6,7 @@
 // الحل الحقيقي فهرس trigram على أعمدة الاسم (مكتوب ومستني الموافقة)، وبعدها
 // القراءة المتوازية تبقى صح. مش بنقصّ حجم الدفعة ولا بنخفي المشكلة.
 import { NextRequest, NextResponse } from 'next/server';
+import { VISIBLE_ACCOUNT_IDS, visibleAccountOf } from '@/lib/visibleAccounts';
 import { supabaseService } from '@/lib/supabaseServer';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -48,6 +49,7 @@ export async function GET(request: NextRequest) {
 
     const master = await match(db.from('employees_master')
       .select('id, national_id, employee_code, employee_name, company_account, current_job_title, insurance_number, hire_date, current_status')
+      .in('account_id', VISIBLE_ACCOUNT_IDS as unknown as number[])
       .limit(PER_SOURCE), 'employee_name');
     if (master.error) { console.error('person-search master:', master.error.message); throw new Error('قراءة الماستر فشلت'); }
     counts.master = (master.data ?? []).length;
@@ -80,6 +82,7 @@ export async function GET(request: NextRequest) {
     try {
       pay = await match(db.from('monthly_payroll_records')
         .select('national_id, employee_name, employee_code, job_title, period_year, period_month, raw_data')
+        .in('account_id', VISIBLE_ACCOUNT_IDS as unknown as number[])
         .limit(400), 'employee_name');
       if (pay.error) { console.error('person-search payroll:', pay.error.message); throw new Error('قراءة المرتبات فشلت'); }
     } catch (e) {
@@ -111,7 +114,7 @@ export async function GET(request: NextRequest) {
       .limit(PER_SOURCE), 'employee_name');
     if (inc.error) { console.error('person-search incoming:', inc.error.message); throw new Error('قراءة وارد التأمين فشلت'); }
     counts.incoming = (inc.data ?? []).length;
-    for (const r of inc.data ?? []) put(people, digitsOf(r.national_id), { name: r.employee_name ?? '', employeeCode: r.employee_code ?? '', companyAccount: r.company_account ?? '' }, 'incoming', {
+    for (const r of (inc.data ?? []).filter((r: any) => { const a = String(r.company_account ?? '').trim(); return !a || visibleAccountOf(a) !== null; })) put(people, digitsOf(r.national_id), { name: r.employee_name ?? '', employeeCode: r.employee_code ?? '', companyAccount: r.company_account ?? '' }, 'incoming', {
       formType: r.form_type, crmNumber: r.crm_number, supplyMethod: r.supply_method, recordDate: r.record_date,
       insuranceStatus: r.insurance_status, jobTitle: r.job_title, insuranceJobTitle: r.insurance_job_title,
     });
@@ -128,11 +131,12 @@ export async function GET(request: NextRequest) {
     // شيت التأمينات الشهري فيه اسم كمان، فالاسم بيتدور فيه بالاسم مش بس بالرقم.
     {
       const cols = 'national_id, employee_name, job_title, insurance_number';
+      const vis = VISIBLE_ACCOUNT_IDS as unknown as number[];
       const mi = !isNid
-        ? await db.from('monthly_insurance_records').select(cols).ilike('employee_name', `%${raw}%`).limit(PER_SOURCE)
+        ? await db.from('monthly_insurance_records').select(cols).in('account_id', vis).ilike('employee_name', `%${raw}%`).limit(PER_SOURCE)
         : digits.length === 14
-          ? await db.from('monthly_insurance_records').select(cols).eq('national_id', digits).limit(200)
-          : await db.from('monthly_insurance_records').select(cols).like('national_id', `${digits}%`).limit(200);
+          ? await db.from('monthly_insurance_records').select(cols).in('account_id', vis).eq('national_id', digits).limit(200)
+          : await db.from('monthly_insurance_records').select(cols).in('account_id', vis).like('national_id', `${digits}%`).limit(200);
       if (mi.error) { console.error('person-search monthly insurance:', mi.error.message); throw new Error('قراءة التأمينات الشهري فشلت'); }
       counts.monthlyInsurance = (mi.data ?? []).length;
       for (const r of mi.data ?? []) {

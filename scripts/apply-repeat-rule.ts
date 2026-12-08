@@ -60,6 +60,50 @@ const rawCarriesNid = (raw: Record<string, unknown> | null | undefined, nid: str
     lastFiveMonths.push(y * 100 + mm);
   }
 
+  // One pass per table for every national id in play: 98 conflicts x 5 tables
+  // is 490 round trips otherwise, and the run has to finish inside a minute.
+  const nids = [...new Set(conflicts.map((c: any) => String(c.conflict_data?.national_id || '')).filter(Boolean))];
+
+  const groupBy = <T extends Record<string, any>>(rows: T[], key: string) => {
+    const m = new Map<string, T[]>();
+    for (const r of rows) {
+      const k = String(r[key] ?? '');
+      if (!k) continue;
+      const list = m.get(k) || [];
+      list.push(r);
+      m.set(k, list);
+    }
+    return m;
+  };
+
+  const sheetsByNid = groupBy(await page<any>(
+    'sheet_data',
+    'row_code, row_number, row_national_id, is_latest, dynamic_sheets!inner(sheet_name, account_id)',
+    (q) => q.in('row_national_id', nids).eq('is_latest', true),
+  ), 'row_national_id');
+
+  const payrollByNid = groupBy(await page<any>(
+    'monthly_payroll_records',
+    'employee_code, period_year, period_month, account_id, national_id, raw_data',
+    (q) => q.in('national_id', nids),
+  ), 'national_id');
+
+  const insuranceByNid = groupBy(await page<any>(
+    'monthly_insurance_records',
+    'employee_code, period_year, period_month, account_id, national_id, raw_data',
+    (q) => q.in('national_id', nids),
+  ), 'national_id');
+
+  const waradByNid = groupBy(await page<any>(
+    'incoming_insurance_records', 'employee_code, company_account, record_date, national_id',
+    (q) => q.in('national_id', nids),
+  ), 'national_id');
+
+  const resByNid = groupBy(await page<any>(
+    'resignation_records', 'employee_code, resignation_date, national_id',
+    (q) => q.in('national_id', nids),
+  ), 'national_id');
+
   let resolved = 0, stayed = 0, masterWrites = 0;
   const report: any[] = [];
 
@@ -71,24 +115,14 @@ const rawCarriesNid = (raw: Record<string, unknown> | null | undefined, nid: str
 
     const candidates: RepeatCandidate[] = [];
 
-    const sheets = await page<any>(
-      'sheet_data',
-      'row_code, row_number, is_latest, dynamic_sheets!inner(sheet_name, account_id)',
-      (q) => q.eq('row_national_id', nid).eq('is_latest', true),
-    );
-    for (const s of sheets) {
+    for (const s of sheetsByNid.get(nid) || []) {
       candidates.push({
         code: s.row_code, source: 'tab', detail: `${s.dynamic_sheets?.sheet_name || ''} صف ${s.row_number}`,
         account: ACC_ID[String(s.dynamic_sheets?.account_id)] || '', carriesNationalId: true,
       });
     }
 
-    const payroll = await page<any>(
-      'monthly_payroll_records',
-      'employee_code, period_year, period_month, account_id, raw_data',
-      (q) => q.eq('national_id', nid),
-    );
-    for (const p of payroll) {
+    for (const p of payrollByNid.get(nid) || []) {
       candidates.push({
         code: p.employee_code, source: 'payroll',
         detail: `${p.period_year}-${String(p.period_month).padStart(2, '0')}`,
@@ -96,12 +130,7 @@ const rawCarriesNid = (raw: Record<string, unknown> | null | undefined, nid: str
       });
     }
 
-    const insurance = await page<any>(
-      'monthly_insurance_records',
-      'employee_code, period_year, period_month, account_id, raw_data',
-      (q) => q.eq('national_id', nid),
-    );
-    for (const p of insurance) {
+    for (const p of insuranceByNid.get(nid) || []) {
       candidates.push({
         code: p.employee_code, source: 'insurance',
         detail: `${p.period_year}-${String(p.period_month).padStart(2, '0')}`,
@@ -109,16 +138,14 @@ const rawCarriesNid = (raw: Record<string, unknown> | null | undefined, nid: str
       });
     }
 
-    const warad = await page<any>('incoming_insurance_records', 'employee_code, company_account, record_date', (q) => q.eq('national_id', nid));
-    for (const w of warad) {
+    for (const w of waradByNid.get(nid) || []) {
       candidates.push({
         code: w.employee_code, source: 'warad', detail: String(w.record_date || ''),
         account: acctOf(w.company_account), carriesNationalId: true,
       });
     }
 
-    const res = await page<any>('resignation_records', 'employee_code, resignation_date', (q) => q.eq('national_id', nid));
-    for (const r of res) {
+    for (const r of resByNid.get(nid) || []) {
       candidates.push({ code: r.employee_code, source: 'res', detail: String(r.resignation_date || ''), account: '', carriesNationalId: true });
     }
 

@@ -17,8 +17,19 @@ interface Props {
   onSwitchToTimeline?: () => void;
 }
 
+/** The insurance state in the sheet's own words, with the form that decided it beside them.
+ *  His row's «الحاله التامينية» cell says «غير مؤمن», so the card says «غير مؤمن · س6»,
+ *  not a longer phrase the sheet never uses (Hassan, 2026-12-08). */
+function insuranceLabel(ins?: { state?: string; movement?: string | null; sheetStatus?: string | null } | null): string {
+  if (!ins || !ins.state || ins.state === 'unknown') return 'غير محدد';
+  const words = String(ins.sheetStatus ?? '').trim() || (ins.state === 'insured' ? 'مؤمن عليه' : 'غير مؤمن');
+  return ins.movement ? `${words} · ${ins.movement}` : words;
+}
+
 function CopyableBadge({ label, value, mono = false, accent }: { label: string; value?: unknown; mono?: boolean; accent?: string }) {
   const str = value != null ? String(value).trim() : '';
+  // A missing employee code is stated, never a dash (Hassan, 2026-12-08).
+  const empty = label.includes('كود') ? 'لا يوجد كود' : '—';
   const [copied, setCopied] = useState(false);
 
   return (
@@ -39,7 +50,7 @@ function CopyableBadge({ label, value, mono = false, accent }: { label: string; 
           className={mono ? 'font-mono-pro' : ''}
           style={{ fontSize: 13, fontWeight: 800, color: str ? (accent || 'var(--ink-0)') : 'var(--ink-3)', wordBreak: 'break-all' }}
         >
-          {str || '—'}
+          {str || empty}
         </span>
         {str && (
           <button
@@ -623,7 +634,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 12 }}>
           <CopyableBadge label="الرقم التأميني" value={soc?.insuranceNumber || details.incomingInsurance.record?.insurance_number} mono accent="var(--violet)" />
-          <CopyableBadge label="الحالة التأمينية" value={details.resolved?.insurance?.state === 'insured' ? 'مؤمن عليه' : details.resolved?.insurance?.state === 'not_insured' ? 'غير مؤمن عليه' : 'غير محدد'} accent="var(--success)" />
+          <CopyableBadge label="الحالة التأمينية" value={insuranceLabel(details.resolved?.insurance)} accent="var(--success)" />
           <CopyableBadge label="الأجر التأميني" value={formatEgp(soc?.insuranceSalary)} mono accent="var(--info)" />
           <CopyableBadge label="الوظيفة في التأمينات" value={soc?.insuranceJobTitle || details.incomingInsurance.record?.insurance_job_title} />
           <CopyableBadge label="تاريخ بداية الاشتراك" value={details.resolved?.s1?.date ? dmy(details.resolved.s1.date) : '—'} mono />
