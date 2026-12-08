@@ -90,8 +90,8 @@ export default function MonthlyStatementPage() {
     ? [
         { label: 'عدد الأشخاص', value: data.summary.people },
         { label: 'مرتبات وتأمينات', value: data.summary.both },
-        { label: 'مرتبات فقط', value: data.summary.payrollOnly },
-        { label: 'تأمينات فقط', value: data.summary.insuranceOnly },
+        { label: 'مرتبات بس', value: data.summary.payrollOnly },
+        { label: 'تأمينات بس', value: data.summary.insuranceOnly },
         { label: 'مش مربوطين بشخص', value: data.summary.unlinked },
         { label: 'تحت الحد الأدنى', value: data.summary.belowFloor },
         { label: 'خارج نطاق التأميني', value: data.summary.outOfBounds },

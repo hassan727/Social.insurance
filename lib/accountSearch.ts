@@ -6,7 +6,7 @@
 // account's own rule (lib/monthLighting.ts), never per code.
 
 import { supabaseService } from '@/lib/supabaseServer';
-import { monthLightsUp } from '@/lib/monthLighting';
+import { buildLitMonths, type MonthRow } from '@/lib/monthLighting';
 import { getSnapshot } from '@/lib/employeeSnapshot';
 import type { SearchCandidate } from '@/lib/lookupService';
 import { nidProblem, holdReason } from '@/lib/reviewFlags';
@@ -136,12 +136,15 @@ export async function searchRecords(term: string, scope?: string | null, mode?: 
   }
 
   const masterList = [...masters.values()];
-  // 5) Months per record, scoped to the record's own account
+  // 5) Months per record, from every account the person appears in. Hassan
+  // 2026-12-07: a month lights when the person is in that month's payroll or
+  // insurance whichever account they belong to, so a person whose master row
+  // sits in EG still lights the months Modern Gas paid him for.
   const pids = masterList.map((m) => m.person_id).filter(Boolean) as string[];
   const nids = masterList.map((m) => m.national_id).filter((n): n is string => !!n && NID_RE.test(n));
   const monthsOf = async (table: 'monthly_payroll_records' | 'monthly_insurance_records') => {
     const rows: Array<{ account_id: number; person_id: string | null; national_id: string | null; period_year: number; period_month: number }> = [];
-    const sel = 'account_id, person_id, national_id, period_year, period_month';
+    const sel = 'account_id, person_id, national_id, employee_code, period_year, period_month';
     for (let i = 0; i < pids.length; i += 150) {
       const { data } = await supabaseService.from(table).select(sel).in('person_id', pids.slice(i, i + 150)).limit(5000);
       rows.push(...((data || []) as unknown as typeof rows));
@@ -178,12 +181,18 @@ export async function searchRecords(term: string, scope?: string | null, mode?: 
 
   for (const m of masterList) {
     const acc = m.account_id !== null ? accById.get(m.account_id) : undefined;
-    const mine = (r: { account_id: number; person_id: string | null; national_id: string | null }) =>
-      r.account_id === m.account_id &&
-      ((m.person_id && r.person_id === m.person_id) || (m.national_id && NID_RE.test(m.national_id) && r.national_id === m.national_id));
-    const pSet = new Set(payRows.filter(mine).map((r) => monthKey(r.period_year, r.period_month)));
-    const iSet = new Set(insRows.filter(mine).map((r) => monthKey(r.period_year, r.period_month)));
-    const lit = [...new Set([...pSet, ...iSet])].filter((k) => monthLightsUp(acc?.account_code, pSet.has(k), iSet.has(k)));
+    // His rows in every account he appears in, then the one lighting rule: a
+    // month lights when that month's row carries both his national id and his
+    // employee code (lib/monthLighting.ts).
+    const mine = (r: { person_id: string | null; national_id: string | null }) =>
+      (m.person_id && r.person_id === m.person_id) ||
+      (m.national_id && NID_RE.test(m.national_id) && r.national_id === m.national_id);
+    const litMonths = buildLitMonths(
+      payRows.filter(mine) as MonthRow[],
+      insRows.filter(mine) as MonthRow[],
+      { accountId: null, nationalId: m.national_id, employeeCode: m.employee_code }
+    );
+    const lit = litMonths.map((x) => x.key);
     const lat = latest(lit);
     const mFlag = nidProblem(m.national_id);
     out.push({
@@ -216,10 +225,13 @@ export async function searchRecords(term: string, scope?: string | null, mode?: 
 
   for (const [key, u] of unlinked) {
     const acc = accById.get(u.account_id);
+    // A payroll row with no valid national id has no second key to prove the
+    // month with, so this card keeps the established fallback: the same code AND
+    // the same name inside the same account. The card is flagged for review.
     const months = new Set(unlinkedRows
       .filter((r) => r.account_id === u.account_id && r.employee_code === u.code && normName(r.employee_name) === normName(u.name))
       .map((r) => monthKey(r.period_year, r.period_month)));
-    const lit = [...months].filter((k) => monthLightsUp(acc?.account_code, true, false));
+    const lit = [...months];
     const lat = latest(lit);
     out.push({
       id: `unlinked:${key}`,

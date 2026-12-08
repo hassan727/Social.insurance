@@ -32,6 +32,16 @@ export function latestFact<T>(facts: Array<DatedFact<T>>): DatedFact<T> | null {
   return normalized.length ? normalized[0] : null;
 }
 
+/** The oldest of the facts, for a start date: a start is the earliest, not the latest. */
+export function earliestFact<T>(facts: Array<DatedFact<T>>): DatedFact<T> | null {
+  const normalized = facts.map((f) => ({ ...f, date: parseAnyDate(f.date) }));
+  const usable = normalized.filter((f) => f.date);
+  if (usable.length) {
+    return usable.sort((a, b) => String(a.date).localeCompare(String(b.date)))[0];
+  }
+  return normalized.length ? normalized[0] : null;
+}
+
 const fmtDMY = (iso: string | null): string => {
   if (!iso) return '';
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso));
@@ -68,6 +78,14 @@ export interface ResolvedEmployeeState {
   s6: S6Resolution;
   /** start of subscription (س1): one owner, latest source wins */
   s1: { date: string | null; source: string };
+  /**
+   * What شيت وارد التأمينات itself holds for this person: whether a س1 form and
+   * a س6 form were supplied, with their dates. This is what the card and the
+   * profile must show (Hassan, 2026-12-07), next to the system number.
+   */
+  warad: { s1Date: string | null; s6Date: string | null; movement: Movement | null };
+  /** الرقم التأميني / رقم السيستم as the sources hold it */
+  systemNumber: string | null;
   /** the job he actually does, from the sheets or the warad row — never «—» when a source has it */
   jobTitle: string | null;
   /** the state the file shows next to his name: a resignation record wins over the stored flag */
@@ -136,17 +154,20 @@ export interface ReconcileInput {
     crm?: string | null;
   } | null;
   activity: { state: Activity; months: string[]; reason?: string };
+  /** الرقم التأميني / رقم السيستم when the caller already has it */
+  systemNumber?: string | null;
 }
 
 export async function resolveEmployeeState(input: ReconcileInput): Promise<ResolvedEmployeeState> {
-  const printDate = await getOfficialPrintDate();
-  const rows = await loadWaradRows(input.national_id);
-  const social = input.s1SocialDate
-    ? null
-    : await loadSocialS1For(input.national_id ? [input.national_id] : []);
-  const titles = input.jobTitleSheet
-    ? null
-    : await loadJobTitleFor(input.national_id ? [input.national_id] : []);
+  // These four reads are independent, and each one is a round trip to the
+  // database. Run them together: the search box waits on the slowest, not on
+  // their sum (2026-12-07 latency work).
+  const [printDate, rows, social, titles] = await Promise.all([
+    getOfficialPrintDate(),
+    loadWaradRows(input.national_id),
+    input.s1SocialDate ? Promise.resolve(null) : loadSocialS1For(input.national_id ? [input.national_id] : []),
+    input.jobTitleSheet ? Promise.resolve(null) : loadJobTitleFor(input.national_id ? [input.national_id] : []),
+  ]);
   return buildResolvedState(
     {
       ...input,
@@ -325,7 +346,7 @@ export function buildResolvedState(
   }
 
   // ── س1: latest of the sheet date, the recorded date and the computed one ──
-  const s1Winner = latestFact([
+  const s1Winner = earliestFact([
     { value: input.s1RecordedDate || null, date: ymd(input.s1RecordedDate), source: 'وارد التأمين' },
     { value: input.s1SocialDate || null, date: ymd(input.s1SocialDate), source: 'شيت التأمينات' },
     { value: input.s1ComputedDate || null, date: ymd(input.s1ComputedDate), source: 'شهور المرتبات والتأمينات' },
@@ -338,26 +359,36 @@ export function buildResolvedState(
   }
 
   // ── س6: latest of the movement in وارد التأمين, the computed month, the resignation ──
+  // Only the end date the row itself carries. The row's record date is when the
+  // sheet was keyed in, not the end of service (Hassan 2026-12-07). Rows whose
+  // form type is literally س6 are preferred, but a missing form type must never
+  // hide a date the sheet really holds.
+  const s6Rows = rows.filter((r) => ymd(r.subscription_end_date));
+  const s6Typed = s6Rows.filter((r) => normForm(r.form_type) === 'س6');
   const waradS6 = latestFact(
-    rows
-      .filter((r) => normForm(r.form_type) === 'س6')
-      .map((r) => ({ value: 'س6', date: ymd(r.subscription_end_date) || ymd(r.record_date), source: 'وارد التأمين' }))
+    (s6Typed.length ? s6Typed : s6Rows).map((r) => ({ value: 'س6', date: ymd(r.subscription_end_date), source: 'وارد التأمين' }))
+  );
+  // س1 / س6 exactly as شيت وارد التأمينات carries them: the form's own date,
+  // never the row's record date, and never a stored status word.
+  const s1Rows = rows.filter((r) => ymd(r.subscription_start_date));
+  const s1Typed = s1Rows.filter((r) => normForm(r.form_type) === 'س1');
+  const waradS1 = latestFact(
+    (s1Typed.length ? s1Typed : s1Rows).map((r) => ({ value: 'س1', date: ymd(r.subscription_start_date), source: 'وارد التأمين' }))
   );
   const resignationFound = !!input.resignation?.found;
-  const resignationDate = ymd(input.resignation?.date);
 
+  // Hassan 2026-12-07: س6 has one source only — the last month where the person
+  // is in payroll AND monthly insurance, with the day taken from that month's
+  // attendance. A resignation date is not س6 and must never stand in for it;
+  // with no such month the answer is "no data", not a date from another field.
   const s6Candidates: Array<DatedFact<string>> = [];
-  if (waradS6?.date) s6Candidates.push({ value: waradS6.date, date: waradS6.date, source: 'وارد التأمين (س6)' });
   if (input.s6ComputedDate) {
     s6Candidates.push({ value: input.s6ComputedDate, date: ymd(input.s6ComputedDate), source: 'شهور المرتبات والتأمينات' });
-  }
-  if (resignationFound && resignationDate) {
-    s6Candidates.push({ value: resignationDate, date: resignationDate, source: 'الاستقالة' });
   }
 
   const s6Winner = latestFact(s6Candidates);
   const s6: S6Resolution = s6Winner
-    ? { date: ymd(s6Winner.value), source: s6Winner.source, fromResignation: s6Winner.source === 'الاستقالة' }
+    ? { date: ymd(s6Winner.value), source: s6Winner.source, fromResignation: false }
     : { date: null, source: '', fromResignation: false };
   if (s6Candidates.length > 1 && s6Winner) {
     dateNotes.push(`نهاية الاشتراك (س6): ${fmtDMY(s6Winner.date)} — الأحدث، من ${s6Winner.source}`);
@@ -399,7 +430,9 @@ export function buildResolvedState(
   const notes: string[] = [];
   if (readinessSentence) notes.push(readinessSentence);
 
-  const factDate = insurance.state === 'unknown' ? s6.date : (insurance.asOf || s6.date);
+  // The sentence may only date itself from a real event: the computed س6. The
+  // warad record date is when a row was recorded, not when the thing happened.
+  const factDate = s6.date;
   const sourceName = insurance.state === 'unknown'
     ? (s6.source || '')
     : insurance.source === 'print'
@@ -430,5 +463,11 @@ export function buildResolvedState(
     dateNotes,
     statusLine,
     gapLine,
+    warad: {
+      s1Date: waradS1 ? ymd(waradS1.date) : null,
+      s6Date: waradS6 ? ymd(waradS6.date) : null,
+      movement: insurance.movement,
+    },
+    systemNumber: cleanText(input.systemNumber) || null,
   };
 }

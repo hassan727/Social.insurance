@@ -57,42 +57,65 @@ export async function GET(request: Request) {
 
     // Insurance state from the same resolver the employee file uses (print, then the وارد التأمين
     // س1/س6 movement). The results row must never show a stored status next to a resolved one.
-    results = await Promise.all(
-      results.map(async (r) => {
-        const nid = String(r.national_id || '').trim();
-        if (nid.length !== 14) return r;
-        try {
-          const resolved = await resolveEmployeeState({ national_id: nid, activity: { state: 'unknown', months: [] } });
-          return { ...r, insurance_state: resolved.insurance.state };
-        } catch {
-          return r;
-        }
-      })
-    );
-
-    // Review flags (facts from live data, nothing is linked or changed): invalid stored NID, or payroll rows on hold for this NID.
-    try {
+    // The review flags are a separate read of live data and do not depend on the
+    // resolved insurance state, so both run together: the search waits for the
+    // slower one instead of for the sum (2026-12-07 latency work).
+    const heldRowsPromise = (async () => {
       const nids = [...new Set(results.map((r) => r.national_id).filter((n): n is string => !!n))];
       const held = new Map<string, Set<string>>();
-      if (nids.length) {
-        const { data: heldRows } = await supabaseService
-          .from('monthly_payroll_records').select('national_id, note')
-          .eq('review_status', 'review').in('national_id', nids).limit(2000);
-        for (const h of (heldRows || []) as Array<{ national_id: string | null; note: string | null }>) {
-          if (!h.national_id) continue;
-          if (!held.has(h.national_id)) held.set(h.national_id, new Set());
-          held.get(h.national_id)!.add(holdReason(h.note));
-        }
+      if (!nids.length) return held;
+      const { data: heldRows } = await supabaseService
+        .from('monthly_payroll_records').select('national_id, note')
+        .eq('review_status', 'review').in('national_id', nids).limit(2000);
+      for (const h of (heldRows || []) as Array<{ national_id: string | null; note: string | null }>) {
+        if (!h.national_id) continue;
+        if (!held.has(h.national_id)) held.set(h.national_id, new Set());
+        held.get(h.national_id)!.add(holdReason(h.note));
       }
-      for (const r of results) {
-        const flags: string[] = [];
-        const bad = nidProblem(r.national_id);
-        if (bad) flags.push(bad);
-        if (r.national_id && held.has(r.national_id)) flags.push(...held.get(r.national_id)!);
-        if (flags.length) r.review_flags = flags;
-      }
-    } catch (flagError) {
+      return held;
+    })().catch((flagError) => {
       console.error('review flags failed:', flagError);
+      return new Map<string, Set<string>>();
+    });
+
+    const [resolvedResults, held] = await Promise.all([
+      Promise.all(
+        results.map(async (r) => {
+          const nid = String(r.national_id || '').trim();
+          if (nid.length !== 14) return r;
+          try {
+              const resolved = await resolveEmployeeState({
+              national_id: nid,
+              activity: { state: 'unknown', months: [] },
+              systemNumber: r.insurance_number ?? null,
+            });
+            // What شيت وارد التأمينات holds is shown on the card itself
+            // (Hassan, 2026-12-07): whether س1 and س6 were supplied, with their
+            // dates, next to the system number.
+            return {
+              ...r,
+              insurance_state: resolved.insurance.state,
+              insurance_source_label: resolved.insurance.sourceLabel,
+              warad_s1_date: resolved.warad.s1Date,
+              warad_s6_date: resolved.warad.s6Date,
+              system_number: resolved.systemNumber ?? r.insurance_number ?? null,
+            };
+          } catch {
+            return r;
+          }
+        })
+      ),
+      heldRowsPromise,
+    ]);
+    results = resolvedResults;
+
+    // Review flags (facts from live data, nothing is linked or changed): invalid stored NID, or payroll rows on hold for this NID.
+    for (const r of results) {
+      const flags: string[] = [];
+      const bad = nidProblem(r.national_id);
+      if (bad) flags.push(bad);
+      if (r.national_id && held.has(r.national_id)) flags.push(...held.get(r.national_id)!);
+      if (flags.length) r.review_flags = flags;
     }
 
     // ── Log search to search_history with DEDUPLICATION ──────────────────

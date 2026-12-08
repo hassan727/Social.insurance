@@ -19,7 +19,7 @@ export type Activity = {
   state: ActivityState;
   reason: string;
   matched_by?: 'national_id' | 'code+name';
-  months: string[]; // the last two months that exist for the account, e.g. "9/2026"
+  months: string[]; // the months he is actually in, out of the account's last two, e.g. "9/2026"
   sources: string[]; // e.g. "مرتبات"
 };
 
@@ -78,9 +78,21 @@ function monthSort(a: string, b: string) {
 }
 
 let cache: ActivityContext | null = null;
+let inflight: Promise<ActivityContext> | null = null;
 
 export async function loadActivityContext(): Promise<ActivityContext> {
   if (cache && Date.now() - cache.loadedAt < Number(process.env.ACTIVITY_TTL_MS ?? 15 * 60_000)) return cache;
+  // Two first requests on the same instance used to each start the seven-account
+  // read. They now share one promise (2026-12-07).
+  if (inflight) return inflight;
+  inflight = buildActivityContext().then(
+    (ctx) => { inflight = null; return ctx; },
+    (err) => { inflight = null; throw err; }
+  );
+  return inflight;
+}
+
+async function buildActivityContext(): Promise<ActivityContext> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sb: any = supabaseService;
   const accounts = new Map<number, AccountCtx>();
@@ -213,7 +225,216 @@ export function computeActivity(p: ActivityInput, ctx: ActivityContext): Activit
     state: 'active',
     reason: `ظاهر في ${PAYROLL_LABEL} في ${inLastTwo.map((m) => `شهر ${m}`).join(' و ')} — راجعنا ${PAYROLL_LABEL}`,
     matched_by: matchedBy,
-    months: lastTwo,
+    months: inLastTwo,
     sources,
   };
+}
+
+
+// Per-person activity context --------------------------------------------------
+// A national-id search needs ONE person's activity, not the payroll table.
+// Building the table-wide cache for a single search cost 76 paged reads and
+// 11.2 s of database time on a cold instance (measured 2026-12-07), so a
+// single-person search reads only:
+//   - the account's last two payroll months, index (account_id, period_year, period_month), 0.05 ms
+//   - that person's own payroll rows by national id, index idx_payroll_nat_id, 0.11 ms
+//   - his employee-code rows, only for the code+name fallback, index idx_payroll_code
+//   - his resignation row, index idx_res_nat_id
+//   - شيت الرزاين: 211 rows in one page, read whole so the name normalisation is unchanged
+// computeActivity and its text are untouched: only where the rows come from changes.
+type PayrollKeyRow = {
+  national_id: string | null;
+  employee_code: string | null;
+  employee_name: string | null;
+  period_year: number;
+  period_month: number;
+};
+
+function addPayrollKeyRow(ctx: AccountCtx, r: PayrollKeyRow): void {
+  if (!r.period_year || !r.period_month) return;
+  const key = ym(Number(r.period_year), Number(r.period_month));
+  const nid = String(r.national_id ?? '').trim();
+  if (nid) {
+    const set = ctx.byNid.get(nid) ?? new Set<string>();
+    set.add(key);
+    ctx.byNid.set(nid, set);
+  }
+  const code = normCode(r.employee_code);
+  if (code) {
+    const set = ctx.byCode.get(code) ?? new Set<string>();
+    set.add(key);
+    ctx.byCode.set(code, set);
+    const names = ctx.codeNames.get(code) ?? new Set<string>();
+    names.add(normName(r.employee_name));
+    ctx.codeNames.set(code, names);
+  }
+}
+
+/** The last two payroll months that really exist for the account, oldest first. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function lastTwoPayrollMonths(sb: any, accountId: number): Promise<string[]> {
+  // Every read is an index range on (account_id, period_year, period_month):
+  // the newest month, then the newest month before it inside the same year, and
+  // only if that is empty the newest month of an earlier year. A month that does
+  // not exist for the account is never invented, which is what the rule needs.
+  type MRow = { period_year: number; period_month: number };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const one = async (q: any): Promise<MRow | null> => {
+    const { data, error } = await q;
+    if (error) throw new Error(`payroll months read failed: ${error.message}`);
+    return ((data || []) as MRow[])[0] || null;
+  };
+  const base = () => sb.from('monthly_payroll_records').select('period_year, period_month').eq('account_id', accountId);
+
+  const latest = await one(base().order('period_year', { ascending: false }).order('period_month', { ascending: false }).limit(1));
+  if (!latest || !latest.period_year || !latest.period_month) return [];
+  const y = Number(latest.period_year);
+  const m = Number(latest.period_month);
+
+  let prev = await one(base().eq('period_year', y).lt('period_month', m).order('period_month', { ascending: false }).limit(1));
+  if (!prev) {
+    prev = await one(base().lt('period_year', y).order('period_year', { ascending: false }).order('period_month', { ascending: false }).limit(1));
+  }
+
+  const months = [ym(y, m)];
+  if (prev && prev.period_year && prev.period_month) months.unshift(ym(Number(prev.period_year), Number(prev.period_month)));
+  return months;
+}
+
+/** One account, read for one person only: its last two months and his rows. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function personAccountCtx(sb: any, accountId: number, nid: string, rawCode: string): Promise<AccountCtx> {
+  const months = await lastTwoPayrollMonths(sb, accountId);
+  const ctx: AccountCtx = { months, latest: months[months.length - 1] || '', byNid: new Map(), byCode: new Map(), codeNames: new Map() };
+  const reads: Promise<void>[] = [];
+  if (nid) {
+    reads.push((async () => {
+      const { data } = await sb.from('monthly_payroll_records')
+        .select('national_id, employee_code, employee_name, period_year, period_month')
+        .eq('account_id', accountId)
+        .eq('national_id', nid)
+        .limit(1000);
+      for (const r of (data || []) as PayrollKeyRow[]) addPayrollKeyRow(ctx, r);
+    })());
+  }
+  if (rawCode) {
+    reads.push((async () => {
+      const { data } = await sb.from('monthly_payroll_records')
+        .select('national_id, employee_code, employee_name, period_year, period_month')
+        .eq('account_id', accountId)
+        .eq('employee_code', rawCode)
+        .limit(1000);
+      for (const r of (data || []) as PayrollKeyRow[]) addPayrollKeyRow(ctx, r);
+    })());
+  }
+  await Promise.all(reads);
+  return ctx;
+}
+
+export async function loadActivityContextForPerson(p: ActivityInput): Promise<ActivityContext> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const sb: any = supabaseService;
+  const nid = String(p.national_id ?? '').trim();
+  const rawCode = String(p.employee_code ?? '').trim();
+  const accountId = accountIdOf(p.company_account);
+  const accounts = new Map<number, AccountCtx>();
+
+  const resignationP = (async (): Promise<Set<string>> => {
+    if (!nid) return new Set<string>();
+    const { data } = await sb.from('resignation_records').select('national_id').eq('national_id', nid).limit(1);
+    return new Set<string>(((data || []) as Array<{ national_id: string | null }>)
+      .map((r) => String(r.national_id ?? '').trim())
+      .filter(Boolean));
+  })();
+
+  const rezainP = (async (): Promise<{ nids: Set<string>; names: Set<string>; loaded: boolean }> => {
+    try {
+      const { data, error } = await sb.from('rezain_records').select('national_id, person_name').limit(1000);
+      if (error) return { nids: new Set<string>(), names: new Set<string>(), loaded: false };
+      const rows = (data || []) as Array<{ national_id: string | null; person_name: string | null }>;
+      return {
+        nids: new Set(rows.map((r) => String(r.national_id ?? '').trim()).filter(Boolean)),
+        names: new Set(rows.map((r) => normName(r.person_name)).filter(Boolean)),
+        loaded: true,
+      };
+    } catch {
+      return { nids: new Set<string>(), names: new Set<string>(), loaded: false };
+    }
+  })();
+
+  const accountP = (async (): Promise<void> => {
+    if (!accountId) return;
+    accounts.set(accountId, await personAccountCtx(sb, accountId, nid, rawCode));
+  })();
+
+  const [resignedNids, rez] = await Promise.all([resignationP, rezainP, accountP]);
+
+  return {
+    accounts,
+    resignedNids,
+    rezainNids: rez.nids,
+    rezainNames: rez.names,
+    rezainLoaded: rez.loaded,
+    loadedAt: Date.now(),
+  };
+}
+
+/**
+ * The same per-person context, merged for a small batch (a national-id search
+ * can carry more than one id, and one person can sit in two accounts).
+ */
+export async function loadActivityContextForPeople(people: ActivityInput[]): Promise<ActivityContext> {
+  const ctxs = await Promise.all(people.map((p) => loadActivityContextForPerson(p)));
+  const accounts = new Map<number, AccountCtx>();
+  const resignedNids = new Set<string>();
+  const rezainNids = new Set<string>();
+  const rezainNames = new Set<string>();
+  let rezainLoaded = false;
+  for (const ctx of ctxs) {
+    ctx.resignedNids.forEach((n) => resignedNids.add(n));
+    ctx.rezainNids.forEach((n) => rezainNids.add(n));
+    ctx.rezainNames.forEach((n) => rezainNames.add(n));
+    if (ctx.rezainLoaded) rezainLoaded = true;
+    ctx.accounts.forEach((a, id) => {
+      const cur = accounts.get(id);
+      if (!cur) { accounts.set(id, a); return; }
+      if (a.months.length > cur.months.length) { cur.months = a.months; cur.latest = a.latest; }
+      a.byNid.forEach((set, k) => {
+        const t = cur.byNid.get(k) ?? new Set<string>();
+        set.forEach((m) => t.add(m));
+        cur.byNid.set(k, t);
+      });
+      a.byCode.forEach((set, k) => {
+        const t = cur.byCode.get(k) ?? new Set<string>();
+        set.forEach((m) => t.add(m));
+        cur.byCode.set(k, t);
+      });
+      a.codeNames.forEach((set, k) => {
+        const t = cur.codeNames.get(k) ?? new Set<string>();
+        set.forEach((n) => t.add(n));
+        cur.codeNames.set(k, t);
+      });
+    });
+  }
+  return { accounts, resignedNids, rezainNids, rezainNames, rezainLoaded, loadedAt: Date.now() };
+}
+
+/**
+ * Add one more account to a per-person context. The account a search finally
+ * lands on can be decided after the context is built (وارد التأمين, the master
+ * row, or the account resolver), so the decided account is read the same way
+ * before the rule is applied. A no-op when the account is already there.
+ */
+export async function addAccountToPersonContext(ctx: ActivityContext, p: ActivityInput): Promise<ActivityContext> {
+  const accountId = accountIdOf(p.company_account);
+  if (!accountId || ctx.accounts.has(accountId)) return ctx;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const sb: any = supabaseService;
+  ctx.accounts.set(accountId, await personAccountCtx(
+    sb,
+    accountId,
+    String(p.national_id ?? '').trim(),
+    String(p.employee_code ?? '').trim()
+  ));
+  return ctx;
 }

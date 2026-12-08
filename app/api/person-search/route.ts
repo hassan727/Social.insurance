@@ -49,7 +49,7 @@ export async function GET(request: NextRequest) {
     const master = await match(db.from('employees_master')
       .select('id, national_id, employee_code, employee_name, company_account, current_job_title, insurance_number, hire_date, current_status')
       .limit(PER_SOURCE), 'employee_name');
-    if (master.error) throw new Error(`قراءة الماستر فشلت: ${master.error.message}`);
+    if (master.error) { console.error('person-search master:', master.error.message); throw new Error('قراءة الماستر فشلت'); }
     counts.master = (master.data ?? []).length;
     for (const r of master.data ?? []) put(people, digitsOf(r.national_id), { name: r.employee_name ?? '', employeeCode: r.employee_code ?? '', companyAccount: r.company_account ?? '' }, 'master', {
       code: r.employee_code, account: r.company_account, jobTitle: r.current_job_title,
@@ -62,7 +62,7 @@ export async function GET(request: NextRequest) {
       const pr = await match(db.from('official_print_rows')
         .select('national_id, employee_name, insurance_number, insurance_job_title, company_account, insurance_salary, subscription_start_date, status')
         .eq('import_id', importId).limit(PER_SOURCE), 'employee_name');
-      if (pr.error) throw new Error(`قراءة البرنت فشلت: ${pr.error.message}`);
+      if (pr.error) { console.error('person-search print:', pr.error.message); throw new Error('قراءة البرنت فشلت'); }
       counts.print = (pr.data ?? []).length;
       for (const r of pr.data ?? []) put(people, digitsOf(r.national_id), { name: r.employee_name ?? '', companyAccount: r.company_account ?? '' }, 'print', {
         insuranceNumber: r.insurance_number, insuranceJobTitle: r.insurance_job_title, account: r.company_account,
@@ -81,9 +81,9 @@ export async function GET(request: NextRequest) {
       pay = await match(db.from('monthly_payroll_records')
         .select('national_id, employee_name, employee_code, job_title, period_year, period_month, raw_data')
         .limit(400), 'employee_name');
-      if (pay.error) throw new Error(pay.error.message);
+      if (pay.error) { console.error('person-search payroll:', pay.error.message); throw new Error('قراءة المرتبات فشلت'); }
     } catch (e) {
-      warnings.push(`المرتبات لم تُقرأ: ${e instanceof Error ? e.message : 'خطأ'}`);
+      warnings.push('المرتبات لم تُقرأ في هذا البحث، جرّب تاني');
       pay = { data: [] };
       counts.payroll = -1;
     }
@@ -109,7 +109,7 @@ export async function GET(request: NextRequest) {
     const inc = await match(db.from('incoming_insurance_records')
       .select('national_id, employee_name, employee_code, job_title, insurance_number, insurance_job_title, company_account, form_type, crm_number, supply_method, record_date, insurance_status')
       .limit(PER_SOURCE), 'employee_name');
-    if (inc.error) throw new Error(`قراءة وارد التأمين فشلت: ${inc.error.message}`);
+    if (inc.error) { console.error('person-search incoming:', inc.error.message); throw new Error('قراءة وارد التأمين فشلت'); }
     counts.incoming = (inc.data ?? []).length;
     for (const r of inc.data ?? []) put(people, digitsOf(r.national_id), { name: r.employee_name ?? '', employeeCode: r.employee_code ?? '', companyAccount: r.company_account ?? '' }, 'incoming', {
       formType: r.form_type, crmNumber: r.crm_number, supplyMethod: r.supply_method, recordDate: r.record_date,
@@ -119,7 +119,7 @@ export async function GET(request: NextRequest) {
     const res = await match(db.from('resignation_records')
       .select('national_id, employee_name, resignation_date, last_working_day, resignation_type')
       .limit(PER_SOURCE), 'employee_name');
-    if (res.error) throw new Error(`قراءة الاستقالات فشلت: ${res.error.message}`);
+    if (res.error) { console.error('person-search resignations:', res.error.message); throw new Error('قراءة الاستقالات فشلت'); }
     counts.resignation = (res.data ?? []).length;
     for (const r of res.data ?? []) put(people, digitsOf(r.national_id), { name: r.employee_name ?? '' }, 'resignation', {
       resignationDate: r.resignation_date, lastWorkingDay: r.last_working_day, resignationType: r.resignation_type,
@@ -133,7 +133,7 @@ export async function GET(request: NextRequest) {
         : digits.length === 14
           ? await db.from('monthly_insurance_records').select(cols).eq('national_id', digits).limit(200)
           : await db.from('monthly_insurance_records').select(cols).like('national_id', `${digits}%`).limit(200);
-      if (mi.error) throw new Error(`قراءة التأمينات الشهري فشلت: ${mi.error.message}`);
+      if (mi.error) { console.error('person-search monthly insurance:', mi.error.message); throw new Error('قراءة التأمينات الشهري فشلت'); }
       counts.monthlyInsurance = (mi.data ?? []).length;
       for (const r of mi.data ?? []) {
         put(people, digitsOf(r.national_id), { name: r.employee_name ?? '' }, 'monthlyInsurance', {
@@ -146,7 +146,7 @@ export async function GET(request: NextRequest) {
     const ids = ((sheets.data ?? []) as { id: string }[]).map((s) => s.id);
     if (ids.length) {
       const ns = await db.from('sheet_data').select('row_data').in('sheet_id', ids).eq('is_latest', true).limit(20000);
-      if (ns.error) throw new Error(`قراءة شيت New فشلت: ${ns.error.message}`);
+      if (ns.error) { console.error('person-search new sheet:', ns.error.message); throw new Error('قراءة شيت New فشلت'); }
       const hits = ((ns.data ?? []) as { row_data: Record<string, string> }[]).filter((r) => {
         const nid = digitsOf(r.row_data?.['الرقم القومى'] ?? r.row_data?.['الرقم القومي']);
         return isNid ? nid.includes(digits) : normName(r.row_data?.['الاسم']).includes(normName(raw));
@@ -166,7 +166,7 @@ export async function GET(request: NextRequest) {
       .sort((a, b) => b.sourceCount - a.sourceCount || a.name.localeCompare(b.name));
     return NextResponse.json({ query: raw, mode, people: list.slice(0, 100), total: list.length, counts, warnings });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'بحث الأشخاص فشل';
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error('person-search failed:', error instanceof Error ? error.message : String(error));
+    return NextResponse.json({ error: 'بحث الأشخاص فشل، جرّب تاني' }, { status: 500 });
   }
 }
