@@ -479,7 +479,10 @@ async function enrichPersonDrafts(
         } else {
           firstBothMonth = 'لم يظهر في الملفات الشهرية بعد';
         }
-        attendanceDays = latestLit?.attendanceDays ?? '—';
+        attendanceDays =
+          latestLit?.attendanceDays === null || latestLit?.attendanceDays === undefined
+            ? '—'
+            : String(latestLit.attendanceDays);
 
         // The month the card speaks about: the one he picked, else the latest lit.
         if (targetYear && targetMonth) {
@@ -492,7 +495,8 @@ async function enrichPersonDrafts(
             inPayroll: inP,
             inInsurance: inI,
             inBoth: inP && inI,
-            attendance_days: lit?.attendanceDays ?? null,
+            attendance_days:
+              lit?.attendanceDays === null || lit?.attendanceDays === undefined ? null : String(lit.attendanceDays),
             statusLabel: lit ? monthSourceLabel(lit.source) : 'غير مسجل في هذا الشهر',
           };
         }
@@ -502,7 +506,9 @@ async function enrichPersonDrafts(
         const s1Months = litMonths.map((m) => ({
           year: m.year,
           month: m.month,
-          attendance_days: m.attendanceDays,
+          // SearchCandidate carries the monthly row's own shape, where the day count
+          // arrives as text from the sheet.
+          attendance_days: m.attendanceDays === null ? null : String(m.attendanceDays),
           inBoth: m.source === 'both',
         }));
 
@@ -1878,93 +1884,6 @@ export async function getEmployeeFullDetails(params: {
     activity: resolvedActivity,
     systemNumber: (incomingRecord?.insurance_number as string) || (masterEmp?.insurance_number as string) || null,
   });
-  // A code that two sources disagree about is shown, never resolved by the app.
-  const payrollCodeRow = hasValidNid
-    ? await supabaseService
-        .from('monthly_payroll_records')
-        .select('employee_code')
-        .eq('national_id', cleanNid)
-        .not('employee_code', 'is', null)
-        .limit(5)
-    : { data: [] as { employee_code: string | null }[] };
-  const payrollCode = (payrollCodeRow.data || [])
-    .map((r: { employee_code: string | null }) => r.employee_code)
-    .find((c) => normCode(c)) || null;
-  const codeDisagreement = compareSourcedCodes([
-    { source: 'الماستر', code: (masterEmp?.employee_code as string) || null },
-    { source: 'وارد التأمينات', code: (incomingRecord?.employee_code as string) || null },
-    { source: 'شيت الريزاين', code: (resignationRecords[0]?.employee_code as string) || null },
-    { source: 'المرتبات', code: payrollCode },
-  ]);
-
-  // Person-level code resolution. A single row can be code-less while the same
-  // person's own records carry the code (the برنت row, the master). Take it from
-  // the person, and say in plain words where it came from, so the source is
-  // visible and nothing looks invented. Only a person with no code anywhere
-  // stays without one.
-  // Same man under a second national id: surface it, never merge it and never
-  // delete a row. The id that carries the payroll and the insurance is the one
-  // treated as the person; a near-identical id carrying nothing is its variant.
-  let possibleDuplicates: PossibleDuplicate[] = [];
-  if (hasValidNid && masterEmp) {
-    const masterName = String(masterEmp.employee_name || '').trim();
-    const nameHead = masterName.split(/\s+/).slice(0, 3).join(' ');
-    if (nameHead.length >= 4) {
-      // Accounts are written «M.G» in one row and «MG» in another, so compare the
-      // resolved account, not the text.
-      const acctKey = (v: unknown): string | null => {
-        const id = resolveAccountText(v);
-        return id !== null ? String(id) : (String(v || '').trim().toLowerCase() || null);
-      };
-      const hasDataOf = async (nid: string): Promise<boolean> => {
-        const [pay, ins] = await Promise.all([
-          supabaseService.from('monthly_payroll_records').select('id', { head: true, count: 'exact' }).eq('national_id', nid),
-          supabaseService.from('monthly_insurance_records').select('id', { head: true, count: 'exact' }).eq('national_id', nid),
-        ]);
-        return (pay.count ?? 0) + (ins.count ?? 0) > 0;
-      };
-      const { data: nameRows } = await supabaseService
-        .from('employees_master')
-        .select('national_id, employee_code, employee_name, company_account')
-        .ilike('employee_name', `%${nameHead}%`)
-        .limit(60);
-      const target = {
-        national_id: cleanNid,
-        employee_name: masterName,
-        company_account: acctKey(masterEmp.company_account),
-        employee_code: (masterEmp.employee_code as string) || null,
-        has_data: await hasDataOf(cleanNid),
-      };
-      for (const row of ((nameRows || []) as { national_id: string | null; employee_code: string | null; employee_name: string | null; company_account: string | null }[])) {
-        if (!row.national_id || row.national_id === cleanNid) continue;
-        if (possibleDuplicates.some((d) => d.national_id === row.national_id)) continue;
-        const candidate = {
-          national_id: row.national_id,
-          employee_name: row.employee_name,
-          company_account: acctKey(row.company_account),
-          employee_code: row.employee_code,
-          has_data: false,
-        };
-        // Cheap filters first, so the payroll/insurance check only runs on a real candidate.
-        const pre = classifySamePerson(target, candidate);
-        if (!pre) continue;
-        candidate.has_data = await hasDataOf(row.national_id);
-        const relation = classifySamePerson(target, candidate);
-        if (!relation) continue;
-        possibleDuplicates.push({
-          national_id: row.national_id,
-          employee_name: row.employee_name,
-          employee_code: row.employee_code,
-          company_account: row.company_account,
-          tier: relation.tier,
-          relation: relation.relation,
-          digit_distance: relation.digitDistance,
-          has_data: candidate.has_data,
-        });
-      }
-    }
-  }
-
   // A code that two sources disagree about is shown, never resolved by the app.
   const payrollCodeRow = hasValidNid
     ? await supabaseService

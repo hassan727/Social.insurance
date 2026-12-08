@@ -38,6 +38,11 @@ export async function fetchAllRowsParallel<T>(
   const first = await buildPage(0, pageSize - 1, true);
   if (first.error) throw new Error(`paged read failed at row 0: ${first.error.message}`);
   const head = first.data || [];
+  // Without a total there is no way to know whether a full first page is the whole
+  // table, and truncating silently is the failure this file exists to prevent.
+  if (first.count == null && head.length >= pageSize) {
+    throw new Error('paged read: the API returned no total count, refusing to return a partial list');
+  }
   const total = first.count ?? head.length;
   if (head.length < pageSize || total <= head.length) return head;
   const starts: number[] = [];

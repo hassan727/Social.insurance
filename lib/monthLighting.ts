@@ -60,18 +60,102 @@ function monthSortKey(a: string, b: string): number {
   return ay - by || am - bm;
 }
 
+/** One monthly row, as every sheet read hands it over. */
+export type MonthRow = {
+  period_year?: number | string | null;
+  period_month?: number | string | null;
+  national_id?: string | null;
+  employee_code?: string | null;
+  person_id?: string | null;
+  account_id?: number | string | null;
+  attendance_days?: number | null;
+};
+
+/** Digits only: a national id is compared as a number, never as text. */
+export const normNid = (c: unknown): string => String(c ?? '').replace(/\D/g, '');
+
+export type LitMonth = {
+  /** "m/yyyy", the same key the month badges use */
+  key: string;
+  year: number;
+  month: number;
+  source: MonthSource;
+  attendance_days: number | null;
+  /** the caller's word for the same thing, used by the س1 picker */
+  attendanceDays: number | null;
+};
+
+export type LitMonthOptions = {
+  /** kept for callers that scope by account; null means "whatever row carries his keys" */
+  accountId?: number | null;
+  nationalId?: string | null;
+  employeeCode?: string | null;
+};
+
+const rowKey = (r: MonthRow): string => {
+  const y = Number(r.period_year);
+  const m = Number(r.period_month);
+  if (!y || !m) return '';
+  return `${m}/${y}`;
+};
+
 /**
- * The lit months for one employee, ascending, each with the sheet it comes
- * from. One source of truth for every screen that draws a month row.
+ * The lit months for one employee, ascending, each with the sheet it comes from.
+ * One source of truth for every screen that draws a month row.
+ *
+ * Hassan's rule (2026-12-07): a month lights when that month's row carries BOTH his
+ * national id AND his employee code. One key alone never lights a month, which is
+ * what keeps two people with a shared code or a shared id apart. A month he is in
+ * through payroll only, or insurance only, still lights, and the label says which.
  */
 export function buildLitMonths(
-  payrollKeys: Iterable<string>,
-  insuranceKeys: Iterable<string>
-): { key: string; source: MonthSource }[] {
-  const p = new Set(payrollKeys);
-  const i = new Set(insuranceKeys);
-  const keys = Array.from(new Set([...p, ...i])).sort(monthSortKey);
-  return keys.map((key) => ({ key, source: monthSource(p.has(key), i.has(key)) as MonthSource }));
+  payrollRows: MonthRow[],
+  insuranceRows: MonthRow[],
+  opts: LitMonthOptions = {}
+): LitMonth[] {
+  const nid = normNid(opts.nationalId);
+  const code = String(opts.employeeCode ?? '').trim().replace(/^0+(?=\d)/, '');
+  // With no identity to check against, the caller has already filtered the rows.
+  const mine = (r: MonthRow): boolean => {
+    if (!nid && !code) return true;
+    const rowNid = normNid(r.national_id);
+    const rowCode = String(r.employee_code ?? '').trim().replace(/^0+(?=\d)/, '');
+    if (nid && rowNid !== nid) return false;
+    if (code && rowCode !== code) return false;
+    return Boolean(nid || code);
+  };
+
+  const attendance = new Map<string, number | null>();
+  const payroll = new Set<string>();
+  for (const r of payrollRows) {
+    if (!mine(r)) continue;
+    const k = rowKey(r);
+    if (!k) continue;
+    payroll.add(k);
+    const d = r.attendance_days;
+    if (d !== null && d !== undefined && Number.isFinite(Number(d))) attendance.set(k, Number(d));
+  }
+  const insurance = new Set<string>();
+  for (const r of insuranceRows) {
+    if (!mine(r)) continue;
+    const k = rowKey(r);
+    if (!k) continue;
+    insurance.add(k);
+  }
+
+  const keys = Array.from(new Set([...payroll, ...insurance])).sort(monthSortKey);
+  return keys.map((key) => {
+    const [month, year] = key.split('/').map(Number);
+    const days = attendance.get(key) ?? null;
+    return {
+      key,
+      year,
+      month,
+      source: monthSource(payroll.has(key), insurance.has(key)) as MonthSource,
+      attendance_days: days,
+      attendanceDays: days,
+    };
+  });
 }
 
 /**

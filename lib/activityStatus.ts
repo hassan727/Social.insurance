@@ -86,24 +86,32 @@ let inflight: Promise<ActivityContext> | null = null;
  * so older rows can never change a verdict — and reading the whole table cost
  * the employee list ~60 s on a cold start (measured 2026-12-08).
  */
+/**
+ * The same context, but only the last two months of the accounts asked for.
+ * The activity rule reads the two most recent months that exist for an account,
+ * so older rows can never change a verdict, and reading the whole table cost the
+ * employee list about 60 s on a cold start (measured 2026-12-08).
+ */
 export async function loadActivityContextRecent(accountIds: number[]): Promise<ActivityContext> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sb: any = supabaseService;
   const accounts = new Map<number, AccountCtx>();
-
-  // Which two months each account is judged on. Two small probes per account, together.
   const monthsByAccount = new Map<number, string[]>();
   await Promise.all(accountIds.map(async (accountId) => {
     const months = await lastTwoPayrollMonths(sb, accountId);
     if (months.length) monthsByAccount.set(accountId, months);
   }));
+
   const pairs = new Set<string>();
   for (const months of monthsByAccount.values()) for (const k of months) pairs.add(k);
   for (const [accountId, months] of monthsByAccount) {
-    const ctx = emptyAccountCtx();
-    ctx.months = months;
-    ctx.latest = months[months.length - 1];
-    accounts.set(accountId, ctx);
+    accounts.set(accountId, {
+      months,
+      latest: months[months.length - 1] ?? '',
+      byNid: new Map(),
+      byCode: new Map(),
+      codeNames: new Map(),
+    });
   }
 
   if (pairs.size && accounts.size) {
@@ -111,44 +119,73 @@ export async function loadActivityContextRecent(accountIds: number[]): Promise<A
       const [m, y] = k.split('/').map(Number);
       return `and(period_year.eq.${y},period_month.eq.${m})`;
     }).join(',');
-    // One read per sheet for every account at once, pages in parallel.
+    type MonthRowRow = {
+      account_id: number;
+      national_id: string | null;
+      employee_code: string | null;
+      employee_name: string | null;
+      period_year: number;
+      period_month: number;
+    };
+    // One read per sheet for both accounts, pages together rather than in turn.
     for (const table of ['monthly_payroll_records', 'monthly_insurance_records'] as const) {
-      const sheet = table === 'monthly_payroll_records' ? 'payroll' : 'insurance';
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const filtered = (q: any) => q.in('account_id', [...accounts.keys()]).or(orFilter);
-      const rows = await fetchAllRowsParallel<KeyRow & { account_id: number }>(
-        (from, to) => filtered(sb.from(table)
-          .select('account_id, national_id, employee_code, employee_name, period_year, period_month')
+      const rows = await fetchAllRowsParallel<MonthRowRow>(
+        (from, to, withCount) => filtered(sb.from(table)
+          .select(
+            'account_id, national_id, employee_code, employee_name, period_year, period_month',
+            withCount ? { count: 'exact' } : undefined
+          )
           .order('id', { ascending: true })
           .range(from, to)),
-        () => filtered(sb.from(table).select('id', { count: 'exact', head: true }))
+        1000,
+        16
       );
       for (const r of rows) {
         const ctx = accounts.get(Number(r.account_id));
         if (!ctx) continue;
         const key = ym(Number(r.period_year), Number(r.period_month));
         if (!ctx.months.includes(key)) continue;
-        addRow(ctx, r, sheet);
+        const nid = String(r.national_id ?? '').trim();
+        if (nid) {
+          const set = ctx.byNid.get(nid) ?? new Set<string>();
+          set.add(key);
+          ctx.byNid.set(nid, set);
+        }
+        const code = normCode(r.employee_code);
+        if (code) {
+          const set = ctx.byCode.get(code) ?? new Set<string>();
+          set.add(key);
+          ctx.byCode.set(code, set);
+          const names = ctx.codeNames.get(code) ?? new Set<string>();
+          names.add(normName(r.employee_name));
+          ctx.codeNames.set(code, names);
+        }
       }
     }
   }
 
-  const resignedNids = new Set<string>();
-  const resignedNames = new Map<string, Set<string>>();
-  const res = await fetchAllRows<{ national_id: string | null; employee_code: string | null; employee_name: string | null }>(
-    (from, to) => sb.from('resignation_records').select('national_id, employee_code, employee_name').order('id', { ascending: true }).range(from, to)
+  const res = await fetchAllRows<{ national_id: string | null }>(
+    (from, to) => sb.from('resignation_records').select('national_id').not('national_id', 'is', null).order('id', { ascending: true }).range(from, to)
   );
-  for (const r of res) {
-    const nid = normNid(r.national_id);
-    if (nid.length === 14) resignedNids.add(nid);
-    const code = normCode(r.employee_code);
-    if (code) {
-      const names = resignedNames.get(code) ?? new Set<string>();
-      names.add(normName(r.employee_name));
-      resignedNames.set(code, names);
-    }
+  const resignedNids = new Set(res.map((r) => String(r.national_id ?? '').trim()).filter(Boolean));
+
+  let rezainNids = new Set<string>();
+  let rezainNames = new Set<string>();
+  let rezainLoaded = false;
+  try {
+    const rez = await fetchAllRows<{ national_id: string | null; person_name: string | null }>(
+      (from, to) => sb.from('rezain_records').select('national_id, person_name').order('id', { ascending: true }).range(from, to)
+    );
+    rezainLoaded = true;
+    rezainNids = new Set(rez.map((r) => String(r.national_id ?? '').trim()).filter(Boolean));
+    rezainNames = new Set(rez.map((r) => normName(r.person_name)).filter(Boolean));
+  } catch {
+    rezainLoaded = false;
   }
-  return { accounts, resignedNids, resignedNames, loadedAt: Date.now() };
+
+  return { accounts, resignedNids, rezainNids, rezainNames, rezainLoaded, loadedAt: Date.now() };
 }
 
 export async function loadActivityContext(): Promise<ActivityContext> {
