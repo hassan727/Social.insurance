@@ -75,7 +75,7 @@ export type MonthRow = {
 export const normNid = (c: unknown): string => String(c ?? '').replace(/\D/g, '');
 
 export type LitMonth = {
-  /** "m/yyyy", the same key the month badges use */
+  /** "yyyy-m", the one key the month badges and every comparison use */
   key: string;
   year: number;
   month: number;
@@ -92,11 +92,27 @@ export type LitMonthOptions = {
   employeeCode?: string | null;
 };
 
+/**
+ * The one month key the whole app builds and reads: `2026-11`.
+ * A lit month, a period list and every comparison go through this helper, so a
+ * key can never be produced one way here and read another way there (the two
+ * formats `11/2026` and `2026-11` silently disagreed, 2026-12-08).
+ */
+export const monthKey = (
+  year: number | string | null | undefined,
+  month: number | string | null | undefined
+): string => {
+  const y = Number(year);
+  const m = Number(month);
+  if (!y || !m) return '';
+  return `${y}-${m}`;
+};
+
 const rowKey = (r: MonthRow): string => {
   const y = Number(r.period_year);
   const m = Number(r.period_month);
   if (!y || !m) return '';
-  return `${m}/${y}`;
+  return monthKey(y, m);
 };
 
 /**
@@ -145,7 +161,7 @@ export function buildLitMonths(
 
   const keys = Array.from(new Set([...payroll, ...insurance])).sort(monthSortKey);
   return keys.map((key) => {
-    const [month, year] = key.split('/').map(Number);
+    const [year, month] = key.split('-').map(Number);
     const days = attendance.get(key) ?? null;
     return {
       key,

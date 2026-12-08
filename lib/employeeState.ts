@@ -17,7 +17,7 @@ export function insuredFromText(v?: string | null): boolean | null {
 }
 
 /** Activity comes from payroll presence in the account's last imported payroll months. */
-export type Activity = 'active' | 'not_active' | 'unknown';
+export type Activity = 'active' | 'not_active' | 'resigned' | 'unknown';
 
 export function activityFromText(v?: string | null): Activity {
   const s = (v || '').trim();
@@ -56,6 +56,7 @@ export function resolveChips(input: {
   }
   let activity: Chip | null = null;
   if (input.resigned) activity = { label: 'استقالة', tone: 'danger' };
+  else if (input.activity === 'resigned') activity = { label: 'استقالة', tone: 'danger' };
   else if (input.activity === 'active') activity = { label: 'Active', tone: 'success' };
   else if (input.activity === 'not_active') activity = { label: 'Not active', tone: 'danger' };
   return { insurance, activity, resigned: !!input.resigned };

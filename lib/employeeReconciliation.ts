@@ -503,7 +503,7 @@ export function buildResolvedState(
     s6,
     s1,
     jobTitle: resolveJobTitle(input, rows),
-    activityLabel: resignationFound
+    activityLabel: resignationFound || input.activity.state === 'resigned'
       ? 'استقالة'
       : input.activity.state === 'active'
         ? 'Active'

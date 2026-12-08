@@ -5,7 +5,7 @@ import { supabaseService } from '@/lib/supabaseServer';
 import { canonicalizeRow, baseSheetName, buildEmployeeSheetViews, displayPhone, type EmployeeSheetView } from './sheetFields';
 import { resolveAccountRecord } from '@/lib/accountResolver';
 import { addAccountToPersonContext, computeActivity, loadActivityContext, loadActivityContextForPeople, type ActivityInput } from '@/lib/activityStatus';
-import { buildLitMonths, monthSourceLabel, normCode, normNid, type MonthRow } from '@/lib/monthLighting';
+import { buildLitMonths, monthKey, monthSourceLabel, normCode, normNid, type MonthRow } from '@/lib/monthLighting';
 import { resolveEmployeeState, type ResolvedEmployeeState } from '@/lib/employeeReconciliation';
 import { parseAnyDate } from '@/lib/dates';
 
@@ -460,7 +460,7 @@ async function enrichPersonDrafts(
           for (const r of [...payrolls, ...insurances] as MonthRow[]) {
             if (normNid(r.national_id) !== personNid) continue;
             if (decidedAccountId !== null && Number(r.account_id) !== decidedAccountId) continue;
-            const k = `${r.period_year}-${r.period_month}`;
+            const k = monthKey(r.period_year, r.period_month);
             if (!litByKey.has(k) && normCode(r.employee_code) !== normCode(personCode)) nidOnly.add(k);
           }
         }
@@ -486,7 +486,7 @@ async function enrichPersonDrafts(
 
         // The month the card speaks about: the one he picked, else the latest lit.
         if (targetYear && targetMonth) {
-          const lit = litByKey.get(`${targetYear}-${targetMonth}`);
+          const lit = litByKey.get(monthKey(targetYear, targetMonth));
           const inP = lit ? lit.source === 'payroll' || lit.source === 'both' : false;
           const inI = lit ? lit.source === 'insurance' || lit.source === 'both' : false;
           targetMonthStatus = {
@@ -957,7 +957,7 @@ export interface EmployeeDetailsResult {
     payrollRecord?: Record<string, unknown> | null;
     insuranceRecord?: Record<string, unknown> | null;
   };
-  activity?: { state: 'active' | 'not_active' | 'unknown'; months: string[] };
+  activity?: { state: 'active' | 'not_active' | 'resigned' | 'unknown'; months: string[] };
   insurance?: _InsuranceResolution;
   resolved?: ResolvedEmployeeState;
   lastSalary?: { amount: number; month: number; year: number } | null;
@@ -1003,13 +1003,16 @@ export function lastSalaryOf(rows: Record<string, unknown>[]): { amount: number;
 export type { InsuranceResolution, InsuranceState } from './employeeReconciliation';
 import type { InsuranceResolution as _InsuranceResolution } from './employeeReconciliation';
 
-async function activityOf(person: ActivityInput): Promise<{ state: 'active' | 'not_active' | 'unknown'; months: string[]; reason?: string }> {
+async function activityOf(person: ActivityInput): Promise<{ state: 'active' | 'not_active' | 'resigned' | 'unknown'; months: string[]; reason?: string }> {
   try {
     // One person's months, not every account's payroll table. The table-wide sweep
     // cost the first request after a restart tens of seconds (measured 2026-12-08).
     const ctx = await loadActivityContextForPeople([person]);
     const r = computeActivity(person, ctx);
-    return { state: r.state === 'active' ? 'active' : r.state === 'not_active' ? 'not_active' : 'unknown', months: r.months, reason: r.reason };
+    // computeActivity already knows the four states. Flattening «مسجل باستقالة»
+    // into «غير محدد» made a resigned card disagree with its own reason line
+    // (2026-12-08): the state is passed through and only «no_data» becomes unknown.
+    return { state: r.state === 'no_data' ? 'unknown' : r.state, months: r.months, reason: r.reason };
   } catch {
     return { state: 'unknown', months: [], reason: '' };
   }
@@ -1364,11 +1367,11 @@ export async function getEmployeeFullDetails(params: {
 
     // Lit by the one rule: the row has to carry both his national id and his
     // employee code. A row with only one of them is his data but not proof.
-    const lit = profileLitKeys.has(`${period.year}-${period.month}`);
+    const lit = profileLitKeys.has(monthKey(period.year, period.month));
     // The two flags come from the same rule as the month chip, never from a bare
     // row match: an employee code is shared by several national ids in the same
     // account, so a loose find lit another man's month (Hassan, 2026-12-08).
-    const litMonth = profileLitMonths.find((m) => m.key === `${period.year}-${period.month}`);
+    const litMonth = profileLitMonths.find((m) => m.key === monthKey(period.year, period.month));
     const inPayroll = litMonth ? litMonth.source === 'payroll' || litMonth.source === 'both' : false;
     const inInsurance = litMonth ? litMonth.source === 'insurance' || litMonth.source === 'both' : false;
 
@@ -1688,7 +1691,7 @@ export async function getEmployeeFullDetails(params: {
     // The master is the settled account; the warad company cell is a label from its tab.
     companyAccount: (masterEmp?.company_account as string) || (incomingRecord?.company_account as string) || (requestedAccount && requestedAccount !== '—' ? requestedAccount : null), // no default: unknown stays unknown
     employeeCode: cleanDbCode || targetCode,
-    employeeName: cleanDbName || targetName,
+    employeeName: cleanDbName || (masterEmp?.employee_name as string) || targetName,
     nationalId: cleanDbNid || targetNid,
     currentStatus: cleanDbStatus,
     jobTitle: cleanDbJob,
@@ -2001,7 +2004,7 @@ export async function getEmployeeFullDetails(params: {
       national_id: national_id || (incomingRecord?.national_id as string) || cleanDbNid || null,
       employee_code: personCode || employee_code || (incomingRecord?.employee_code as string) || cleanDbCode || null,
       employee_code_source: personCodeSource,
-      employee_name: employee_name || (incomingRecord?.employee_name as string) || cleanDbName || null,
+      employee_name: employee_name || (incomingRecord?.employee_name as string) || cleanDbName || (masterEmp?.employee_name as string) || null,
     },
     conflicts,
     accountDisplay,
