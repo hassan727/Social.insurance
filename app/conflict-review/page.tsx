@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, RefreshCw, FileSpreadsheet, MapPin } from 'lucide-react';
 import { toast } from 'sonner';
 
-interface Provenance { sheet: string; row: number; column: string; lastImport: string | null; source?: string; value?: string }
+interface Provenance { sheet: string; row: number; column: string; lastImport: string | null; rowDate?: string | null; source?: string; value?: string }
 interface Conflict {
   id: string;
   type: string;
@@ -189,7 +189,7 @@ export default function ConflictReviewPage() {
                           {p.sheet ? `${p.sheet} — صف ${p.row}` : 'المصدر نفسه'}
                           {p.value ? ` — القيمة «${p.value}»` : ''}
                           {p.column && p.sheet ? ` — عمود «${p.column}»` : ''}
-                          {p.lastImport ? ` — آخر استيراد ${dmy(p.lastImport)}` : ''}
+                          {p.lastImport ? ` — آخر استيراد ${dmy(p.lastImport)}` : p.rowDate ? ` — تاريخ الصف ${dmy(p.rowDate)}` : ''}
                         </span>
                       </li>
                     ))}

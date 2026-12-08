@@ -142,12 +142,12 @@ export async function GET(request: NextRequest) {
     // Sheet provenance: where these employees' rows sit in the sheets, read now from the mirror.
     const codes = [...new Set(employees.map((e) => str(e.employee_code)).filter(Boolean))];
     const empNids = [...new Set(employees.map((e) => str(e.national_id)).filter(Boolean))];
-    type SheetRow = { row_number: number; row_code: string | null; row_national_id: string | null; dynamic_sheets: { sheet_name: string; account_id: number | null; last_import_date: string | null } | null };
+    type SheetRow = { row_number: number; row_code: string | null; row_national_id: string | null; updated_at: string | null; dynamic_sheets: { sheet_name: string; account_id: number | null; last_import_date: string | null } | null };
     const sheetRows: SheetRow[] = [];
     for (const part of chunk(codes, 100)) {
       const { data: d } = await supabaseService
         .from('sheet_data')
-        .select('row_number, row_code, row_national_id, dynamic_sheets!inner(sheet_name, account_id, last_import_date)')
+        .select('row_number, row_code, row_national_id, updated_at, dynamic_sheets!inner(sheet_name, account_id, last_import_date)')
         .in('row_code', part)
         .limit(2000);
       if (d) sheetRows.push(...(d as unknown as SheetRow[]));
@@ -155,7 +155,7 @@ export async function GET(request: NextRequest) {
     for (const part of chunk(empNids, 100)) {
       const { data: d } = await supabaseService
         .from('sheet_data')
-        .select('row_number, row_code, row_national_id, dynamic_sheets!inner(sheet_name, account_id, last_import_date)')
+        .select('row_number, row_code, row_national_id, updated_at, dynamic_sheets!inner(sheet_name, account_id, last_import_date)')
         .in('row_national_id', part)
         .limit(2000);
       if (d) sheetRows.push(...(d as unknown as SheetRow[]));
@@ -176,6 +176,7 @@ export async function GET(request: NextRequest) {
           row: Number(x.row) || 0,
           column: COLUMN_FOR_TYPE[c.conflict_type] || '',
           lastImport: x.lastImport ? str(x.lastImport) : null,
+          rowDate: null,
           source: str(x.source),
           value: str(x.value),
         }));
@@ -193,6 +194,7 @@ export async function GET(request: NextRequest) {
           row: r.row_number,
           column: COLUMN_FOR_TYPE[c.conflict_type] || '',
           lastImport: r.dynamic_sheets?.last_import_date || null,
+          rowDate: r.updated_at || null,
         }))
         .filter((p, i, arr) => arr.findIndex((x) => x.sheet === p.sheet && x.row === p.row) === i)
         .sort((a, b) => a.sheet.localeCompare(b.sheet, 'ar'));
@@ -235,7 +237,7 @@ export async function GET(request: NextRequest) {
           : { id: null, name: str(data.employee_name) || null, code: str(data.employee_code) || null, nationalId: str(data.national_id) || null, account: empAccount || null },
         currentValue: current || '—',
         proposedValue: proposed || '—',
-        note: str(data.note) || str(data.action_required) || '',
+        note: [str(data.note) || str(data.action_required) || '', str(data.repeat_summary) || ''].filter(Boolean).join(' · '),
         provenance,
         resolved: Boolean(c.resolved),
         resolutionAction: c.resolution_action,
