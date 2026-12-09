@@ -251,14 +251,17 @@ async function enrichPersonDrafts(
   const nidOf = (p: PersonDraft) => String(p.national_id ?? '').replace(/\D/g, '');
   const allNationalIds = distinctPeople.length > 0 && distinctPeople.length <= 3 &&
     distinctPeople.every((p) => nidOf(p).length === 14);
-  const actx = allNationalIds
-    ? await loadActivityContextForPeople(distinctPeople.map((p) => ({
+  // The activity context and each person's own rows are independent reads, so
+  // they go out together: the person waits for the slower one, not for both in
+  // turn (2026-12-09).
+  const actxP = allNationalIds
+    ? loadActivityContextForPeople(distinctPeople.map((p) => ({
         company_account: p.company_account,
         employee_code: p.employee_code,
         national_id: nidOf(p),
         employee_name: p.employee_name,
       })))
-    : await loadActivityContext();
+    : loadActivityContext();
   return Promise.all(
     distinctPeople.map(async (p) => {
       // Build conditions for matching this person
@@ -293,16 +296,14 @@ async function enrichPersonDrafts(
         statusLabel: string;
       } | null = null;
       let accountDisplay: SearchCandidate['account_display'] = undefined;
-      // الحالة المحسوبة (قاعدة 4 ديسمبر): استقالة ثم آخر شهرين مرتبات. تُحسب مرة للبطاقة وللتفاصيل.
-      let act = computeActivity(
-        { company_account: p.company_account, employee_code: p.employee_code, national_id: p.national_id, employee_name: p.employee_name },
-        actx
-      );
+      // The rule's verdict is computed from the context the reads below come back
+      // with, so it is assigned in each branch instead of before them.
+      let act!: ReturnType<typeof computeActivity>;
 
       if (orConds.length > 0) {
         const orClause = orConds.join(',');
 
-        const [incomingRes, payData, miData, resData, masterData] = await Promise.all([
+        const [personRows, actx] = await Promise.all([Promise.all([
           // Fetch from incoming_insurance (ordered latest first)
           supabaseService
             .from('incoming_insurance_records')
@@ -342,7 +343,8 @@ async function enrichPersonDrafts(
             .or(orClause)
             .limit(1)
             .maybeSingle(),
-        ]);
+        ]), actxP]);
+        const [incomingRes, payData, miData, resData, masterData] = personRows;
 
         const incomingRows = incomingRes.data || [];
         const incomingData = {
@@ -607,6 +609,13 @@ async function enrichPersonDrafts(
           nid_only_months: withhold ? [] : nidOnlyMonths,
         };
       }
+
+      // No identifier to read rows with: the verdict still comes from the context
+      // (resignation / شيت الرزاين), which is what the top-of-loop computation did.
+      act = computeActivity(
+        { company_account: p.company_account, employee_code: p.employee_code, national_id: p.national_id, employee_name: p.employee_name },
+        await actxP
+      );
 
       return {
         id: p.id,

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { searchEmployees } from '@/lib/lookupService';
-import { resolveEmployeeState } from '@/lib/employeeReconciliation';
+import { resolveEmployeeStatesBulk } from '@/lib/employeeReconciliation';
 import { searchRecords } from '@/lib/accountSearch';
 import { visibleAccountOf } from '@/lib/visibleAccounts';
 import { supabaseService } from '@/lib/supabaseServer';
@@ -85,36 +85,32 @@ export async function GET(request: Request) {
       return new Map<string, Set<string>>();
     });
 
-    const [resolvedResults, held] = await Promise.all([
-      Promise.all(
-        results.map(async (r) => {
-          const nid = String(r.national_id || '').trim();
-          if (nid.length !== 14) return r;
-          try {
-              const resolved = await resolveEmployeeState({
-              national_id: nid,
-              activity: { state: 'unknown', months: [] },
-              systemNumber: r.insurance_number ?? null,
-            });
-            // What شيت وارد التأمينات holds is shown on the card itself
-            // (Hassan, 2026-12-07): whether س1 and س6 were supplied, with their
-            // dates, next to the system number.
-            return {
-              ...r,
-              insurance_state: resolved.insurance.state,
-              insurance_source_label: resolved.insurance.sourceLabel,
-              warad_s1_date: resolved.warad.s1Date,
-              warad_s6_date: resolved.warad.s6Date,
-              system_number: resolved.systemNumber ?? r.insurance_number ?? null,
-            };
-          } catch {
-            return r;
-          }
-        })
-      ),
+    // One state resolution for the whole page: four reads in total, not four per
+    // result (2026-12-09). Same decision function, same fields.
+    const [stateByNid, held] = await Promise.all([
+      resolveEmployeeStatesBulk(
+        results
+          .filter((r) => String(r.national_id || '').trim().length === 14)
+          .map((r) => ({ national_id: String(r.national_id).trim(), systemNumber: r.insurance_number ?? null }))
+      ).catch(() => new Map()),
       heldRowsPromise,
     ]);
-    results = resolvedResults;
+    results = results.map((r) => {
+      const nid = String(r.national_id || '').trim();
+      const resolved = nid.length === 14 ? stateByNid.get(nid) : null;
+      if (!resolved) return r;
+      // What شيت وارد التأمينات holds is shown on the card itself
+      // (Hassan, 2026-12-07): whether س1 and س6 were supplied, with their dates,
+      // next to the system number.
+      return {
+        ...r,
+        insurance_state: resolved.insurance.state,
+        insurance_source_label: resolved.insurance.sourceLabel,
+        warad_s1_date: resolved.warad.s1Date,
+        warad_s6_date: resolved.warad.s6Date,
+        system_number: resolved.systemNumber ?? r.insurance_number ?? null,
+      };
+    });
 
     // Review flags (facts from live data, nothing is linked or changed): invalid stored NID, or payroll rows on hold for this NID.
     for (const r of results) {

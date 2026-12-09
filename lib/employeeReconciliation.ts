@@ -180,6 +180,71 @@ export function jobTitleFromRows(nid: string | null, rows: PreloadedSheetRow[]):
   return null;
 }
 
+/** The warad rows for a page of people, in one read instead of one read each. */
+export async function loadWaradRowsFor(nids: string[]): Promise<Map<string, WaradRow[]>> {
+  const out = new Map<string, WaradRow[]>();
+  const clean = [...new Set(nids.map((n) => String(n ?? '').trim()).filter((n) => /^\d{14}$/.test(n)))];
+  if (!clean.length) return out;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const sb: any = supabaseService;
+    const { data, error } = await sb
+      .from('incoming_insurance_records')
+      .select('national_id, form_type, insurance_status, record_date, subscription_start_date, subscription_end_date, crm_number, job_title, termination_reason')
+      .in('national_id', clean)
+      .limit(5000);
+    if (error || !data) return out;
+    for (const r of data as Array<WaradRow & { national_id: string | null }>) {
+      const nid = String(r.national_id ?? '').trim();
+      if (!nid) continue;
+      const list = out.get(nid) ?? [];
+      list.push(r);
+      out.set(nid, list);
+    }
+  } catch {
+    /* no warad rows: the sheets and the master still answer */
+  }
+  return out;
+}
+
+/**
+ * The same state resolveEmployeeState decides, for a page of results, over four
+ * reads in total instead of four per person (search list, 2026-12-09). The
+ * decision itself is still buildResolvedState: one place, no I/O.
+ */
+export async function resolveEmployeeStatesBulk(
+  items: Array<{ national_id: string | null; systemNumber?: string | null }>
+): Promise<Map<string, ResolvedEmployeeState>> {
+  const out = new Map<string, ResolvedEmployeeState>();
+  const nids = [...new Set(items.map((i) => String(i.national_id ?? '').trim()).filter((n) => /^\d{14}$/.test(n)))];
+  if (!nids.length) return out;
+  const [printDate, waradByNid, social, titles] = await Promise.all([
+    getOfficialPrintDate(),
+    loadWaradRowsFor(nids),
+    loadSocialS1For(nids),
+    loadJobTitleFor(nids),
+  ]);
+  for (const item of items) {
+    const nid = String(item.national_id ?? '').trim();
+    if (!/^\d{14}$/.test(nid) || out.has(nid)) continue;
+    out.set(
+      nid,
+      buildResolvedState(
+        {
+          national_id: nid,
+          activity: { state: 'unknown', months: [] },
+          systemNumber: item.systemNumber ?? null,
+          s1SocialDate: social.get(nid) ?? null,
+          jobTitleSheet: titles.get(nid) ?? null,
+        },
+        waradByNid.get(nid) ?? [],
+        printDate
+      )
+    );
+  }
+  return out;
+}
+
 export interface ReconcileInput {
   national_id: string | null;
   /** the computed س6 end date from the monthly sheets, when one was computed */
