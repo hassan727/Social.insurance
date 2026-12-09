@@ -29,7 +29,7 @@ export function requireAccountId(value: unknown): AccountId {
     const n = Number(value.trim());
     if (Number.isInteger(n) && n > 0) return n;
   }
-  throw new AccountScopeError('الحساب مطلوب: مفيش أي قراءة أو كتابة من غير رقم حساب واضح');
+  throw new AccountScopeError('Account مطلوب: لا توجد أي قراءة أو كتابة بدون رقم Account واضح');
 }
 
 /** True when a value can be used as an account id. */
@@ -61,7 +61,7 @@ export function scopeAccount<T extends Filterable>(query: T, accountId: unknown)
 export function personKey(accountId: unknown, personId: unknown): string {
   const a = requireAccountId(accountId);
   const p = String(personId ?? '').trim();
-  if (!p) throw new AccountScopeError('مفيش رقم شخص للربط');
+  if (!p) throw new AccountScopeError('لا يوجد رقم شخص للربط');
   return `${a}:${p}`;
 }
 
@@ -72,7 +72,7 @@ export function operatingNoOf(row: { operating_no?: unknown }): string {
 
 /** The sentence shown on screen and in the report, so the rule is never a secret. */
 export const ACCOUNT_RULE =
-  'كل صف تابع للحساب اللي اترفع عليه. الحساب ما بيتحسبش من كود ولا اسم ولا نص شركة، وكل قراءة وكل كتابة بتتفلتر على account_id.';
+  'كل صف تابع للـ Account الذي رُفع عليه. الـ Account لا يُستنتج من كود ولا اسم ولا نص شركة، وكل قراءة وكل كتابة تُصفّى على account_id.';
 
 /** Columns that look like an account but must never be filtered on. */
 export const NEVER_FILTER_COLUMNS = ['company_account'] as const;

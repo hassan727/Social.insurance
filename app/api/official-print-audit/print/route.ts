@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     const form = await request.formData();
     const file = form.get('file');
     if (!file || typeof file === 'string') {
-      return NextResponse.json({ success: false, error: 'مفيش ملف في الطلب' }, { status: 400 });
+      return NextResponse.json({ success: false, error: 'لا يوجد ملف في الطلب' }, { status: 400 });
     }
     const buffer = Buffer.from(await file.arrayBuffer());
     const fileName = (file as File).name || 'برنت.xlsx';

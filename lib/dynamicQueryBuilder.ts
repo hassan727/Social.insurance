@@ -69,7 +69,7 @@ const ACTIVITY_LABEL: Record<string, string> = {
   active: 'Active',
   not_active: 'Not active',
   resigned: 'استقالة',
-  no_data: 'لا توجد بيانات مرتبات للحساب',
+  no_data: 'لا توجد بيانات مرتبات للـ Account',
 };
 
 export async function executeQuery(request: QueryRequest): Promise<QueryResult> {
@@ -317,7 +317,7 @@ export async function generateDynamicReport(
     const summaryData = [
       { 'البند': 'عنوان التقرير', 'القيمة': report_title },
       { 'البند': 'تاريخ الإنشاء', 'القيمة': new Date().toLocaleString('en-GB') },
-      { 'البند': 'الحساب', 'القيمة': queryResult.query_info.company_account },
+      { 'البند': 'Account', 'القيمة': queryResult.query_info.company_account },
       { 'البند': 'عدد السجلات', 'القيمة': queryResult.total_count },
       { 'البند': 'عدد الأعمدة', 'القيمة': queryResult.columns.length },
       { 'البند': 'الورقات المضمنة', 'القيمة': queryResult.query_info.sheets_included.join(', ') || 'لا يوجد' },

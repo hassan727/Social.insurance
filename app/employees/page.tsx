@@ -71,7 +71,7 @@ function activityBadge(activity: ActivityInfo | null | undefined) {
   if (state === 'active') return { text: 'Active', bg: 'rgba(52,211,153,0.12)', color: 'var(--success)', border: 'rgba(52,211,153,0.3)' };
   if (state === 'not_active') return { text: 'Not active', bg: '#fee2e2', color: '#991b1b', border: '#dc2626' };
   if (state === 'resigned') return { text: 'استقالة', bg: 'rgba(251,113,133,0.12)', color: 'var(--danger)', border: 'rgba(251,113,133,0.3)' };
-  return { text: 'لا توجد بيانات مرتبات للحساب', bg: 'rgba(100,116,139,0.15)', color: 'var(--ink-3)', border: 'rgba(100,116,139,0.3)' };
+  return { text: 'لا توجد بيانات مرتبات للـ Account', bg: 'rgba(100,116,139,0.15)', color: 'var(--ink-3)', border: 'rgba(100,116,139,0.3)' };
 }
 
 function statusBadge(status: string | null) {
@@ -250,7 +250,7 @@ export default function EmployeesListPage() {
             </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 6, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 12, color: 'var(--ink-4)' }}>المرجع الشامل لاستمارات س1 / س6 والمطابقة الرقمية واستدعاء الموظف 360°</span>
+            <span style={{ fontSize: 12, color: 'var(--ink-4)' }}>المرجع الشامل لاستمارات س1 وس6 والمطابقة الرقمية وفحص الموظف الشامل</span>
           </div>
         </div>
 
@@ -297,7 +297,7 @@ export default function EmployeesListPage() {
             type="text"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="بحث بالاسم الكامل، الرقم القومي (14 رقم)، كود الموظف، أو الرقم التأميني..."
+            placeholder="بحث بالاسم الكامل، الرقم القومي (14 رقمًا)، كود الأداء، أو الرقم التأميني..."
             style={{
               width: '100%',
               padding: '11px 40px 11px 36px',
@@ -370,7 +370,7 @@ export default function EmployeesListPage() {
               style={{ width: '100%', padding: '8px 10px', borderRadius: 8, background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.08)', color: 'var(--ink-0)', fontSize: 12, fontFamily: 'inherit' }}
             >
               <option value="">كل الحالات</option>
-              {([['active', 'Active'], ['not_active', 'Not active'], ['resigned', 'استقالة'], ['no_data', 'لا توجد بيانات مرتبات للحساب']] as const).map(([k, label]) => (
+              {([['active', 'Active'], ['not_active', 'Not active'], ['resigned', 'استقالة'], ['no_data', 'لا توجد بيانات مرتبات للـ Account']] as const).map(([k, label]) => (
                 <option key={k} value={k}>{label}{aggregates.by_activity ? ` (${aggregates.by_activity[k] ?? 0})` : ''}</option>
               ))}
             </select>
@@ -393,15 +393,15 @@ export default function EmployeesListPage() {
 
           {/* Insurance */}
           <div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-3)', marginBottom: 4 }}>الموقف التأميني</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-3)', marginBottom: 4 }}>الحالة التأمينية</div>
             <select
               value={hasInsurance}
               onChange={(e) => { setHasInsurance(e.target.value); setOffset(0); }}
               style={{ width: '100%', padding: '8px 10px', borderRadius: 8, background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.08)', color: 'var(--ink-0)', fontSize: 12, fontFamily: 'inherit' }}
             >
               <option value="" style={{ background: 'var(--surface)' }}>الكل</option>
-              <option value="yes" style={{ background: 'var(--surface)' }}>مؤمن عليه (لديه رقم تأميني)</option>
-              <option value="no" style={{ background: 'var(--surface)' }}>غير مؤمن (بلا رقم تأميني)</option>
+              <option value="yes" style={{ background: 'var(--surface)' }}>مؤمن عليه (له رقم تأميني)</option>
+              <option value="no" style={{ background: 'var(--surface)' }}>غير مؤمن عليه (بلا رقم تأميني)</option>
             </select>
           </div>
 
@@ -449,7 +449,7 @@ export default function EmployeesListPage() {
               alignItems: 'center',
             }}>
               {[
-                { label: 'الكود / الحساب', field: 'employee_code' },
+                { label: 'كود الأداء / Account', field: 'employee_code' },
                 { label: 'الموظف والرقم القومي', field: 'employee_name' },
                 { label: 'بيانات التأمين (س1/س6)', field: 'insurance_number' },
                 { label: 'الوظيفة والإدارة', field: 'current_job_title' },
@@ -485,13 +485,13 @@ export default function EmployeesListPage() {
             {loading ? (
               <div style={{ padding: '60px 20px', textAlign: 'center', color: 'var(--ink-4)' }}>
                 <div style={{ width: 32, height: 32, border: '3px solid rgba(79,70,229,0.22)', borderTop: '3px solid #6366f1', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto 12px' }} />
-                <span style={{ fontSize: 13, fontWeight: 600 }}>جاري تحميل سجلات الموظفين...</span>
+                <span style={{ fontSize: 13, fontWeight: 600 }}>جارٍ تحميل سجلات الموظفين...</span>
               </div>
             ) : loadError ? (
               <div style={{ padding: '50px 20px', textAlign: 'center', background: 'var(--surface)', borderRadius: 16, border: '1px solid rgba(220,38,38,0.25)' }}>
                 <AlertTriangle style={{ width: 36, height: 36, color: 'var(--danger)', margin: '0 auto 12px' }} />
                 <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--ink-0)', marginBottom: 6 }}>تعذّر تحميل سجلات الموظفين</div>
-                <div style={{ fontSize: 12, color: 'var(--ink-3)', marginBottom: 16 }}>المشكلة في الاتصال بالسيرفر، مش في البيانات. جرّب تحميل الصفحة تاني.</div>
+                <div style={{ fontSize: 12, color: 'var(--ink-3)', marginBottom: 16 }}>تعذر الاتصال بالسيرفر، ولا علاقة لذلك بالبيانات. أعد تحميل الصفحة.</div>
                 <button onClick={() => load()} style={{ padding: '10px 24px', borderRadius: 12, border: 'none', background: 'var(--primary)', color: '#fff', fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>إعادة المحاولة</button>
               </div>
             ) : employees.length === 0 ? (
@@ -563,7 +563,7 @@ export default function EmployeesListPage() {
                         border: `1px solid ${emp.insurance_state === 'insured' ? 'rgba(52,211,153,0.3)' : 'rgba(251,113,133,0.3)'}`,
                       }}>
                         {emp.insurance_state === 'insured' ? <CheckCircle2 style={{ width: 11, height: 11 }} /> : <AlertTriangle style={{ width: 11, height: 11 }} />}
-                        {emp.insurance_state === 'insured' ? 'مؤمن عليه' : emp.insurance_state === 'not_insured' ? 'غير مؤمن عليه' : 'التأمين غير محدد'}
+                        {emp.insurance_state === 'insured' ? 'مؤمن عليه' : emp.insurance_state === 'not_insured' ? 'غير مؤمن عليه' : 'الحالة التأمينية غير محددة'}
                       </span>
                       {emp.s1_date ? (
                         <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>
@@ -605,16 +605,16 @@ export default function EmployeesListPage() {
                           <CopyPill text={emp.phone_number} label="رقم الهاتف" />
                         </div>
                       ) : (
-                        <span style={{ fontSize: 11, color: 'var(--ink-3)' }}>بلا هاتف</span>
+                        <span style={{ fontSize: 11, color: 'var(--ink-3)' }}>لا يوجد هاتف</span>
                       )}
 
                       {emp.resignation_date ? (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--danger)', fontFamily: 'monospace' }} title="تاريخ الاستقالة (استمارة 6)">
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--danger)', fontFamily: 'monospace' }} title="تاريخ الاستقالة (س6)">
                           <Calendar style={{ width: 12, height: 12 }} />
                           <span>استقالة: {dmy(emp.resignation_date)}</span>
                         </div>
                       ) : emp.hire_date ? (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--ink-3)', fontFamily: 'monospace' }} title="تاريخ التعيين (استمارة 1)">
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--ink-3)', fontFamily: 'monospace' }} title="تاريخ التعيين (س1)">
                           <Calendar style={{ width: 12, height: 12, color: 'var(--ink-4)' }} />
                           <span>تعيين: {dmy(emp.hire_date)}</span>
                         </div>
@@ -646,7 +646,7 @@ export default function EmployeesListPage() {
                     <div style={{ display: 'flex', justifyContent: 'center' }}>
                       <Link
                         href={`/employee/${emp.id}`}
-                        title="عرض ملف الموظف 360°"
+                        title="عرض ملف الموظف"
                         style={{
                           display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                           padding: 6, borderRadius: 8,
@@ -675,13 +675,13 @@ export default function EmployeesListPage() {
         {loading ? (
           <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--ink-4)', background: 'var(--surface-2)', borderRadius: 14, border: '1px solid rgba(15,23,42,0.06)' }}>
             <div style={{ width: 28, height: 28, border: '3px solid rgba(79,70,229,0.22)', borderTop: '3px solid #6366f1', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto 10px' }} />
-            <span style={{ fontSize: 12 }}>جاري تحميل سجلات الموظفين...</span>
+            <span style={{ fontSize: 12 }}>جارٍ تحميل سجلات الموظفين...</span>
           </div>
         ) : loadError ? (
           <div style={{ padding: '36px 20px', textAlign: 'center', background: 'var(--surface)', borderRadius: 14, border: '1px solid rgba(220,38,38,0.25)' }}>
             <AlertTriangle style={{ width: 32, height: 32, color: 'var(--danger)', margin: '0 auto 10px' }} />
             <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-0)', marginBottom: 6 }}>تعذّر تحميل سجلات الموظفين</div>
-            <div style={{ fontSize: 12, color: 'var(--ink-3)', marginBottom: 14 }}>المشكلة في الاتصال بالسيرفر، مش في البيانات.</div>
+            <div style={{ fontSize: 12, color: 'var(--ink-3)', marginBottom: 14 }}>تعذر الاتصال بالسيرفر، ولا علاقة لذلك بالبيانات.</div>
             <button onClick={() => load()} style={{ padding: '9px 22px', borderRadius: 12, border: 'none', background: 'var(--primary)', color: '#fff', fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>إعادة المحاولة</button>
           </div>
         ) : employees.length === 0 ? (
@@ -772,7 +772,7 @@ export default function EmployeesListPage() {
                     color: emp.insurance_state === 'insured' ? 'var(--success)' : 'var(--danger)',
                     border: `1px solid ${emp.insurance_state === 'insured' ? 'rgba(52,211,153,0.3)' : 'rgba(251,113,133,0.3)'}`,
                   }}>
-                    {emp.insurance_state === 'insured' ? 'مؤمن عليه' : emp.insurance_state === 'not_insured' ? 'غير مؤمن عليه' : 'التأمين غير محدد'}
+                    {emp.insurance_state === 'insured' ? 'مؤمن عليه' : emp.insurance_state === 'not_insured' ? 'غير مؤمن عليه' : 'الحالة التأمينية غير محددة'}
                   </span>
                   {emp.status_line ? <span style={{ color: 'var(--ink-3)' }}>{emp.status_line}</span> : null}
                   {emp.gap_line ? <span style={{ color: 'var(--ink-3)' }}>{emp.gap_line}</span> : null}
@@ -933,7 +933,7 @@ export default function EmployeesListPage() {
                 <div style={{ padding: 12, borderRadius: 12, background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(15,23,42,0.06)' }}>
                   <div style={{ fontWeight: 800, color: 'var(--primary)', marginBottom: 6, fontSize: 12 }}>1. الهوية الأساسية (3 حقول = 21.4%)</div>
                   <ul style={{ margin: 0, paddingRight: 16, fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.6 }}>
-                    <li>كود الموظف (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>employee_code</code>)</li>
+                    <li>كود الأداء (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>employee_code</code>)</li>
                     <li>الرقم القومي 14 رقم (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>national_id</code>)</li>
                     <li>اسم الموظف الرباعي (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>employee_name</code>)</li>
                   </ul>
@@ -956,7 +956,7 @@ export default function EmployeesListPage() {
                   <div style={{ fontWeight: 800, color: 'var(--success)', marginBottom: 6, fontSize: 12 }}>3. البيانات التأمينية للاستمارات (4 حقول = 28.6%)</div>
                   <ul style={{ margin: 0, paddingRight: 16, fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.6 }}>
                     <li>الرقم التأميني (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>insurance_number</code>)</li>
-                    <li>الموقف التأميني (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>insurance_status</code>)</li>
+                    <li>الحالة التأمينية (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>insurance_status</code>)</li>
                     <li>الأجر التأميني (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>insurance_salary</code>)</li>
                     <li>تاريخ بداية الاشتراك (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>insurance_start_date</code>)</li>
                   </ul>

@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     // code the monthly fetch would be unfiltered and could return strangers'
     // rows. Reject instead of risking cross-person data.
     if (!nationalId && !employeeCode) {
-      return NextResponse.json({ error: 'البحث بالاسم فقط غير مدعوم للتفاصيل — يلزم الرقم القومي أو كود الموظف' }, { status: 400 });
+      return NextResponse.json({ error: 'البحث بالاسم فقط غير مدعوم للتفاصيل — يلزم الرقم القومي أو كود الأداء' }, { status: 400 });
     }
 
     const selectedYear = yearStr ? parseInt(yearStr, 10) : undefined;

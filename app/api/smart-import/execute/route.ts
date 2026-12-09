@@ -24,11 +24,11 @@ export async function POST(request: Request) {
     // no name-prefix guessing. The resolved id is threaded through the import
     // so every monthly bridge row is stamped with it.
     if (!rawAccount.trim()) {
-      return NextResponse.json({ error: 'يجب اختيار الحساب (الشركة) صراحةً قبل الاستيراد — لا يوجد حساب افتراضي' }, { status: 400 });
+      return NextResponse.json({ error: 'يجب اختيار Account صراحةً قبل الاستيراد — لا يوجد Account افتراضي' }, { status: 400 });
     }
     const accountId = await resolveAccountId(rawAccount);
     if (accountId === null) {
-      return NextResponse.json({ error: 'الحساب المحدد غير معروف. أضفه أولاً في الحسابات أو راجع الإدخال — لا يوجد افتراض تلقائي.' }, { status: 400 });
+      return NextResponse.json({ error: 'Account المحدد غير معروف. أضفه أولًا في الـ Accounts أو راجع الإدخال — لا يوجد افتراض تلقائي.' }, { status: 400 });
     }
     const { data: accountRow } = await supabaseService
       .from('company_accounts')
@@ -79,7 +79,7 @@ export async function POST(request: Request) {
     const rawOverrides = formData.get('account_overrides');
     if (rawOverrides) {
       let wanted: { national_id: string; account_id: number; manual?: boolean }[] = [];
-      try { wanted = JSON.parse(String(rawOverrides)); } catch { return NextResponse.json({ error: 'صيغة اعتماد الحسابات غير صحيحة' }, { status: 400 }); }
+      try { wanted = JSON.parse(String(rawOverrides)); } catch { return NextResponse.json({ error: 'صيغة اعتماد الـ Accounts غير صحيحة' }, { status: 400 }); }
       if (Array.isArray(wanted) && wanted.length > 0) {
         const v = await validateOverrides(workbook, accountId, wanted.filter((w) => /^\d{14}$/.test(String(w?.national_id)) && Number.isInteger(w?.account_id)));
         overrides = v.ok;

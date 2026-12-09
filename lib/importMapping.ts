@@ -100,7 +100,7 @@ export function foldHeader(value: unknown): string {
 // «حصة الموظف 11%» still lands on employee_share.
 const SYNONYMS: Record<FieldKey, string[]> = {
   employee_code: [
-    'رقم الاداء', 'رقم الاداء الجديد', 'رقم الاداء الجدي', 'كود الاداء', 'كود الموظف',
+    'رقم الاداء', 'رقم الاداء الجديد', 'رقم الاداء الجدي', 'كود الاداء', 'كود الأداء',
     'الكود', 'رقم الموظف', 'employee code', 'emp code', 'code', 'performance code', 'performance no', 'employee id',
   ],
   national_id: [
@@ -123,7 +123,7 @@ const SYNONYMS: Record<FieldKey, string[]> = {
   employee_share: ['حصه الموظف', 'حصه العامل', 'employee share', 'worker share'],
   employer_share: ['حصه الشركه', 'حصه صاحب العمل', 'employer share', 'company share'],
   total_contribution: ['اجمالي مبلغ الاشتراك الشهري', 'اجمالي مبلغ الاشتراك', 'اجمالي الاشتراك', 'total contribution'],
-  salary: ['المرتب', 'الراتب', 'مرتب', 'مرتب شهر', 'الاجر', 'salary', 'basic salary', 'wage'],
+  salary: ['المرتب', 'المرتب', 'مرتب', 'مرتب شهر', 'الاجر', 'salary', 'basic salary', 'wage'],
   gross_total: ['الاجمالي', 'اجمالي المستحق', 'الاجمالى', 'اجمالى المستحق', 'total'],
   adjustments: ['تسويات', 'اضافة تسوية / ارباح', 'تسويه', 'adjustments', 'adjustment'],
   incentive: ['حافز نص الشهر', 'حافز', 'incentive', 'bonus'],
@@ -138,21 +138,21 @@ const SYNONYMS: Record<FieldKey, string[]> = {
 // Headers that are known but not imported. Showing them as "known, not needed"
 // is clearer than calling them unmatched.
 const IGNORED: { key: string; reason: string }[] = [
-  { key: 'م', reason: 'مسلسل، مش محتاجينه' },
-  { key: '#', reason: 'مسلسل، مش محتاجينه' },
-  { key: 'note', reason: 'ملاحظة، مش بتترحّل' },
-  { key: 'notep', reason: 'ملاحظة، مش بتترحّل' },
-  { key: 'ملاحظات', reason: 'ملاحظة، مش بتترحّل' },
-  { key: 'accountnumber', reason: 'حساب بنكي، مش بتترحّل' },
-  { key: 'cibaccount', reason: 'حساب بنكي، مش بتترحّل' },
-  { key: 'saibaccount', reason: 'حساب بنكي، مش بتترحّل' },
-  { key: 'adib', reason: 'حساب بنكي، مش بتترحّل' },
-  { key: 'dobay', reason: 'حساب بنكي، مش بتترحّل' },
-  { key: 'نوعالحساب', reason: 'حساب بنكي، مش بتترحّل' },
-  { key: 'holdcash', reason: 'حساب بنكي، مش بتترحّل' },
-  { key: 'cibp', reason: 'حساب بنكي، مش بتترحّل' },
-  { key: 'saibp', reason: 'حساب بنكي، مش بتترحّل' },
-  { key: 'adibp', reason: 'حساب بنكي، مش بتترحّل' },
+  { key: 'م', reason: 'مسلسل، غير مطلوب' },
+  { key: '#', reason: 'مسلسل، غير مطلوب' },
+  { key: 'note', reason: 'ملاحظة، لا تُنقل' },
+  { key: 'notep', reason: 'ملاحظة، لا تُنقل' },
+  { key: 'ملاحظات', reason: 'ملاحظة، لا تُنقل' },
+  { key: 'accountnumber', reason: 'حساب بنكي، لا يُنقل' },
+  { key: 'cibaccount', reason: 'حساب بنكي، لا يُنقل' },
+  { key: 'saibaccount', reason: 'حساب بنكي، لا يُنقل' },
+  { key: 'adib', reason: 'حساب بنكي، لا يُنقل' },
+  { key: 'dobay', reason: 'حساب بنكي، لا يُنقل' },
+  { key: 'نوعالحساب', reason: 'حساب بنكي، لا يُنقل' },
+  { key: 'holdcash', reason: 'حساب بنكي، لا يُنقل' },
+  { key: 'cibp', reason: 'حساب بنكي، لا يُنقل' },
+  { key: 'saibp', reason: 'حساب بنكي، لا يُنقل' },
+  { key: 'adibp', reason: 'حساب بنكي، لا يُنقل' },
 ];
 
 const FOLDED = (() => {
@@ -360,7 +360,7 @@ export function mapColumns(headers: unknown[], sampleRows: unknown[][], options:
       d.field = null;
       d.method = 'none';
       d.confidence = 0;
-      d.reason = `مكرر مع العمود ${keep.index + 1} («${keep.header}»)، مش مستخدم`;
+      d.reason = `مكرر مع العمود ${keep.index + 1} («${keep.header}»)، غير مستخدم`;
     });
     warnings.push(`«${keep.header}» اتختار لـ${field}، و${sorted.length - 1} عمود مكرر اتساب.`);
   });
@@ -371,7 +371,7 @@ export function mapColumns(headers: unknown[], sampleRows: unknown[][], options:
     const st = stats[c.index];
     if (st.filled < 10) continue;
     if (c.field === 'national_id' && st.nid / st.filled < 0.2) {
-      warnings.push(`عمود «${c.header}» متسمّى رقم قومي لكن أغلب قيمه مش 14 رقم.`);
+      warnings.push(`عمود «${c.header}» مسمّى رقم قومي، لكن أغلب قيمه ليست 14 رقمًا.`);
     }
     if (c.field === 'employee_code' && st.nid / st.filled > 0.6) {
       warnings.push(`عمود «${c.header}» متسمّى كود لكن قيمه أرقام قومية.`);
@@ -381,7 +381,7 @@ export function mapColumns(headers: unknown[], sampleRows: unknown[][], options:
   const present = new Set(cols.map((c) => c.field));
   const missingRequired = REQUIRED_FIELDS[options.kind].filter((f) => !present.has(f));
   for (const f of EXPECTED_FIELDS[options.kind]) {
-    if (!present.has(f) && !missingRequired.includes(f)) warnings.push(`مفيش عمود واضح لـ${f} في الملف ده.`);
+    if (!present.has(f) && !missingRequired.includes(f)) warnings.push(`لا يوجد عمود واضح لـ${f} في هذا الملف.`);
   }
   const weak = cols.filter((c) => c.field && c.confidence < 0.5).map((c) => c.field as FieldKey);
   return {

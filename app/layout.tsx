@@ -4,8 +4,8 @@ import { Toaster } from 'sonner';
 import AppLayout from '@/components/AppLayout';
 
 export const metadata: Metadata = {
-  title: 'استدعاء وفحص بيانات الموظفين',
-  description: 'منظومة احترافية متقدمة لاستدعاء وتدقيق بيانات الموظفين، التأمينات، المرتبات، وسجلات الاستقالات من ملفات Excel.',
+  title: 'بحث وفحص بيانات الموظفين',
+  description: 'منظومة متكاملة لبحث وتدقيق بيانات الموظفين والتأمينات والمرتبات وسجلات الاستقالات من ملفات Excel.',
 };
 
 export const viewport: Viewport = {

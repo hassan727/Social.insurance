@@ -115,7 +115,7 @@ export default function ImportPage() {
 
   const monthlyContextMissing = !selectedAccount || (isMonthly && (!periodYear || !periodMonth));
   const requireMonthlyContext = (): boolean => {
-    if (!selectedAccount) { toast.warning('اختر الحساب (الشركة) أولاً — لا يوجد حساب افتراضي'); return false; }
+    if (!selectedAccount) { toast.warning('اختر Account أولًا — لا يوجد Account افتراضي'); return false; }
     if (isMonthly && (!periodYear || !periodMonth)) { toast.warning('حدد سنة وشهر الملف الفعلية — لا يوجد شهر افتراضي'); return false; }
     return true;
   };
@@ -508,24 +508,24 @@ export default function ImportPage() {
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <Calendar style={{ width: 18, height: 18, color: 'var(--primary)' }} />
                     <div>
-                      <p style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-0)', margin: 0 }}>{isMonthly ? 'حساب وفترة الملف الشهري' : 'حساب الملف'}</p>
-                      <p style={{ fontSize: 11, color: 'var(--ink-4)', margin: 0 }}>{isMonthly ? 'اختر الحساب والسنة والشهر الذين ينتمي لهم هذا الملف' : 'اختر الحساب الذي ينتمي له هذا الملف'} — بلا أي افتراض تلقائي</p>
+                      <p style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-0)', margin: 0 }}>{isMonthly ? 'الـ Account وفترة الملف الشهري' : 'الـ Account الخاص بالملف'}</p>
+                      <p style={{ fontSize: 11, color: 'var(--ink-4)', margin: 0 }}>{isMonthly ? 'اختر الـ Account والسنة والشهر الذين ينتمي لهم هذا الملف' : 'اختر الـ Account الذي ينتمي له هذا الملف'} — بلا أي افتراض تلقائي</p>
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', borderRadius: 12, background: 'rgba(15,23,42,0.05)', border: `1px solid ${!selectedAccount ? 'rgba(251,113,133,0.4)' : 'rgba(5,150,105,0.25)'}` }}>
-                      <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-4)' }}>الحساب:</label>
+                      <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-4)' }}>Account:</label>
                       <select
                         value={selectedAccount}
                         onChange={(e) => setSelectedAccount(e.target.value)}
                         style={{ background: 'transparent', border: 'none', color: 'var(--ink-0)', fontSize: 13, fontWeight: 700, cursor: 'pointer', outline: 'none', maxWidth: 220 }}
                       >
-                        <option value="" style={{ background: 'var(--surface)' }}>اختر الحساب…</option>
+                        <option value="" style={{ background: 'var(--surface)' }}>اختر Account…</option>
                         {accounts.map((a) => (
                           <option key={a.id} value={a.account_code} style={{ background: 'var(--surface)' }}>{a.account_name}</option>
                         ))}
                       </select>
-                      {accountsError && <span style={{ fontSize: 10, color: 'var(--danger)' }}>تعذر تحميل الحسابات</span>}
+                      {accountsError && <span style={{ fontSize: 10, color: 'var(--danger)' }}>تعذر تحميل الـ Accounts</span>}
                     </div>
                     {isMonthly && [
                       { label: 'الشهر', value: periodMonth, onChange: setPeriodMonth, options: Array.from({ length: 12 }, (_, i) => ({ v: i + 1, l: `${i + 1} · ${new Date(2026, i).toLocaleString('ar-EG', { month: 'long' })}` })) },
@@ -546,7 +546,7 @@ export default function ImportPage() {
                       </div>
                     ))}
                     {monthlyContextMissing && (
-                      <span style={{ fontSize: 11, color: 'var(--danger)', alignSelf: 'center' }}>{isMonthly ? 'الحساب والشهر والسنة مطلوبون قبل الاستيراد' : 'الحساب مطلوب قبل الاستيراد'}</span>
+                      <span style={{ fontSize: 11, color: 'var(--danger)', alignSelf: 'center' }}>{isMonthly ? 'Account والشهر والسنة مطلوبون قبل الاستيراد' : 'Account مطلوب قبل الاستيراد'}</span>
                     )}
                   </div>
                 </div>

@@ -7,7 +7,7 @@
 const PAGE_W = 612, PAGE_H = 792;   // Letter — نفس مقاس المعاينة والوورد
 
 export async function buildLetterPdf(pages: HTMLElement[], fileName: string): Promise<void> {
-  if (!pages.length) throw new Error('مفيش صفحات للطباعة');
+  if (!pages.length) throw new Error('لا توجد صفحات للطباعة');
 
   // استيراد وقت الاستخدام: المكتبتين بيشتغلوا في المتصفح بس
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([

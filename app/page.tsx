@@ -133,7 +133,7 @@ export default function HomePage() {
           {/* Card 2: E.G Account */}
           <div style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 18, padding: 20 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-              <span style={{ fontSize: 13, fontWeight: 700, color: '#94a3b8' }}>حساب شركة E.G</span>
+              <span style={{ fontSize: 13, fontWeight: 700, color: '#94a3b8' }}>Account غاز مصر (E.G)</span>
               <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(56,189,248,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <Building2 style={{ width: 18, height: 18, color: '#38bdf8' }} />
               </div>
@@ -142,14 +142,14 @@ export default function HomePage() {
               {loading ? '—' : stats.egCount.toLocaleString()}
             </div>
             <div style={{ marginTop: 8, fontSize: 12, color: '#64748b' }}>
-              عقود وحسابات منفصلة
+              Accounts منفصلة
             </div>
           </div>
 
           {/* Card 3: m.g Account */}
           <div style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 18, padding: 20 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-              <span style={{ fontSize: 13, fontWeight: 700, color: '#94a3b8' }}>حساب شركة m.g</span>
+              <span style={{ fontSize: 13, fontWeight: 700, color: '#94a3b8' }}>Account مودرن جاز (m.g)</span>
               <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(168,85,247,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <Building2 style={{ width: 18, height: 18, color: '#c084fc' }} />
               </div>
@@ -158,14 +158,14 @@ export default function HomePage() {
               {loading ? '—' : stats.mgCount.toLocaleString()}
             </div>
             <div style={{ marginTop: 8, fontSize: 12, color: '#64748b' }}>
-              عقود وحسابات منفصلة
+              Accounts منفصلة
             </div>
           </div>
 
           {/* Card 4: Insured Employees */}
           <div style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 18, padding: 20 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-              <span style={{ fontSize: 13, fontWeight: 700, color: '#94a3b8' }}>الموقف التأميني الساري</span>
+              <span style={{ fontSize: 13, fontWeight: 700, color: '#94a3b8' }}>المؤمن عليهم</span>
               <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(16,185,129,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <ShieldCheck style={{ width: 18, height: 18, color: '#34d399' }} />
               </div>
@@ -265,7 +265,7 @@ export default function HomePage() {
                   دليل وسجل الموظفين الموحد
                 </h3>
                 <p style={{ fontSize: 13, color: '#94a3b8', margin: 0, lineHeight: 1.5 }}>
-                  استعراض جميع الموظفين مع فلاتر الحساب والوظيفة والحالة، والاطلاع على الملف الموحد 360° لكل موظف.
+                  استعراض جميع الموظفين مع فلاتر الـ Account والوظيفة والحالة، والاطلاع على الملف الموحد 360° لكل موظف.
                 </p>
               </div>
             </Link>

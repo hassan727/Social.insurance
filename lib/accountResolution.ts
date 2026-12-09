@@ -91,7 +91,7 @@ export async function resolveUnknownCompany(inputs: InputRow[], accountLabel: (i
     const fl = [...(flags.get(inp.nid) ?? [])];
     const byAcc = new Map<number | null, UndatedRec[]>();
     for (const x of u) if (x.source === 'incoming') { const l = byAcc.get(x.account_id) ?? []; byAcc.set(x.account_id, l); l.push(x); }
-    for (const [acc, l] of byAcc) if (!l.some((x) => x.insured)) fl.push({ kind: 'not_insured', text: `غير مؤمن عليه: حساب ${accountLabel(acc)}${l[0].note ? ` (${l[0].note})` : ''}` });
+    for (const [acc, l] of byAcc) if (!l.some((x) => x.insured)) fl.push({ kind: 'not_insured', text: `غير مؤمن عليه: Account ${accountLabel(acc)}${l[0].note ? ` (${l[0].note})` : ''}` });
     // New rule (fixed code): Not active comes from the last two months of payroll/insurance, not from the stored value.
     const acts: Activity[] = (masterRows.get(inp.nid) ?? []).map((m) => computeActivity({ company_account: m.company_account, employee_code: m.employee_code, national_id: inp.nid, employee_name: m.employee_name }, actx));
     const na = acts.find((a) => a.state === 'not_active');

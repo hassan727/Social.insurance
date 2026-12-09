@@ -23,10 +23,10 @@ interface SavedReport {
 }
 
 const AVAILABLE_FIELDS = [
-  { key: 'employee_code', label: 'كود الموظف', group: 'المعلومات الأساسية' },
+  { key: 'employee_code', label: 'كود الأداء', group: 'المعلومات الأساسية' },
   { key: 'national_id', label: 'الرقم القومي', group: 'المعلومات الأساسية' },
   { key: 'employee_name', label: 'اسم الموظف', group: 'المعلومات الأساسية' },
-  { key: 'company_account', label: 'الحساب (Account)', group: 'المعلومات الأساسية' },
+  { key: 'company_account', label: 'Account', group: 'المعلومات الأساسية' },
   { key: 'current_status', label: 'الحالة المخزنة في السجل', group: 'المعلومات الأساسية' },
   { key: 'activity_state', label: 'الحالة (محسوبة)', group: 'المعلومات الأساسية' },
   { key: 'current_job_title', label: 'الوظيفة الحالية', group: 'المعلومات الوظيفية' },
@@ -322,7 +322,7 @@ export default function ReportBuilderPage() {
 
             <div style={{ marginBottom: 18 }}>
               <label style={{ fontSize: 12, fontWeight: 800, color: 'var(--ink-2)', display: 'block', marginBottom: 6 }}>
-                الحساب المستهدف
+                Account المستهدف
               </label>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
                 {(['ALL', 'E.G', 'm.g'] as const).map((acc) => (
@@ -688,7 +688,7 @@ export default function ReportBuilderPage() {
                         {sr.report_name}
                       </div>
                       <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>
-                        الحساب: {sr.report_config?.company_account || 'الكل'} | {sr.report_config?.selected_fields?.length || 0} عمود
+                        Account: {sr.report_config?.company_account || 'الكل'} | {sr.report_config?.selected_fields?.length || 0} عمود
                       </div>
                     </div>
 

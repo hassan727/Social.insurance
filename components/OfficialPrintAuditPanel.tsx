@@ -65,7 +65,7 @@ function getStatusBadge(status: MatchedForensicRecord['finalForensicStatus']): {
 } {
   switch (status) {
     case 'مطابق ومعتمد':
-      return { bg: 'rgba(16,185,129,0.12)', border: 'rgba(16,185,129,0.4)', color: 'var(--success)', icon: <CheckCircle2 size={13} />, label: 'مطابق ✓' };
+      return { bg: 'rgba(16,185,129,0.12)', border: 'rgba(16,185,129,0.4)', color: 'var(--success)', icon: <CheckCircle2 size={13} />, label: 'مطابق' };
     case 'تعيين جديد بعد تاريخ البرنت':
       return { bg: 'rgba(234,179,8,0.12)', border: 'rgba(234,179,8,0.4)', color: 'var(--warn)', icon: <Clock size={13} />, label: 'تعيين جديد 🆕' };
     case 'تم توريد س1 بوارد التأمين وجارٍ الاعتماد':
@@ -75,13 +75,13 @@ function getStatusBadge(status: MatchedForensicRecord['finalForensicStatus']): {
     case 'مستقيل في شيت الاستقالات (RES)':
       return { bg: 'rgba(148,163,184,0.12)', border: 'rgba(148,163,184,0.4)', color: 'var(--ink-3)', icon: <UserX size={13} />, label: 'مستقيل' };
     case 'مخالفة تأمينية مؤكدة (غير مؤمن عليه ولم يُرصد له توريد س1)':
-      return { bg: 'rgba(239,68,68,0.15)', border: 'rgba(239,68,68,0.5)', color: 'var(--danger)', icon: <AlertTriangle size={13} />, label: 'مخالفة مؤكدة ⚠️' };
+      return { bg: 'rgba(239,68,68,0.15)', border: 'rgba(239,68,68,0.5)', color: 'var(--danger)', icon: <AlertTriangle size={13} />, label: 'مخالفة مؤكدة' };
     case 'مسجل بالتأمينات ولا يتقاضى راتباً بالمرتبات':
-      return { bg: 'rgba(168,85,247,0.12)', border: 'rgba(168,85,247,0.4)', color: 'var(--violet)', icon: <UserCheck size={13} />, label: 'بلا مرتبات 🔍' };
+      return { bg: 'rgba(168,85,247,0.12)', border: 'rgba(168,85,247,0.4)', color: 'var(--violet)', icon: <UserCheck size={13} />, label: 'بلا مرتبات' };
     case 'تعارض مسميات وظيفية رسمي':
-      return { bg: 'rgba(249,115,22,0.12)', border: 'rgba(249,115,22,0.4)', color: 'var(--warn)', icon: <Briefcase size={13} />, label: 'تعارض وظيفي ⚠️' };
+      return { bg: 'rgba(249,115,22,0.12)', border: 'rgba(249,115,22,0.4)', color: 'var(--warn)', icon: <Briefcase size={13} />, label: 'تعارض وظيفي' };
     case 'تعارض أرقام تأمينية أو أسماء':
-      return { bg: 'rgba(239,68,68,0.12)', border: 'rgba(239,68,68,0.4)', color: 'var(--danger)', icon: <XCircle size={13} />, label: 'تعارض بيانات 🔴' };
+      return { bg: 'rgba(239,68,68,0.12)', border: 'rgba(239,68,68,0.4)', color: 'var(--danger)', icon: <XCircle size={13} />, label: 'تعارض بيانات' };
     default:
       return { bg: 'rgba(100,116,139,0.12)', border: 'rgba(100,116,139,0.4)', color: 'var(--ink-3)', icon: null, label: status };
   }
@@ -517,7 +517,7 @@ export default function OfficialPrintAuditPanel() {
                   boxShadow: '0 12px 32px rgba(15,23,42,0.18)', display: 'flex', flexDirection: 'column', gap: 4,
                 }}>
                   <div style={{ padding: '6px 10px', fontSize: '0.72rem', color: 'var(--ink-3)', fontWeight: 700, borderBottom: '1px solid rgba(148,163,184,0.1)' }}>
-                    📊 تصدير كل تقرير على حدة (Excel):
+                    تصدير كل تقرير على حدة (Excel):
                   </div>
                   {[
                     { id: 'all', label: '📑 المصنف الشامل الكامل (7 شيتات)', icon: FileSpreadsheet, color: 'var(--primary)' },
@@ -661,7 +661,7 @@ export default function OfficialPrintAuditPanel() {
               isActive={selectedFilter === 'job_conflicts'}
             />
             <SummaryCard
-              label="بالتأمينات بلا مرتبات 🔍"
+              label="بالتأمينات بلا مرتبات"
               value={summary.missingInPayrollCount}
               color="#c084fc" bg="rgba(168,85,247,0.1)" border="rgba(168,85,247,0.3)"
               icon={<UserCheck size={16} />}
@@ -689,12 +689,12 @@ export default function OfficialPrintAuditPanel() {
             display: 'flex', flexWrap: 'wrap', gap: '1.5rem',
             fontSize: '0.8rem', color: 'var(--ink-4)',
           }}>
-            <span>📅 تاريخ التدقيق: <strong style={{ color: 'var(--ink-3)' }}>{summary.auditDate}</strong></span>
-            {summary.printReferenceDate ? <span>📋 مرجع البرنت: <strong style={{ color: 'var(--danger)' }}>{summary.printReferenceDate}</strong></span> : null}
-            <span>👥 إجمالي السجلات المحللة: <strong style={{ color: 'var(--primary)', fontFamily: 'IBM Plex Mono, monospace' }}>{recordsCount}</strong></span>
+            <span>تاريخ التدقيق: <strong style={{ color: 'var(--ink-3)' }}>{summary.auditDate}</strong></span>
+            {summary.printReferenceDate ? <span>مرجع البرنت: <strong style={{ color: 'var(--danger)' }}>{summary.printReferenceDate}</strong></span> : null}
+            <span>إجمالي السجلات المحللة: <strong style={{ color: 'var(--primary)', fontFamily: 'IBM Plex Mono, monospace' }}>{recordsCount}</strong></span>
             <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
               <Building2 size={12} />
-              {account === 'ALL' ? 'جميع الحسابات (E.G + m.g)' : `حساب: ${account}`}
+              {account === 'ALL' ? 'جميع الـ Accounts (E.G + m.g)' : `حساب: ${account}`}
             </span>
           </div>
 
@@ -737,7 +737,7 @@ export default function OfficialPrintAuditPanel() {
             >
               {savingPrintDate ? 'جارٍ الحفظ…' : 'حفظ تاريخ البرنت'}
             </button>
-            <span style={{ fontSize: '0.72rem', color: 'var(--ink-4)' }}>كل القواعد اللي بتقرأ تاريخ البرنت بتاخده من هنا.</span>
+            <span style={{ fontSize: '0.72rem', color: 'var(--ink-4)' }}>كل القواعد التي تقرأ تاريخ البرنت تأخذه من هنا.</span>
           </div>
 
           {/* ── Violation Alert Banner (if any) ──────────────────────────── */}
@@ -911,7 +911,7 @@ export default function OfficialPrintAuditPanel() {
                           {/* الاسم بالبرنت */}
                           <td style={{ padding: '8px 12px', borderBottom: '1px solid rgba(148,163,184,0.06)', maxWidth: 160 }}>
                             <span style={{
-                              color: rec.nameMatchConfidence === 'متطابق تماماً' ? 'var(--success)'
+                              color: rec.nameMatchConfidence === 'متطابق' ? 'var(--success)'
                                 : rec.nameMatchConfidence === 'غير مسجل بالبرنت' ? 'var(--danger)'
                                 : rec.nameMatchConfidence === 'غير مسجل بالماستر' ? 'var(--ink-3)'
                                 : 'var(--warn)',
@@ -1050,7 +1050,7 @@ export default function OfficialPrintAuditPanel() {
               padding: '1.25rem 1.5rem',
             }}>
               <div style={{ fontWeight: 800, color: 'var(--ink-0)', marginBottom: 12, fontSize: '0.9rem' }}>
-                📌 الإجراءات المطلوبة للصفحة الحالية
+                الإجراءات المطلوبة للصفحة الحالية
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {paginatedRecords
@@ -1130,7 +1130,7 @@ export default function OfficialPrintAuditPanel() {
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <span style={{ fontSize: '0.78rem', color: 'var(--ink-3)' }}>الحقل اللي هيتعدل</span>
+              <span style={{ fontSize: '0.78rem', color: 'var(--ink-3)' }}>الحقل المطلوب تعديله</span>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {([{ key: 'current_job_title', label: 'المسمى الفعلي (الماستر)' }, { key: 'insurance_job_title', label: 'المهنة التأمينية (الماستر)' }] as const).map((opt) => (
                   <button

@@ -170,10 +170,10 @@ export async function GET(request: Request) {
     const amount = isGov ? insWage : average;
 
     if (isGov && !amount) {
-      return NextResponse.json({ error: 'مفيش أجر تأميني مسجل للموظف ده' }, { status: 422 });
+      return NextResponse.json({ error: 'لا يوجد أجر تأميني مسجل لهذا الموظف' }, { status: 422 });
     }
     if (!isGov && !worked.length) {
-      return NextResponse.json({ error: 'مفيش صافي تحويل في الربع ده للموظف ده' }, { status: 422 });
+      return NextResponse.json({ error: 'لا يوجد صافي تحويل في هذا الربع لهذا الموظف' }, { status: 422 });
     }
 
     const fields: LetterFields = {
@@ -204,7 +204,7 @@ export async function GET(request: Request) {
         account: fields.accountName,
       },
       quarter, sector, entity,
-      warning: startMissing ? 'مفيش تاريخ بداية اشتراك تأميني مسجل للموظف ده — الخطاب اتطبع من غير تاريخ بداية الفترة' : undefined,
+      warning: startMissing ? 'لا يوجد تاريخ بداية اشتراك تأميني مسجل لهذا الموظف — طُبع الخطاب بدون تاريخ بداية الفترة' : undefined,
       months: monthDetails,
       workedMonths: worked.length,
       average,

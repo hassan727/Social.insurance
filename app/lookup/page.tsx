@@ -32,9 +32,9 @@ import SearchOperationsLogPanel from '@/components/SearchOperationsLogPanel';
 
 /* ─── Status helpers ─── */
 function getStatusCfg(status: string) {
-  if (status === 'في الاتنين')
+  if (status === 'في المرتبات والتأمينات')
     return { cardCls: 'status-success', badgeCls: 'badge-emerald', Icon: CheckCircle2, iconColor: 'var(--success)' };
-  if (status.includes('بس'))
+  if (status.includes('في المرتبات') || status.includes('في التأمينات'))
     return { cardCls: 'status-info', badgeCls: 'badge-brand', Icon: FileSpreadsheet, iconColor: 'var(--primary)' };
   if (status.includes('غير مستورد'))
     return { cardCls: 'status-neutral', badgeCls: 'badge-slate', Icon: AlertCircle, iconColor: 'var(--ink-4)' };
@@ -154,7 +154,7 @@ function InsJobEditField({ value, saving, onSave, placeholder, mono, label = 'م
   const [draft, setDraft] = useState('');
   const save = () => {
     const v = draft.trim();
-    if (!v) { toast.warning(`اكتب ${label} الأول`); return; }
+    if (!v) { toast.warning(`أدخل ${label} أولًا`); return; }
     onSave(v);
     setEditing(false);
   };
@@ -165,7 +165,7 @@ function InsJobEditField({ value, saving, onSave, placeholder, mono, label = 'م
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); setDraft(value || ''); setEditing(true); }}
-          title={`تعديل ${label} — بتتحفظ في الماستر (ملف الموظف)`}
+          title={`تعديل ${label} — يُحفظ في الماستر (ملف الموظف)`}
           aria-label={`تعديل ${label}`}
           style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px', borderRadius: 8, fontSize: 10, fontWeight: 800, background: 'rgba(251,191,36,0.15)', border: '1px solid rgba(251,191,36,0.5)', color: 'var(--warn)', cursor: 'pointer', flexShrink: 0 }}
         >
@@ -214,7 +214,7 @@ export default function LookupPage() {
   const saveMasterField = async (candId: string, nid: string, field: 'phone_number' | 'insurance_number', value: string) => {
     if (!nid) return;
     const v = value.trim();
-    if (!v) { toast.warning('اكتب القيمة الأول'); return; }
+    if (!v) { toast.warning('أدخل القيمة أولًا'); return; }
     setInsJobSaving(true);
     try {
       const res = await fetch('/api/lookup/update-ins-job', {
@@ -226,7 +226,7 @@ export default function LookupPage() {
       if (!res.ok || !data.success) { toast.error(data.error || 'حصل خطأ أثناء الحفظ'); return; }
       setCandidates((prev) => prev.map((x) => (x.id === candId ? { ...x, [field]: v } : x)));
       setSelectedCandidate((prev) => (prev && (prev.id === candId || prev.national_id === nid) ? { ...prev, [field]: v } : prev));
-      toast.success('اتحفظ في ملف الموظف ✓');
+      toast.success('حُفظ في ملف الموظف');
     } catch {
       toast.error('حصل خطأ أثناء الحفظ');
     } finally {
@@ -238,7 +238,7 @@ export default function LookupPage() {
     if (!nid) return;
     const v = value.trim();
     if (!v) {
-      toast.warning('اكتب مهنة التأمينات الأول');
+      toast.warning('أدخل مهنة التأمينات أولًا');
       return;
     }
     setInsJobSaving(true);
@@ -256,7 +256,7 @@ export default function LookupPage() {
       setCandidates((prev) => prev.map((x) => (x.id === candId ? { ...x, insurance_job_title: v } : x)));
       setSelectedCandidate((prev) => (prev && (prev.id === candId || prev.national_id === nid) ? { ...prev, insurance_job_title: v } : prev));
       setInsJobEditing(null);
-      toast.success('اتحفظت مهنة التأمينات في ملف الموظف ✓');
+      toast.success('حُفظت مهنة التأمينات في ملف الموظف');
     } catch {
       toast.error('حصل خطأ أثناء الحفظ');
     } finally {
@@ -330,7 +330,7 @@ export default function LookupPage() {
       setQuery(natId);
       handleSearchImmediate(natId, 'auto');
     } else {
-      toast.warning('الموظف المحدد لا يتوفر له رقم قومي مكون من 14 رقماً للاستعلام المباشر');
+      toast.warning('الموظف المحدد ليس له رقم قومي مكون من 14 رقمًا، ولا يمكن الاستعلام المباشر عنه');
     }
   };
 
@@ -437,7 +437,7 @@ export default function LookupPage() {
     const tokens = val.split(/[\r\n,]+/).map(t => t.replace(/\D/g, '')).filter(t => t.length === 14);
 
     if (val.length < 2 && digits.length !== 14) {
-      toast.info('اكتب حرفين على الأقل: كود الأداء أو الاسم أو الرقم القومي.');
+      toast.info('أدخل حرفين على الأقل: كود الموظف أو الاسم أو الرقم القومي.');
       return;
     }
 
@@ -451,7 +451,7 @@ export default function LookupPage() {
         setCandidates(results);
         refreshTodayOpsCount();
         if (results.length === 0) {
-          toast.info('لم يتم العثور على أي نتيجة');
+          toast.info('لا توجد نتائج مطابقة');
         } else if (!noAutoOpen && results.length === 1) {
           // Exactly 1 match found - open profile immediately
           logPickedToHistory(results[0]);
@@ -466,10 +466,10 @@ export default function LookupPage() {
             loadEmployeeDetails(exactMatch);
             setDropdownOpen(false);
           } else {
-            toast.success(`تم العثور على ${results.length} نتيجة مطابقة`);
+            toast.success(`عدد النتائج المطابقة: ${results.length}`);
           }
         } else {
-          toast.success(`تم تحديث بيانات الجدول: ${results.length} نتيجة`);
+          toast.success(`تم تحديث الجدول: ${results.length} نتيجة`);
         }
       }
     } catch {
@@ -490,10 +490,10 @@ export default function LookupPage() {
         targetM = parseInt(m, 10);
         setSelectedYear(targetY);
         setSelectedMonth(targetM);
-        toast.info(`تم ضبط شهر الفحص على: ${m} / ${y}`);
+        toast.info(`شهر الفحص: ${m} / ${y}`);
       }
     } else {
-      toast.info('تم ضبط شهر الفحص على: أول شهر ظهور تلقائي');
+      toast.info('شهر الفحص: أول شهر ظهور (تلقائي)');
     }
 
     // Per-employee S1 month: the clicked month belongs to the picked employee only.
@@ -505,7 +505,7 @@ export default function LookupPage() {
       if (effSelId && !isNaN(yNum) && !isNaN(mNum)) {
         setS1EmpMonths((prev) => ({ ...prev, [effSelId]: { year: yNum, month: mNum } }));
       } else if (!effSelId) {
-        toast.warning('لتخصيص شهر لموظف: اضغط الدائرة على كارته الأول ثم اضغط الشهر');
+        toast.warning('لتخصيص شهر لموظف: اضغط الدائرة على بطاقته ثم اختر الشهر');
       }
     } else {
       if (effSelId) {
@@ -559,9 +559,9 @@ export default function LookupPage() {
       if (reqId !== detailsReq.current) return;
       if (data.success) {
         setDetails(data.details);
-        if (year === undefined || month === undefined) toast.success(`تم استدعاء: ${c.employee_name || 'الموظف'}`);
+        if (year === undefined || month === undefined) toast.success(`تم فتح: ${c.employee_name || 'الموظف'}`);
       }
-    } catch { toast.error('خطأ أثناء استدعاء البيانات'); }
+    } catch { toast.error('حدث خطأ أثناء جلب البيانات'); }
     finally { if (reqId === detailsReq.current) setLoadingDetails(false); }
   };
 
@@ -586,7 +586,7 @@ export default function LookupPage() {
     setDropdownOpen(false);
     setSearchTargetPeriod('auto');
     if (timerRef.current) clearTimeout(timerRef.current);
-    toast.info('تم تفريغ الشاشة والعودة للوضع الافتراضي (أول ظهور تلقائي)');
+    toast.info('تم تفريغ الشاشة والعودة إلى الوضع الافتراضي (أول ظهور تلقائي)');
   };
 
   // Recompute the S1 start date from the month picked in the top month bar with the
@@ -625,20 +625,20 @@ export default function LookupPage() {
       return {
         'م': idx + 1,
         'اسم الموظف': c.employee_name || 'بدون اسم',
-        'كود الموظف': c.employee_code || '—',
+        'كود الأداء': c.employee_code || '—',
         'الرقم القومي': c.national_id || '—',
         'الرقم التأميني': c.insurance_number || '—',
         'الوظيفة الحالية': c.job_title || '—',
         'الوظيفة في التأمينات': c.insurance_job_title || '—',
         'الشركة': c.account_display?.status === 'conflict'
-          ? `غير محسوم (دليل: ${c.account_display.masterCode || '—'} / وارد: ${c.account_display.waradCode || '—'})`
+          ? `غير محسوم (الدليل: ${c.account_display.masterCode || '—'} / الوارد: ${c.account_display.waradCode || '—'})`
           : (c.company_account && c.company_account !== '—' ? c.company_account : '—'),
         'أول ظهور مشترك': c.first_both_month || 'غير متوفر',
         'أيام الحضور': c.attendance_days || '—',
         'تاريخ بداية الاشتراك (س1)': s1Date,
         'تاريخ نهاية الاشتراك (س6)': s6Date,
         'رقم الهاتف': c.phone_number || '—',
-        'جاهزية س1': (s1OverrideFor(c) || c.s1_info?.status === 'calculated' || Boolean(c.s1_info?.recordedDate)) ? `جاهز ✓ (${s1OverrideFor(c)?.date || c.s1_info?.calculatedDate || c.s1_info?.recordedDate || ''})` : 'غير جاهز',
+        'جاهزية س1': (s1OverrideFor(c) || c.s1_info?.status === 'calculated' || Boolean(c.s1_info?.recordedDate)) ? `جاهز (${s1OverrideFor(c)?.date || c.s1_info?.calculatedDate || c.s1_info?.recordedDate || ''})` : 'غير جاهز',
         'جاهزية س6': c.s6_info?.status === 'calculated' ? `جاهز س6 (${c.s6_info?.calculatedDate || ''})` : (c.s6_info?.status === 'active' ? 'مستمر' : '—'),
         'حالة التأمين': resolveChips({ resigned: c.has_resignation, insuranceStatus: c.insurance_status, insurance: c.insurance_state ? { state: c.insurance_state } : null }).insurance?.label || '—',
         'الحالة': resolveChips({ resigned: c.has_resignation, activity: (c.activity_state === 'active' || c.activity_state === 'not_active') ? c.activity_state : activityFromText(c.status) }).activity?.label || '—',
@@ -647,7 +647,7 @@ export default function LookupPage() {
 
     const worksheet = XLSX.utils.json_to_sheet(exportRows);
     const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'نتائج البحث المستدعاة');
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'نتائج البحث');
 
     // Auto column widths
     const maxCols = Object.keys(exportRows[0] || {}).map(k => ({ wch: Math.max(k.length * 2, 16) }));
@@ -656,7 +656,7 @@ export default function LookupPage() {
     const queryClean = query.trim() || 'نتائج_البحث';
     const filename = `استدعاء_موظفين_${queryClean}_${new Date().toISOString().split('T')[0]}.xlsx`;
     XLSX.writeFile(workbook, filename);
-    toast.success(`تم تصدير ملف Excel بنجاح: ${candidates.length} موظف مستدعى فقط`);
+    toast.success(`تم تصدير ملف Excel: ${candidates.length} موظف`);
   };
 
   const handleExportSearchHistory = async () => {
@@ -678,7 +678,7 @@ export default function LookupPage() {
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || 'فشل تصدير سجل البحث');
+        throw new Error(errorData.error || 'تعذر تصدير سجل البحث');
       }
 
       const blob = await response.blob();
@@ -759,7 +759,7 @@ export default function LookupPage() {
               aria-pressed={viewMode === 'lookup'}
             >
               <Search style={{ width: 16, height: 16 }} />
-              <span>استدعاء وفحص الموظف 360°</span>
+              <span>فحص الموظف الشامل</span>
             </button>
             <button
               type="button"
@@ -1042,7 +1042,7 @@ export default function LookupPage() {
                       <span>البحث بكود الأداء أو الاسم أو الرقم القومي أو أي رقم داخلي</span>
                     </span>
                     <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>
-                      (الكود قد يتكرر بين الحسابات: تظهر كل النتائج، كل واحدة باسم حسابها)
+                      (كود الأداء قد يتكرر بين الـ Accounts: تظهر كل النتائج، كل واحدة باسم الـ Account الخاص بها)
                     </span>
                   </div>
 
@@ -1102,7 +1102,7 @@ export default function LookupPage() {
                         gap: 6,
                       }}>
                         <AlertTriangle style={{ width: 14, height: 14 }} />
-                        <span>تنبيه: {count} رقماً (تجاوزت 14 رقماً)</span>
+                        <span>تنبيه: {count} رقمًا (أكثر من 14)</span>
                       </span>
                     );
                   })()}
@@ -1114,7 +1114,7 @@ export default function LookupPage() {
                   {compactSearch && (
                     <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-1)', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
                       <Search style={{ width: 15, height: 15, color: 'var(--primary)' }} />
-                      <span>استدعاء الموظف</span>
+                      <span>فتح الموظف</span>
                     </div>
                   )}
 
@@ -1131,14 +1131,14 @@ export default function LookupPage() {
                     style={{ padding: '10px 12px', minWidth: 140, borderRadius: 10, background: 'rgba(15,23,42,0.05)', color: 'var(--ink-0)', border: '1px solid rgba(15,23,42,0.16)', fontSize: 14, fontWeight: 700 }}
                   >
                     <option value="nid">الرقم القومي</option>
-                    <option value="code">كود الموظف</option>
+                    <option value="code">كود الأداء</option>
                     <option value="name">الاسم</option>
                   </select>
                 </label>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, fontSize: 13, fontWeight: 800, color: 'var(--ink-1)' }}>
-                  <span>نطاق البحث (الحساب):</span>
+                  <span>نطاق البحث (Account):</span>
                     <select
-                    aria-label="نطاق البحث: الحساب"
+                    aria-label="نطاق البحث: Account"
                     value={searchAccount}
                     onChange={(e) => {
                       const v = e.target.value;
@@ -1148,7 +1148,7 @@ export default function LookupPage() {
                     }}
                     style={{ padding: '10px 12px', minWidth: 200, borderRadius: 10, background: 'rgba(15,23,42,0.05)', color: 'var(--ink-0)', border: '1px solid rgba(15,23,42,0.16)', fontSize: 14, fontWeight: 700 }}
                   >
-                    <option value="all">كل الحسابات</option>
+                    <option value="all">كل الـ Accounts</option>
                     {accountOptions.map((a) => (
                       <option key={a.account_code} value={a.account_code}>{a.account_name}</option>
                     ))}
@@ -1176,7 +1176,7 @@ export default function LookupPage() {
                     />
                     <input
                       type="text"
-                      aria-label={searchMode === 'code' ? 'صندوق البحث بكود الموظف' : searchMode === 'name' ? 'صندوق البحث باسم الموظف' : 'صندوق البحث بالرقم القومي'}
+                      aria-label={searchMode === 'code' ? 'صندوق البحث بكود الأداء' : searchMode === 'name' ? 'صندوق البحث باسم الموظف' : 'صندوق البحث بالرقم القومي'}
                       value={query}
                       onChange={(e) => handleQueryChange(e.target.value)}
                       onFocus={() => { if (query.trim().length >= 3) setDropdownOpen(true); }}
@@ -1298,7 +1298,7 @@ export default function LookupPage() {
                     <div style={{ position: 'absolute', inset: 10, borderRadius: '50%', border: '2px solid rgba(124,58,237,0.07)', borderBottom: '2px solid var(--violet)', animation: 'spin-dual 0.6s linear infinite reverse' }} />
                     <div style={{ position: 'absolute', inset: 20, borderRadius: '50%', background: 'rgba(79,70,229,0.06)', animation: 'orb-pulse 2s ease-in-out infinite' }} />
                   </div>
-                  <h3 style={{ fontSize: 15, fontWeight: 700, color: 'var(--ink-0)', marginBottom: 8 }}>جارٍ استدعاء وتدقيق بيانات الموظف...</h3>
+                  <h3 style={{ fontSize: 15, fontWeight: 700, color: 'var(--ink-0)', marginBottom: 8 }}>جارٍ فحص بيانات الموظف...</h3>
                   <p style={{ fontSize: 12, color: 'var(--ink-3)' }}>فحص أرقام وارد التأمين · ملف الاستقالات · ملفات المرتبات والتأمينات</p>
                 </motion.div>
               )}
@@ -1326,7 +1326,7 @@ export default function LookupPage() {
                         <p style={{ fontSize: 12, color: 'var(--ink-2)', margin: 0, display: compactSearch ? 'none' : 'block' }}>
                           أول شهر ظهور مشترك، وأيام الحضور، والشركة، وحالة التأمين، وموقف الاستقالات • اضغط على البطاقة لفتح الملف الكامل
                           {candidates.length > 1 && (
-                            <span style={{ color: 'var(--primary)' }}> • لاختيار شهر موظف معين: اضغط الدائرة على كارته ثم اضغط الشهر من الأعلى</span>
+                            <span style={{ color: 'var(--primary)' }}> • لتخصيص شهر لموظف: اضغط الدائرة على بطاقته ثم اختر الشهر من الأعلى</span>
                           )}
                         </p>
                       </div>
@@ -1419,7 +1419,7 @@ export default function LookupPage() {
                           onClick={() => { logPickedToHistory(c); loadEmployeeDetails(c); }}
                           role="button"
                           tabIndex={0}
-                          aria-label={`فتح الملف الكامل للموظف ${c.employee_name || 'بدون اسم'}، الحساب: ${c.account_name || c.company_account || 'غير محدد'}`}
+                          aria-label={`فتح الملف الكامل للموظف ${c.employee_name || 'بدون اسم'}، Account: ${c.account_name || c.company_account || 'غير محدد'}`}
                           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); logPickedToHistory(c); loadEmployeeDetails(c); } }}
                           className="glass-card-hover"
                           style={{
@@ -1442,7 +1442,7 @@ export default function LookupPage() {
                               <button
                                 type="button"
                                 onClick={(e) => { e.stopPropagation(); setS1EmpSel(s1EmpSel === c.id ? null : c.id); }}
-                                aria-label={`تحديد الموظف ${c.employee_name || ''} لحساب شهر س1`}
+                                aria-label={`تحديد الموظف ${c.employee_name || ''} لـ Account شهر س1`}
                                 title={isEmpPicked ? 'الموظف محدد — الشهر اللي تضغطه من الشهور بالأعلى هيتحسب له' : 'اضغط لتحديد الموظف لاختيار شهر س1 من الشهور بالأعلى'}
                                 style={{
                                   width: 20,
@@ -1474,7 +1474,7 @@ export default function LookupPage() {
                               </span>
                             ) : c.company_account && c.company_account !== '—' ? (
                               <span className="badge-emerald" style={{ fontSize: 12, padding: '3px 8px', borderRadius: 6, fontWeight: 800, whiteSpace: 'nowrap' }}>
-                                الحساب: {c.account_name || c.company_account}
+                                Account: {c.account_name || c.company_account}
                               </span>
                             ) : null}
                             {c.record_kind === 'unlinked_payroll' && (
@@ -1491,8 +1491,8 @@ export default function LookupPage() {
 
                           {/* Fields grid: every label+value is its own card; wraps responsively, never scrolls sideways */}
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
-                            <FieldCard label="كود الموظف">
-                              <CopyableCellNumber value={c.employee_code} label="كود الموظف" />
+                            <FieldCard label="كود الأداء">
+                              <CopyableCellNumber value={c.employee_code} label="كود الأداء" />
                             </FieldCard>
                             <FieldCard label="الرقم القومي" span={2} nowrap>
                               <CopyableCellNumber value={c.national_id} label="الرقم القومي" />
@@ -1553,7 +1553,7 @@ export default function LookupPage() {
                                         title="تعديل مهنة التأمينات للموظف ده — بتتحفظ في ملف الموظف الأساسي"
                                         aria-label="تعديل مهنة التأمينات"
                                         style={{ background: 'none', border: '1px solid rgba(251,191,36,0.35)', borderRadius: 8, cursor: 'pointer', fontSize: 11, padding: '3px 7px', color: 'var(--warn)', flexShrink: 0 }}
-                                      >✏️ تعديل</button>
+                                      >تعديل</button>
                                     )}
                                   </div>
                                 );
@@ -1577,19 +1577,19 @@ export default function LookupPage() {
                                 c.target_month_status!.inBoth ? (
                                   <span className="badge-emerald font-mono-pro" style={{ fontSize: 12, padding: '4px 12px', borderRadius: 8, fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--ink-0)' }}>
                                     <CheckCircle2 style={{ width: 13, height: 13, color: 'var(--success)' }} />
-                                    {targetMonthLabel}
+                                    مرتبات وتأمينات
                                   </span>
                                 ) : c.target_month_status!.inPayroll ? (
                                   <span className="badge-brand font-mono-pro" style={{ fontSize: 12, padding: '4px 12px', borderRadius: 8, fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--ink-0)' }}>
-                                    {targetMonthLabel} (مرتبات فقط)
+                                    مرتبات
                                   </span>
                                 ) : c.target_month_status!.inInsurance ? (
                                   <span className="badge-amber font-mono-pro" style={{ fontSize: 12, padding: '4px 12px', borderRadius: 8, fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--ink-0)' }}>
-                                    {targetMonthLabel} (تأمينات فقط)
+                                    تأمينات
                                   </span>
                                 ) : (
                                   <span className="badge-rose" style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, color: 'var(--ink-0)' }}>
-                                    {targetMonthLabel} (غير مسجل ✗)
+                                    غير مسجل
                                   </span>
                                 )
                               ) : hasJoint ? (
@@ -1676,7 +1676,7 @@ export default function LookupPage() {
                             {searchPurpose === 'supplied' && (
                               <FieldCard label="موقف التوريد 📤" accent="var(--primary)">
                                 <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'rgba(129,140,248,0.15)', border: '1px solid rgba(129,140,248,0.4)', color: 'var(--primary)' }}>
-                                  {c.insurance_status === 'تم التوريد' ? '📤 تم التوريد' : 'جاهز للتوريد'}
+                                  {c.insurance_status === 'تم التوريد' ? 'تم التوريد' : 'جاهز للتوريد'}
                                 </span>
                               </FieldCard>
                             )}
@@ -1750,7 +1750,7 @@ export default function LookupPage() {
                               </span>
                               {details.accountDisplay?.status === 'conflict' ? (
                                 <span style={{ fontSize: 11, padding: '2px 9px', borderRadius: 7, fontWeight: 800, background: 'rgba(251,191,36,0.15)', border: '1px solid rgba(251,191,36,0.5)', color: 'var(--warn)' }}>
-                                  الحساب: غير محسوم — دليل: {details.accountDisplay.masterCode || '—'} / وارد: {details.accountDisplay.waradCode || '—'}
+                                  Account: غير محسوم — دليل: {details.accountDisplay.masterCode || '—'} / وارد: {details.accountDisplay.waradCode || '—'}
                                 </span>
                               ) : details.accountDisplay?.status === 'resolved' && details.accountDisplay.code ? (
                                 <span className="badge-emerald font-mono-pro" style={{ fontSize: 11, padding: '2px 9px', borderRadius: 7, fontWeight: 800 }}>
@@ -1758,7 +1758,7 @@ export default function LookupPage() {
                                 </span>
                               ) : details.incomingInsurance.company_account ? (
                                 <span className="badge-slate font-mono-pro" style={{ fontSize: 11, padding: '2px 9px', borderRadius: 7, fontWeight: 800 }}>
-                                  الحساب: غير مؤكد ({details.incomingInsurance.company_account})
+                                  Account: غير مؤكد ({details.incomingInsurance.company_account})
                                 </span>
                               ) : null}
                             </div>
@@ -1819,7 +1819,7 @@ export default function LookupPage() {
                             icon: '🧾',
                             label: 'آخر دليل مرتبات (شهر فعلي)',
                             value: details.latest_evidence?.withheld
-                              ? 'محجوب — حساب غير محسوم'
+                              ? 'محجوب — Account غير محسوم'
                               : details.latest_evidence?.payroll
                                 ? `${details.latest_evidence.payroll.month}/${details.latest_evidence.payroll.year} (${details.latest_evidence.payroll.accountCode || '—'})`
                                 : null,
@@ -1830,7 +1830,7 @@ export default function LookupPage() {
                             icon: '🧾',
                             label: 'آخر دليل تأمينات (شهر فعلي)',
                             value: details.latest_evidence?.withheld
-                              ? 'محجوب — حساب غير محسوم'
+                              ? 'محجوب — Account غير محسوم'
                               : details.latest_evidence?.insurance
                                 ? `${details.latest_evidence.insurance.month}/${details.latest_evidence.insurance.year} (${details.latest_evidence.insurance.accountCode || '—'})`
                                 : null,
@@ -1984,13 +1984,13 @@ export default function LookupPage() {
                                 </span>
                                 <div style={{ display: 'flex', gap: 10, fontSize: 11, color: 'var(--ink-4)' }}>
                                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--success)' }} /> في الاتنين
+                                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--success)' }} /> في المرتبات والتأمينات
                                   </span>
                                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--primary)' }} /> في المرتبات بس
+                                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--primary)' }} /> في المرتبات
                                   </span>
                                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--warn)' }} /> في التأمينات بس
+                                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--warn)' }} /> في التأمينات
                                   </span>
                                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                                     <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--ink-3)' }} /> غير مسجل
@@ -2168,7 +2168,7 @@ export default function LookupPage() {
                             </div>
                             {details.incomingInsurance.company_account && (
                               <div style={{ textAlign: 'right' }}>
-                                <p style={{ fontSize: 10, color: 'var(--success)', opacity: 0.7, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>الحساب</p>
+                                <p style={{ fontSize: 10, color: 'var(--success)', opacity: 0.7, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>Account</p>
                                 <span className="font-mono-pro" style={{ fontSize: 26, fontWeight: 900, color: 'var(--success)' }}>{details.incomingInsurance.company_account}</span>
                               </div>
                             )}
@@ -2188,7 +2188,7 @@ export default function LookupPage() {
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10 }}>
                               {[
                                 { label: 'الاسم الكامل', value: details.incomingInsurance.record?.employee_name || details.identifiers.employee_name },
-                                { label: 'كود الموظف', value: details.incomingInsurance.record?.employee_code || details.identifiers.employee_code, mono: true },
+                                { label: 'كود الأداء', value: details.incomingInsurance.record?.employee_code || details.identifiers.employee_code, mono: true },
                                 { label: 'الرقم القومي', value: details.incomingInsurance.record?.national_id || details.identifiers.national_id, mono: true },
                                 { label: 'Account (الشركة)', value: details.incomingInsurance.company_account, accent: 'var(--success)' },
                                 { label: 'الوظيفة', value: details.incomingInsurance.record?.job_title },
@@ -2213,7 +2213,7 @@ export default function LookupPage() {
                               </div>
                               <div>
                                 <h4 style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink-0)', margin: 0 }}>أول ظهور تاريخي</h4>
-                                <p style={{ fontSize: 11, color: 'var(--ink-3)', margin: 0 }}>أول شهر ظهر فيه الموظف في كل مصدر</p>
+                                <p style={{ fontSize: 11, color: 'var(--ink-3)', margin: 0 }}>أول شهر ظهر فيه الموظف في جميع المصادر</p>
                               </div>
                             </div>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -2243,7 +2243,7 @@ export default function LookupPage() {
                               </div>
                               <div>
                                 <h4 style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink-0)', margin: 0 }}>سجل الاستقالات</h4>
-                                <p style={{ fontSize: 11, color: 'var(--ink-3)', margin: 0 }}>التحقق من وجود قيد استقالة أو إخلاء طرف</p>
+                                <p style={{ fontSize: 11, color: 'var(--ink-3)', margin: 0 }}>التحقق من وجود قيد استقالة</p>
                               </div>
                             </div>
                             {details.resignation.found ? (
@@ -2336,18 +2336,18 @@ export default function LookupPage() {
                                           </td>
                                           <td>
                                             {hasPayroll ? (
-                                              <span className="badge-emerald" style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, color: 'var(--ink-0)' }}>مسجل ✓</span>
+                                              <span className="badge-emerald" style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, color: 'var(--ink-0)' }}>مسجل</span>
                                             ) : h.payrollImported ? (
-                                              <span className="badge-rose" style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, opacity: 0.85, color: 'var(--ink-0)' }}>غير مسجل ✗</span>
+                                              <span className="badge-rose" style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, opacity: 0.85, color: 'var(--ink-0)' }}>غير مسجل</span>
                                             ) : (
                                               <span className="badge-slate" style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, opacity: 0.55, color: 'var(--ink-0)' }}>غير مستورد</span>
                                             )}
                                           </td>
                                           <td>
                                             {hasInsurance ? (
-                                              <span className="badge-emerald" style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, color: 'var(--ink-0)' }}>مسجل ✓</span>
+                                              <span className="badge-emerald" style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, color: 'var(--ink-0)' }}>مسجل</span>
                                             ) : h.insuranceImported ? (
-                                              <span className="badge-rose" style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, opacity: 0.85, color: 'var(--ink-0)' }}>غير مسجل ✗</span>
+                                              <span className="badge-rose" style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, opacity: 0.85, color: 'var(--ink-0)' }}>غير مسجل</span>
                                             ) : (
                                               <span className="badge-slate" style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, opacity: 0.55, color: 'var(--ink-0)' }}>غير مستورد</span>
                                             )}
@@ -2406,13 +2406,13 @@ export default function LookupPage() {
                                         <div style={{ background: 'rgba(15,23,42,0.02)', borderRadius: 8, padding: '6px 8px', fontSize: 11 }}>
                                           <span style={{ color: 'var(--ink-4)' }}>المرتبات: </span>
                                           <strong style={{ color: hasPayroll ? 'var(--success)' : h.payrollImported ? 'var(--danger)' : 'var(--ink-3)' }}>
-                                            {hasPayroll ? 'مسجل ✓' : h.payrollImported ? 'غير مسجل ✗' : 'غير مستورد'}
+                                            {hasPayroll ? 'مسجل' : h.payrollImported ? 'غير مسجل' : 'غير مستورد'}
                                           </strong>
                                         </div>
                                         <div style={{ background: 'rgba(15,23,42,0.02)', borderRadius: 8, padding: '6px 8px', fontSize: 11 }}>
                                           <span style={{ color: 'var(--ink-4)' }}>التأمينات: </span>
                                           <strong style={{ color: hasInsurance ? 'var(--success)' : h.insuranceImported ? 'var(--danger)' : 'var(--ink-3)' }}>
-                                            {hasInsurance ? 'مسجل ✓' : h.insuranceImported ? 'غير مسجل ✗' : 'غير مستورد'}
+                                            {hasInsurance ? 'مسجل' : h.insuranceImported ? 'غير مسجل' : 'غير مستورد'}
                                           </strong>
                                         </div>
                                       </div>
@@ -2453,7 +2453,7 @@ export default function LookupPage() {
                   </div>
                   <h3 style={{ fontSize: 22, fontWeight: 900, color: 'var(--ink-0)', margin: '0 0 12px' }}>البحث بالرقم القومي للموظف</h3>
                   <p style={{ fontSize: 13, color: 'var(--ink-4)', maxWidth: 460, margin: '0 auto 28px', lineHeight: 1.8 }}>
-                    أدخل الرقم القومي للموظف (14 رقماً) في شريط البحث أعلاه لاستدعاء بطاقة البيانات الشاملة وفحص الموقف التأميني والمالي بدقة
+                    أدخل الرقم القومي للموظف (14 رقماً) في شريط البحث أعلاه لاستدعاء بطاقة البيانات الشاملة وفحص الحالة التأمينية والمالي بدقة
                   </p>
                   <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 16 }}>
                     {[

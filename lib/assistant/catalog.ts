@@ -22,7 +22,7 @@ export type AssistantQuery = {
 };
 
 export const ASSISTANT_QUERIES: AssistantQuery[] = [
-  { id: 'count_by_account', ar: 'عدد الموظفين مجمّعين حسب الحساب', params: 'account?' },
+  { id: 'count_by_account', ar: 'عدد الموظفين مجمّعين حسب الـ Account', params: 'account?' },
   { id: 'count_status', ar: 'توزيع حالات الموظفين', params: 'account?' },
   { id: 'missing_insurance_no', ar: 'موظفون بلا رقم تأميني', params: 'account?, limit?' },
   { id: 'employee_lookup', ar: 'بيانات موظف واحد ومنها رقمه التأميني', params: 'employee_id | nid | code | name' },
@@ -41,7 +41,7 @@ export const ASSISTANT_QUERIES: AssistantQuery[] = [
   { id: 'missing_national_id', ar: 'رقم قومي ناقص أو غير صحيح', params: 'limit?' },
   { id: 'active_without_payroll', ar: 'نشطون بلا سجل مرتبات في شهر', params: 'month, year, limit?' },
   { id: 'insurance_status_counts', ar: 'توزيع حالة التأمين', params: 'account?' },
-  { id: 'employee_by_code', ar: 'بحث بكود الموظف', params: 'code, account?' },
+  { id: 'employee_by_code', ar: 'بحث بكود الأداء', params: 'code, account?' },
 ];
 
 export const ASSISTANT_QUERY_IDS = ASSISTANT_QUERIES.map((q) => q.id);

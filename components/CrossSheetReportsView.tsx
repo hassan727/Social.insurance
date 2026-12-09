@@ -62,7 +62,7 @@ const COLUMN_LABELS: Record<string, string> = {
   employee_code: 'كود الأداء',
   employee_name: 'اسم الموظف',
   national_id: 'الرقم القومي',
-  company_account: 'حساب الشركة',
+  company_account: 'Account الشركة',
   current_status: 'الحالة',
   current_job_title: 'الوظيفة',
   current_region: 'المنطقة',
@@ -384,9 +384,9 @@ export default function CrossSheetReportsView() {
                 cursor: 'pointer',
               }}
             >
-              <option value="ALL">🌐 جميع الحسابات (E.G + m.g)</option>
-              <option value="E.G">🏢 غاز مصر (E.G)</option>
-              <option value="m.g">🏢 مودرن جاز (m.g)</option>
+              <option value="ALL">جميع الـ Accounts (E.G + m.g)</option>
+              <option value="E.G">غاز مصر (E.G)</option>
+              <option value="m.g">مودرن جاز (m.g)</option>
             </select>
           </div>
 
@@ -405,7 +405,7 @@ export default function CrossSheetReportsView() {
             />
             <input
               type="text"
-              placeholder="ابحث بالاسم، الكود، الرقم القومي، الإدارة..."
+              placeholder="ابحث بالاسم، كود الأداء، الرقم القومي، الإدارة..."
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);

@@ -38,13 +38,13 @@ export interface EnrichedSearchHistoryRecord {
 }
 
 const PURPOSE_LABELS: Record<string, string> = {
-  general: 'بحث عام 🔍',
-  s1: 'س1 — تسجيل جديد 📋',
-  s6: 'س6 — إنهاء اشتراك 🔴',
-  details: 'تفاصيل كاملة 👤',
+  general: 'بحث عام',
+  s1: 'س1 — تسجيل جديد',
+  s6: 'س6 — إنهاء اشتراك',
+  details: 'تفاصيل كاملة',
   discrepancy: 'مناقضة ⚠️',
-  supplied: 'تم التوريد 📤',
-  archives: 'الأرشيف 📁',
+  supplied: 'تم التوريد',
+  archives: 'الأرشيف',
 };
 
 // ══════════════════════════════════════════════════════════════════

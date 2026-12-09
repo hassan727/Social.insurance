@@ -56,7 +56,7 @@ export default function MonthlyStatementPage() {
 
   const load = useCallback(async () => {
     if (!accountId) {
-      setError('اختر الحساب الأول: مفيش كشف من غير حساب');
+      setError('اختر Account أولًا: لا يوجد كشف بدون Account');
       return;
     }
     setLoading(true);
@@ -92,7 +92,7 @@ export default function MonthlyStatementPage() {
         { label: 'مرتبات وتأمينات', value: data.summary.both },
         { label: 'مرتبات فقط', value: data.summary.payrollOnly },
         { label: 'تأمينات فقط', value: data.summary.insuranceOnly },
-        { label: 'مش مربوطين بشخص', value: data.summary.unlinked },
+        { label: 'غير مربوطين بشخص', value: data.summary.unlinked },
         { label: 'تحت الحد الأدنى', value: data.summary.belowFloor },
         { label: 'خارج نطاق التأميني', value: data.summary.outOfBounds },
         { label: 'إجمالي المرتبات', value: data.summary.totalSalary.toLocaleString('en-GB') },
@@ -172,7 +172,7 @@ export default function MonthlyStatementPage() {
 
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem' }}>
           <input type="checkbox" checked={onlyIssues} onChange={(e) => setOnlyIssues(e.target.checked)} />
-          الصفوف اللي فيها ملاحظات بس
+          الصفوف التي تحتوي على ملاحظات فقط
         </label>
       </div>
 

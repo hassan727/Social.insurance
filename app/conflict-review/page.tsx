@@ -110,7 +110,7 @@ export default function ConflictReviewPage() {
               color: account === a ? '#fff' : 'var(--ink-1, #0f172a)',
             }}
           >
-            {a === 'ALL' ? 'كل الحسابات' : a}
+            {a === 'ALL' ? 'كل الـ Accounts' : a}
           </button>
         ))}
       </div>
@@ -141,7 +141,7 @@ export default function ConflictReviewPage() {
         <div style={{ padding: 24, textAlign: 'center', fontSize: 13, color: 'var(--ink-3, #64748b)' }}>جارٍ تحميل التعارضات…</div>
       ) : shown.length === 0 ? (
         <div style={{ padding: 28, textAlign: 'center', fontSize: 13, color: 'var(--ink-3, #64748b)', border: '1px dashed #e2e8f0', borderRadius: 12 }}>
-          لا يوجد تعارض في هذا الحساب بالحالة المختارة
+          لا يوجد تعارض في هذا الـ Account بالحالة المختارة
         </div>
       ) : (
         <div style={{ display: 'grid', gap: 10 }}>
@@ -176,7 +176,7 @@ export default function ConflictReviewPage() {
                   <MapPin style={{ width: 13, height: 13 }} /> مكان القيمة في الشيت
                 </div>
                 {row.provenance.length === 0 ? (
-                  <div style={{ color: '#64748b' }}>لا يوجد صف مقابل في الشيت لهذا الحساب</div>
+                  <div style={{ color: '#64748b' }}>لا يوجد صف مقابل في الشيت لهذا الـ Account</div>
                 ) : (
                   <ul style={{ margin: 0, paddingRight: 18, lineHeight: 1.7 }}>
                     {row.provenance.map((p, i) => (

@@ -100,7 +100,7 @@ export default function MatchingReviewPage() {
                   مركز مراجعة المطابقة والربط
                 </h1>
                 <p style={{ fontSize: 13, color: 'var(--ink-3)', margin: '4px 0 0' }}>
-                  ماتشينج هرمي بالبيانات الحقيقية: رقم قومي → كود+حساب → تأمين → اسم — بدون أي ذكاء اصطناعي
+                  مطابقة هرمية بالبيانات الحقيقية: رقم قومي → كود+حساب → تأمين → اسم — بدون أي ذكاء اصطناعي
                 </p>
               </div>
             </div>
@@ -226,8 +226,8 @@ export default function MatchingReviewPage() {
                       )}
                       {c.match_type && (
                         <span style={{ fontSize: 10, fontWeight: 700, background: 'rgba(245,158,11,0.15)', color: 'var(--warn)', padding: '2px 8px', borderRadius: 5, border: '1px solid rgba(245,158,11,0.3)' }}>
-                          {c.match_type === 'candidate_name_plus_data' ? '🔗 اسم + بيانات داعمة'
-                           : c.match_type === 'candidate_name' ? '🔤 تشابه اسم'
+                          {c.match_type === 'candidate_name_plus_data' ? 'اسم + بيانات داعمة'
+                           : c.match_type === 'candidate_name' ? 'تشابه اسم'
                            : c.match_type}
                         </span>
                       )}
@@ -297,7 +297,7 @@ export default function MatchingReviewPage() {
                             <span style={{ fontWeight: 800, color: '#ffffff' }}>{emp.employee_name}</span>
                           </div>
                           <div>
-                            <span style={{ color: 'var(--ink-3)' }}>الكود والحساب: </span>
+                            <span style={{ color: 'var(--ink-3)' }}>كود الأداء وAccount: </span>
                             <span style={{ fontFamily: 'monospace', fontWeight: 700, color: 'var(--success)' }}>
                               [{emp.company_account}] <CopyValue value={emp.employee_code} label="الكود" />
                             </span>
@@ -377,7 +377,7 @@ export default function MatchingReviewPage() {
 
                   {c.status !== 'pending' && (
                     <div style={{ fontSize: 12, color: c.status === 'confirmed_match' ? 'var(--success)' : 'var(--warn)', fontWeight: 700, textAlign: 'left' }}>
-                      {c.status === 'confirmed_match' ? '✅ تم تأكيد الربط بنجاح' : '➕ تم إنشاء موظف جديد'}
+                      {c.status === 'confirmed_match' ? 'تم تأكيد الربط' : 'تم إنشاء موظف جديد'}
                     </div>
                   )}
                 </div>

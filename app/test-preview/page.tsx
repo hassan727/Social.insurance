@@ -25,7 +25,7 @@ const FIXTURE_FIELDS = [
 const FIXTURE_CONFLICTS = [
   'تعارض حالة: يوجد 1 سجل استقالة بينما حالة وارد التأمين "Active" — يحتاج مراجعة',
   'تعارض حالة: حالة الدليل "Not Active" بينما حالة وارد التأمين "Active" — يحتاج مراجعة',
-  '3 سجل مرتبات شهري للموظف بلا حساب مؤكد — أُقصيت من العرض وتحتاج مراجعة',
+  '3 سجل مرتبات شهري للموظف بلا Account مؤكد — أُقصيت من العرض وتحتاج مراجعة',
 ];
 
 export default function TestPreviewPage() {
@@ -43,19 +43,19 @@ export default function TestPreviewPage() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <Calendar style={{ width: 18, height: 18, color: '#818cf8' }} />
           <div>
-            <p style={{ fontSize: 12, fontWeight: 700, color: '#f1f5f9', margin: 0 }}>حساب وفترة الملف الشهري</p>
-            <p style={{ fontSize: 11, color: '#64748b', margin: 0 }}>اختر الحساب والسنة والشهر الذين ينتمي لهم هذا الملف — بلا أي افتراض تلقائي</p>
+            <p style={{ fontSize: 12, fontWeight: 700, color: '#f1f5f9', margin: 0 }}>الـ Account وفترة الملف الشهري</p>
+            <p style={{ fontSize: 11, color: '#64748b', margin: 0 }}>اختر الـ Account والسنة والشهر الذين ينتمي لهم هذا الملف — بلا أي افتراض تلقائي</p>
           </div>
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', borderRadius: 12, background: 'rgba(255,255,255,0.05)', border: `1px solid ${!selectedAccount ? 'rgba(251,113,133,0.4)' : 'rgba(52,211,153,0.3)'}` }}>
-            <label style={{ fontSize: 11, fontWeight: 700, color: '#64748b' }}>الحساب:</label>
+            <label style={{ fontSize: 11, fontWeight: 700, color: '#64748b' }}>Account:</label>
             <select
               value={selectedAccount}
               onChange={(e) => setSelectedAccount(e.target.value)}
               style={{ background: 'transparent', border: 'none', color: '#f1f5f9', fontSize: 13, fontWeight: 700, cursor: 'pointer', outline: 'none', maxWidth: 220 }}
             >
-              <option value="" style={{ background: '#111827' }}>اختر الحساب…</option>
+              <option value="" style={{ background: '#111827' }}>اختر Account…</option>
               {FIXTURE_ACCOUNTS.map((a) => (
                 <option key={a.id} value={a.account_code} style={{ background: '#111827' }}>{a.account_name}</option>
               ))}
@@ -80,7 +80,7 @@ export default function TestPreviewPage() {
             </div>
           ))}
           {monthlyContextMissing && (
-            <span style={{ fontSize: 11, color: '#fda4af', alignSelf: 'center' }}>الحساب والشهر والسنة مطلوبون قبل الاستيراد</span>
+            <span style={{ fontSize: 11, color: '#fda4af', alignSelf: 'center' }}>Account والشهر والسنة مطلوبون قبل الاستيراد</span>
           )}
         </div>
       </div>

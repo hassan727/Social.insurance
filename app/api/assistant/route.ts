@@ -14,8 +14,8 @@ const MAX_QUESTION_CHARS = 500;
 // daily cap, or the reverse.
 const MESSAGES: Record<AssistantErrorCode | 'RATE_LOCAL', string> = {
   DAILY_CAP: 'خلصت الأسئلة المجانية النهارده. الحد 50 سؤال في اليوم، والعدّاد بيرجع من جديد بكرة. ارجع اسأل بكرة.',
-  PROVIDER_BUSY: 'خدمة الموديل المجاني مشغولة دلوقتي من عند المزوّد. جرّب بعد دقيقة كمان.',
-  MODEL_ERROR: 'حصلت مشكلة في الموديل. جرّب تصيغ السؤال بطريقة تانية.',
+  PROVIDER_BUSY: 'خدمة الموديل المجاني مشغولة الآن من المزوّد. أعد المحاولة بعد دقيقة.',
+  MODEL_ERROR: 'حدث خطأ في الموديل. أعد صياغة السؤال.',
   BAD_OUTPUT: 'الموديل مردّش باستعلام مفهوم. جرّب تصيغ السؤال بطريقة تانية.',
   NO_KEY: 'إعداد المفتاح ناقص على السيرفر. كلّم المسؤول.',
   RATE_LOCAL: 'استنى شوية بين الأسئلة. جرّب بعد دقيقة.',
@@ -213,7 +213,7 @@ export async function POST(request: Request) {
         query_id: 'none',
         rows: [],
         count: 0,
-        message: 'السؤال ده مفيش استعلام جاهز يجاوبه. المساعد بيجاوب على أسئلة البيانات المتاحة بس.',
+        message: 'لا يوجد استعلام جاهز لهذا السؤال. المساعد يجيب على أسئلة البيانات المتاحة فقط.',
       });
     }
 
@@ -246,7 +246,7 @@ export async function POST(request: Request) {
         model,
       });
       return NextResponse.json(
-        { ok: false, error_code: 'DB_ERROR', message: 'حصلت مشكلة في قراءة البيانات. جرّب تاني.' },
+        { ok: false, error_code: 'DB_ERROR', message: 'تعذرت قراءة البيانات. أعد المحاولة.' },
         { status: 500 }
       );
     }
@@ -291,7 +291,7 @@ export async function POST(request: Request) {
       count: rows.length,
       total,
       dropped_rows: dropped,
-      message: rows.length === 0 ? 'مفيش نتائج مطابقة.' : null,
+      message: rows.length === 0 ? 'لا توجد نتائج مطابقة.' : null,
       model,
     });
   } catch (error: unknown) {
@@ -306,7 +306,7 @@ export async function POST(request: Request) {
       durationMs: Date.now() - startedAt,
     }).then(() => undefined, () => undefined);
     return NextResponse.json(
-      { ok: false, error_code: 'ROUTE_ERROR', message: 'حصلت مشكلة غير متوقعة. جرّب تاني.' },
+      { ok: false, error_code: 'ROUTE_ERROR', message: 'حدث خطأ غير متوقع. أعد المحاولة.' },
       { status: 500 }
     );
   }

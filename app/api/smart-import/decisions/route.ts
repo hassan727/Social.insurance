@@ -25,7 +25,7 @@ export async function POST(request: Request) {
     const fd = await request.formData();
     const action = String(fd.get('action') || '');
     const accountId = await resolveAccountId(String(fd.get('company_account') || ''));
-    if (accountId === null) return NextResponse.json({ error: 'الحساب غير معروف' }, { status: 400 });
+    if (accountId === null) return NextResponse.json({ error: 'Account غير معروف' }, { status: 400 });
     const up = await readUploadedFile(fd);
     if ('error' in up) return NextResponse.json({ error: up.error }, { status: up.status });
     const workbook = XLSX.read(up.buffer, { type: 'buffer', cellDates: true, cellText: true, raw: false });

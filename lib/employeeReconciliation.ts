@@ -366,7 +366,7 @@ export function buildResolvedState(
   // ── a resignation implies س6, a CRM number and a توريد date ───────────────
   const gaps: Gap[] = [];
   if (resignationFound) {
-    if (!waradS6) gaps.push({ code: 's6', label: 'س6 مش في وارد التأمين' });
+    if (!waradS6) gaps.push({ code: 's6', label: 'س6 غير موجود في وارد التأمين' });
     const crm = String(input.resignation?.crm || '').trim() ||
       String(rows.map((r) => r.crm_number).find((c) => c && String(c).trim()) || '').trim();
     if (!crm) gaps.push({ code: 'crm', label: 'رقم CRM' });
@@ -384,15 +384,15 @@ export function buildResolvedState(
     const hasCrm = !gaps.some((g) => g.code === 'crm');
     const clauses: string[] = ['الموظف ماضي استقالة'];
     if (!hasWaradS6 && !hasSupply) {
-      clauses.push('ومفيش س6 متوردة — راجعنا شيت وارد التأمينات وملقيناش أي بيانات توريد مسجلة له');
+      clauses.push('ولا توجد س6 موردة — تمت مراجعة شيت وارد التأمين ولم توجد أي بيانات توريد مسجلة له');
     } else if (!hasWaradS6) {
-      clauses.push('وفيه تاريخ توريد مسجل، بس مفيش س6 متوردة — راجعنا شيت وارد التأمينات وملقيناش فيها س6 ليه');
+      clauses.push('ويوجد تاريخ توريد مسجل، لكن لا توجد س6 موردة — تمت مراجعة شيت وارد التأمين ولم توجد فيه س6 له');
     } else if (!hasSupply) {
-      clauses.push('ومسجل له س6 في شيت وارد التأمينات، بس مفيش تاريخ توريد مسجل — راجعنا شيت وارد التأمينات');
+      clauses.push('ومسجل له س6 في شيت وارد التأمين، لكن لا يوجد تاريخ توريد مسجل — تمت مراجعة شيت وارد التأمين');
     } else {
-      clauses.push('وس6 وتاريخ التوريد مسجلين في شيت وارد التأمينات');
+      clauses.push('وس6 وتاريخ التوريد مسجلان في شيت وارد التأمين');
     }
-    if (!hasCrm) clauses.push('ومفيش رقم CRM مسجل له');
+    if (!hasCrm) clauses.push('ولا يوجد رقم CRM مسجل له');
     return `${clauses.join('، ')}.`;
   })();
 

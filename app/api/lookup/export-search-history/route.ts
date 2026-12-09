@@ -21,13 +21,13 @@ const str = (v: unknown): string => (v != null && v !== '' ? String(v).trim() : 
 // PURPOSE_LABELS: المسميات الرسمية لأغراض العمليات
 // ══════════════════════════════════════════════════════════════════
 const PURPOSE_LABELS: Record<string, string> = {
-  general: 'بحث عام 🔍',
-  s1: 'س1 — تسجيل جديد 📋',
-  s6: 'س6 — إنهاء اشتراك 🔴',
-  details: 'تفاصيل كاملة 👤',
+  general: 'بحث عام',
+  s1: 'س1 — تسجيل جديد',
+  s6: 'س6 — إنهاء اشتراك',
+  details: 'تفاصيل كاملة',
   discrepancy: 'شيت المناقضات ⚠️',
-  supplied: 'تم التوريد 📤',
-  archives: 'الأرشيف 📁',
+  supplied: 'تم التوريد',
+  archives: 'الأرشيف',
 };
 
 // ══════════════════════════════════════════════════════════════════
@@ -388,7 +388,7 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
       return {
         'م': index + 1,
         'اسم الموظف': str(rec.employee_name),
-        'كود الموظف': str(rec.employee_code),
+        'كود الأداء': str(rec.employee_code),
         'الرقم القومي': str(rec.national_id),
         'الرقم التأميني': str(result.insurance_number),
         'مهنة التأمينات': str(result.insurance_job_title),
@@ -441,7 +441,7 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
       return {
         'م': index + 1,
         'اسم الموظف': str(rec.employee_name),
-        'كود الموظف': str(rec.employee_code),
+        'كود الأداء': str(rec.employee_code),
         'الرقم القومي': str(rec.national_id),
         'الرقم التأميني': str(result.insurance_number),
         'حالة استمارة س6': s6Action,
@@ -483,7 +483,7 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
 
       return {
         'م': index + 1,
-        'كود الموظف': str(rec.employee_code),
+        'كود الأداء': str(rec.employee_code),
         'اسم الموظف': str(rec.employee_name),
         'الرقم القومي': str(rec.national_id),
         'الرقم التأميني': str(result.insurance_number),
@@ -519,7 +519,7 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
 
       return {
         'م': index + 1,
-        'كود الموظف': str(rec.employee_code),
+        'كود الأداء': str(rec.employee_code),
         'اسم الموظف': str(rec.employee_name),
         'الرقم القومي': str(rec.national_id),
         'الرقم التأميني': str(result.insurance_number),
@@ -562,22 +562,22 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
 
       return {
         'م': index + 1,
-        'كود الموظف': str(rec.employee_code),
+        'كود الأداء': str(rec.employee_code),
         'اسم الموظف': str(rec.employee_name),
         'الرقم القومي': str(rec.national_id),
         'حالة التوريد': str(cl.archives_supply_status),
         'تاريخ التوريد': fullDate(cl.archives_supply_date),
         'نسبة الاستيفاء': compPct,
-        'العقد': docs.contract ? 'يوجد ✓' : 'ناقص ✗',
-        'صورة البطاقة': docs.idCard ? 'يوجد ✓' : 'ناقص ✗',
-        'المؤهل': docs.qualification ? 'يوجد ✓' : 'ناقص ✗',
-        'الجيش': docs.military ? 'يوجد ✓' : 'ناقص ✗',
-        'شهادة الميلاد': docs.birthCertificate ? 'يوجد ✓' : 'ناقص ✗',
-        'كعب العمل': docs.workPermit ? 'يوجد ✓' : 'ناقص ✗',
-        'الفيش الجنائي': docs.criminalRecord ? 'يوجد ✓' : 'ناقص ✗',
-        'الصور الشخصية': docs.photos ? 'يوجد ✓' : 'ناقص ✗',
-        'قياس مهارة': docs.skillTest ? 'يوجد ✓' : 'ناقص ✗',
-        'Scan': docs.scan ? 'يوجد ✓' : 'ناقص ✗',
+        'العقد': docs.contract ? 'يوجد' : 'ناقص',
+        'صورة البطاقة': docs.idCard ? 'يوجد' : 'ناقص',
+        'المؤهل': docs.qualification ? 'يوجد' : 'ناقص',
+        'الجيش': docs.military ? 'يوجد' : 'ناقص',
+        'شهادة الميلاد': docs.birthCertificate ? 'يوجد' : 'ناقص',
+        'كعب العمل': docs.workPermit ? 'يوجد' : 'ناقص',
+        'الفيش الجنائي': docs.criminalRecord ? 'يوجد' : 'ناقص',
+        'الصور الشخصية': docs.photos ? 'يوجد' : 'ناقص',
+        'قياس مهارة': docs.skillTest ? 'يوجد' : 'ناقص',
+        'Scan': docs.scan ? 'يوجد' : 'ناقص',
         'ملاحظات الأرشيف': str(cl.checklist_note),
         'تاريخ الإجراء': formatTimestamp(rec.search_timestamp),
       };
@@ -614,7 +614,7 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
       return {
         'م': index + 1,
         'اسم الموظف': str(rec.employee_name),
-        'كود الموظف': str(rec.employee_code),
+        'كود الأداء': str(rec.employee_code),
         'الرقم القومي': str(rec.national_id),
         'الرقم التأميني': str(result.insurance_number),
         'مهنة التأمينات': str(result.insurance_job_title),
@@ -666,7 +666,7 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
       return {
         'م': index + 1,
         'اسم الموظف': str(rec.employee_name),
-        'كود الموظف': str(rec.employee_code),
+        'كود الأداء': str(rec.employee_code),
         'الرقم القومي': str(rec.national_id),
         'الرقم التأميني': str(result.insurance_number),
         'مهنة التأمينات': str(result.insurance_job_title),
@@ -678,7 +678,7 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
         'التفاصيل والملاحظات': details,
         'الحالة الوظيفية': str(rec.status),
         'أيام الحضور': str(rec.attendance_days),
-        'مستقيل؟': rec.has_resignation ? 'نعم ⚠' : 'لا ✓',
+        'مستقيل؟': rec.has_resignation ? 'نعم' : 'لا',
         'أول ظهور مشترك': fullDate(rec.first_both_month),
         'رقم الهاتف': str(result.phone_number),
         'وقت وتاريخ الإجراء': formatTimestamp(rec.search_timestamp),

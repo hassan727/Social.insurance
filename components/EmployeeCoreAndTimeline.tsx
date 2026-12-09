@@ -15,8 +15,8 @@ interface Timeline {
 }
 
 const KIND: Record<string, string> = {
-  name_change: 'تعديل الاسم', identity_change: 'تعديل الرقم القومي / الكود', account_transfer: 'نقل بين الحسابات',
-  stamp_correction: 'تصحيح الحساب', initial_import: 'أول تسجيل', data_update: 'تحديث بيانات', profile_change: 'تعديل بيانات الملف', insurance_job_change: 'تعديل المهنة التأمينية',
+  name_change: 'تعديل الاسم', identity_change: 'تعديل الرقم القومي / كود الأداء', account_transfer: 'نقل بين الـ Accounts',
+  stamp_correction: 'تصحيح الـ Account', initial_import: 'أول تسجيل', data_update: 'تحديث بيانات', profile_change: 'تعديل بيانات الملف', insurance_job_change: 'تعديل المهنة التأمينية',
   'source_update:monthly_payroll_records': 'تحديث صف مرتبات', 'source_update:monthly_insurance_records': 'تحديث صف تأمين شهري',
   'source_update:incoming_insurance_records': 'تحديث صف الوارد', 'source_update:resignation_records': 'تحديث صف استقالة',
   'source_row_added:monthly_payroll_records': 'صف مرتبات جديد', 'source_row_added:monthly_insurance_records': 'صف تأمين شهري جديد',
@@ -27,7 +27,7 @@ const box: React.CSSProperties = { background: 'rgba(15,23,42,0.03)', border: '1
 const inp: React.CSSProperties = { width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid rgba(15,23,42,0.12)', background: 'var(--surface-2)', color: 'var(--ink-1)', fontSize: 13 };
 const show = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v));
 
-const CORE_FIELDS: [string, string][] = [['employee_name', 'الاسم'], ['national_id', 'الرقم القومي'], ['employee_code', 'كود الموظف في الحساب'], ['insurance_job_title', 'المهنة التأمينية (ثابتة، تتغير بتعديلك فقط)']];
+const CORE_FIELDS: [string, string][] = [['employee_name', 'الاسم'], ['national_id', 'الرقم القومي'], ['employee_code', 'كود الأداء في الـ Account'], ['insurance_job_title', 'المهنة التأمينية (ثابتة، تتغير بتعديلك فقط)']];
 const PROFILE_FIELDS: [string, string][] = [['current_job_title', 'المهنة (المرتبات)'], ['current_region', 'المنطقة'],
   ['current_department', 'القسم'], ['insurance_number', 'الرقم التأميني'], ['insurance_status', 'حالة التأمين'], ['insurance_salary', 'الأجر التأميني'],
   ['insurance_start_date', 'بداية الاشتراك'], ['hire_date', 'تاريخ التعيين'], ['resignation_date', 'تاريخ الاستقالة'], ['last_working_day', 'آخر يوم عمل'],
@@ -68,7 +68,7 @@ export function EmployeeCoreEditor({ id, employee, onSaved }: { id: string; empl
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
         <label style={{ fontSize: 12 }}>الرقم الموحد (ثابت)<input style={{ ...inp, opacity: 0.7 }} value={String(employee.operating_no || employee.person_uid || '')} readOnly /></label>
-        <label style={{ fontSize: 12 }}>الحساب (يتغير بالنقل فقط)<input style={{ ...inp, opacity: 0.7 }} value={String(employee.company_account || '')} readOnly /></label>
+        <label style={{ fontSize: 12 }}>Account (يتغير بالنقل فقط)<input style={{ ...inp, opacity: 0.7 }} value={String(employee.company_account || '')} readOnly /></label>
         {CORE_FIELDS.map(([k, l]) => field(k, l))}
       </div>
       <div style={{ fontWeight: 700, fontSize: 13, margin: '12px 0 6px' }}>باقي البيانات</div>
@@ -91,7 +91,7 @@ export function EmployeeTimeline({ id }: { id: string }) {
   const [tl, setTl] = useState<Timeline | null>(null); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { (async () => {
     try { const r = await fetch(`/api/employee/${id}/timeline`); if (!r.ok) throw new Error(await r.text()); setTl(await r.json()); }
-    catch (e) { setErr(e instanceof Error ? e.message : 'فشل التحميل'); } })(); }, [id]);
+    catch (e) { setErr(e instanceof Error ? e.message : 'تعذر التحميل'); } })(); }, [id]);
   if (err) return <div style={{ color: 'var(--danger)' }}>{err}</div>;
   if (!tl) return <div style={{ color: 'var(--ink-3)' }}>جاري التحميل...</div>;
   return (

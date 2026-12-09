@@ -204,7 +204,7 @@ export function compareJobTitles(actualTitle: string, insuranceTitle: string): J
   if (!fa.key || !fb.key) {
     return {
       status: 'غير مصنف',
-      details: `مسمى مش مصنف: ${!fa.key ? a : ''}${!fa.key && !fb.key ? ' و ' : ''}${!fb.key ? b : ''}`,
+      details: `مسمى غير مصنف: ${!fa.key ? a : ''}${!fa.key && !fb.key ? ' و ' : ''}${!fb.key ? b : ''}`,
       actualFamily: mk(fa),
       insuranceFamily: mk(fb),
     };

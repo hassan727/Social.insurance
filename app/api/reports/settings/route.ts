@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     const incoming = body?.rules ?? {};
     const keys = Object.keys(incoming).filter((k) => k in RULE_KEYS);
     if (keys.length === 0) {
-      return NextResponse.json({ error: 'مفيش أي إعداد معروف في الطلب' }, { status: 400 });
+      return NextResponse.json({ error: 'لا يوجد أي إعداد معروف في الطلب' }, { status: 400 });
     }
 
     // validate by running the values through the same parser the reports use
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     const refused = parsed.ignored.filter((i) => keys.includes(i.key));
     if (refused.length > 0) {
       return NextResponse.json(
-        { error: 'قيم مرفوضة، مفيش حاجة اتخزنت', refused },
+        { error: 'قيم مرفوضة، لم يُحفظ أي شيء', refused },
         { status: 400 },
       );
     }
@@ -50,7 +50,7 @@ export async function POST(request: Request) {
       .upsert(rows as never, { onConflict: 'key' });
     if (error) {
       return NextResponse.json(
-        { error: `تعذر حفظ الإعدادات: ${error.message}. لو الجدول لسه مش موجود، لازم يتعمل الميجريشن الأول.` },
+        { error: `تعذر حفظ الإعدادات: ${error.message}. إذا لم يكن الجدول موجودًا، فيجب تنفيذ الترحيل أولًا.` },
         { status: 500 },
       );
     }

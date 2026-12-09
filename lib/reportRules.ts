@@ -84,18 +84,18 @@ export function parseRules(rows: RuleRow[]): ParsedRules {
   for (const row of rows) {
     const field = RULE_KEYS[row.key];
     if (!field) {
-      ignored.push({ key: row.key, value: row.value, why: 'مفتاح مش معروف' });
+      ignored.push({ key: row.key, value: row.value, why: 'مفتاح غير معروف' });
       continue;
     }
     if (field === 'printReferenceDate') {
       const d = asDate(row.value);
       if (d) rules.printReferenceDate = d;
-      else ignored.push({ key: row.key, value: row.value, why: 'مش تاريخ بصيغة yyyy-mm-dd' });
+      else ignored.push({ key: row.key, value: row.value, why: 'ليس تاريخًا بصيغة yyyy-mm-dd' });
       continue;
     }
     const n = asNumber(row.value);
     if (n === null || n <= 0) {
-      ignored.push({ key: row.key, value: row.value, why: 'مش رقم موجب' });
+      ignored.push({ key: row.key, value: row.value, why: 'ليس رقمًا موجبًا' });
       continue;
     }
     rules[field] = n;

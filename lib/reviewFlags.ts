@@ -18,7 +18,7 @@ const NOTE_TEXT: Record<string, string> = {
   hold_not_in_master_by_code: 'كود الأداء غير موجود في سجل الموظفين',
   hold_no_valid_nid: 'لا يوجد رقم قومي صالح في المصدر',
   hold_perf_not_in_any_transfer_tab: 'كود الأداء غير موجود في أي تبويب تحويل',
-  hold_code_repeated_in_sheet: 'الكود مكرر في الشيت',
+  hold_code_repeated_in_sheet: 'كود الأداء مكرر في الشيت',
   hold_transfer_vs_master: 'بيانات التحويل تخالف سجل الموظفين',
   hold_name_differs: 'الاسم يختلف بين المصدرين',
 };

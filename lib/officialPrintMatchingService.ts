@@ -243,7 +243,7 @@ export interface OfficialInsurancePrintRow {
   subscription_start_date: string; // تاريخ بداية المدة
   wage_start_date: string;       // تاريخ بداية الأجر
   insurance_salary: number;      // قيمة الأجر التأميني
-  performance_number: string;    // رقم الأداء (كود الموظف)
+  performance_number: string;    // رقم الأداء (كود الأداء)
   status: string;                // الحالة (ساري / منتهي)
   raw_data?: Record<string, unknown>;
 }
@@ -258,7 +258,7 @@ export interface MatchedForensicRecord {
   companyAccount: string;
   employeeName: string;
   insuredNameInPrint: string;
-  nameMatchConfidence: 'متطابق تماماً' | 'تباين طفيف بالحروف' | 'تعارض أسماء يحتاج تدقيق' | 'غير مسجل بالبرنت' | 'غير مسجل بالماستر';
+  nameMatchConfidence: 'متطابق' | 'تباين طفيف بالحروف' | 'تعارض أسماء يحتاج تدقيق' | 'غير مسجل بالبرنت' | 'غير مسجل بالماستر';
 
   // الوظائف
   actualJobTitle: string;
@@ -326,7 +326,7 @@ export interface MatchedForensicRecord {
     | 'تعارض مسميات وظيفية رسمي'
     | 'تعارض أرقام تأمينية أو أسماء'
     | 'تعيين جديد لم يبدأ العمل بعد (شيت New)'
-    | 'مفيش سجل في أي مصدر';
+    | 'لا يوجد سجل في أي مصدر';
 
   actionRequired: string;
 }
@@ -350,7 +350,7 @@ export interface ForensicAuditSummary {
   dataDiscrepancyCount: number;
   duplicateNationalIdsCount: number;
   newSheetOnlyCount: number;   // في شيت New وبس: معين لسه ما بدأش
-  noRecordAnywhereCount: number; // مفيش سجل في أي مصدر خالص
+  noRecordAnywhereCount: number; // لا يوجد سجل في أي مصدر خالص
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -718,7 +718,7 @@ export async function runOfficialPrintForensicAudit(
     const compositeKey = getCompositeEmployeeKey(compAccount, empCode, nid);
 
     // التحقق من الاسم وتحديد درجة التطابق
-    let nameConfidence: MatchedForensicRecord['nameMatchConfidence'] = 'متطابق تماماً';
+    let nameConfidence: MatchedForensicRecord['nameMatchConfidence'] = 'متطابق';
     if (!printRec) {
       nameConfidence = 'غير مسجل بالبرنت';
     } else {
@@ -736,7 +736,7 @@ export async function runOfficialPrintForensicAudit(
         // two names. It stays visible, but it is not a name conflict.
         nameConfidence = 'غير مسجل بالماستر';
       } else if (flatEmp === flatPrint) {
-        nameConfidence = 'متطابق تماماً';
+        nameConfidence = 'متطابق';
       } else {
         const p1 = normEmpName.split(' ').filter(Boolean);
         const p2 = normPrintName.split(' ').filter(Boolean);
@@ -841,8 +841,8 @@ export async function runOfficialPrintForensicAudit(
     // leave 1,469 people labelled as matched and approved when they had no
     // record in any source. A person is matched only when the matched branch
     // says so.
-    let finalStatus: MatchedForensicRecord['finalForensicStatus'] = 'مفيش سجل في أي مصدر';
-    let actionRequired = 'مراجعة: مفيش سجل في أي مصدر';
+    let finalStatus: MatchedForensicRecord['finalForensicStatus'] = 'لا يوجد سجل في أي مصدر';
+    let actionRequired = 'مراجعة: لا يوجد سجل في أي مصدر';
 
     const inPrint = !!printRec;
     // A payroll record with an EXPLICIT 0 salary is still present evidence;
@@ -865,7 +865,7 @@ export async function runOfficialPrintForensicAudit(
       // supplied form, not a confirmed violation and not an approved match.
       finalStatus = 'مستقيل في شيت الاستقالات (RES)';
       actionRequired = inPay
-        ? 'الموظف مستقيل بالشركة - مراجعة عدم صرف رواتب بعد الاستقالة'
+        ? 'الموظف مستقيل — مراجعة عدم صرف مرتبات بعد الاستقالة'
         : 'الموظف مستقيل - يلزم توريد استمارة 6 لغلق مدته التأمينية';
       resignedCount++;
     } else if (inPrint && inPay) {
@@ -892,7 +892,7 @@ export async function runOfficialPrintForensicAudit(
         suppliedS1Count++;
       } else {
         finalStatus = 'مخالفة تأمينية مؤكدة (غير مؤمن عليه ولم يُرصد له توريد س1)';
-        actionRequired = '⚠️ يلزم تحرير وتوريد استمارة 1 تأمينات فوراً لتجنب غرامات التأخير';
+        actionRequired = 'يلزم تحرير وتوريد س1 فورًا لتجنب غرامات التأخير';
         confirmedUninsuredCount++;
       }
     } else if (inPrint && !inPay) {
@@ -921,7 +921,7 @@ export async function runOfficialPrintForensicAudit(
         actionRequired = `مسجل في شيت New (${rawNew['الحاله'] || rawNew['الحاله التامينيه'] || 'بدون حالة'}) — تاريخ الإمضاء ${rawNew['تاريخ الامضاء'] || '—'} — يلزم توريد س1 عند بدء العمل`;
         newSheetCount++;
       } else {
-        finalStatus = 'مفيش سجل في أي مصدر';
+        finalStatus = 'لا يوجد سجل في أي مصدر';
         actionRequired = 'مراجعة: مفيش سجل في البرنت ولا المرتبات ولا وارد التأمين ولا شيت New — تحقق من الكود والرقم القومي قبل أي إجراء';
         noRecordCount++;
       }
@@ -959,7 +959,7 @@ export async function runOfficialPrintForensicAudit(
       insuranceSalaryInPrint: printRec?.insurance_salary || 0,
       actualPayrollSalary: payRec?.latestSalary || 0,
       salaryNotes: printRec?.insurance_salary && payRec?.latestSalary
-        ? `أجر التأمين: ${printRec.insurance_salary} ج.م | الراتب الفعلي: ${payRec.latestSalary} ج.م`
+        ? `أجر التأمين: ${printRec.insurance_salary} ج.م | المرتب الفعلي: ${payRec.latestSalary} ج.م`
         : '—',
       hireDate: hireWithheld ? 'متعارض — يحتاج مراجعة' : formattedHireDate,
       insuranceStartDate: printRec?.subscription_start_date || masterRec?.insurance_start_date || '—',
@@ -1070,7 +1070,7 @@ export async function generateOfficialPrintForensicWorkbook(
       'م': i + 1,
       'المعرف المركب (Account#Code)': r.compositeKey,
       'الشركة': r.companyAccount,
-      'كود الموظف': r.employeeCode,
+      'كود الأداء': r.employeeCode,
       'الرقم القومي': r.nationalId,
       'اسم الموظف بالشركة': r.employeeName,
       'اسم المؤمن عليه بالتأمينات': r.insuredNameInPrint,
@@ -1091,7 +1091,7 @@ export async function generateOfficialPrintForensicWorkbook(
       'م': i + 1,
       'المعرف المركب': r.compositeKey,
       'الشركة': r.companyAccount,
-      'كود الموظف': r.employeeCode,
+      'كود الأداء': r.employeeCode,
       'الرقم القومي': r.nationalId,
       'اسم الموظف': r.employeeName,
       'الوظيفة الفعلية (بالمرتبات)': r.actualJobTitle,
@@ -1110,7 +1110,7 @@ export async function generateOfficialPrintForensicWorkbook(
       'م': i + 1,
       'المعرف المركب': r.compositeKey,
       'الشركة': r.companyAccount,
-      'كود الموظف': r.employeeCode,
+      'كود الأداء': r.employeeCode,
       'الرقم القومي': r.nationalId,
       'الاسم بالشركة': r.employeeName,
       'الاسم ببرنت التأمينات': r.insuredNameInPrint,
@@ -1131,11 +1131,11 @@ export async function generateOfficialPrintForensicWorkbook(
       'م': i + 1,
       'المعرف المركب': r.compositeKey,
       'الشركة': r.companyAccount,
-      'كود الموظف': r.employeeCode,
+      'كود الأداء': r.employeeCode,
       'الرقم القومي': r.nationalId,
       'اسم الموظف': r.employeeName,
       'الوظيفة الفعلية': r.actualJobTitle,
-      'الراتب الفعلي بالمرتبات': r.actualPayrollSalary,
+      'المرتب الفعلي بالمرتبات': r.actualPayrollSalary,
       'تاريخ استلام العمل': r.hireDate,
       'التصنيف الرقابي': r.finalForensicStatus,
       'هل تم توريد س1 بوارد التأمين؟': r.incomingDetails?.formType || (r.incomingDetails?.crmNumber ? 'نعم (س1)' : 'لا'),
@@ -1185,16 +1185,16 @@ export async function generateOfficialPrintForensicWorkbook(
           'الرقم القومي': nid,
           'المعرف المركب': r.compositeKey,
           'الشركة': r.companyAccount,
-          'كود الموظف': r.employeeCode,
+          'كود الأداء': r.employeeCode,
           'اسم الموظف': r.employeeName,
           'الرقم التأميني': r.insuranceNumberInPrint,
-          'الموقف': 'رقم قومي مكرر في أكثر من سجل أو حساب',
-          'الإجراء المقترح': 'التحقق من عدم تكرار قيد الموظف بين حسابات المجموعة دون نقل تأميني',
+          'الموقف': 'رقم قومي مكرر في أكثر من سجل أو Account',
+          'الإجراء المقترح': 'التحقق من عدم تكرار قيد الموظف بين الـ Accounts في المجموعة دون نقل تأميني',
         });
       });
     }
   });
-  const ws6 = XLSX.utils.json_to_sheet(duplicateRows.length > 0 ? duplicateRows : [{ 'ملاحظة': 'لا توجد أرقام قومية مكررة عبر الحسابات' }]);
+  const ws6 = XLSX.utils.json_to_sheet(duplicateRows.length > 0 ? duplicateRows : [{ 'ملاحظة': 'لا توجد أرقام قومية مكررة عبر الـ Accounts' }]);
 
   // ── Sheet 7: جدول التعديلات والإجراءات المقترحة (Action Plan) ──
   const actionPlanRows = records
@@ -1203,7 +1203,7 @@ export async function generateOfficialPrintForensicWorkbook(
       'م': i + 1,
       'المعرف المركب': r.compositeKey,
       'الشركة': r.companyAccount,
-      'كود الموظف': r.employeeCode,
+      'كود الأداء': r.employeeCode,
       'الرقم القومي': r.nationalId,
       'اسم الموظف': r.employeeName,
       'الوظيفة الفعلية': r.actualJobTitle,
@@ -1227,7 +1227,7 @@ export async function generateOfficialPrintForensicWorkbook(
     { ws: ws3, name: '3-تناقض البيانات', id: 'discrepancies' },
     { ws: ws4, name: '4-بالمرتبات وغير بالبرنت', id: 'missing_in_print' },
     { ws: ws5, name: '5-بالبرنت وبلا مرتبات', id: 'missing_in_payroll' },
-    { ws: ws6, name: '6-التكرار وتعارض الحسابات', id: 'data_quality' },
+    { ws: ws6, name: '6-التكرار وتعارض الـ Accounts', id: 'data_quality' },
     { ws: ws7, name: '7-التعديلات المقترحة', id: 'actions' },
   ];
 

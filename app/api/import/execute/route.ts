@@ -102,11 +102,11 @@ async function runImport(request: Request, progress: Progress) {
     // and a row's own Account cell can never override it.
     let accountId: number | null = null;
     if (!accountRaw || !accountRaw.trim()) {
-      return NextResponse.json({ error: 'يجب اختيار الحساب (الشركة) صراحةً قبل أي رفع' }, { status: 400 });
+      return NextResponse.json({ error: 'يجب اختيار Account صراحةً قبل أي رفع' }, { status: 400 });
     }
     accountId = await resolveAccountId(accountRaw);
     if (accountId === null) {
-      return NextResponse.json({ error: 'الحساب المحدد غير معروف. أضفه أولاً في الحسابات أو راجع الإدخال — لا يوجد افتراض تلقائي.' }, { status: 400 });
+      return NextResponse.json({ error: 'Account المحدد غير معروف. أضفه أولًا في الـ Accounts أو راجع الإدخال — لا يوجد افتراض تلقائي.' }, { status: 400 });
     }
     const selectedAccountCode: string | null = (await resolveAccount(accountRaw))?.code ?? null;
 
@@ -264,7 +264,7 @@ async function runImport(request: Request, progress: Progress) {
               employee_code: empCode || null,
               national_id: natId || null,
               row_company_raw: rawAccCell || null,
-              action_required: 'شركة الصف تختلف عن الحساب الذي اخترته للملف — لم يُحمَّل الصف؛ تحتاج مراجعة',
+              action_required: 'شركة الصف تختلف عن الـ Account الذي اخترته للملف — لم يُحمَّل الصف؛ تحتاج مراجعة',
             },
             resolved: false,
           });
@@ -508,7 +508,7 @@ async function runImport(request: Request, progress: Progress) {
                     employee_name: name,
                     master_company_account: anyAcc.company_account,
                     import_company_account: acc,
-                    action_required: 'نفس الرقم القومي موجود في حساب آخر — لم تُدمج البيانات؛ يحتاج مراجعة',
+                    action_required: 'نفس الرقم القومي موجود في Account آخر — لم تُدمج البيانات؛ يحتاج مراجعة',
                   },
                   resolved: false,
                 });
@@ -643,7 +643,7 @@ async function runImport(request: Request, progress: Progress) {
                   incoming_national_id: nid,
                   employee_name: name,
                   company_account: acc,
-                  action_required: 'نفس كود الموظف في نفس الحساب مسجل برقم قومي مختلف — لم يُدمج ولم يُنشأ سجل؛ يحتاج مراجعة',
+                  action_required: 'نفس كود الأداء في نفس الـ Account مسجل برقم قومي مختلف — لم يُدمج ولم يُنشأ سجل؛ يحتاج مراجعة',
                 },
                 resolved: false,
               });

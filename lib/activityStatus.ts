@@ -164,7 +164,7 @@ export function computeActivity(p: ActivityInput, ctx: ActivityContext): Activit
   const accountId = accountIdOf(p.company_account);
   const a = accountId ? ctx.accounts.get(accountId) : undefined;
   if (!a) {
-    return { state: 'no_data', reason: 'مفيش بيانات مرتبات للحساب ده في البرنامج', months: [], sources: [] };
+    return { state: 'no_data', reason: 'لا توجد بيانات مرتبات لهذا الـ Account في البرنامج', months: [], sources: [] };
   }
   const lastTwo = a.months.slice(-2);
   const sources = ['مرتبات'];
@@ -192,7 +192,7 @@ export function computeActivity(p: ActivityInput, ctx: ActivityContext): Activit
     if (inRezain) {
       return {
         state: 'active',
-        reason: `مفيش مرتب في ${lastTwo.map((m) => `شهر ${m}`).join(' ولا ')} بس مسجل في ${REZAIN_LABEL} — راجعنا ${PAYROLL_LABEL} و${REZAIN_LABEL}`,
+        reason: `لا يوجد مرتب في ${lastTwo.map((m) => `شهر ${m}`).join(' ولا ')}، لكنه مسجل في ${REZAIN_LABEL} — تمت مراجعة ${PAYROLL_LABEL} و${REZAIN_LABEL}`,
         matched_by: matchedBy,
         months: lastTwo,
         sources,
@@ -200,7 +200,7 @@ export function computeActivity(p: ActivityInput, ctx: ActivityContext): Activit
     }
     return {
       state: 'not_active',
-      reason: `مفيش مرتب في ${lastTwo.map((m) => `شهر ${m}`).join(' ولا ')}، ومش مسجل في ${REZAIN_LABEL} — راجعنا ${PAYROLL_LABEL} و${REZAIN_LABEL}`,
+      reason: `لا يوجد مرتب في ${lastTwo.map((m) => `شهر ${m}`).join(' ولا ')}، وغير مسجل في ${REZAIN_LABEL} — تمت مراجعة ${PAYROLL_LABEL} و${REZAIN_LABEL}`,
       matched_by: matchedBy,
       months: lastTwo,
       sources,

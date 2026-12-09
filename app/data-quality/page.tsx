@@ -61,9 +61,9 @@ const SEVERITY_COLORS: Record<string, string> = {
 };
 
 const SEVERITY_LABELS: Record<string, string> = {
-  critical: '🔴 حرج',
-  warning: '🟡 تحذير',
-  info: '🔵 معلومة',
+  critical: 'حرج',
+  warning: 'تحذير',
+  info: 'معلومة',
 };
 
 const TYPE_LABELS: Record<string, string> = {
@@ -82,7 +82,7 @@ const TYPE_LABELS: Record<string, string> = {
   missing_phone: 'بلا رقم هاتف',
   missing_hire_date: 'بلا تاريخ استلام عمل',
   missing_insurance_number: 'بلا رقم تأميني',
-  name_variation_same_code: 'تغيير اسم لنفس الكود',
+  name_variation_same_code: 'تغيير اسم لنفس كود الأداء',
   code_in_insurance_not_in_master: 'كود في التأمينات غير موجود في الماستر',
 };
 

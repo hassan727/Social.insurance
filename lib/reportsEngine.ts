@@ -176,7 +176,7 @@ export async function generateReportData(
   targetMonth = period.month;
   const rules = await loadReportRules();
   const insWageHeader = `الأجر التأميني (${rules.insuranceWageMin}-${rules.insuranceWageMax})`;
-  const minWageHeader = `الراتب الفعلي الشامل (≥ ${rules.minWage})`;
+  const minWageHeader = `المرتب الفعلي الشامل (≥ ${rules.minWage})`;
 
   const { incomingIns, monthlyIns, payrollRecords, resignationRecords, masterEmployees } = await getCachedRawData();
 
@@ -366,7 +366,7 @@ export async function generateReportData(
     const insLedger = ledger.ins_wages_by_month || {};
 
     for (let m = 1; m <= 12; m++) {
-      const sVal = salLedger[String(m)] || parseAmount(raw[`راتب شهر ${m}`] || raw[`مرتب شهر ${m}`] || raw[`شهر ${m}`]);
+      const sVal = salLedger[String(m)] || parseAmount(raw[`مرتب شهر ${m}`] || raw[`مرتب شهر ${m}`] || raw[`شهر ${m}`]);
       if (sVal > 0 && !empRecord.salariesByMonth[m]) {
         empRecord.salariesByMonth[m] = sVal;
       }
@@ -537,7 +537,7 @@ export async function generateReportData(
 
   // Process rows according to reportType
   if (reportType === 'hr_letter') {
-    reportTitle = `تقرير HR Letter ومتوسطات الأجور - ${quarter} (${account === 'ALL' ? 'جميع الحسابات' : account})`;
+    reportTitle = `تقرير HR Letter ومتوسطات الأجور - ${quarter} (${account === 'ALL' ? 'جميع الـ Accounts' : account})`;
     columns = [
       { key: 'code', label: 'الكود', width: 10 },
       { key: 'name', label: 'الاسم', width: 34 },
@@ -676,7 +676,7 @@ export async function generateReportData(
     ];
 
     if (hasInsuranceSheet) {
-      reportTitle = `الفاتورة التأمينية والمطالبة الرسمية - ${monthName} ${period.year} (${account === 'ALL' ? 'جميع الحسابات' : account})`;
+      reportTitle = `الفاتورة التأمينية والمطالبة الرسمية - ${monthName} ${period.year} (${account === 'ALL' ? 'جميع الـ Accounts' : account})`;
 
       const monthInsMap = new Map<string, Record<string, unknown>>();
       currentMonthIns.forEach((r) => {
@@ -733,7 +733,7 @@ export async function generateReportData(
         });
       });
     } else {
-      reportTitle = `الفاتورة التأمينية لشهر ${monthName} ${period.year} (${account}) - ⚠️ شيت التأمينات لم يُرفع بعد`;
+      reportTitle = `الفاتورة التأمينية لشهر ${monthName} ${period.year} (${account}) - تنبيه: شيت التأمينات لم يُرفع بعد`;
 
       empList.forEach((emp) => {
         const salaryInMonth = emp.salariesByMonth[monthNum] || 0;
@@ -780,7 +780,7 @@ export async function generateReportData(
       { key: 'nid', label: 'الرقم القومى', width: 18 },
       { key: 'jobTitle', label: 'الوظيفة الفعلية', width: 22 },
       { key: 'insJobTitle', label: 'الوظيفة في التأمينات', width: 22 },
-      { key: 'actualWage', label: 'متوسط الراتب الفعلي', width: 18 },
+      { key: 'actualWage', label: 'متوسط المرتب الفعلي', width: 18 },
       { key: 'insWage', label: 'الأجر التأميني', width: 15 },
       { key: 'workerContribution', label: 'حصة العامل (11%)', width: 16 },
       { key: 'employerContribution', label: 'حصة الشركة (18.75%)', width: 18 },
@@ -848,17 +848,17 @@ export async function generateReportData(
         employerContribution: employer1875 || '',
         minWageStatus:
           actualWage === 0
-            ? 'غير مسجل راتب'
+            ? 'غير مسجل مرتب'
             : minWageCompliant
-            ? '✅ مطابق (≥ 7,000)'
-            : '⚠️ أقل من الحد الأدنى',
+            ? 'مطابق (≥ 7,000)'
+            : 'أقل من الحد الأدنى',
         insBoundsStatus:
           insWage === 0
             ? 'غير مؤمن'
             : insWithinBounds
-            ? '✅ ضمن الحدود القانونية'
-            : `⚠️ خارج حدود ${period.year}`,
-        jobMatchStatus: jobMatches ? 'متطابق' : '⚠️ اختلاف مسمى',
+            ? 'ضمن الحدود القانونية'
+            : `خارج حدود ${period.year}`,
+        jobMatchStatus: jobMatches ? 'متطابق' : 'اختلاف مسمى',
       });
     });
   } else if (reportType === 'tcoe_costs') {
@@ -870,7 +870,7 @@ export async function generateReportData(
       { key: 'department', label: 'الإدارة', width: 22 },
       { key: 'region', label: 'المنطقة', width: 18 },
       { key: 'jobTitle', label: 'الوظيفة', width: 20 },
-      { key: 'netSalary', label: 'الراتب الفعلي', width: 16 },
+      { key: 'netSalary', label: 'المرتب الفعلي', width: 16 },
       { key: 'employerIns', label: 'حصة الشركة في التأمين (18.75%)', width: 24 },
       { key: 'totalEmploymentCost', label: 'إجمالي تكلفة الموظف شهرياً', width: 24 },
     ];
@@ -933,7 +933,7 @@ export async function generateReportData(
       { key: 'lastDay', label: 'آخر يوم عمل', width: 18 },
       { key: 'resType', label: 'نوع الاستقالة', width: 18 },
       { key: 'supplyDate', label: 'تاريخ توريد استمارة 6', width: 20 },
-      { key: 'postResignPayrollCheck', label: 'مطابقة صرف الراتب بعد الاستقالة', width: 28 },
+      { key: 'postResignPayrollCheck', label: 'مطابقة صرف المرتب بعد الاستقالة', width: 28 },
     ];
 
     empList.forEach((emp) => {
@@ -948,7 +948,7 @@ export async function generateReportData(
             ([m, val]) => Number(m) > lastMonth && val > 0
           );
           if (subsequentSal) {
-            postPayrollCheck = `⚠️ تم صرف راتب في شهر ${subsequentSal[0]}`;
+            postPayrollCheck = `تم صرف مرتب في شهر ${subsequentSal[0]}`;
             warningsCount++;
           }
         }
@@ -969,12 +969,12 @@ export async function generateReportData(
     });
   } else {
     // comprehensive_master
-    reportTitle = `كشف البيانات الشامل للموظفين والرواتب - ${quarter} (${account === 'ALL' ? 'جميع الحسابات' : account})`;
+    reportTitle = `كشف البيانات الشامل للموظفين والرواتب - ${quarter} (${account === 'ALL' ? 'جميع الـ Accounts' : account})`;
     
     // Dynamic month columns matching targetMonths
     const monthCols: ReportColumn[] = targetMonths.map((m) => ({
       key: `s${m}`,
-      label: `راتب شهر ${m}`,
+      label: `مرتب شهر ${m}`,
       width: 14,
     }));
 
@@ -1240,7 +1240,7 @@ export async function generateReportData(
 export function generateBlankTemplate(reportType: ReportType, account: CompanyAccount) {
   // a blank template only needs the labels, so the defaults are enough here
   const insWageHeader = `الأجر التأميني (${DEFAULT_RULES.insuranceWageMin}-${DEFAULT_RULES.insuranceWageMax})`;
-  const minWageHeader = `الراتب الفعلي الشامل (≥ ${DEFAULT_RULES.minWage})`;
+  const minWageHeader = `المرتب الفعلي الشامل (≥ ${DEFAULT_RULES.minWage})`;
   // the example row in a blank template follows the same rules
   const sampleWage = DEFAULT_RULES.defaultInsuranceWage;
   const sampleEmployer = Math.round(sampleWage * DEFAULT_RULES.employerShare * 100) / 100;
@@ -1344,7 +1344,7 @@ export function generateBlankTemplate(reportType: ReportType, account: CompanyAc
       'الإدارة',
       'المنطقة',
       'الوظيفة',
-      'الراتب الشهري',
+      'المرتب الشهري',
       'الأجر التأميني',
       'التأمين الطبي (الميديكال)',
       'البدلات الإضافية',
@@ -1356,7 +1356,7 @@ export function generateBlankTemplate(reportType: ReportType, account: CompanyAc
       'الإدارة': '',
       'المنطقة': '',
       'الوظيفة': '',
-      'الراتب الشهري': '',
+      'المرتب الشهري': '',
       'الأجر التأميني': '',
       'التأمين الطبي (الميديكال)': '',
       'البدلات الإضافية': '',

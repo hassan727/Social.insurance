@@ -243,7 +243,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10 }}>
             <CopyableBadge label="الاسم" value={details.identifiers.employee_name} accent="var(--ink-0)" />
             <CopyableBadge label="الرقم القومي" value={details.identifiers.national_id} mono accent="var(--info)" />
-            <CopyableBadge label="كود الموظف" value={details.identifiers.employee_code} mono accent="var(--primary)" />
+            <CopyableBadge label="كود الأداء" value={details.identifiers.employee_code} mono accent="var(--primary)" />
             <CopyableBadge label="الرقم التأميني الموحد" value={soc?.insuranceNumber || (details.incomingInsurance.record?.insurance_number as string)} mono accent="var(--success)" />
             <CopyableBadge label="الوظيفة الفعلية (بالشركة)" value={u?.jobTitle || (details.incomingInsurance.record?.job_title as string)} />
             <CopyableBadge label="الوظيفة في التأمينات (س1)" value={soc?.insuranceJobTitle || (details.incomingInsurance.record?.insurance_job_title as string) || '—'} accent="var(--violet)" />
@@ -291,7 +291,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 12 }}>
-          <CopyableBadge label="كود الموظف" value={u?.employeeCode || details.identifiers.employee_code} mono accent="var(--primary)" />
+          <CopyableBadge label="كود الأداء" value={u?.employeeCode || details.identifiers.employee_code} mono accent="var(--primary)" />
           <CopyableBadge label="الرقم القومي" value={u?.nationalId || details.identifiers.national_id} mono accent="var(--info)" />
           <CopyableBadge label="الوظيفة الفعلية" value={u?.jobTitle || details.incomingInsurance.record?.job_title} accent="var(--ink-0)" />
           <CopyableBadge label="الشركة" value={u?.companyAccount || details.incomingInsurance.company_account} mono accent="var(--success)" />
@@ -468,7 +468,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                   <div style={{ fontSize: 16, fontWeight: 900, color: 'var(--info)' }}>{bank.primaryBank}</div>
                 </div>
                 <div style={{ textAlign: 'left' }}>
-                  <div style={{ fontSize: 10, color: 'var(--ink-4)', fontWeight: 700, marginBottom: 4 }}>رقم الحساب / الكود</div>
+                  <div style={{ fontSize: 10, color: 'var(--ink-4)', fontWeight: 700, marginBottom: 4 }}>رقم الحساب البنكي / كود الأداء</div>
                   <CopyableBadge label="" value={bank.accountNumber} mono accent="var(--ink-0)" />
                 </div>
               </div>
@@ -520,7 +520,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
               background: deds.length > 0 ? 'rgba(244,63,94,0.2)' : 'rgba(5,150,105,0.08)',
               color: deds.length > 0 ? 'var(--danger)' : 'var(--success)',
             }}>
-              {deds.length > 0 ? `${deds.length} استقطاع مسجل ⚠️` : 'لا توجد نفقات ✓'}
+              {deds.length > 0 ? `${deds.length} استقطاع مسجل` : 'لا توجد نفقات'}
             </span>
           </div>
 
@@ -572,7 +572,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             background: discs.length > 0 ? 'rgba(245,158,11,0.2)' : 'rgba(5,150,105,0.08)',
             color: discs.length > 0 ? 'var(--warn)' : 'var(--success)',
           }}>
-            {discs.length > 0 ? `${discs.length} تنبيه مسجل ⚠️` : 'سجل سليم تماماً ✓'}
+            {discs.length > 0 ? `${discs.length} تنبيه مسجل` : 'لا توجد تنبيهات'}
           </span>
         </div>
 
@@ -598,7 +598,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
           <div style={{ padding: '20px 16px', textAlign: 'center', background: 'rgba(16,185,129,0.05)', borderRadius: 12, border: '1px solid rgba(5,150,105,0.08)' }}>
             <CheckCircle2 style={{ width: 28, height: 28, color: 'var(--success)', margin: '0 auto 8px' }} />
             <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--success)' }}>تم فحص شيت المناقضات — سليم</div>
-            <div style={{ fontSize: 11, color: 'var(--ink-4)', marginTop: 2 }}>بطاقة النقابة والرخص والتأمين سليم ولا يحتاج لتسويات.</div>
+            <div style={{ fontSize: 11, color: 'var(--ink-4)', marginTop: 2 }}>بطاقة النقابة والرخص والتأمين سليمة ولا تحتاج تسويات.</div>
           </div>
         )}
       </div>
@@ -631,7 +631,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
           <CopyableBadge label="رقم الـ CRM" value={soc?.crmNumber || details.incomingInsurance.record?.crm_number || '—'} mono />
           {workIns && (
             <>
-              <CopyableBadge label="الأجر الشامل (شغل تأمينات)" value={formatEgp(workIns.totalSalary)} mono accent="var(--warn)" />
+              <CopyableBadge label="الأجر الشامل (شيت التأمينات)" value={formatEgp(workIns.totalSalary)} mono accent="var(--warn)" />
             </>
           )}
         </div>

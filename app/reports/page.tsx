@@ -119,42 +119,42 @@ const REPORT_CONFIGS: Record<string, {
   periodPreset?: 'current_quarter' | 'current_month' | 'current_year';
 }> = {
   hr_letter: {
-    label: '📄 تقرير خطاب الموارد البشرية ومتوسطات الأجور',
+    label: 'تقرير خطاب الموارد البشرية ومتوسطات المرتبات',
     description: 'حساب متوسط الأجور بدقة وفقاً لشهور العمل الفعلية أو القسمة الصارمة للمطابقة البنكية والرسمية',
     periodType: 'quarter',
     showMethod: true,
     periodPreset: 'current_quarter',
   },
   insurance_invoice: {
-    label: '🧾 الفاتورة التأمينية والمطالبة الشهرية (المطابقة والرقابة)',
+    label: 'الفاتورة التأمينية والمطالبة الشهرية (المطابقة والرقابة)',
     description: 'مطابقة حصة العامل وحصة صاحب العمل شهرياً ورصد الفروقات',
     periodType: 'month',
     showMethod: false,
     periodPreset: 'current_month',
   },
   compliance_2026: {
-    label: '⚖️ مراجعة ومطابقة قوانين الأجور والتأمينات',
+    label: 'مراجعة ومطابقة قوانين الأجور والتأمينات',
     description: 'فحص التزام الرواتب بالحد الأدنى للأجر وبحدود الأجر التأميني المعتمدة في الإعدادات',
     periodType: 'quarter',
     showMethod: false,
     periodPreset: 'current_quarter',
   },
   tcoe_costs: {
-    label: '💼 التكلفة الشاملة للعمالة والموازنة',
-    description: 'حساب التكلفة الإجمالية للشركة (الراتب الفعلي + حصة صاحب العمل) للربع أو السنة',
+    label: 'التكلفة الشاملة للعمالة والموازنة',
+    description: 'حساب التكلفة الإجمالية للشركة (المرتب الفعلي + حصة صاحب العمل) للربع أو السنة',
     periodType: 'quarter',
     showMethod: false,
     periodPreset: 'current_quarter',
   },
   resignation_audit: {
-    label: '🚪 حركة الاستقالات وتوريد استمارة 6',
+    label: 'حركة الاستقالات وتوريد س6',
     description: 'تدقيق تواريخ الاستقالة ونهاية الخدمة وتوريد استمارة 6 ومنع الصرف غير القانوني',
     periodType: 'none',
     showMethod: false,
   },
   comprehensive_master: {
-    label: '📊 كشف المرتبات الشامل والتفصيلي',
-    description: 'كشف مجمع لكل الموظفين والرواتب والبيانات التأمينية والإدارية للحساب',
+    label: 'كشف المرتبات الشامل والتفصيلي',
+    description: 'كشف مجمع لكل الموظفين والرواتب والبيانات التأمينية والإدارية للـ Account',
     periodType: 'quarter',
     showMethod: false,
     periodPreset: 'current_year',
@@ -416,7 +416,7 @@ export default function ReportsPage() {
     } catch (err: unknown) {
       const aborted = err instanceof DOMException && err.name === 'AbortError';
       alert(aborted
-        ? 'التصدير اتأخر أكتر من 90 ثانية واتلغى. جرّب تاني — لو المشكلة كررت، قلّل الفترة أو الحساب.'
+        ? 'التصدير اتأخر أكتر من 90 ثانية واتلغى. جرّب تاني — لو المشكلة كررت، قلّل الفترة أو الـ Account.'
         : err instanceof Error ? err.message : 'حدث خطأ أثناء تحميل الملف');
     } finally {
       setLoadingState(false);
@@ -593,7 +593,7 @@ export default function ReportsPage() {
                   تقارير المرتبات والتأمينات
                 </span>
                 {activeReportsView === 'payroll_insurance' && (
-                  <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: 'var(--primary)', color: '#ffffff' }}>نشط ✓</span>
+                  <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: 'var(--primary)', color: '#ffffff' }}>نشط</span>
                 )}
               </div>
               <p style={{ margin: 0, fontSize: 12, color: activeReportsView === 'payroll_insurance' ? 'var(--ink-2)' : 'var(--ink-4)' }}>
@@ -641,7 +641,7 @@ export default function ReportsPage() {
                   الربط وتقارير الـ 13 شيت
                 </span>
                 {activeReportsView === 'cross_sheet' && (
-                  <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: 'var(--primary)', color: '#ffffff' }}>نشط ✓</span>
+                  <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: 'var(--primary)', color: '#ffffff' }}>نشط</span>
                 )}
               </div>
               <p style={{ margin: 0, fontSize: 12, color: activeReportsView === 'cross_sheet' ? 'var(--ink-2)' : 'var(--ink-4)' }}>
@@ -686,7 +686,7 @@ export default function ReportsPage() {
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 4 }}>
                 <span style={{ fontSize: 15, fontWeight: 900, color: 'var(--ink-0)' }}>
-                  🔍 التدقيق الجنائي لبرنت التأمينات
+                  التدقيق الجنائي لبرنت التأمينات
                 </span>
                 <span style={{
                   fontSize: 11, fontWeight: 900, padding: '3px 8px', borderRadius: 6,
@@ -984,9 +984,9 @@ export default function ReportsPage() {
                   cursor: 'pointer',
                 }}
               >
-                <option value="E.G">🏢 غاز مصر (E.G)</option>
-                <option value="m.g">🏢 مودرن جاز (m.g)</option>
-                <option value="ALL">🌐 جميع الحسابات المدمجة</option>
+                <option value="E.G">غاز مصر (E.G)</option>
+                <option value="m.g">مودرن جاز (m.g)</option>
+                <option value="ALL">جميع الـ Accounts المدمجة</option>
               </select>
               <div style={{ fontSize: '0.72rem', color: 'var(--ink-3)', marginTop: 4, paddingRight: 4 }}>
                 عزل تام وتصفية مخصصة لسجلات موظفي الشركة
@@ -1243,7 +1243,7 @@ export default function ReportsPage() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1rem', marginBottom: '2rem' }}>
             {/* Total Employees */}
             <div style={{ padding: '1.25rem', borderRadius: 16, background: 'var(--surface)', border: '1px solid rgba(148, 163, 184, 0.1)' }}>
-              <div style={{ fontSize: '0.82rem', color: 'var(--ink-3)', fontWeight: 600, marginBottom: 6 }}>إجمالي موظفي الحساب</div>
+              <div style={{ fontSize: '0.82rem', color: 'var(--ink-3)', fontWeight: 600, marginBottom: 6 }}>إجمالي موظفي الـ Account</div>
               <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--ink-0)' }}>
                 {data.summary.totalEmployees.toLocaleString('en-US')}
               </div>
@@ -1254,7 +1254,7 @@ export default function ReportsPage() {
 
             {/* Average Wage */}
             <div style={{ padding: '1.25rem', borderRadius: 16, background: 'var(--surface)', border: '1px solid rgba(148, 163, 184, 0.1)' }}>
-              <div style={{ fontSize: '0.82rem', color: 'var(--ink-3)', fontWeight: 600, marginBottom: 6 }}>متوسط الأجر الشهري</div>
+              <div style={{ fontSize: '0.82rem', color: 'var(--ink-3)', fontWeight: 600, marginBottom: 6 }}>متوسط المرتب الشهري</div>
               <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--success)' }}>
                 {data.summary.avgWage.toLocaleString('en-US')} ج.م
               </div>

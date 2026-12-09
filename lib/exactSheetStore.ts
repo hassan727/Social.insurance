@@ -27,7 +27,7 @@ export async function storeExactTab(
   const empty = { stored: false, rows_read: 0, rows_stored: 0, columns_stored: 0 };
   try {
     const ref = worksheet['!ref'];
-    if (!ref) return { ...empty, warning: 'النسخة الحرفية: الورقة فاضية' };
+    if (!ref) return { ...empty, warning: 'النسخة الحرفية: الورقة فارغة' };
     const range = XLSX.utils.decode_range(ref);
     // Always start at A1 so list position equals sheet row number.
     // Long numbers (14-digit IDs) show as 2.9E+13 in the file's cached text; keep every digit.
@@ -47,7 +47,7 @@ export async function storeExactTab(
     });
     const rows: string[][] = grid.map((r) => (r as unknown[]).map((c) => (c === null || c === undefined ? '' : String(c))));
     while (rows.length > 0 && rows[rows.length - 1].every((c) => c === '')) rows.pop();
-    if (rows.length === 0) return { ...empty, warning: 'النسخة الحرفية: مفيش صفوف' };
+    if (rows.length === 0) return { ...empty, warning: 'النسخة الحرفية: لا توجد صفوف' };
     const want = headerCells.map((c) => String(c ?? '').trim()).join('\u0001');
     let headerRow = rows.findIndex((r) => r.map((c) => c.trim()).join('\u0001').startsWith(want) && want.replace(/\u0001/g, '') !== '');
     if (headerRow < 0) headerRow = 0;

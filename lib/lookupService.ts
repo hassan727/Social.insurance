@@ -49,7 +49,7 @@ export function computeS1Date(
       attendanceDays: null,
       recordedDate: recordedDate || null,
       status: 'insufficient_data',
-      message: recordedDate ? `مسجل بالدفاتر: ${recordedDate}` : 'لا توجد بيانات شهرية لحساب بداية الاشتراك (يحتاج مراجعة يدوية)',
+      message: recordedDate ? `مسجل بالدفاتر: ${recordedDate}` : 'لا توجد بيانات شهرية لـ Account بداية الاشتراك (يحتاج مراجعة يدوية)',
     };
   }
 
@@ -195,7 +195,7 @@ export function computeS6Date(
       status: 'insufficient_data',
       // Hassan 2026-12-07: never invent a day. Keep the month and say out loud
       // that the attendance recorded for it is zero (or missing).
-      formula: `آخر شهر مرتبات ${month}/${year} — ${att === null ? 'أيام الحضور مش مسجلة' : 'أيام الحضور المسجلة صفر'}، فمفيش يوم نهاية خدمة محدد`,
+      formula: `آخر شهر مرتبات ${month}/${year} — ${att === null ? 'أيام الحضور مش مسجلة' : 'أيام الحضور المسجلة صفر'}، فلا يوجد يوم نهاية خدمة محدد`,
       message: `${month}/${year} — ${att === null ? 'الحضور مش مسجل' : 'الحضور المسجل صفر'}`,
     };
   }
@@ -678,7 +678,7 @@ async function enrichPersonDrafts(
           calculatedDate: null, formula: '—', sourceMonth: null, sourceYear: null,
           daysInMonth: null, workDays: null,
           status: 'insufficient_data',
-          message: 'لا يمكن احتساب س6 — حساب الموظف غير محسوم (تعارض بين الدليل ووارد التأمين) — يحتاج مراجعة',
+          message: 'لا يمكن احتساب س6 — Account الموظف غير محسوم (تعارض بين الدليل ووارد التأمين) — يحتاج مراجعة',
         };
 
         return {
@@ -688,7 +688,7 @@ async function enrichPersonDrafts(
           employee_name: p.employee_name || 'بدون اسم',
           company_account: withhold ? '—' : (companyAccount || '—'),
           account_display: accountDisplay,
-          first_both_month: withhold ? 'محجوب — حساب غير محسوم' : (firstBothMonth || 'غير متوفر'),
+          first_both_month: withhold ? 'محجوب — Account غير محسوم' : (firstBothMonth || 'غير متوفر'),
           first_both_year: withhold ? null : firstBothYear,
           first_both_m: withhold ? null : firstBothM,
           attendance_days: withhold ? '—' : (attendanceDays || '—'),
@@ -1084,9 +1084,9 @@ export interface EmployeeDetailsResult {
 
 
 export function plainMonthState(hasPayFile: boolean, hasInsFile: boolean, inPay: boolean, inIns: boolean): string {
-  if (inPay && inIns) return 'في الاتنين';
-  if (inPay) return 'في المرتبات بس';
-  if (inIns) return 'في التأمينات بس';
+  if (inPay && inIns) return 'في المرتبات والتأمينات';
+  if (inPay) return 'في المرتبات';
+  if (inIns) return 'في التأمينات';
   if (!hasPayFile && !hasInsFile) return 'ملفات الشهر غير مستوردة';
   return 'مش موجود';
 }
@@ -1266,11 +1266,11 @@ export async function getEmployeeFullDetails(params: {
       // into one timeline, which is the original contamination bug.
       accountContradiction = true;
       const codeOf = (id: number) => (allAccounts || []).find((a) => a.id === id)?.account_code ?? String(id);
-      conflicts.push(`تعارض حساب: الدليل ينسب الموظف إلى "${codeOf(masterAccountId)}" بينما وارد التأمين ينسبه إلى "${codeOf(waradAccountId)}" — حُجبت السجلات الشهرية حتى حسم الحساب وتحتاج مراجعة`);
+      conflicts.push(`تعارض حساب: الدليل ينسب الموظف إلى "${codeOf(masterAccountId)}" بينما وارد التأمين ينسبه إلى "${codeOf(waradAccountId)}" — حُجبت السجلات الشهرية حتى حسم الـ Account وتحتاج مراجعة`);
     }
   } else if (masterAccountId !== null || waradAccountId !== null) {
     resolvedAccountId = masterAccountId ?? waradAccountId;
-    conflicts.push('نسبة الحساب معتمدة على مصدر واحد فقط — تحتاج تأكيداً من المصدر الآخر');
+    conflicts.push('نسبة الـ Account معتمدة على مصدر واحد فقط — تحتاج تأكيداً من المصدر الآخر');
   } else if (requestedAccountId !== null) {
     // The user picked one account-labeled search result: its account scopes every monthly fact.
     resolvedAccountId = requestedAccountId;
@@ -1301,15 +1301,15 @@ export async function getEmployeeFullDetails(params: {
     if (byAccount.size === 1) {
       resolvedAccountId = [...byAccount.keys()][0];
       withholdMonthly = false;
-      conflicts.push('نسبة الحساب مستمدة من السجلات الشهرية نفسها (مصدر واحد) — تحتاج تأكيداً');
+      conflicts.push('نسبة الـ Account مستمدة من السجلات الشهرية نفسها (مصدر واحد) — تحتاج تأكيداً');
       if (unattributed > 0) {
-        conflicts.push(`${unattributed} سجل شهري بلا حساب مؤكد — أُقصي من العرض ويحتاج مراجعة`);
+        conflicts.push(`${unattributed} سجل شهري بلا Account مؤكد — أُقصي من العرض ويحتاج مراجعة`);
       }
     } else if (byAccount.size > 1) {
       const parts = [...byAccount.entries()].map(([id, n]) => `"${codeOf(id)}" (${n})`);
-      conflicts.push(`تعارض حساب: السجلات الشهرية نفسها موزعة على حسابات متعددة: ${parts.join('، ')}${unattributed ? ` إضافة إلى ${unattributed} بلا حساب` : ''} — حُجبت السجلات الشهرية حتى حسم الحساب`);
+      conflicts.push(`تعارض Account: السجلات الشهرية نفسها موزعة على Accounts متعددة: ${parts.join('، ')}${unattributed ? ` إضافة إلى ${unattributed} بلا حساب` : ''} — حُجبت السجلات الشهرية حتى حسم الـ Account`);
     } else if (unattributed > 0) {
-      conflicts.push(`${unattributed} سجل شهري بلا أي نسبة حساب مؤكدة — حُجبت وتحتاج مراجعة`);
+      conflicts.push(`${unattributed} سجل شهري بلا أي نسبة Account مؤكدة — حُجبت وتحتاج مراجعة`);
     }
   }
 
@@ -1342,11 +1342,11 @@ export async function getEmployeeFullDetails(params: {
         .eq('national_id', cleanNid)
         .is('account_id', null);
       if (quarantinedPay && quarantinedPay > 0) {
-        conflicts.push(`${quarantinedPay} سجل مرتبات شهري للموظف بلا حساب مؤكد — أُقصيت من العرض وتحتاج مراجعة`);
+        conflicts.push(`${quarantinedPay} سجل مرتبات شهري للموظف بلا Account مؤكد — أُقصيت من العرض وتحتاج مراجعة`);
       }
     }
   } else if (employee_name) {
-    conflicts.push('البحث بالاسم فقط لا يكفي لجلب السجلات الشهرية — يلزم الرقم القومي أو كود الموظف');
+    conflicts.push('البحث بالاسم فقط لا يكفي لجلب السجلات الشهرية — يلزم الرقم القومي أو كود الأداء');
   }
 
   // 4. Fetch all monthly insurance records for this employee — same
@@ -1375,7 +1375,7 @@ export async function getEmployeeFullDetails(params: {
         .eq('national_id', cleanNid)
         .is('account_id', null);
       if (quarantinedIns && quarantinedIns > 0) {
-        conflicts.push(`${quarantinedIns} سجل تأمينات شهري للموظف بلا حساب مؤكد — أُقصيت من العرض وتحتاج مراجعة`);
+        conflicts.push(`${quarantinedIns} سجل تأمينات شهري للموظف بلا Account مؤكد — أُقصيت من العرض وتحتاج مراجعة`);
       }
     }
   }
@@ -1846,7 +1846,7 @@ export async function getEmployeeFullDetails(params: {
   // selection). Surfaced in the SAME conflicts list the profile already
   // shows — values labeled with their sources, scalar stays withheld.
   const FIELD_LABELS: Record<string, string> = {
-    employee_code: 'كود الموظف', national_id: 'الرقم القومي',
+    employee_code: 'كود الأداء', national_id: 'الرقم القومي',
     current_job_title: 'الوظيفة', current_region: 'المنطقة',
     current_department: 'الإدارة', current_status: 'حالة العمل',
     insurance_number: 'الرقم التأميني', insurance_status: 'الحالة التأمينية',

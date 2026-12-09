@@ -178,7 +178,7 @@ export default function HrLetterPage() {
       if (!res.ok) { setPreview(null); setError(data.error || 'حصل خطأ'); return; }
       setPreview(data);
     } catch {
-      setError('مشكلة في الاتصال');
+      setError('تعذر الاتصال');
     } finally {
       setLoading(false);
     }
@@ -206,7 +206,7 @@ export default function HrLetterPage() {
       const safeName = (preview.employee.name || 'letter').replace(/[\\/:*?"<>|]/g, ' ').trim();
       await buildLetterPdf(pages, `مفردات مرتب - ${safeName}.pdf`);
     } catch {
-      setError('تعذر تجهيز ملف الـ PDF، جرب تاني');
+      setError('تعذر تجهيز ملف PDF، أعد المحاولة');
     } finally {
       setPdfBusy(false);
     }

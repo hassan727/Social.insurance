@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
     const employee_code = searchParams.get('employee_code') ?? '';
 
     if (!national_id && !employee_code) {
-      return NextResponse.json({ success: false, error: 'يجب تقديم الرقم القومي أو كود الموظف' }, { status: 400 });
+      return NextResponse.json({ success: false, error: 'يجب تقديم الرقم القومي أو كود الأداء' }, { status: 400 });
     }
 
     const orConds: string[] = [];
@@ -93,7 +93,7 @@ export async function POST(request: NextRequest) {
     } = body;
 
     if (!national_id && !employee_code) {
-      return NextResponse.json({ success: false, error: 'يجب تقديم الرقم القومي أو كود الموظف' }, { status: 400 });
+      return NextResponse.json({ success: false, error: 'يجب تقديم الرقم القومي أو كود الأداء' }, { status: 400 });
     }
 
     const now = new Date().toISOString();
@@ -140,7 +140,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const UNRESOLVED_WARN = 'تعذر تحديد حساب الموظف (غير مسجل أو مسجل في أكثر من حساب) — لم تتم الكتابة';
+    const UNRESOLVED_WARN = 'تعذر تحديد Account الموظف (غير مسجل أو مسجل في أكثر من Account) — لم تتم الكتابة';
     // Sheet resolution for checklist side-effect writes:
     //  0. unresolved employee account -> fail closed (no write anywhere);
     //  1. the sheet grounded to the employee's own account (exactly one);
@@ -160,10 +160,10 @@ export async function POST(request: NextRequest) {
       const mine = employeeAccountId !== null ? all.filter((s) => s.account_id === employeeAccountId) : [];
       const legacy = all.filter((s) => s.account_id === null || s.account_id === undefined);
       if (mine.length === 1) return { sheet: mine[0], warning: null };
-      if (mine.length > 1) return { sheet: null, warning: 'تعذر تحديد نسخة الورقة الخاصة بحساب الموظف (تعدد) — لم تتم الكتابة' };
+      if (mine.length > 1) return { sheet: null, warning: 'تعذر تحديد نسخة الورقة الخاصة بـ Account الموظف (تعدد) — لم تتم الكتابة' };
       if (legacy.length === 1) return { sheet: legacy[0], warning: null };
       if (legacy.length > 1) return { sheet: null, warning: 'تعذر تحديد الورقة المشتركة (تعدد) — لم تتم الكتابة' };
-      if (all.length > 0) return { sheet: null, warning: 'الورقة موجودة لحساب آخر فقط — لم تتم الكتابة لتجنب الخلط بين الحسابات' };
+      if (all.length > 0) return { sheet: null, warning: 'الورقة موجودة لـ Account آخر فقط — لم تتم الكتابة لتجنب الخلط بين الـ Accounts' };
       return { sheet: null, warning: null };
     };
 

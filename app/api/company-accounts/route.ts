@@ -24,7 +24,7 @@ export async function GET() {
 
     return NextResponse.json({ success: true, accounts });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'حدث خطأ أثناء جلب الحسابات';
+    const message = err instanceof Error ? err.message : 'حدث خطأ أثناء جلب الـ Accounts';
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

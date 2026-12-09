@@ -257,7 +257,7 @@ export default function LoginPage() {
         className="font-mono-pro"
         style={{ position: 'absolute', bottom: 20, fontSize: 10, color: '#334155', zIndex: 10 }}
       >
-        نظام استدعاء الموظفين
+        نظام فتح الموظفين
       </motion.p>
 
     </div>

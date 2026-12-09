@@ -14,8 +14,8 @@ const MESSAGES: Record<string, string> = {
   name_required: 'الاسم لا يمكن أن يكون فارغا',
   national_id_required: 'الرقم القومي مطلوب',
   national_id_must_be_14_digits: 'الرقم القومي لازم يكون 14 رقم',
-  national_id_taken: 'الرقم القومي ده مسجل لموظف آخر',
-  code_taken: 'الكود ده مسجل لموظف آخر في نفس الحساب',
+  national_id_taken: 'هذا الرقم القومي مسجل لموظف آخر',
+  code_taken: 'كود الأداء مسجل لموظف آخر في نفس الـ Account',
   invalid_value: 'قيمة غير صالحة في أحد الحقول',
   duplicate_blocked: 'التعديل يسبب تكرار ورُفض',
 };

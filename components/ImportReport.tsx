@@ -84,7 +84,7 @@ export function StatCards({ label, items, onSelect, selectedKey }: { label: stri
                 onClick={() => onSelect!(c.key!)}
               >
                 {body}
-                <span className="ir-card-cta">{selected ? 'الصفوف معروضة بالأسفل' : 'عرض الصفوف ◂'}</span>
+                <span className="ir-card-cta">{selected ? 'الصفوف معروضة بالأسفل' : 'عرض الصفوف'}</span>
               </button>
             </li>
           );

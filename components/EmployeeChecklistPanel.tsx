@@ -81,21 +81,21 @@ interface Props {
 const INSURANCE_OPTIONS: { value: InsuranceStatusOption; label: string; color: string; bg: string; border: string }[] = [
   {
     value: 'تم التجهيز',
-    label: '✅ تم التجهيز',
+    label: 'تم التجهيز',
     color: 'var(--success)',
     bg: 'rgba(52,211,153,0.1)',
     border: 'rgba(52,211,153,0.4)',
   },
   {
     value: 'جاري التأمين',
-    label: '🔄 جاري التأمين',
+    label: 'جارٍ التأمين',
     color: 'var(--info)',
     bg: 'rgba(2,132,199,0.06)',
     border: 'rgba(56,189,248,0.4)',
   },
   {
     value: 'مؤمن عليه',
-    label: '🛡️ مؤمن عليه',
+    label: 'مؤمن عليه',
     color: 'var(--violet)',
     bg: 'rgba(167,139,250,0.1)',
     border: 'rgba(167,139,250,0.4)',
@@ -109,7 +109,7 @@ const INSURANCE_OPTIONS: { value: InsuranceStatusOption; label: string; color: s
   },
   {
     value: 'تم التوريد',
-    label: '📤 تم التوريد',
+    label: 'تم التوريد',
     color: 'var(--primary)',
     bg: 'rgba(129,140,248,0.1)',
     border: 'rgba(129,140,248,0.4)',
@@ -118,7 +118,7 @@ const INSURANCE_OPTIONS: { value: InsuranceStatusOption; label: string; color: s
 
 const ARCHIVES_SUPPLY_OPTIONS = ['—', 'تم التوريد', 'جاري التوريد', 'ناقص', 'لم يورد'];
 const REQUEST_TYPES = [
-  'شهادة راتب', 'شهادة خدمة', 'خطاب بنك', 'خطاب سفارة',
+  'شهادة مفردات مرتب', 'شهادة خدمة', 'خطاب بنك', 'خطاب سفارة',
   'صورة عقد', 'بدل فاقد', 'تعديل بيانات', 'أخرى',
 ];
 
@@ -887,7 +887,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
 
             {/* New request form */}
             <div style={{ padding: '12px', borderRadius: 12, background: 'rgba(15,23,42,0.02)', border: '1px solid rgba(15,23,42,0.06)' }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--warn)', marginBottom: 10 }}>➕ إضافة طلب جديد</div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--warn)', marginBottom: 10 }}>إضافة طلب جديد</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 10 }}>
                 <div>
                   <label style={{ fontSize: 11, color: 'var(--ink-4)', display: 'block', marginBottom: 4, fontWeight: 700 }}>نوع الطلب</label>

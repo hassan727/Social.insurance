@@ -33,7 +33,7 @@ export function buildStatementWorkbook(input: StatementWorkbookInput): Buffer {
 
   const s = input.summary;
   const summaryRows: (string | number)[][] = [
-    ['الحساب', input.accountLabel],
+    ['Account', input.accountLabel],
     ['الفترة', describePeriod(input.period)],
     ['', ''],
     ['القواعد المطبقة', ''],

@@ -68,7 +68,7 @@ export async function DELETE(request: Request) {
     return NextResponse.json({
       success: true,
       deletedRecords: deletedCount ?? 0,
-      message: `✅ تم حذف شيت ${sheetLabel} شهر ${monthNames[period_month] || period_month} ${period_year} بنجاح. (${deletedCount ?? 0} سجل محذوف)`,
+      message: `تم حذف شيت ${sheetLabel} شهر ${monthNames[period_month] || period_month} ${period_year} بنجاح. (${deletedCount ?? 0} سجل محذوف)`,
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'حدث خطأ غير متوقع أثناء الحذف';

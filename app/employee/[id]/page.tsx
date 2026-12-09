@@ -367,7 +367,7 @@ const SHEET_NAME_AR: Record<string, string> = {
 
 const LINK_META: Record<string, { label: string; color: string; bg: string; border: string }> = {
   nid_exact: { label: 'مطابقة بالرقم القومي', color: 'var(--success)', bg: 'rgba(5,150,105,0.08)', border: 'rgba(5,150,105,0.25)' },
-  code_and_name: { label: 'مطابقة بالكود والاسم', color: 'var(--warn)', bg: 'rgba(180,83,9,0.08)', border: 'rgba(180,83,9,0.25)' },
+  code_and_name: { label: 'مطابقة بكود الأداء والاسم', color: 'var(--warn)', bg: 'rgba(180,83,9,0.08)', border: 'rgba(180,83,9,0.25)' },
   name_only: { label: 'مطابقة بالاسم فقط', color: 'var(--danger)', bg: 'rgba(220,38,38,0.07)', border: 'rgba(220,38,38,0.25)' },
   unknown: { label: 'طريقة الربط غير مسجلة', color: 'var(--ink-3)', bg: 'rgba(15,23,42,0.05)', border: 'rgba(15,23,42,0.1)' },
 };
@@ -459,7 +459,7 @@ export default function EmployeeProfilePage({
       const json = await res.json();
       setData(json);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'فشل التحميل');
+      setError(e instanceof Error ? e.message : 'تعذر التحميل');
     } finally {
       setLoading(false);
     }
@@ -471,7 +471,7 @@ export default function EmployeeProfilePage({
     return (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 16, padding: '80px 20px' }}>
         <div style={{ width: 48, height: 48, border: '3px solid rgba(79,70,229,0.22)', borderTop: '3px solid var(--primary)', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
-        <div style={{ color: 'var(--ink-3)', fontSize: 14, fontWeight: 600 }}>جاري تحميل ملف الموظف...</div>
+        <div style={{ color: 'var(--ink-3)', fontSize: 14, fontWeight: 600 }}>جارٍ تحميل ملف الموظف...</div>
       </div>
     );
   }
@@ -517,7 +517,7 @@ export default function EmployeeProfilePage({
     return true;
   }));
   const FIELD_LABELS: Record<string, string> = {
-    employee_code: 'كود الموظف', national_id: 'الرقم القومي',
+    employee_code: 'كود الأداء', national_id: 'الرقم القومي',
     current_job_title: 'الوظيفة', current_region: 'المنطقة',
     current_department: 'الإدارة', current_status: 'حالة العمل',
     insurance_number: 'الرقم التأميني', insurance_status: 'الحالة التأمينية',
@@ -617,7 +617,7 @@ export default function EmployeeProfilePage({
                 <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'var(--ink-3)' }}>
                   <Hash style={{ width: 12, height: 12 }} />
                   <span style={{ fontFamily: "'JetBrains Mono', monospace", fontWeight: 700, color: 'var(--primary)' }}>{emp.employee_code ?? '—'}</span>
-                  <CopyBtn value={emp.employee_code} label="كود الموظف" />
+                  <CopyBtn value={emp.employee_code} label="كود الأداء" />
                 </span>
                 <span style={{ fontSize: 12, color: 'var(--ink-3)', fontWeight: 700 }}>
                   {emp.company_account === 'E.G' ? '🏢 E.G' : emp.company_account === 'm.g' ? '🏗️ m.g' : emp.company_account}
@@ -713,8 +713,8 @@ export default function EmployeeProfilePage({
             <SectionCard title="بيانات الهوية" icon={<User style={{ width: 14, height: 14 }} />} color="var(--primary)">
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 <InfoRow label="الرقم القومي" value={cv('national_id', emp.national_id)} mono icon={<Hash style={{ width: 9, height: 9 }} />} accent={ca('national_id', 'var(--primary)')} />
-                <InfoRow label="كود الموظف" value={cv('employee_code', emp.employee_code)} mono accent={ca('employee_code', 'var(--primary)')} />
-                <InfoRow label="الحساب" value={emp.company_account} />
+                <InfoRow label="كود الأداء" value={cv('employee_code', emp.employee_code)} mono accent={ca('employee_code', 'var(--primary)')} />
+                <InfoRow label="Account" value={emp.company_account} />
                 <InfoRow label="الحالة" value={emp.resolved?.activityLabel ?? '—'} accent={ca('current_status')} />
               </div>
             </SectionCard>

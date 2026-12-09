@@ -148,9 +148,9 @@ export async function importPrintWorkbook(
   const sheet = wb.Sheets[sheetName];
   const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, raw: true, defval: null });
   const parsed = parsePrintSheet(matrix as unknown[][]);
-  if (parsed.rows.length === 0) throw new Error('مفيش صفوف مقروءة في الملف');
+  if (parsed.rows.length === 0) throw new Error('لا توجد صفوف مقروءة في الملف');
   if (Object.keys(parsed.columns).length < 3) {
-    throw new Error(`الأعمدة مش مفهومة: لقيت ${Object.keys(parsed.columns).length} عمود معروف بس`);
+    throw new Error(`الأعمدة غير مفهومة: تم التعرف على ${Object.keys(parsed.columns).length} عمود فقط`);
   }
   const importRow = await storePrintImport({ fileName, sheetName, parsed });
   return { importRow, parsed };

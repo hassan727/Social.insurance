@@ -51,11 +51,11 @@ interface Props {
 }
 
 const INSURANCE_STATUS_OPTIONS = [
-  { value: 'تم التجهيز', label: '✅ تم التجهيز', color: 'var(--success)', bg: 'rgba(52,211,153,0.15)', border: 'rgba(52,211,153,0.4)' },
-  { value: 'جاري التأمين', label: '🔄 جاري التأمين', color: 'var(--info)', bg: 'rgba(56,189,248,0.15)', border: 'rgba(56,189,248,0.4)' },
-  { value: 'مؤمن عليه', label: '🛡️ مؤمن عليه', color: 'var(--violet)', bg: 'rgba(167,139,250,0.15)', border: 'rgba(167,139,250,0.4)' },
+  { value: 'تم التجهيز', label: 'تم التجهيز', color: 'var(--success)', bg: 'rgba(52,211,153,0.15)', border: 'rgba(52,211,153,0.4)' },
+  { value: 'جاري التأمين', label: 'جارٍ التأمين', color: 'var(--info)', bg: 'rgba(56,189,248,0.15)', border: 'rgba(56,189,248,0.4)' },
+  { value: 'مؤمن عليه', label: 'مؤمن عليه', color: 'var(--violet)', bg: 'rgba(167,139,250,0.15)', border: 'rgba(167,139,250,0.4)' },
   { value: 'مناقضة', label: '⚠️ مناقضة', color: 'var(--warn)', bg: 'rgba(251,191,36,0.15)', border: 'rgba(251,191,36,0.4)' },
-  { value: 'تم التوريد', label: '📤 تم التوريد', color: 'var(--primary)', bg: 'rgba(129,140,248,0.15)', border: 'rgba(129,140,248,0.4)' },
+  { value: 'تم التوريد', label: 'تم التوريد', color: 'var(--primary)', bg: 'rgba(129,140,248,0.15)', border: 'rgba(129,140,248,0.4)' },
 ];
 
 /* ─── Copyable Number Helper Component ─── */
@@ -1048,7 +1048,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
 
                     {/* Code (Copyable) */}
                     <td style={{ padding: '10px 12px' }}>
-                      <CopyableNumber value={r.employee_code} label="كود الموظف" />
+                      <CopyableNumber value={r.employee_code} label="كود الأداء" />
                     </td>
 
                     {/* National ID (Copyable) */}
@@ -1150,7 +1150,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                           </span>
                         </td>
                         <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 800 }} className="font-mono-pro">{r.attendance_days ? `${r.attendance_days} يوم` : '—'}</td>
-                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 800 }}>{r.has_resignation ? 'نعم ⚠' : 'لا ✓'}</td>
+                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 800 }}>{r.has_resignation ? 'نعم' : 'لا'}</td>
                         <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{formattedDate}</td>
                       </>
                     ) : (
@@ -1305,7 +1305,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                     />
                   </div>
                   <div>
-                    <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-1)', display: 'block', marginBottom: 4 }}>كود الموظف:</label>
+                    <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-1)', display: 'block', marginBottom: 4 }}>كود الأداء:</label>
                     <input
                       type="text"
                       value={editForm.employee_code}
@@ -1412,7 +1412,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
                   <div>
-                    <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-1)', display: 'block', marginBottom: 4 }}>الحساب / الشركة:</label>
+                    <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-1)', display: 'block', marginBottom: 4 }}>Account:</label>
                     <select
                       value={editForm.company_account}
                       onChange={(e) => setEditForm((p) => ({ ...p, company_account: e.target.value }))}
@@ -1431,10 +1431,10 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                       onChange={(e) => setEditForm((p) => ({ ...p, status: e.target.value }))}
                       style={{ width: '100%', padding: '8px 10px', borderRadius: 8, background: 'var(--surface)', border: '1px solid rgba(15,23,42,0.1)', color: 'var(--ink-0)', fontSize: 12, outline: 'none' }}
                     >
-                      <option value="Active" style={{ background: 'var(--surface)' }}>✅ نشط</option>
-                      <option value="Inactive" style={{ background: 'var(--surface)' }}>⛔ غير نشط</option>
-                      <option value="منتهي" style={{ background: 'var(--surface)' }}>🔴 منتهية الخدمة</option>
-                      <option value="إجازة" style={{ background: 'var(--surface)' }}>🟡 إجازة</option>
+                      <option value="Active" style={{ background: 'var(--surface)' }}>نشط</option>
+                      <option value="Inactive" style={{ background: 'var(--surface)' }}>غير نشط</option>
+                      <option value="منتهي" style={{ background: 'var(--surface)' }}>استقالة</option>
+                      <option value="إجازة" style={{ background: 'var(--surface)' }}>إجازة</option>
                     </select>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', paddingTop: 20 }}>
@@ -1511,13 +1511,13 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                       color: 'var(--ink-0)', fontSize: 12, outline: 'none',
                     }}
                   >
-                    <option value="general" style={{ background: 'var(--surface)' }}>بحث عام 🔍</option>
-                    <option value="s1" style={{ background: 'var(--surface)' }}>س1 — تسجيل جديد 📋</option>
-                    <option value="s6" style={{ background: 'var(--surface)' }}>س6 — إنهاء اشتراك 🔴</option>
+                    <option value="general" style={{ background: 'var(--surface)' }}>بحث عام</option>
+                    <option value="s1" style={{ background: 'var(--surface)' }}>س1 — تسجيل جديد</option>
+                    <option value="s6" style={{ background: 'var(--surface)' }}>س6 — إنهاء اشتراك</option>
                     <option value="discrepancy" style={{ background: 'var(--surface)' }}>شيت المناقضات ⚠️</option>
-                    <option value="supplied" style={{ background: 'var(--surface)' }}>تم التوريد 📤</option>
+                    <option value="supplied" style={{ background: 'var(--surface)' }}>تم التوريد</option>
                     <option value="archives" style={{ background: 'var(--surface)' }}>الأرشيف والمستندات 📁</option>
-                    <option value="details" style={{ background: 'var(--surface)' }}>تفاصيل كاملة 👤</option>
+                    <option value="details" style={{ background: 'var(--surface)' }}>تفاصيل كاملة</option>
                   </select>
                 </div>
                 <div>
@@ -1639,7 +1639,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                 </div>
                 <div>
                   <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-0)', display: 'block', marginBottom: 4 }}>
-                    كود الموظف:
+                    كود الأداء:
                   </label>
                   <input
                     type="text"
@@ -1704,13 +1704,13 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                       color: 'var(--ink-0)', fontSize: 12, outline: 'none',
                     }}
                   >
-                    <option value="general" style={{ background: 'var(--surface)' }}>بحث عام 🔍</option>
-                    <option value="s1" style={{ background: 'var(--surface)' }}>س1 — تسجيل جديد 📋</option>
-                    <option value="s6" style={{ background: 'var(--surface)' }}>س6 — إنهاء اشتراك 🔴</option>
+                    <option value="general" style={{ background: 'var(--surface)' }}>بحث عام</option>
+                    <option value="s1" style={{ background: 'var(--surface)' }}>س1 — تسجيل جديد</option>
+                    <option value="s6" style={{ background: 'var(--surface)' }}>س6 — إنهاء اشتراك</option>
                     <option value="discrepancy" style={{ background: 'var(--surface)' }}>شيت المناقضات ⚠️</option>
-                    <option value="supplied" style={{ background: 'var(--surface)' }}>تم التوريد 📤</option>
+                    <option value="supplied" style={{ background: 'var(--surface)' }}>تم التوريد</option>
                     <option value="archives" style={{ background: 'var(--surface)' }}>الأرشيف والمستندات 📁</option>
-                    <option value="details" style={{ background: 'var(--surface)' }}>تفاصيل كاملة 👤</option>
+                    <option value="details" style={{ background: 'var(--surface)' }}>تفاصيل كاملة</option>
                   </select>
                 </div>
                 <div>
