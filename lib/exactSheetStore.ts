@@ -22,7 +22,10 @@ export async function storeExactTab(
   workbookKey: string,
   tabName: string,
   worksheet: XLSX.WorkSheet,
-  headerCells: unknown[]
+  headerCells: unknown[],
+  // The caller decides which client runs the writes: the real one, or the
+  // dry-run client that counts them and writes nothing.
+  db: typeof supabaseService = supabaseService
 ): Promise<ExactStoreResult> {
   const empty = { stored: false, rows_read: 0, rows_stored: 0, columns_stored: 0 };
   try {
@@ -51,7 +54,7 @@ export async function storeExactTab(
     const want = headerCells.map((c) => String(c ?? '').trim()).join('\u0001');
     let headerRow = rows.findIndex((r) => r.map((c) => c.trim()).join('\u0001').startsWith(want) && want.replace(/\u0001/g, '') !== '');
     if (headerRow < 0) headerRow = 0;
-    const looseRpc = supabaseService.rpc.bind(supabaseService) as unknown as (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
+    const looseRpc = db.rpc.bind(db) as unknown as (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
     const { data, error } = await looseRpc('exact_store_tab', {
       p_account_code: accountKey,
       p_workbook: workbookKey,

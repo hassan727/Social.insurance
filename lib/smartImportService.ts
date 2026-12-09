@@ -5,6 +5,7 @@
 
 import { supabaseService } from './supabaseServer';
 import { storeExactTab } from './exactSheetStore';
+import type { WriteTally } from './dryRunClient';
 import { fetchAllRows } from './pagedSelect';
 import * as XLSX from 'xlsx';
 import { invalidateReportsCache } from './reportsEngine';
@@ -92,6 +93,13 @@ export interface ImportResult {
   // They are never silently re-attributed by an import: the master row stays
   // untouched and the row is listed here for review. Moving a master between
   // accounts is only ever an explicit, approved correction action.
+  // What this tab WOULD write, per table, when the run is a dry run. Absent on a real import.
+  write_tally?: WriteTally;
+  // On a dry run, a few of the rows the tab would send to incoming_insurance_records,
+  // so the form type and insurance status the engine derives can be checked as data.
+  incoming_sample?: Array<{ form_type: string | null; insurance_status: string | null; national_id: string | null; employee_name: string | null }>;
+  // Conflict rows this tab wrote (or would write, on a dry run) into matching_conflicts.
+  conflicts_written?: number;
   cross_account_conflicts?: Array<{
     row_number: number;
     national_id: string | null;
@@ -584,6 +592,40 @@ export async function upsertEmployee(
 /**
  * Import a single sheet from Excel file
  */
+function snapshotTally(tally: WriteTally): WriteTally {
+  const copy: WriteTally = {};
+  for (const [table, counts] of Object.entries(tally)) copy[table] = { ...counts };
+  return copy;
+}
+
+function diffTally(before: WriteTally, after: WriteTally): WriteTally {
+  const delta: WriteTally = {};
+  for (const [table, counts] of Object.entries(after)) {
+    const b = before[table] ?? { insert: 0, update: 0, upsert: 0, delete: 0, rpc: 0 };
+    const d = {
+      insert: counts.insert - b.insert,
+      update: counts.update - b.update,
+      upsert: counts.upsert - b.upsert,
+      delete: counts.delete - b.delete,
+      rpc: counts.rpc - b.rpc,
+    };
+    if (d.insert || d.update || d.upsert || d.delete || d.rpc) delta[table] = d;
+  }
+  return delta;
+}
+
+/**
+ * How one import run talks to the database.
+ *
+ * `db` lets the caller hand in the dry-run client, which counts every write and
+ * writes nothing; `tally` collects those counts per table for the tab being read.
+ */
+export interface ImportRunOptions {
+  db?: typeof supabaseService;
+  tally?: WriteTally;
+  dryRun?: boolean;
+}
+
 export async function importSheet(
   companyAccount: string,
   sheetName: string,
@@ -592,10 +634,23 @@ export async function importSheet(
   accountId: number | null = null,
   // NID -> account id, approved by the user for rows whose company cell is blank/unknown.
   // Used ONLY for those rows; a row with a valid company cell ignores it.
-  accountOverrides?: Map<string, number>
+  accountOverrides?: Map<string, number>,
+  options: ImportRunOptions = {}
 ): Promise<ImportResult> {
+  const db = options.db ?? supabaseService;
   const errors: string[] = [];
   const warnings: string[] = [];
+  // Rows the engine refuses to load go to the conflict queue as well as the
+  // run report, so the review screen sees them (the queue is matching_conflicts).
+  let conflictsWritten = 0;
+  const recordConflict = async (conflictType: string, data: Record<string, unknown>) => {
+    conflictsWritten++;
+    await db.from('matching_conflicts').insert({
+      conflict_type: conflictType,
+      conflict_data: { source_type: 'import', sheet: sheetName, ...data },
+      resolved: false,
+    });
+  };
   const crossAccountConflicts: NonNullable<ImportResult['cross_account_conflicts']> = [];
   const seenInFile = new Map<string, Record<string, unknown>>(); // employee id -> first row_data in this file
   let newEmployees = 0;
@@ -612,7 +667,7 @@ export async function importSheet(
     // Matching is deterministic: an exact name match always wins its tier, and
     // a tier with no exact match and more than one candidate is AMBIGUOUS —
     // the import fails closed for review instead of picking by arrival order.
-    const { data: allActiveSheets } = await supabaseService
+    const { data: allActiveSheets } = await db
       .from('dynamic_sheets')
       .select('*')
       .eq('is_active', true);
@@ -662,7 +717,7 @@ export async function importSheet(
       }
       // Grounding check: who actually uses this legacy sheet?
       const usageRows = await fetchAllRows<unknown>((from, to) =>
-        supabaseService
+        db
           .from('sheet_data')
           .select('id, employees_master!inner(account_id)')
           .eq('sheet_id', legacyShared.id)
@@ -687,14 +742,14 @@ export async function importSheet(
           // Guarded claim: only if still unclaimed, then VERIFY the stamp
           // landed. A unique-index conflict or a lost race must never leave
           // the import attached to an unscoped shared row.
-          const { error: claimErr } = await supabaseService
+          const { error: claimErr } = await db
             .from('dynamic_sheets')
             .update({ account_id: accountId })
             .eq('id', legacyShared.id)
             .is('account_id', null);
           let claimed = false;
           if (!claimErr) {
-            const { data: verify } = await supabaseService
+            const { data: verify } = await db
               .from('dynamic_sheets')
               .select('account_id')
               .eq('id', legacyShared.id)
@@ -787,7 +842,7 @@ export async function importSheet(
     // becomes a warning and the normal import continues unchanged.
     let exactReport: Record<string, unknown> | undefined;
     {
-      const exact = await storeExactTab(String(accountId ?? companyAccount), companyAccount, sheetName, worksheet, rawData[headerRowIndex] as unknown[] || []);
+      const exact = await storeExactTab(String(accountId ?? companyAccount), companyAccount, sheetName, worksheet, rawData[headerRowIndex] as unknown[] || [], db);
       if (exact.warning) warnings.push(exact.warning);
       exactReport = exact.report;
     }
@@ -824,7 +879,7 @@ export async function importSheet(
       // (No global upsert: a same-named sheet of another account is a
       // different source.) On the rare race where the scoped unique index
       // rejects the insert, re-read the winner.
-      const { data: insertedSheet, error: insSheetErr } = await supabaseService.from('dynamic_sheets').insert({
+      const { data: insertedSheet, error: insSheetErr } = await db.from('dynamic_sheets').insert({
         sheet_name: sheetName,
         display_name: sheetName,
         description: `ورقة "${sheetName}" - تم التسجيل التلقائي`,
@@ -841,7 +896,7 @@ export async function importSheet(
       if (insertedSheet) {
         currentSheetId = insertedSheet.id;
       } else if (insSheetErr && accountId !== null) {
-        const { data: winner } = await supabaseService.from('dynamic_sheets')
+        const { data: winner } = await db.from('dynamic_sheets')
           .select('id').eq('account_id', accountId).eq('sheet_name', sheetName).maybeSingle();
         if (winner) currentSheetId = winner.id;
       }
@@ -857,13 +912,13 @@ export async function importSheet(
       const hit = sheetIdByAccount.get(acct);
       if (hit) return hit;
       if (acct === null) return currentSheetId;
-      const { data: existing } = await supabaseService.from('dynamic_sheets')
+      const { data: existing } = await db.from('dynamic_sheets')
         .select('id').eq('account_id', acct).eq('sheet_name', sheetName).maybeSingle();
       if (existing?.id) {
         sheetIdByAccount.set(acct, existing.id as string);
         return existing.id as string;
       }
-      const { data: inserted } = await supabaseService.from('dynamic_sheets').insert({
+      const { data: inserted } = await db.from('dynamic_sheets').insert({
         sheet_name: sheetName,
         display_name: sheetName,
         description: `ورقة "${sheetName}" - تم التسجيل التلقائي`,
@@ -880,7 +935,7 @@ export async function importSheet(
         sheetIdByAccount.set(acct, inserted.id as string);
         return inserted.id as string;
       }
-      const { data: winner } = await supabaseService.from('dynamic_sheets')
+      const { data: winner } = await db.from('dynamic_sheets')
         .select('id').eq('account_id', acct).eq('sheet_name', sheetName).maybeSingle();
       if (winner?.id) {
         sheetIdByAccount.set(acct, winner.id as string);
@@ -923,7 +978,7 @@ export async function importSheet(
     let existingEmps: EmployeeLookup[];
     try {
       existingEmps = await fetchAllRows<EmployeeLookup>((from, to) =>
-        supabaseService
+        db
           .from('employees_master')
           .select('id, company_account, account_id, employee_code, national_id, employee_name, insurance_number, consolidated_data, account_employee_uid, person_uid, operating_no')
           .order('id')
@@ -942,7 +997,7 @@ export async function importSheet(
     }
 
     // Row-account resolution (shared with the bridge phase below).
-    const { data: rowAccounts } = await supabaseService
+    const { data: rowAccounts } = await db
       .from('company_accounts')
       .select('id, account_code, aliases')
       .eq('is_active', true);
@@ -998,7 +1053,11 @@ export async function importSheet(
     const empRowNumberById = new Map<string, number>();
 
     const normSheet = normalizeText(sheetName).replace(/[\s.]/g, '');
-    const isIncomingSheet = normSheet.includes('وارد') || normSheet.includes('ارقاموارد') || normSheet === 'socialinsurance';
+    // The official insurance print (برنت) is an incoming-insurance source in its
+    // own right: its rows carry «برنت تأمينات رسمي», and the print itself states
+    // the person is insured. Same behaviour the old single-tab importer had.
+    const isOfficialPrintSheet = normSheet.includes('برنت');
+    const isIncomingSheet = isOfficialPrintSheet || normSheet.includes('وارد') || normSheet.includes('ارقاموارد') || normSheet === 'socialinsurance';
     const isResignationSheet = normSheet.includes('res') || normSheet.includes('استقال');
     const isMonthlyWorkSheet = normSheet.includes('شغلتامينات') || normSheet.includes('مرتبات') || normSheet.includes('رواتب') || normSheet.includes('payroll') || normSheet.includes('اجور');
 
@@ -1093,6 +1152,13 @@ export async function importSheet(
             (v) => v !== null && v !== undefined && String(v).trim() !== ''
           );
           if (hasAnyContent) {
+            await recordConflict('invalid_national_id', {
+              employee_name: rawName || null,
+              employee_code: rawCode || null,
+              national_id_raw: String(rowData.national_id ?? '') || null,
+              row_number: rowNumber,
+              action_required: 'صف بدون رقم قومي صحيح من 14 رقم — لم يُستورد ويحتاج مراجعة',
+            });
             errors.push(`صف ${rowNumber}: بيانات بدون رقم قومي صحيح من 14 رقمًا — لم يُستورد؛ المطابقة بالرقم القومي فقط ويحتاج مراجعة، وتعذّر اعتبار الملف لقطة كاملة`);
             processingFailures++;
           }
@@ -1167,9 +1233,9 @@ export async function importSheet(
             // raw_data as provenance and is never the account (2026-12-08).
             company_account: effectiveAccText,
             insurance_number: (rowData.insurance_number as string) || (rowData['الرقم التاميني'] as string) || (rowData['الرقم التأميني'] as string) || (rowData['الرقم التامينى'] as string) || (rowData['الرقم التأمينى'] as string) || null,
-            insurance_status: (rowData.insurance_status as string) || (rowData['الحاله التامينية'] as string) || (rowData['الحالة التأمينية'] as string) || (rowData['الحاله التامينيه'] as string) || (rowData['الحالة التأمينية'] as string) || null,
+            insurance_status: (rowData.insurance_status as string) || (rowData['الحاله التامينية'] as string) || (rowData['الحالة التأمينية'] as string) || (rowData['الحاله التامينيه'] as string) || (rowData['الحالة التأمينية'] as string) || (isOfficialPrintSheet ? 'مؤمن عليه' : null),
             termination_reason: (rowData.termination_reason as string) || (rowData['سبب الانتهاء'] as string) || null,
-            form_type: (rowData.form_type as string) || (rowData['نوع الاستماره'] as string) || (rowData['نوع الاستمارة'] as string) || null,
+            form_type: (rowData.form_type as string) || (rowData['نوع الاستماره'] as string) || (rowData['نوع الاستمارة'] as string) || (isOfficialPrintSheet ? 'برنت تأمينات رسمي' : null),
             insurance_job_title: (rowData.insurance_job_title as string) || (rowData['الوظيفه في التامينات'] as string) || null,
             subscription_start_date: (rowData.subscription_start_date as string) || (rowData['تاريخ بدايه الاشتراك'] as string) || null,
             subscription_end_date: (rowData.subscription_end_date as string) || (rowData['تاريخ نهاية الاشتراك'] as string) || null,
@@ -1306,6 +1372,15 @@ export async function importSheet(
               import_account: effectiveAccText,
               employee_id: matchedEmp.id,
             });
+            await recordConflict('cross_account_national_id', {
+              employee_name: rawName || null,
+              national_id: rawNatId || null,
+              existing_account: matchedEmp.company_account,
+              import_account: effectiveAccText,
+              row_number: rowNumber,
+              employee_id: matchedEmp.id,
+              action_required: 'الرقم القومي يخص موظفًا مسجلًا بحساب آخر — لم تتغير بياناته؛ نقل الموظف بين الحسابات بقرار مراجعة صريح',
+            });
             continue;
           }
         }
@@ -1401,6 +1476,15 @@ export async function importSheet(
               : `${accCodeForUid}-NID${cleanNidForUid}`;
             if (existingUids.has(rowUid) || queuedUids.has(rowUid)) {
               const holder = byUidMap.get(rowUid);
+              await recordConflict('code_nid_conflict', {
+                employee_name: rawName || null,
+                employee_code: rawCode || null,
+                national_id: rawNatId || null,
+                held_by_person_uid: holder?.person_uid || null,
+                held_by_national_id: holder?.national_id || null,
+                row_number: rowNumber,
+                action_required: 'نفس الكود برقم قومي مختلف في نفس الحساب — لم يُستورد ويحتاج مراجعة',
+              });
               errors.push(`صف ${rowNumber}: الكود ${rawCode || '—'} مستخدم بالفعل${holder ? ` للموظف ${holder.employee_name} (${holder.person_uid || '—'}، رقم قومي ${holder.national_id || '—'})` : ' لموظف آخر'} برقم قومي مختلف في نفس الحساب — لم يُستورد. لو ده تصحيح لرقمه القومي: ضيف عمود "الرقم الموحد" بقيمة ${holder?.person_uid || 'رقمه'} أو اعتمد التصحيح صراحةً؛ مفيش مطابقة بالكود ولا نقل تلقائي`);
               processingFailures++;
               skippedRows++;
@@ -1483,10 +1567,10 @@ export async function importSheet(
     const failedEmpIds = new Set<string>();
     for (let i = 0; i < employeesToInsert.length; i += 150) {
         const chunk = employeesToInsert.slice(i, i + 150);
-        const { error } = await supabaseService.from('employees_master').insert(chunk);
+        const { error } = await db.from('employees_master').insert(chunk);
         if (!error) { newEmployees += chunk.length; continue; }
         for (const row of chunk) {
-          const { error: rowErr } = await supabaseService.from('employees_master').insert(row);
+          const { error: rowErr } = await db.from('employees_master').insert(row);
           if (!rowErr) { newEmployees++; continue; }
           const rn = empRowNumberById.get(row.id as string);
           errors.push(`صف ${rn ?? '?'}: تعذّر إدراج الموظف الجديد (${rowErr.message}) — لم يُستورد؛ يحتاج مراجعة`);
@@ -1501,7 +1585,7 @@ export async function importSheet(
         const chunk = employeesToUpdate.slice(i, i + 20);
         await Promise.all(
           chunk.map(async (item) => {
-            const { error: upErr } = await supabaseService.from('employees_master').update(item.data).eq('id', item.id);
+            const { error: upErr } = await db.from('employees_master').update(item.data).eq('id', item.id);
             if (!upErr) { updatedEmployees++; return; }
             const rn = empRowNumberById.get(item.id);
             errors.push(`صف ${rn ?? '?'}: تعذّر تحديث الموظف (${upErr.message}) — لم يُحدَّث؛ يحتاج مراجعة`);
@@ -1531,7 +1615,7 @@ export async function importSheet(
       for (const [sid, empSet] of Array.from(empIdsBySheet.entries())) {
         const ids = Array.from(empSet);
         for (let i = 0; i < ids.length; i += 200) {
-          const { error: supErr } = await supabaseService
+          const { error: supErr } = await db
             .from('sheet_data')
             .update({ is_latest: false })
             .eq('sheet_id', sid)
@@ -1559,10 +1643,10 @@ export async function importSheet(
       };
       for (let i = 0; i < sheetDataFiltered.length; i += 250) {
         const chunk = sheetDataFiltered.slice(i, i + 250);
-        const { error } = await supabaseService.from('sheet_data').insert(chunk);
+        const { error } = await db.from('sheet_data').insert(chunk);
         if (!error) continue;
         for (const row of chunk) {
-          const { error: rowErr } = await supabaseService.from('sheet_data').insert(row);
+          const { error: rowErr } = await db.from('sheet_data').insert(row);
           if (rowErr) noteSheetDataFailure(row, rowErr.message);
         }
       }
@@ -1571,7 +1655,7 @@ export async function importSheet(
       const historyFiltered = historyToInsert.filter((h) => !failedEmpIds.has(h.employee_id as string));
       for (let i = 0; i < historyFiltered.length; i += 250) {
         const chunk = historyFiltered.slice(i, i + 250);
-        const { error: histErr } = await supabaseService.from('employee_history').insert(chunk);
+        const { error: histErr } = await db.from('employee_history').insert(chunk);
         if (histErr) { errors.push(`خطأ في حفظ سجل التاريخ: ${histErr.message}`); processingFailures++; }
       }
 
@@ -1594,7 +1678,7 @@ export async function importSheet(
       for (let i = 0; i < incomingBatch.length; i += 150) {
         const chunk = incomingBatch.slice(i, i + 150);
         // Upsert: update existing record if same employee in same company_account
-        const { error } = await supabaseService
+        const { error } = await db
           .from('incoming_insurance_records')
           .upsert(chunk, {
             onConflict: 'employee_code,company_account',
@@ -1602,23 +1686,23 @@ export async function importSheet(
           });
         if (error) {
           // Fallback: plain insert if upsert fails (e.g. constraint not set up yet)
-          const { error: insertErr } = await supabaseService.from('incoming_insurance_records').insert(chunk);
+          const { error: insertErr } = await db.from('incoming_insurance_records').insert(chunk);
           if (insertErr) console.error('Bridge incoming_insurance error:', insertErr.message);
         }
       }
       for (let i = 0; i < resignationBatch.length; i += 150) {
         const chunk = resignationBatch.slice(i, i + 150);
-        const { error } = await supabaseService.from('resignation_records').insert(chunk);
+        const { error } = await db.from('resignation_records').insert(chunk);
         if (error) console.error('Bridge resignation_records error:', error.message);
       }
       for (let i = 0; i < payrollBatch.length; i += 150) {
         const chunk = payrollBatch.slice(i, i + 150);
-        const { error } = await supabaseService.from('monthly_payroll_records').insert(chunk);
+        const { error } = await db.from('monthly_payroll_records').insert(chunk);
         if (error) { errors.push(`Bridge monthly_payroll error: ${error.message}`); processingFailures++; }
       }
       for (let i = 0; i < insuranceBatch.length; i += 150) {
         const chunk = insuranceBatch.slice(i, i + 150);
-        const { error } = await supabaseService.from('monthly_insurance_records').insert(chunk);
+        const { error } = await db.from('monthly_insurance_records').insert(chunk);
         if (error) { errors.push(`Bridge monthly_insurance error: ${error.message}`); processingFailures++; }
       }
 
@@ -1642,12 +1726,12 @@ export async function importSheet(
         // that account's absent employees AND (b) were written by THIS
         // stream's imports. Rows routed here from another company's workbook,
         // or with no import linkage, are never touched (fail closed).
-        const { data: streamLogs } = await supabaseService
+        const { data: streamLogs } = await db
           .from('import_logs')
           .select('id')
           .eq('account_id', accountId);
         const streamLogIds = (streamLogs || []).map((l) => l.id as string);
-        const { data: nameSheets } = await supabaseService
+        const { data: nameSheets } = await db
           .from('dynamic_sheets')
           .select('id, account_id')
           .eq('sheet_name', sheetName)
@@ -1661,7 +1745,7 @@ export async function importSheet(
             // Paged: a plain select returns at most 1000 rows, which would
             // make most of the account look "present" and skip the snapshot.
             accEmps = await fetchAllRows<{ id: string }>((from, to) =>
-              supabaseService.from('employees_master').select('id').eq('account_id', acct).order('id').range(from, to) as unknown as PromiseLike<{ data: Array<{ id: string }> | null; error: { message: string } | null }>
+              db.from('employees_master').select('id').eq('account_id', acct).order('id').range(from, to) as unknown as PromiseLike<{ data: Array<{ id: string }> | null; error: { message: string } | null }>
             );
           } catch (accErr) {
             warnings.push(`تعذر تحديد موظفي الحساب لتطبيق لقطة الورقة: ${accErr instanceof Error ? accErr.message : String(accErr)}`);
@@ -1672,7 +1756,7 @@ export async function importSheet(
             .filter((id) => !importedEmpIds.has(id));
           for (let i = 0; i < staleEmpIds.length; i += 200) {
             const chunk = staleEmpIds.slice(i, i + 200);
-            let flipQ = supabaseService
+            let flipQ = db
               .from('sheet_data')
               .update({ is_latest: false })
               .eq('sheet_id', acctSheetId)
@@ -1703,7 +1787,7 @@ export async function importSheet(
 
       // 9. Update sheet statistics
       if (currentSheetId) {
-        await supabaseService
+        await db
           .from('dynamic_sheets')
           .update({
             last_import_date: new Date().toISOString(),
@@ -1728,6 +1812,15 @@ export async function importSheet(
         warnings: warnings.length ? warnings : undefined,
         import_id: importLogId,
         cross_account_conflicts: crossAccountConflicts.length ? crossAccountConflicts : undefined,
+        conflicts_written: conflictsWritten,
+        incoming_sample: options.dryRun
+          ? incomingBatch.slice(0, 3).map((r) => ({
+              form_type: (r.form_type as string) ?? null,
+              insurance_status: (r.insurance_status as string) ?? null,
+              national_id: (r.national_id as string) ?? null,
+              employee_name: (r.employee_name as string) ?? null,
+            }))
+          : undefined,
         exact_report: exactReport,
       };
     } catch (error) {
@@ -1752,12 +1845,14 @@ export async function importMultiSheetExcel(
     selectedSheets: string[],
     fileName: string,
     accountId?: number | null,
-    accountOverrides?: Map<string, number>
+    accountOverrides?: Map<string, number>,
+    options: ImportRunOptions = {}
   ): Promise<Record<string, ImportResult>> {
     const results: Record<string, ImportResult> = {};
+    const db = options.db ?? supabaseService;
 
     // Create import log
-    const { data: importLog, error: logError } = await supabaseService
+    const { data: importLog, error: logError } = await db
       .from('import_logs')
       .insert({
         source_type: 'multi_sheet_import',
@@ -1774,7 +1869,16 @@ export async function importMultiSheetExcel(
 
     // Import each selected sheet
     for (const sheetName of selectedSheets) {
-      results[sheetName] = await importSheet(companyAccount, sheetName, workbook, importLog.id, accountId ?? null, accountOverrides);
+      // The tally is shared by the whole run (the dry client writes into it), so
+      // each tab's own numbers are the difference it made.
+      const before = options.tally ? snapshotTally(options.tally) : null;
+      results[sheetName] = await importSheet(companyAccount, sheetName, workbook, importLog.id, accountId ?? null, accountOverrides, {
+        ...options,
+        db,
+      });
+      if (options.dryRun && options.tally) {
+        results[sheetName].write_tally = diffTally(before ?? {}, options.tally);
+      }
     }
 
     // Update import log with summary
@@ -1782,7 +1886,7 @@ export async function importMultiSheetExcel(
     const totalUpdated = Object.values(results).reduce((sum, r) => sum + r.updated_employees, 0);
     const totalSkipped = Object.values(results).reduce((sum, r) => sum + r.skipped_rows, 0);
 
-    await supabaseService
+    await db
       .from('import_logs')
       .update({
         rows_accepted: totalNew + totalUpdated,
@@ -1801,7 +1905,7 @@ export async function importMultiSheetExcel(
     // Run conflict detection after import (non-blocking — fires and forgets)
     // The Postgres function detect_all_field_conflicts() scans all employees
     // and inserts into field_conflicts for any field-level mismatch.
-    (supabaseService.rpc('detect_all_field_conflicts') as unknown as Promise<unknown>).then(() => {
+    (db.rpc('detect_all_field_conflicts') as unknown as Promise<unknown>).then(() => {
       console.log('[smartImport] Conflict detection complete after import');
     }).catch((e: unknown) => {
       console.warn('[smartImport] Conflict detection failed (non-critical):', e);
