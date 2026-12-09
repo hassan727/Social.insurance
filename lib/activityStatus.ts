@@ -455,7 +455,24 @@ async function personAccountCtx(sb: any, accountId: number, nid: string, rawCode
   return ctx;
 }
 
+// A person's context is a handful of read-only queries; a search asks for the
+// same person again on every keystroke-complete, every period change and every
+// card reopen. Cached for the same window as the table-wide context, so a repeat
+// costs nothing and a fresh import shows up when the window turns over.
+const personCache = new Map<string, { ctx: ActivityContext; at: number }>();
+const personKey = (p: ActivityInput) =>
+  `${String(p.national_id ?? '').trim()}|${String(p.employee_code ?? '').trim()}|${String(p.company_account ?? '').trim()}`;
+
 export async function loadActivityContextForPerson(p: ActivityInput): Promise<ActivityContext> {
+  const key = personKey(p);
+  const hit = personCache.get(key);
+  if (hit && Date.now() - hit.at < Number(process.env.ACTIVITY_TTL_MS ?? 15 * 60_000)) return hit.ctx;
+  const ctx = await buildPersonContext(p);
+  personCache.set(key, { ctx, at: Date.now() });
+  return ctx;
+}
+
+async function buildPersonContext(p: ActivityInput): Promise<ActivityContext> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sb: any = supabaseService;
   const nid = String(p.national_id ?? '').trim();

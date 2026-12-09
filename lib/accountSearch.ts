@@ -8,6 +8,7 @@
 import { supabaseService } from '@/lib/supabaseServer';
 import { buildLitMonths, type MonthRow } from '@/lib/monthLighting';
 import { getSnapshot } from '@/lib/employeeSnapshot';
+import { computeActivity, loadActivityContextForPeople } from '@/lib/activityStatus';
 import type { SearchCandidate } from '@/lib/lookupService';
 import { nidProblem, holdReason } from '@/lib/reviewFlags';
 
@@ -27,6 +28,11 @@ type PayRow = {
 const MAX_CARDS = 60;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NID_RE = /^[0-9]{14}$/;
+/**
+ * Above this many people a search keeps the table-wide snapshot instead of
+ * reading each person's own rows: a list of hundreds would be hundreds of reads.
+ */
+const PER_PERSON_ACTIVITY_LIMIT = 25;
 
 export function normName(s: string | null | undefined): string {
   return String(s || '')
@@ -176,7 +182,35 @@ export async function searchRecords(term: string, scope?: string | null, mode?: 
   ]);
 
   const out: SearchCandidate[] = [];
-  const snap = await getSnapshot();
+  // A search needs the activity of the people it found, not of the whole table.
+  // getSnapshot() reads all 9,825 master rows plus the two latest payroll months
+  // of every account: measured 20.3 s on its own, and the first search after a
+  // restart waited 10 s for the card because of it (2026-12-09). The per-person
+  // context reads only the rows of the people in hand. A wide list (a name
+  // search returning hundreds) keeps the snapshot: that many people would be
+  // that many reads.
+  const perPerson = masterList.length > 0 && masterList.length <= PER_PERSON_ACTIVITY_LIMIT;
+  const actCtx = perPerson
+    ? await loadActivityContextForPeople(masterList.map((m) => ({
+        company_account: accById.get(m.account_id ?? -1)?.account_code ?? null,
+        employee_code: m.employee_code,
+        national_id: m.national_id,
+        employee_name: m.employee_name,
+      })))
+    : null;
+  const snap = actCtx ? null : await getSnapshot();
+  const activityStateOf = (m: MasterRow) =>
+    actCtx
+      ? computeActivity(
+          {
+            company_account: accById.get(m.account_id ?? -1)?.account_code ?? null,
+            employee_code: m.employee_code,
+            national_id: m.national_id,
+            employee_name: m.employee_name,
+          },
+          actCtx
+        ).state
+      : (snap?.activity.get(m.id)?.state ?? null);
   const monthKey = (y: number, m: number) => `${y}-${m}`;
   const latest = (keys: string[]) => keys
     .map((k) => k.split('-').map(Number) as [number, number])
@@ -213,7 +247,7 @@ export async function searchRecords(term: string, scope?: string | null, mode?: 
       record_kind: 'master',
       operating_no: m.operating_no,
       status: m.current_status,
-      activity_state: snap.activity.get(m.id)?.state ?? null,
+      activity_state: activityStateOf(m),
       insurance_status: m.insurance_status,
       insurance_number: m.insurance_number,
       job_title: m.current_job_title,

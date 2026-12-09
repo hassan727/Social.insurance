@@ -11,6 +11,8 @@
  *        calendar for that month and year.
  */
 
+import { parseAnyDate } from './dates';
+
 export type CommonMonth = {
   year: number;
   month: number;
@@ -86,7 +88,11 @@ export function computeS1Date(
   attendanceDays: number | null | undefined,
   recordedDate: string | null | undefined
 ): S1CalculationInfo {
-  const recorded = String(recordedDate ?? '').trim();
+  // A date the file carries, in whatever shape it arrives (an ISO string, dd/mm/yyyy,
+  // an Excel serial, or a driver Date whose toString() prints "Thu Feb 01 2024 …").
+  // parseAnyDate is the one normalizer; printing the driver's toString() on a card
+  // was the bug this replaces (2026-12-09).
+  const recorded = parseAnyDate(recordedDate) ?? '';
   if (recorded) {
     return {
       calculatedDate: recorded,

@@ -413,6 +413,18 @@ export default function LookupPage() {
     fetch(buildSearchUrl(nid, 'auto')).catch(() => { /* history logging must never block opening the card */ });
   };
 
+  /**
+   * Nothing searched, nothing on screen. Used whenever the box no longer holds a
+   * searchable term, so no result from an earlier term can sit under a new one.
+   */
+  const clearResults = () => {
+    setCandidates([]);
+    setDetails(null);
+    setSelectedCandidate(null);
+    setSearching(false);
+    setDropdownOpen(false);
+  };
+
   const handleQueryChange = (val: string, periodVal: string = searchTargetPeriod) => {
     setQuery(val);
     if (timerRef.current) clearTimeout(timerRef.current);
@@ -427,18 +439,16 @@ export default function LookupPage() {
         setSearchTargetPeriod('auto');
         currentPeriod = 'auto';
       }
-      setCandidates([]);
-      setSearching(false);
-      setDropdownOpen(false);
+      clearResults();
       return;
     }
 
     // Never search an incomplete national id: a partial id matches other people
-    // and used to flash a wrong employee before the right one.
+    // and used to flash a wrong employee before the right one. The screen is
+    // cleared with it: leaving the previous man's card under a new term made the
+    // screen read as if the term had matched him (2026-12-09).
     if (!queryIsSearchable(val)) {
-      setCandidates([]);
-      setSearching(false);
-      setDropdownOpen(false);
+      clearResults();
       return;
     }
 
@@ -589,8 +599,10 @@ export default function LookupPage() {
       const data = await res.json();
       if (reqId !== detailsReq.current) return;
       if (data.success) {
+        // No toast here. Opening a card is not an action that needs confirming:
+        // the card on screen is the answer. The old «تم استدعاء: …» line fired on
+        // every search-opened card, from a place that owns no action (2026-12-09).
         setDetails(data.details);
-        if (year === undefined || month === undefined) toast.success(`تم استدعاء: ${c.employee_name || 'الموظف'}`);
       }
     } catch { toast.error('خطأ أثناء استدعاء البيانات'); }
     finally { if (reqId === detailsReq.current) setLoadingDetails(false); }

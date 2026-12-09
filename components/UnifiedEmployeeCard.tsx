@@ -162,7 +162,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                 </span>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 4 }}>
                   <span className="font-mono-pro" style={{ fontSize: 24, fontWeight: 900, color: s1?.calculatedDate ? 'var(--info)' : s1?.recordedDate ? 'var(--ink-0)' : 'var(--warn)' }}>
-                    {s1?.calculatedDate || s1?.recordedDate || '—'}
+                    {dmy(s1?.calculatedDate || s1?.recordedDate || '') || '—'}
                   </span>
                 </div>
               </div>
