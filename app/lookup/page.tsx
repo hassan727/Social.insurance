@@ -109,7 +109,7 @@ function CopyableCellNumber({ value, label }: { value?: string | number | null; 
         }}
         style={{
           background: copied ? 'rgba(52,211,153,0.25)' : 'var(--ink-wash-5)',
-          border: `1px solid ${copied ? 'var(--success)' : 'rgba(15,23,42,0.16)'}`,
+          border: `1px solid ${copied ? 'var(--success)' : 'var(--ink-wash-9)'}`,
           borderRadius: 6,
           padding: '2px 5px',
           cursor: 'pointer',
@@ -167,7 +167,7 @@ function InsJobEditField({ value, saving, onSave, placeholder, mono, label = 'م
           onClick={(e) => { e.stopPropagation(); setDraft(value || ''); setEditing(true); }}
           title={`تعديل ${label} — يُحفظ في الماستر (ملف الموظف)`}
           aria-label={`تعديل ${label}`}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px', borderRadius: 8, fontSize: 10, fontWeight: 800, background: 'rgba(251,191,36,0.15)', border: '1px solid rgba(251,191,36,0.5)', color: 'var(--warn)', cursor: 'pointer', flexShrink: 0 }}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px', borderRadius: 8, fontSize: 10, fontWeight: 800, background: 'var(--warn-wash)', border: '1px solid rgba(251,191,36,0.5)', color: 'var(--warn)', cursor: 'pointer', flexShrink: 0 }}
         >
           ✏️ تعديل
         </button>
@@ -1075,7 +1075,7 @@ export default function LookupPage() {
                           fontSize: 12,
                           fontWeight: 800,
                           color: 'var(--warn)',
-                          background: 'rgba(251,191,36,0.15)',
+                          background: 'var(--warn-wash)',
                           border: '1px solid rgba(251,191,36,0.4)',
                           borderRadius: 10,
                           padding: '4px 12px',
@@ -1128,7 +1128,7 @@ export default function LookupPage() {
                       setCandidates([]);
                       setDropdownOpen(false);
                     }}
-                    style={{ padding: '10px 12px', minWidth: 140, borderRadius: 10, background: 'var(--ink-wash-4)', color: 'var(--ink-0)', border: '1px solid rgba(15,23,42,0.16)', fontSize: 14, fontWeight: 700 }}
+                    style={{ padding: '10px 12px', minWidth: 140, borderRadius: 10, background: 'var(--ink-wash-4)', color: 'var(--ink-0)', border: '1px solid var(--ink-wash-9)', fontSize: 14, fontWeight: 700 }}
                   >
                     <option value="nid">الرقم القومي</option>
                     <option value="code">كود الأداء</option>
@@ -1146,7 +1146,7 @@ export default function LookupPage() {
                       setCandidates([]);
                       setDropdownOpen(false);
                     }}
-                    style={{ padding: '10px 12px', minWidth: 200, borderRadius: 10, background: 'var(--ink-wash-4)', color: 'var(--ink-0)', border: '1px solid rgba(15,23,42,0.16)', fontSize: 14, fontWeight: 700 }}
+                    style={{ padding: '10px 12px', minWidth: 200, borderRadius: 10, background: 'var(--ink-wash-4)', color: 'var(--ink-0)', border: '1px solid var(--ink-wash-9)', fontSize: 14, fontWeight: 700 }}
                   >
                     <option value="all">كل الـ Accounts</option>
                     {accountOptions.map((a) => (
@@ -1469,7 +1469,7 @@ export default function LookupPage() {
                               </span>
                             </div>
                             {c.account_display?.status === 'conflict' ? (
-                              <span style={{ fontSize: 10, padding: '3px 8px', borderRadius: 6, fontWeight: 800, background: 'rgba(251,191,36,0.15)', border: '1px solid rgba(251,191,36,0.5)', color: 'var(--warn)' }}>
+                              <span style={{ fontSize: 10, padding: '3px 8px', borderRadius: 6, fontWeight: 800, background: 'var(--warn-wash)', border: '1px solid rgba(251,191,36,0.5)', color: 'var(--warn)' }}>
                                 غير محسوم: {c.account_display.masterCode || '—'} / {c.account_display.waradCode || '—'}
                               </span>
                             ) : c.company_account && c.company_account !== '—' ? (
@@ -1478,7 +1478,7 @@ export default function LookupPage() {
                               </span>
                             ) : null}
                             {c.record_kind === 'unlinked_payroll' && (
-                              <span style={{ fontSize: 11, padding: '3px 8px', borderRadius: 6, fontWeight: 800, background: 'rgba(251,191,36,0.15)', border: '1px solid rgba(251,191,36,0.5)', color: 'var(--warn)' }}>
+                              <span style={{ fontSize: 11, padding: '3px 8px', borderRadius: 6, fontWeight: 800, background: 'var(--warn-wash)', border: '1px solid rgba(251,191,36,0.5)', color: 'var(--warn)' }}>
                                 غير مربوط بالرقم القومي
                               </span>
                             )}
@@ -1561,7 +1561,7 @@ export default function LookupPage() {
                             </FieldCard>
                             <FieldCard label="الشركة">
                               {c.account_display?.status === 'conflict' ? (
-                                <span style={{ display: 'inline-block', fontSize: 11, padding: '3px 8px', borderRadius: 8, fontWeight: 800, lineHeight: 1.5, whiteSpace: 'normal', wordBreak: 'break-word', textAlign: 'center', background: 'rgba(251,191,36,0.15)', border: '1px solid rgba(251,191,36,0.5)', color: 'var(--warn)' }}>
+                                <span style={{ display: 'inline-block', fontSize: 11, padding: '3px 8px', borderRadius: 8, fontWeight: 800, lineHeight: 1.5, whiteSpace: 'normal', wordBreak: 'break-word', textAlign: 'center', background: 'var(--warn-wash)', border: '1px solid rgba(251,191,36,0.5)', color: 'var(--warn)' }}>
                                   غير محسوم: {c.account_display.masterCode || '—'}/{c.account_display.waradCode || '—'}
                                 </span>
                               ) : c.company_account && c.company_account !== '—' ? (
@@ -1668,7 +1668,7 @@ export default function LookupPage() {
                             )}
                             {searchPurpose === 'discrepancy' && (
                               <FieldCard label="موقف المناقضة ⚠️" accent="var(--warn)">
-                                <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'rgba(251,191,36,0.15)', border: '1px solid rgba(251,191,36,0.4)', color: 'var(--warn)' }}>
+                                <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'var(--warn-wash)', border: '1px solid rgba(251,191,36,0.4)', color: 'var(--warn)' }}>
                                   ⚠️ {c.insurance_status === 'مناقضة' ? 'مناقضة مسجلة' : 'فحص مناقضة'}
                                 </span>
                               </FieldCard>
@@ -1749,7 +1749,7 @@ export default function LookupPage() {
                                 ق.ق: {details.identifiers.national_id || '—'}
                               </span>
                               {details.accountDisplay?.status === 'conflict' ? (
-                                <span style={{ fontSize: 11, padding: '2px 9px', borderRadius: 7, fontWeight: 800, background: 'rgba(251,191,36,0.15)', border: '1px solid rgba(251,191,36,0.5)', color: 'var(--warn)' }}>
+                                <span style={{ fontSize: 11, padding: '2px 9px', borderRadius: 7, fontWeight: 800, background: 'var(--warn-wash)', border: '1px solid rgba(251,191,36,0.5)', color: 'var(--warn)' }}>
                                   Account: غير محسوم — دليل: {details.accountDisplay.masterCode || '—'} / وارد: {details.accountDisplay.waradCode || '—'}
                                 </span>
                               ) : details.accountDisplay?.status === 'resolved' && details.accountDisplay.code ? (
@@ -1891,7 +1891,7 @@ export default function LookupPage() {
                       borderRadius: 16,
                       background: 'var(--ink-wash-2)',
                       border: '1px solid var(--ink-wash-5)',
-                      boxShadow: '0 8px 24px rgba(0,0,0,0.3)',
+                      boxShadow: '0 8px 24px var(--shadow-wash)',
                     }}>
                       <button
                         type="button"
@@ -2219,7 +2219,7 @@ export default function LookupPage() {
                             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                               {[
                                 { label: 'في المرتبات', data: details.firstAppearances.payroll, color: 'var(--primary)', bg: 'rgba(79,70,229,0.05)', border: 'var(--brand-wash-2)' },
-                                { label: 'في التأمينات', data: details.firstAppearances.insurance, color: 'var(--success)', bg: 'rgba(16,185,129,0.08)', border: 'rgba(16,185,129,0.2)' },
+                                { label: 'في التأمينات', data: details.firstAppearances.insurance, color: 'var(--success)', bg: 'rgba(16,185,129,0.08)', border: 'var(--success-wash-2)' },
                                 { label: 'في المصدرين معاً', data: details.firstAppearances.both, color: 'var(--violet)', bg: 'rgba(139,92,246,0.08)', border: 'rgba(124,58,237,0.07)' },
                               ].map(({ label, data, color, bg, border }) => (
                                 <div key={label} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', borderRadius: 14, background: bg, border: `1px solid ${border}` }}>
@@ -2273,7 +2273,7 @@ export default function LookupPage() {
                                 <div>
                                   <p style={{ fontSize: 14, fontWeight: 900, color: 'var(--success)', marginBottom: 6 }}>تم الفحص — لا توجد استقالة مسجلة</p>
                                 </div>
-                                <div style={{ padding: '8px 16px', borderRadius: 10, background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.2)', fontSize: 11, color: 'var(--success)', fontWeight: 700 }}>
+                                <div style={{ padding: '8px 16px', borderRadius: 10, background: 'rgba(16,185,129,0.08)', border: '1px solid var(--success-wash-2)', fontSize: 11, color: 'var(--success)', fontWeight: 700 }}>
                                   ✓ تم البحث في سجل الاستقالات ولم يُعثر على سجل
                                 </div>
                               </div>

@@ -725,7 +725,7 @@ export default function EmployeeProfilePage({
                 <InfoRow label="الوظيفة" value={emp.resolved?.jobTitle ?? emp.current_job_title} accent={ca('current_job_title')} />
                 <InfoRow label="الإدارة" value={cv('current_department', emp.current_department)} accent={ca('current_department')} />
                 <InfoRow label="المنطقة" value={cv('current_region', emp.current_region)} accent={ca('current_region')} />
-                <InfoRow label="تاريخ الاستلام" value={cv('hire_date', dmy(emp.hire_date))} icon={<Calendar style={{ width: 9, height: 9 }} />} accent={ca('hire_date', '#38bdf8')} />
+                <InfoRow label="تاريخ الاستلام" value={cv('hire_date', dmy(emp.hire_date))} icon={<Calendar style={{ width: 9, height: 9 }} />} accent={ca('hire_date', 'var(--accent-sky)')} />
                 {emp.resignation_date && (
                   <InfoRow label="تاريخ الاستقالة" value={dmy(emp.resignation_date)} accent="var(--danger)" />
                 )}

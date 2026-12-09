@@ -397,7 +397,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
         />
 
         {openSections.social && (
-          <div style={{ padding: '16px', background: 'rgba(0,0,0,0.2)', display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ padding: '16px', background: 'var(--shadow-wash-2)', display: 'flex', flexDirection: 'column', gap: 14 }}>
             {/* Status cards grid */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 10 }}>
               {INSURANCE_OPTIONS.map((opt) => {
@@ -451,7 +451,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                     width: '100%',
                     padding: '10px 12px',
                     borderRadius: 10,
-                    background: 'rgba(0,0,0,0.3)',
+                    background: 'var(--shadow-wash)',
                     border: '1px solid rgba(251,191,36,0.3)',
                     color: 'var(--warn)',
                     fontSize: 13,
@@ -498,7 +498,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
             />
 
             {openSections.archives && (
-              <div style={{ padding: '16px', background: 'rgba(0,0,0,0.2)', display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div style={{ padding: '16px', background: 'var(--shadow-wash-2)', display: 'flex', flexDirection: 'column', gap: 14 }}>
 
                 {/* Interactive documents grid */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8 }}>
@@ -594,7 +594,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
         />
 
         {openSections.res && (
-          <div style={{ padding: '16px', background: 'rgba(0,0,0,0.2)', display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ padding: '16px', background: 'var(--shadow-wash-2)', display: 'flex', flexDirection: 'column', gap: 12 }}>
             {/* Resignation summary from loaded data */}
             {details.resignation?.found && (
               <div style={{ padding: '10px 14px', borderRadius: 10, background: 'rgba(251,113,133,0.08)', border: '1px solid rgba(251,113,133,0.3)', fontSize: 12, color: 'var(--danger)' }}>
@@ -616,7 +616,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
 
             {/* S6 calculation summary */}
             {details.s6_calculation && (
-              <div style={{ padding: '10px 14px', borderRadius: 10, background: 'rgba(0,0,0,0.2)', border: '1px solid var(--ink-wash-5)', fontSize: 12 }}>
+              <div style={{ padding: '10px 14px', borderRadius: 10, background: 'var(--shadow-wash-2)', border: '1px solid var(--ink-wash-5)', fontSize: 12 }}>
                 <div style={{ color: 'var(--ink-4)', marginBottom: 4, fontWeight: 700 }}>نهاية الاشتراك (س6):</div>
                 <div style={{ color: (details.resolved?.s6?.date || details.s6_calculation.calculatedDate) ? 'var(--danger)' : 'var(--ink-3)', fontFamily: 'monospace', fontWeight: 800 }}>
                   {details.resolved?.s6?.date ? dmy(details.resolved.s6.date) : (details.s6_calculation.calculatedDate ? dmy(details.s6_calculation.calculatedDate) : (details.s6_calculation.status === 'active' ? 'مستمر بالخدمة' : (details.s6_calculation.message || '—')))}
@@ -643,7 +643,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                   style={{
                     width: 22, height: 22, borderRadius: 6, flexShrink: 0,
                     background: state.res_ready_for_s6 ? 'var(--danger)' : 'var(--ink-wash-5)',
-                    border: `2px solid ${state.res_ready_for_s6 ? 'var(--danger)' : 'rgba(15,23,42,0.16)'}`,
+                    border: `2px solid ${state.res_ready_for_s6 ? 'var(--danger)' : 'var(--ink-wash-9)'}`,
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                   }}
                 >
@@ -670,7 +670,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                   style={{
                     width: 22, height: 22, borderRadius: 6, flexShrink: 0,
                     background: state.res_supplied_s6 ? 'var(--primary)' : 'var(--ink-wash-5)',
-                    border: `2px solid ${state.res_supplied_s6 ? 'var(--primary)' : 'rgba(15,23,42,0.16)'}`,
+                    border: `2px solid ${state.res_supplied_s6 ? 'var(--primary)' : 'var(--ink-wash-9)'}`,
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                   }}
                 >
@@ -740,7 +740,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
         />
 
         {openSections.newEmp && (
-          <div style={{ padding: '16px', background: 'rgba(0,0,0,0.2)', display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ padding: '16px', background: 'var(--shadow-wash-2)', display: 'flex', flexDirection: 'column', gap: 14 }}>
             {/* Toggle add to New */}
             <label
               style={{
@@ -756,7 +756,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                 style={{
                   width: 22, height: 22, borderRadius: 6, flexShrink: 0,
                   background: state.add_to_new_sheet ? 'var(--info)' : 'var(--ink-wash-5)',
-                  border: `2px solid ${state.add_to_new_sheet ? 'var(--info)' : 'rgba(15,23,42,0.16)'}`,
+                  border: `2px solid ${state.add_to_new_sheet ? 'var(--info)' : 'var(--ink-wash-9)'}`,
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                 }}
               >
@@ -862,7 +862,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
         />
 
         {openSections.requests && (
-          <div style={{ padding: '16px', background: 'rgba(0,0,0,0.2)', display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ padding: '16px', background: 'var(--shadow-wash-2)', display: 'flex', flexDirection: 'column', gap: 12 }}>
             {/* Existing requests */}
             {(details.unifiedProfile?.requests?.length ?? 0) > 0 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 4 }}>
@@ -966,7 +966,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
           onToggle={() => toggleSection('note')}
         />
         {openSections.note && (
-          <div style={{ padding: '14px 16px', background: 'rgba(0,0,0,0.2)' }}>
+          <div style={{ padding: '14px 16px', background: 'var(--shadow-wash-2)' }}>
             <textarea
               value={state.checklist_note}
               onChange={(e) => update('checklist_note', e.target.value)}

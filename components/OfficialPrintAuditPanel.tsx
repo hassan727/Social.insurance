@@ -731,7 +731,7 @@ export default function OfficialPrintAuditPanel() {
               disabled={savingPrintDate || !printDateDraft || printDateDraft === (printRecord?.print_date || '')}
               style={{
                 padding: '5px 14px', borderRadius: 8, border: 'none', cursor: 'pointer',
-                background: savingPrintDate || !printDateDraft || printDateDraft === (printRecord?.print_date || '') ? 'var(--border)' : '#6366f1',
+                background: savingPrintDate || !printDateDraft || printDateDraft === (printRecord?.print_date || '') ? 'var(--border)' : 'var(--primary-soft)',
                 color: 'var(--white)', fontSize: '0.78rem', fontWeight: 800,
               }}
             >
@@ -867,7 +867,7 @@ export default function OfficialPrintAuditPanel() {
                           onMouseLeave={(e) => (e.currentTarget.style.background = isEven ? 'transparent' : 'var(--surface-2)')}
                         >
                           {/* المعرف المركب */}
-                          <td style={{ padding: '8px 12px', borderBottom: '1px solid rgba(148,163,184,0.06)' }}>
+                          <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--slate-wash-3)' }}>
                             <span style={{
                               fontFamily: 'IBM Plex Mono, monospace',
                               fontSize: '0.73rem', color: 'var(--primary)',
@@ -878,7 +878,7 @@ export default function OfficialPrintAuditPanel() {
                           </td>
 
                           {/* الشركة */}
-                          <td style={{ padding: '8px 12px', borderBottom: '1px solid rgba(148,163,184,0.06)' }}>
+                          <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--slate-wash-3)' }}>
                             <span style={{
                               display: 'inline-block', padding: '2px 8px', borderRadius: 6,
                               background: rec.companyAccount === 'E.G' ? 'rgba(99,102,241,0.15)' : 'rgba(234,179,8,0.15)',
@@ -890,7 +890,7 @@ export default function OfficialPrintAuditPanel() {
                           </td>
 
                           {/* الرقم القومي */}
-                          <td style={{ padding: '8px 12px', borderBottom: '1px solid rgba(148,163,184,0.06)' }}>
+                          <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--slate-wash-3)' }}>
                             <span style={{
                               fontFamily: 'IBM Plex Mono, monospace',
                               fontSize: '0.75rem', color: 'var(--line)',
@@ -902,14 +902,14 @@ export default function OfficialPrintAuditPanel() {
                           </td>
 
                           {/* الاسم بالشركة */}
-                          <td style={{ padding: '8px 12px', borderBottom: '1px solid rgba(148,163,184,0.06)', maxWidth: 160 }}>
+                          <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--slate-wash-3)', maxWidth: 160 }}>
                             <span style={{ color: 'var(--ink-0)', fontWeight: 600, fontSize: '0.78rem' }}>
                               {rec.employeeName || '—'}
                             </span>
                           </td>
 
                           {/* الاسم بالبرنت */}
-                          <td style={{ padding: '8px 12px', borderBottom: '1px solid rgba(148,163,184,0.06)', maxWidth: 160 }}>
+                          <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--slate-wash-3)', maxWidth: 160 }}>
                             <span style={{
                               color: rec.nameMatchConfidence === 'متطابق' ? 'var(--success)'
                                 : rec.nameMatchConfidence === 'غير مسجل بالبرنت' ? 'var(--danger)'
@@ -922,14 +922,14 @@ export default function OfficialPrintAuditPanel() {
                           </td>
 
                           {/* الوظيفة الفعلية */}
-                          <td style={{ padding: '8px 12px', borderBottom: '1px solid rgba(148,163,184,0.06)' }}>
+                          <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--slate-wash-3)' }}>
                             <span style={{ color: 'var(--ink-3)', fontSize: '0.78rem' }}>
                               {rec.actualJobTitle || '—'}
                             </span>
                           </td>
 
                           {/* المهنة بالتأمينات */}
-                          <td style={{ padding: '8px 12px', borderBottom: '1px solid rgba(148,163,184,0.06)' }}>
+                          <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--slate-wash-3)' }}>
                             <span style={{
                               color: rec.jobConflictStatus === 'تعارض مسميات' ? 'var(--warn)' : 'var(--ink-3)',
                               fontSize: '0.78rem', fontWeight: rec.jobConflictStatus === 'تعارض مسميات' ? 700 : 400,
@@ -939,7 +939,7 @@ export default function OfficialPrintAuditPanel() {
                           </td>
 
                           {/* الحالة التأمينية */}
-                          <td style={{ padding: '8px 12px', borderBottom: '1px solid rgba(148,163,184,0.06)' }}>
+                          <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--slate-wash-3)' }}>
                             <span style={{
                               fontFamily: 'IBM Plex Mono, monospace',
                               fontSize: '0.72rem',
@@ -950,7 +950,7 @@ export default function OfficialPrintAuditPanel() {
                           </td>
 
                           {/* التصنيف الجنائي */}
-                          <td style={{ padding: '8px 12px', borderBottom: '1px solid rgba(148,163,184,0.06)' }}>
+                          <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--slate-wash-3)' }}>
                             <div style={{
                               display: 'inline-flex', alignItems: 'center', gap: 5,
                               padding: '3px 10px', borderRadius: 20,

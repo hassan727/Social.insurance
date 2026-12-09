@@ -50,7 +50,7 @@ function CopyableBadge({ label, value, mono = false, accent }: { label: string; 
               setTimeout(() => setCopied(false), 1800);
             }}
             style={{
-              background: copied ? 'rgba(16,185,129,0.2)' : 'var(--ink-wash-4)',
+              background: copied ? 'var(--success-wash-2)' : 'var(--ink-wash-4)',
               border: 'none',
               borderRadius: 6,
               padding: 4,
@@ -308,7 +308,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
       <div className="glass-card" style={{ borderRadius: 20, padding: '1.5rem', border: '1px solid rgba(16,185,129,0.25)' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 16, borderBottom: '1px solid var(--ink-wash-5)', paddingBottom: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{ width: 38, height: 38, borderRadius: 10, background: 'rgba(16,185,129,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--success-wash-2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <FolderCheck style={{ width: 20, height: 20, color: 'var(--success)' }} />
             </div>
             <div>
@@ -555,7 +555,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
       <div className="glass-card" style={{ borderRadius: 20, padding: '1.5rem', border: `1px solid ${discs.length > 0 ? 'rgba(245,158,11,0.35)' : 'rgba(16,185,129,0.25)'}` }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, borderBottom: '1px solid var(--ink-wash-5)', paddingBottom: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{ width: 38, height: 38, borderRadius: 10, background: discs.length > 0 ? 'rgba(245,158,11,0.2)' : 'rgba(16,185,129,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: 38, height: 38, borderRadius: 10, background: discs.length > 0 ? 'rgba(245,158,11,0.2)' : 'var(--success-wash-2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <ShieldAlert style={{ width: 20, height: 20, color: discs.length > 0 ? 'var(--warn)' : 'var(--success)' }} />
             </div>
             <div>

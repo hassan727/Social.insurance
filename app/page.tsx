@@ -115,7 +115,7 @@ export default function HomePage() {
         {/* Executive KPI Grid */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, marginBottom: 32 }}>
           {/* Card 1: Total Employees */}
-          <div style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 20 }}>
+          <div style={{ background: 'var(--on-dark-wash-1)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 20 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
               <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-faint)' }}>إجمالي الموظفين</span>
               <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(99,102,241,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -131,14 +131,14 @@ export default function HomePage() {
           </div>
 
           {/* Card 2: E.G Account */}
-          <div style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 20 }}>
+          <div style={{ background: 'var(--on-dark-wash-1)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 20 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
               <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-faint)' }}>Account غاز مصر (E.G)</span>
               <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(56,189,248,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Building2 style={{ width: 18, height: 18, color: '#38bdf8' }} />
+                <Building2 style={{ width: 18, height: 18, color: 'var(--accent-sky)' }} />
               </div>
             </div>
-            <div style={{ fontSize: 30, fontWeight: 900, color: '#38bdf8', fontFamily: 'monospace' }}>
+            <div style={{ fontSize: 30, fontWeight: 900, color: 'var(--accent-sky)', fontFamily: 'monospace' }}>
               {loading ? '—' : stats.egCount.toLocaleString()}
             </div>
             <div style={{ marginTop: 8, fontSize: 12, color: 'var(--text-muted)' }}>
@@ -147,7 +147,7 @@ export default function HomePage() {
           </div>
 
           {/* Card 3: m.g Account */}
-          <div style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 20 }}>
+          <div style={{ background: 'var(--on-dark-wash-1)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 20 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
               <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-faint)' }}>Account مودرن جاز (m.g)</span>
               <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(168,85,247,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -163,7 +163,7 @@ export default function HomePage() {
           </div>
 
           {/* Card 4: Insured Employees */}
-          <div style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 20 }}>
+          <div style={{ background: 'var(--on-dark-wash-1)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 20 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
               <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-faint)' }}>المؤمن عليهم</span>
               <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(16,185,129,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -254,7 +254,7 @@ export default function HomePage() {
               style={{ textDecoration: 'none' }}
               className="glass-card-hover"
             >
-              <div style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 24, height: '100%' }}>
+              <div style={{ background: 'var(--on-dark-wash-1)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 24, height: '100%' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
                   <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(99,102,241,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <Users style={{ width: 22, height: 22, color: '#818cf8' }} />
@@ -276,7 +276,7 @@ export default function HomePage() {
               style={{ textDecoration: 'none' }}
               className="glass-card-hover"
             >
-              <div style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 24, height: '100%' }}>
+              <div style={{ background: 'var(--on-dark-wash-1)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 24, height: '100%' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
                   <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(168,85,247,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <Search style={{ width: 22, height: 22, color: '#c084fc' }} />
@@ -298,7 +298,7 @@ export default function HomePage() {
               style={{ textDecoration: 'none' }}
               className="glass-card-hover"
             >
-              <div style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 24, height: '100%' }}>
+              <div style={{ background: 'var(--on-dark-wash-1)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 24, height: '100%' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
                   <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(6,182,212,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <Sliders style={{ width: 22, height: 22, color: '#06b6d4' }} />
@@ -320,7 +320,7 @@ export default function HomePage() {
               style={{ textDecoration: 'none' }}
               className="glass-card-hover"
             >
-              <div style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 24, height: '100%' }}>
+              <div style={{ background: 'var(--on-dark-wash-1)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 24, height: '100%' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
                   <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(245,158,11,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <AlertTriangle style={{ width: 22, height: 22, color: '#f59e0b' }} />
@@ -342,7 +342,7 @@ export default function HomePage() {
               style={{ textDecoration: 'none' }}
               className="glass-card-hover"
             >
-              <div style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 24, height: '100%' }}>
+              <div style={{ background: 'var(--on-dark-wash-1)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 24, height: '100%' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
                   <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(236,72,153,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <GitMerge style={{ width: 22, height: 22, color: '#ec4899' }} />
@@ -364,9 +364,9 @@ export default function HomePage() {
               style={{ textDecoration: 'none' }}
               className="glass-card-hover"
             >
-              <div style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 24, height: '100%' }}>
+              <div style={{ background: 'var(--on-dark-wash-1)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 24, height: '100%' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-                  <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(16,185,129,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <div style={{ width: 44, height: 44, borderRadius: 12, background: 'var(--success-wash-2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <UploadCloud style={{ width: 22, height: 22, color: '#34d399' }} />
                   </div>
                   <ArrowUpRight style={{ width: 18, height: 18, color: 'var(--text-muted)' }} />

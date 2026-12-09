@@ -1113,3 +1113,16 @@ body:has(.theme-pro) .app-header [style*="position: fixed"]:not([style*="rgba(0,
   --line: #e2e8f0;
   --white: #ffffff;
 }
+
+:root {
+  --accent-sky: #38bdf8;
+  --primary-soft: #6366f1;
+  --on-dark-wash-1: rgba(255, 255, 255, 0.025);
+  --ink-wash-9: rgba(15, 23, 42, 0.16);
+  --slate-wash-3: rgba(148, 163, 184, 0.06);
+  --slate-wash-4: rgba(148, 163, 184, 0.15);
+  --warn-wash: rgba(251, 191, 36, 0.15);
+  --success-wash-2: rgba(16, 185, 129, 0.2);
+  --shadow-wash: rgba(0, 0, 0, 0.3);
+  --shadow-wash-2: rgba(0, 0, 0, 0.2);
+}

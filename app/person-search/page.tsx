@@ -64,7 +64,7 @@ export default function PersonSearchPage() {
         <button
           onClick={() => void run()}
           disabled={busy || q.trim().length < 2}
-          style={{ padding: '9px 18px', borderRadius: 10, border: 'none', cursor: 'pointer', background: '#38bdf8', color: '#04121f', fontWeight: 800, opacity: busy || q.trim().length < 2 ? 0.55 : 1 }}
+          style={{ padding: '9px 18px', borderRadius: 10, border: 'none', cursor: 'pointer', background: 'var(--accent-sky)', color: '#04121f', fontWeight: 800, opacity: busy || q.trim().length < 2 ? 0.55 : 1 }}
         >{busy ? 'بيدور…' : 'ابحث'}</button>
       </div>
 
@@ -102,7 +102,7 @@ export default function PersonSearchPage() {
                 </span>
                 <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   {Object.keys(p.sources).map((s) => (
-                    <span key={s} style={{ fontSize: '0.71rem', fontWeight: 700, padding: '2px 8px', borderRadius: 8, background: 'rgba(56,189,248,0.14)', color: '#38bdf8' }}>{SRC[s] || s}</span>
+                    <span key={s} style={{ fontSize: '0.71rem', fontWeight: 700, padding: '2px 8px', borderRadius: 8, background: 'rgba(56,189,248,0.14)', color: 'var(--accent-sky)' }}>{SRC[s] || s}</span>
                   ))}
                   <span style={{ fontSize: '0.71rem', color: 'var(--text-faint)' }}>{p.sourceCount} مصادر</span>
                 </span>
@@ -111,7 +111,7 @@ export default function PersonSearchPage() {
               {open === p.nationalId && (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 8, padding: '0 13px 13px' }}>
                   {Object.entries(p.sources).map(([s, hit]) => (
-                    <div key={s} style={{ border: '1px solid rgba(148,163,184,0.15)', borderRadius: 10, padding: 10, background: 'rgba(148,163,184,0.06)' }}>
+                    <div key={s} style={{ border: '1px solid var(--slate-wash-4)', borderRadius: 10, padding: 10, background: 'var(--slate-wash-3)' }}>
                       <div style={{ fontSize: '0.79rem', fontWeight: 800, color: 'var(--text-on-dark)', marginBottom: 6 }}>{SRC[s] || s}</div>
                       {Object.entries(hit).map(([k, v]) => (
                         <div key={k} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: '0.75rem', color: '#cbd5e1' }}>

@@ -989,7 +989,7 @@ export default function SmartImportPage() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--ink-0)' }}>{sheet.display_name}</span>
                       {!sheet.is_registered && (
-                        <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--warn)', padding: '2px 6px', borderRadius: 6, background: 'rgba(251,191,36,0.15)', border: '1px solid rgba(180,83,9,0.25)' }}>
+                        <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--warn)', padding: '2px 6px', borderRadius: 6, background: 'var(--warn-wash)', border: '1px solid rgba(180,83,9,0.25)' }}>
                           جديدة
                         </span>
                       )}

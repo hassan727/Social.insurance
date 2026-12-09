@@ -262,7 +262,7 @@ export default function EmployeesListPage() {
             style={{
               padding: '6px 14px', borderRadius: 10,
               background: account === 'ALL' ? '#4f46e5' : 'var(--ink-wash-3)',
-              border: `1px solid ${account === 'ALL' ? '#6366f1' : 'var(--ink-wash-6)'}`,
+              border: `1px solid ${account === 'ALL' ? 'var(--primary-soft)' : 'var(--ink-wash-6)'}`,
               color: account === 'ALL' ? 'var(--white)' : 'var(--ink-3)',
               fontSize: 12, fontWeight: 800, cursor: 'pointer',
               transition: 'all 0.15s ease',
@@ -277,7 +277,7 @@ export default function EmployeesListPage() {
               style={{
                 padding: '6px 14px', borderRadius: 10,
                 background: account === acc ? '#4f46e5' : 'var(--ink-wash-3)',
-                border: `1px solid ${account === acc ? '#6366f1' : 'var(--ink-wash-6)'}`,
+                border: `1px solid ${account === acc ? 'var(--primary-soft)' : 'var(--ink-wash-6)'}`,
                 color: account === acc ? 'var(--white)' : 'var(--ink-3)',
                 fontSize: 12, fontWeight: 800, cursor: 'pointer',
                 transition: 'all 0.15s ease',
@@ -360,7 +360,7 @@ export default function EmployeesListPage() {
 
       {/* ── Advanced Filter Bar ── */}
       {showFilters && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12, marginBottom: 16, padding: '16px', borderRadius: 14, background: 'var(--surface)', border: '1px solid rgba(148,163,184,0.15)' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12, marginBottom: 16, padding: '16px', borderRadius: 14, background: 'var(--surface)', border: '1px solid var(--slate-wash-4)' }}>
           {/* Computed activity status (fixed rule, last two months) */}
           <div>
             <label htmlFor="f-activity" style={{ display: 'block', fontSize: 11, fontWeight: 700, color: 'var(--ink-3)', marginBottom: 4 }}>الحالة (محسوبة من آخر شهرين)</label>
@@ -882,7 +882,7 @@ export default function EmployeesListPage() {
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
                 {/* Category 1 */}
-                <div style={{ padding: 12, borderRadius: 12, background: 'rgba(0,0,0,0.3)', border: '1px solid var(--ink-wash-5)' }}>
+                <div style={{ padding: 12, borderRadius: 12, background: 'var(--shadow-wash)', border: '1px solid var(--ink-wash-5)' }}>
                   <div style={{ fontWeight: 800, color: 'var(--primary)', marginBottom: 6, fontSize: 12 }}>1. الهوية الأساسية (3 حقول = 21.4%)</div>
                   <ul style={{ margin: 0, paddingRight: 16, fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.6 }}>
                     <li>كود الأداء (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>employee_code</code>)</li>
@@ -892,7 +892,7 @@ export default function EmployeesListPage() {
                 </div>
 
                 {/* Category 2 */}
-                <div style={{ padding: 12, borderRadius: 12, background: 'rgba(0,0,0,0.3)', border: '1px solid var(--ink-wash-5)' }}>
+                <div style={{ padding: 12, borderRadius: 12, background: 'var(--shadow-wash)', border: '1px solid var(--ink-wash-5)' }}>
                   <div style={{ fontWeight: 800, color: 'var(--info)', marginBottom: 6, fontSize: 12 }}>2. البيانات الوظيفية (5 حقول = 35.7%)</div>
                   <ul style={{ margin: 0, paddingRight: 16, fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.6 }}>
                     <li>الحالة الوظيفية (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>current_status</code>)</li>
@@ -904,7 +904,7 @@ export default function EmployeesListPage() {
                 </div>
 
                 {/* Category 3 */}
-                <div style={{ padding: 12, borderRadius: 12, background: 'rgba(0,0,0,0.3)', border: '1px solid var(--ink-wash-5)' }}>
+                <div style={{ padding: 12, borderRadius: 12, background: 'var(--shadow-wash)', border: '1px solid var(--ink-wash-5)' }}>
                   <div style={{ fontWeight: 800, color: 'var(--success)', marginBottom: 6, fontSize: 12 }}>3. البيانات التأمينية للاستمارات (4 حقول = 28.6%)</div>
                   <ul style={{ margin: 0, paddingRight: 16, fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.6 }}>
                     <li>الرقم التأميني (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>insurance_number</code>)</li>
@@ -915,7 +915,7 @@ export default function EmployeesListPage() {
                 </div>
 
                 {/* Category 4 */}
-                <div style={{ padding: 12, borderRadius: 12, background: 'rgba(0,0,0,0.3)', border: '1px solid var(--ink-wash-5)' }}>
+                <div style={{ padding: 12, borderRadius: 12, background: 'var(--shadow-wash)', border: '1px solid var(--ink-wash-5)' }}>
                   <div style={{ fontWeight: 800, color: 'var(--warn)', marginBottom: 6, fontSize: 12 }}>4. التواصل والعنوان (2 حقل = 14.3%)</div>
                   <ul style={{ margin: 0, paddingRight: 16, fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.6 }}>
                     <li>رقم الهاتف المحمول (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>phone_number</code>)</li>

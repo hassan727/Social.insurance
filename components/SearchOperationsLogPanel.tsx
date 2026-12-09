@@ -54,7 +54,7 @@ const INSURANCE_STATUS_OPTIONS = [
   { value: 'تم التجهيز', label: 'تم التجهيز', color: 'var(--success)', bg: 'rgba(52,211,153,0.15)', border: 'rgba(52,211,153,0.4)' },
   { value: 'جاري التأمين', label: 'جارٍ التأمين', color: 'var(--info)', bg: 'rgba(56,189,248,0.15)', border: 'rgba(56,189,248,0.4)' },
   { value: 'مؤمن عليه', label: 'مؤمن عليه', color: 'var(--violet)', bg: 'rgba(167,139,250,0.15)', border: 'rgba(167,139,250,0.4)' },
-  { value: 'مناقضة', label: '⚠️ مناقضة', color: 'var(--warn)', bg: 'rgba(251,191,36,0.15)', border: 'rgba(251,191,36,0.4)' },
+  { value: 'مناقضة', label: '⚠️ مناقضة', color: 'var(--warn)', bg: 'var(--warn-wash)', border: 'rgba(251,191,36,0.4)' },
   { value: 'تم التوريد', label: 'تم التوريد', color: 'var(--primary)', bg: 'rgba(129,140,248,0.15)', border: 'rgba(129,140,248,0.4)' },
 ];
 
@@ -81,7 +81,7 @@ function CopyableNumber({ value, label }: { value?: string | null; label?: strin
         }}
         style={{
           background: copied ? 'rgba(52,211,153,0.25)' : 'var(--ink-wash-5)',
-          border: `1px solid ${copied ? 'var(--success)' : 'rgba(15,23,42,0.16)'}`,
+          border: `1px solid ${copied ? 'var(--success)' : 'var(--ink-wash-9)'}`,
           borderRadius: 6,
           padding: '2px 5px',
           cursor: 'pointer',
@@ -554,7 +554,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
               <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-0)', marginBottom: 4, opacity: 0.9 }}>{c.label}</div>
               <div style={{ fontSize: 22, fontWeight: 900, color: c.color }} className="font-mono-pro">{c.val}</div>
             </div>
-            <div style={{ width: 38, height: 38, borderRadius: 10, background: 'rgba(0,0,0,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--shadow-wash-2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <c.icon style={{ width: 18, height: 18, color: c.color }} />
             </div>
           </div>
@@ -797,7 +797,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                   style={{
                     display: 'inline-flex', alignItems: 'center', gap: 6,
                     padding: '6px 12px', borderRadius: 8, fontSize: 11, fontWeight: 800,
-                    background: 'var(--ink-wash-6)', border: '1px solid rgba(15,23,42,0.16)',
+                    background: 'var(--ink-wash-6)', border: '1px solid var(--ink-wash-9)',
                     color: 'var(--ink-0)', cursor: 'pointer',
                   }}
                 >
@@ -995,7 +995,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                   label: r.insurance_status || 'تم التجهيز',
                   color: 'var(--ink-0)',
                   bg: 'var(--ink-wash-6)',
-                  border: 'rgba(15,23,42,0.16)',
+                  border: 'var(--ink-wash-9)',
                 };
 
                 const dateObj = new Date(r.search_timestamp);
@@ -1159,7 +1159,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                           {r.company_account || '—'}
                         </td>
                         <td style={{ padding: '10px 12px' }}>
-                          <span style={{ fontSize: 11, fontWeight: 800, padding: '3px 8px', borderRadius: 6, background: 'var(--ink-wash-5)', border: '1px solid rgba(15,23,42,0.16)', color: 'var(--ink-0)' }}>
+                          <span style={{ fontSize: 11, fontWeight: 800, padding: '3px 8px', borderRadius: 6, background: 'var(--ink-wash-5)', border: '1px solid var(--ink-wash-9)', color: 'var(--ink-0)' }}>
                             {r.purpose_label}
                           </span>
                         </td>
@@ -1383,7 +1383,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
               </div>
 
               {/* ── قسم 3: بيانات العمل ── */}
-              <div style={{ background: 'rgba(16,185,129,0.06)', borderRadius: 12, padding: '14px 16px', border: '1px solid rgba(16,185,129,0.2)' }}>
+              <div style={{ background: 'rgba(16,185,129,0.06)', borderRadius: 12, padding: '14px 16px', border: '1px solid var(--success-wash-2)' }}>
                 <p style={{ fontSize: 11, fontWeight: 800, color: 'var(--success)', margin: '0 0 12px', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
                   💼 بيانات العمل
                 </p>
@@ -1489,7 +1489,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                     rows={2}
                     style={{
                       width: '100%', padding: '10px 12px', borderRadius: 10,
-                      background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(251,191,36,0.3)',
+                      background: 'var(--shadow-wash)', border: '1px solid rgba(251,191,36,0.3)',
                       color: 'var(--warn)', fontSize: 12, outline: 'none', boxSizing: 'border-box', resize: 'none',
                     }}
                   />
@@ -1745,7 +1745,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                     placeholder="المستند الناقص أو سبب المناقضة..."
                     style={{
                       width: '100%', padding: '8px 10px', borderRadius: 8,
-                      background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(251,191,36,0.3)',
+                      background: 'var(--shadow-wash)', border: '1px solid rgba(251,191,36,0.3)',
                       color: 'var(--warn)', fontSize: 12, outline: 'none', boxSizing: 'border-box',
                     }}
                   />

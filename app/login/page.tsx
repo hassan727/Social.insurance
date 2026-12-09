@@ -224,7 +224,7 @@ export default function LoginPage() {
               style={{ marginTop: 28, paddingTop: 20, borderTop: '1px solid var(--slate-wash)', textAlign: 'center' }}
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 10 }}>
-                <KeyRound style={{ width: 14, height: 14, color: '#6366f1' }} />
+                <KeyRound style={{ width: 14, height: 14, color: 'var(--primary-soft)' }} />
                 <span style={{ fontSize: 11, color: '#475569' }}>محمي بتشفير آمن وفق معايير الأمان المؤسسي</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>

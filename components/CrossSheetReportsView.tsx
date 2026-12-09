@@ -47,7 +47,7 @@ interface QueryResult {
 
 const TEMPLATE_ICONS: Record<string, React.ReactNode> = {
   uninsured_active: <AlertTriangle style={{ width: 18, height: 18, color: '#f59e0b' }} />,
-  archives_completeness: <FileCheck2 style={{ width: 18, height: 18, color: '#38bdf8' }} />,
+  archives_completeness: <FileCheck2 style={{ width: 18, height: 18, color: 'var(--accent-sky)' }} />,
   medical_and_111: <HeartPulse style={{ width: 18, height: 18, color: '#ec4899' }} />,
   discrepancy_and_alerts: <AlertTriangle style={{ width: 18, height: 18, color: '#ef4444' }} />,
   bank_and_deductions: <CreditCard style={{ width: 18, height: 18, color: '#10b981' }} />,
@@ -55,7 +55,7 @@ const TEMPLATE_ICONS: Record<string, React.ReactNode> = {
   all_employees: <Users style={{ width: 18, height: 18, color: '#818cf8' }} />,
   insured_employees: <ShieldCheck style={{ width: 18, height: 18, color: '#10b981' }} />,
   resigned_employees: <UserX style={{ width: 18, height: 18, color: 'var(--text-faint)' }} />,
-  new_employees: <Sparkles style={{ width: 18, height: 18, color: '#38bdf8' }} />,
+  new_employees: <Sparkles style={{ width: 18, height: 18, color: 'var(--accent-sky)' }} />,
 };
 
 const COLUMN_LABELS: Record<string, string> = {
@@ -252,7 +252,7 @@ export default function CrossSheetReportsView() {
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
           <div>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 9999, background: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', fontSize: '0.75rem', fontWeight: 800, marginBottom: 8 }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 9999, background: 'rgba(56, 189, 248, 0.15)', color: 'var(--accent-sky)', fontSize: '0.75rem', fontWeight: 800, marginBottom: 8 }}>
               <Database style={{ width: 14, height: 14 }} />
               منظومة الـ 13 شيت الموحدة
             </div>
@@ -266,14 +266,14 @@ export default function CrossSheetReportsView() {
 
           {/* Quick Metrics */}
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            <div style={{ padding: '10px 16px', background: 'rgba(15, 23, 42, 0.6)', border: '1px solid rgba(148, 163, 184, 0.15)', borderRadius: 12, textAlign: 'center' }}>
+            <div style={{ padding: '10px 16px', background: 'rgba(15, 23, 42, 0.6)', border: '1px solid var(--slate-wash-4)', borderRadius: 12, textAlign: 'center' }}>
               <div style={{ fontSize: '0.72rem', color: 'var(--text-faint)', fontWeight: 600 }}>إجمالي السجلات المستدعاة</div>
-              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#38bdf8' }}>
+              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--accent-sky)' }}>
                 {reportResult?.total_count ? reportResult.total_count.toLocaleString('en-GB') : '0'}
               </div>
             </div>
 
-            <div style={{ padding: '10px 16px', background: 'rgba(15, 23, 42, 0.6)', border: '1px solid rgba(148, 163, 184, 0.15)', borderRadius: 12, textAlign: 'center' }}>
+            <div style={{ padding: '10px 16px', background: 'rgba(15, 23, 42, 0.6)', border: '1px solid var(--slate-wash-4)', borderRadius: 12, textAlign: 'center' }}>
               <div style={{ fontSize: '0.72rem', color: 'var(--text-faint)', fontWeight: 600 }}>نتائج البحث الحالي</div>
               <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#10b981' }}>
                 {filteredRows.length.toLocaleString('en-GB')}
@@ -325,7 +325,7 @@ export default function CrossSheetReportsView() {
                     {icon}
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: '0.88rem', fontWeight: 800, color: isSelected ? '#38bdf8' : 'var(--text-on-dark)', marginBottom: 2 }}>
+                    <div style={{ fontSize: '0.88rem', fontWeight: 800, color: isSelected ? 'var(--accent-sky)' : 'var(--text-on-dark)', marginBottom: 2 }}>
                       {tpl.name}
                     </div>
                     <div
@@ -355,7 +355,7 @@ export default function CrossSheetReportsView() {
         style={{
           background: 'rgba(15, 23, 42, 0.75)',
           backdropFilter: 'blur(16px)',
-          border: '1px solid rgba(148, 163, 184, 0.15)',
+          border: '1px solid var(--slate-wash-4)',
           borderRadius: 16,
           padding: '1rem 1.25rem',
           display: 'flex',
@@ -438,7 +438,7 @@ export default function CrossSheetReportsView() {
               borderRadius: 10,
               background: 'rgba(56, 189, 248, 0.12)',
               border: '1px solid rgba(56, 189, 248, 0.3)',
-              color: '#38bdf8',
+              color: 'var(--accent-sky)',
               fontSize: '0.85rem',
               fontWeight: 700,
               cursor: loading ? 'not-allowed' : 'pointer',
@@ -487,7 +487,7 @@ export default function CrossSheetReportsView() {
             color: '#cbd5e1',
           }}
         >
-          <Sparkles style={{ width: 16, height: 16, color: '#38bdf8', flexShrink: 0 }} />
+          <Sparkles style={{ width: 16, height: 16, color: 'var(--accent-sky)', flexShrink: 0 }} />
           <span>
             <strong>{activeTemplate.name}:</strong> {activeTemplate.description}
           </span>
@@ -519,7 +519,7 @@ export default function CrossSheetReportsView() {
         style={{
           background: 'rgba(15, 23, 42, 0.75)',
           backdropFilter: 'blur(20px)',
-          border: '1px solid rgba(148, 163, 184, 0.15)',
+          border: '1px solid var(--slate-wash-4)',
           borderRadius: 20,
           overflow: 'hidden',
           boxShadow: '0 12px 32px rgba(0, 0, 0, 0.35)',
@@ -543,7 +543,7 @@ export default function CrossSheetReportsView() {
                     {formatHeader(col)}
                   </th>
                 ))}
-                <th style={{ padding: '12px 14px', color: '#38bdf8', fontWeight: 800, textAlign: 'center' }}>
+                <th style={{ padding: '12px 14px', color: 'var(--accent-sky)', fontWeight: 800, textAlign: 'center' }}>
                   ملف الموظف 360°
                 </th>
               </tr>
@@ -553,7 +553,7 @@ export default function CrossSheetReportsView() {
                 <tr>
                   <td colSpan={(reportResult?.columns.length || 0) + 2} style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-faint)' }}>
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
-                      <RefreshCw style={{ width: 28, height: 28, color: '#38bdf8', animation: 'spin 1s linear infinite' }} />
+                      <RefreshCw style={{ width: 28, height: 28, color: 'var(--accent-sky)', animation: 'spin 1s linear infinite' }} />
                       <span>جاري تشغيل استعلام الربط الذكي واستخراج السجلات...</span>
                     </div>
                   </td>
@@ -627,7 +627,7 @@ export default function CrossSheetReportsView() {
                                   fontSize: '0.74rem',
                                   fontWeight: 700,
                                   background: isIns ? 'rgba(56, 189, 248, 0.15)' : 'rgba(245, 158, 11, 0.15)',
-                                  color: isIns ? '#38bdf8' : '#fbbf24',
+                                  color: isIns ? 'var(--accent-sky)' : '#fbbf24',
                                 }}
                               >
                                 {cellContent}
@@ -668,7 +668,7 @@ export default function CrossSheetReportsView() {
                               padding: '3px 8px',
                               borderRadius: 8,
                               background: 'rgba(56, 189, 248, 0.15)',
-                              color: '#38bdf8',
+                              color: 'var(--accent-sky)',
                               fontSize: '0.74rem',
                               fontWeight: 700,
                               textDecoration: 'none',
@@ -698,7 +698,7 @@ export default function CrossSheetReportsView() {
             justifyContent: 'space-between',
             padding: '12px 18px',
             background: '#1e293b',
-            borderTop: '1px solid rgba(148, 163, 184, 0.15)',
+            borderTop: '1px solid var(--slate-wash-4)',
             flexWrap: 'wrap',
             gap: '0.75rem',
             fontSize: '0.82rem',
