@@ -5,8 +5,8 @@
  * مع شيتات المرتبات، وارد التأمين (س1 ورقم CRM)، الاستقالات (س6)، والتأمينات الشهرية.
  *
  * القواعد الصارمة:
- * 1. المطابقة بالمرحلة الأولى: الرقم القومي (14 رقم) كمفتاح أساسي لا يتكرر.
- * 2. المطابقة بالمرحلة الثانية: فحص الاسم الرباعي وتحديد تباين الهوية.
+ * 1. الماتشينج بالمرحلة الأولى: الرقم القومي (14 رقم) كمفتاح أساسي لا يتكرر.
+ * 2. الماتشينج بالمرحلة الثانية: فحص الاسم الرباعي وتحديد تباين الهوية.
  * 3. فحص كافة الشيتات: عدم اتهام أي موظف بمخالفة إذا كان له س1 في "وارد التأمين" برقم CRM ومكتب توريد،
  *    أو كان له استقالة في شيت "الاستقالات"، أو كان تعيينه بعد تاريخ البرنت.
  * 4. إدارة الأكونتات: ربط كل شركة بكود ومعرف فريد مركب يمنع خلط الموظفين بين الشركات.
@@ -676,7 +676,7 @@ export async function runOfficialPrintForensicAudit(
   newByNid.forEach((_, nid) => allNids.add(nid));
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // 6. تشغيل خوارزمية المطابقة والتدقيق الجنائي
+  // 6. تشغيل خوارزمية الماتشينج والتدقيق الجنائي
   // ═══════════════════════════════════════════════════════════════════════════
 
   const records: MatchedForensicRecord[] = [];
@@ -1063,7 +1063,7 @@ export async function generateOfficialPrintForensicWorkbook(
   const { summary, records } = await runOfficialPrintForensicAudit(targetAccount);
   const wb = XLSX.utils.book_new();
 
-  // ── Sheet 1: تقرير المطابقة التامة (Matched) ──
+  // ── Sheet 1: تقرير الماتشينج التام (Matched) ──
   const matchedRows = records
     .filter((r) => r.finalForensicStatus === 'مطابق ومعتمد')
     .map((r, i) => ({
@@ -1079,7 +1079,7 @@ export async function generateOfficialPrintForensicWorkbook(
       'المهنة المسجلة بالتأمينات': r.insuranceJobTitle,
       'الأجر التأميني': r.insuranceSalaryInPrint,
       'تاريخ بداية الاشتراك': r.insuranceStartDate,
-      'حالة المطابقة': r.finalForensicStatus,
+      'حالة الماتشينج': r.finalForensicStatus,
       'الإجراء المطلوب': r.actionRequired,
     }));
   const ws1 = XLSX.utils.json_to_sheet(matchedRows.length > 0 ? matchedRows : [{ 'ملاحظة': 'لا توجد سجلات مطابقة تامة' }]);
@@ -1222,7 +1222,7 @@ export async function generateOfficialPrintForensicWorkbook(
 
   // إضافة الشيتات وفقاً للاختيار (subset)
   const allSheets = [
-    { ws: ws1, name: '1-المطابقة التامة', id: 'matched' },
+    { ws: ws1, name: '1-الماتشينج التام', id: 'matched' },
     { ws: ws2, name: '2-التعارض الوظيفي', id: 'job_conflicts' },
     { ws: ws3, name: '3-تناقض البيانات', id: 'discrepancies' },
     { ws: ws4, name: '4-بالمرتبات وغير بالبرنت', id: 'missing_in_print' },

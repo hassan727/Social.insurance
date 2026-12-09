@@ -204,7 +204,7 @@ export default function HomePage() {
               <div>
                 <div style={{ fontSize: 15, fontWeight: 800, color: '#ffffff' }}>
                   تنبيه جودة البيانات: تم اكتشاف {stats.openDiscrepancies} تعارض {stats.criticalDiscrepancies > 0 ? `(منها ${stats.criticalDiscrepancies} حرج)` : ''}
-                  {stats.pendingMatches > 0 ? ` و ${stats.pendingMatches} حالة مطابقة معلقة` : ''}
+                  {stats.pendingMatches > 0 ? ` و ${stats.pendingMatches} حالة ماتشينج معلقة` : ''}
                 </div>
                 <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 2 }}>
                   يوجد تباين بين شيتات التأمينات أو الأرشيف وقاعدة البيانات يحتاج مراجعة فورية
@@ -234,7 +234,7 @@ export default function HomePage() {
                     textDecoration: 'none',
                   }}
                 >
-                  مراجعة المطابقة
+                  مراجعة الماتشينج
                 </Link>
               )}
             </div>
@@ -350,7 +350,7 @@ export default function HomePage() {
                   <ArrowUpRight style={{ width: 18, height: 18, color: '#64748b' }} />
                 </div>
                 <h3 style={{ fontSize: 17, fontWeight: 800, color: '#ffffff', margin: '0 0 6px' }}>
-                  مراجعة المطابقة والربط الذكي
+                  مراجعة الماتشينج والربط الذكي
                 </h3>
                 <p style={{ fontSize: 13, color: '#94a3b8', margin: 0, lineHeight: 1.5 }}>
                   مراجعة بشرية سريعة لدمج الحالات غير المؤكدة بدقة، أو اعتماد السجلات الجديدة كأشخاص منفصلين.

@@ -87,14 +87,14 @@ const NAV_GROUPS: NavGroup[] = [
       {
         href: '/reports',
         label: 'التقارير المعتمدة',
-        desc: 'خطاب الموارد البشرية، المطابقة الشاملة، الفاتورة، وTCOE',
+        desc: 'خطاب الموارد البشرية، الماتشينج الشامل، الفاتورة، وTCOE',
         icon: FileSpreadsheet,
         badgeColor: '#075985',
       },
       {
         href: '/reports?tab=official_print_audit',
         label: '🔍 التدقيق الجنائي لبرنت التأمينات',
-        desc: 'مطابقة البرنت الرسمي مع المرتبات، كشف التعارض الوظيفي، وتعديل المهن',
+        desc: 'ماتشينج البرنت الرسمي مع المرتبات، كشف التعارض الوظيفي، وتعديل المهن',
         icon: ShieldCheck,
         badge: 'جديد 22/9',
         badgeColor: '#f43f5e',
@@ -125,10 +125,10 @@ const NAV_GROUPS: NavGroup[] = [
       },
       {
         href: '/matching-review',
-        label: 'مطابقة السجلات العالقة',
+        label: 'ماتشينج السجلات العالقة',
         desc: 'مراجعة وحسم التعارضات والأسطر غير المتطابقة — ماتشينج هرمي بالبيانات الحقيقية',
         icon: GitMerge,
-        badge: 'مطابقة',
+        badge: 'ماتشينج',
         badgeColor: '#ec4899',
       },
       {
@@ -150,7 +150,7 @@ const NAV_GROUPS: NavGroup[] = [
       {
         href: '/smart-import',
         label: 'استيراد الشيت الشامل',
-        desc: 'رفع شيت غاز مصر المجمع متعدد الأوراق مع التوزيع الذكي والمطابقة',
+        desc: 'رفع شيت غاز مصر المجمع متعدد الأوراق مع التوزيع الذكي والماتشينج',
         icon: Sparkles,
         badge: 'متعدد الشيتات',
         badgeColor: '#34d399',

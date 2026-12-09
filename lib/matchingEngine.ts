@@ -139,8 +139,8 @@ export async function matchIncomingRow(params: {
           candidate_snapshot: emp as unknown as Json,
           status: 'pending',
           notes: nidContradiction
-            ? `رقم تأميني مشابه (${insNo}) لكن الرقم القومي مختلف — تلميح مراجعة فقط، المطابقة بالرقم القومي فقط`
-            : `رقم تأميني مشابه (${insNo}) — تلميح مراجعة فقط، المطابقة بالرقم القومي فقط`,
+            ? `رقم تأميني مشابه (${insNo}) لكن الرقم القومي مختلف — تلميح مراجعة فقط، الماتشينج بالرقم القومي فقط`
+            : `رقم تأميني مشابه (${insNo}) — تلميح مراجعة فقط، الماتشينج بالرقم القومي فقط`,
         })
         .select('id')
         .maybeSingle();
@@ -149,7 +149,7 @@ export async function matchIncomingRow(params: {
         employee_id: null,
         confidence: 'candidate_review',
         confidence_score: 0.5,
-        match_rule: `رقم تأميني مشابه (${insNo}) - بانتظار المراجعة اليدوية (لا مطابقة تلقائية)`,
+        match_rule: `رقم تأميني مشابه (${insNo}) - بانتظار المراجعة اليدوية (لا ماتشينج تلقائي)`,
         candidate_id: insertedCandidate?.id,
         requires_review: true,
         existing_employee: emp,
@@ -191,8 +191,8 @@ export async function matchIncomingRow(params: {
           candidate_snapshot: hint as unknown as Json,
           status: 'pending',
           notes: nidContradiction
-            ? `نفس الكود (${code}) لكن الرقم القومي مختلف — تلميح مراجعة فقط، المطابقة بالرقم القومي فقط`
-            : `نفس الكود (${code}) — تلميح مراجعة فقط، المطابقة بالرقم القومي فقط`,
+            ? `نفس الكود (${code}) لكن الرقم القومي مختلف — تلميح مراجعة فقط، الماتشينج بالرقم القومي فقط`
+            : `نفس الكود (${code}) — تلميح مراجعة فقط، الماتشينج بالرقم القومي فقط`,
         })
         .select('id')
         .maybeSingle();
@@ -203,7 +203,7 @@ export async function matchIncomingRow(params: {
         confidence_score: 0.5,
         match_rule: nidContradiction
           ? `نفس الكود (${code}) مع رقم قومي مختلف - بانتظار المراجعة اليدوية (لا دمج تلقائي)`
-          : `كود مشابه (${code}) - بانتظار المراجعة اليدوية (لا مطابقة تلقائية)`,
+          : `كود مشابه (${code}) - بانتظار المراجعة اليدوية (لا ماتشينج تلقائي)`,
         candidate_id: insertedCandidate?.id,
         requires_review: true,
         existing_employee: hint,

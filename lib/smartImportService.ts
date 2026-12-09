@@ -936,7 +936,7 @@ export async function importSheet(
         new_employees: 0,
         updated_employees: 0,
         skipped_rows: 0,
-        errors: [`تعذّرت قراءة قائمة الموظفين الحالية كاملة (${e instanceof Error ? e.message : String(e)}) — لم يُستورد شيء. المطابقة على قائمة ناقصة ممنوعة.`],
+        errors: [`تعذّرت قراءة قائمة الموظفين الحالية كاملة (${e instanceof Error ? e.message : String(e)}) — لم يُستورد شيء. الماتشينج على قائمة ناقصة ممنوعة.`],
         import_id: importLogId,
       };
     }
@@ -1093,7 +1093,7 @@ export async function importSheet(
             (v) => v !== null && v !== undefined && String(v).trim() !== ''
           );
           if (hasAnyContent) {
-            errors.push(`صف ${rowNumber}: بيانات بدون رقم قومي صحيح من 14 رقمًا — لم يُستورد؛ المطابقة بالرقم القومي فقط ويحتاج مراجعة، وتعذّر اعتبار الملف لقطة كاملة`);
+            errors.push(`صف ${rowNumber}: بيانات بدون رقم قومي صحيح من 14 رقمًا — لم يُستورد؛ الماتشينج بالرقم القومي فقط ويحتاج مراجعة، وتعذّر اعتبار الملف لقطة كاملة`);
             processingFailures++;
           }
           skippedRows++;
@@ -1401,7 +1401,7 @@ export async function importSheet(
               : `${accCodeForUid}-NID${cleanNidForUid}`;
             if (existingUids.has(rowUid) || queuedUids.has(rowUid)) {
               const holder = byUidMap.get(rowUid);
-              errors.push(`صف ${rowNumber}: الكود ${rawCode || '—'} مستخدم بالفعل${holder ? ` للموظف ${holder.employee_name} (${holder.person_uid || '—'}، رقم قومي ${holder.national_id || '—'})` : ' لموظف آخر'} برقم قومي مختلف في نفس الحساب — لم يُستورد. لو ده تصحيح لرقمه القومي: ضيف عمود "الرقم الموحد" بقيمة ${holder?.person_uid || 'رقمه'} أو اعتمد التصحيح صراحةً؛ مفيش مطابقة بالكود ولا نقل تلقائي`);
+              errors.push(`صف ${rowNumber}: الكود ${rawCode || '—'} مستخدم بالفعل${holder ? ` للموظف ${holder.employee_name} (${holder.person_uid || '—'}، رقم قومي ${holder.national_id || '—'})` : ' لموظف آخر'} برقم قومي مختلف في نفس الحساب — لم يُستورد. لو ده تصحيح لرقمه القومي: ضيف عمود "الرقم الموحد" بقيمة ${holder?.person_uid || 'رقمه'} أو اعتمد التصحيح صراحةً؛ مفيش ماتشينج بالكود ولا نقل تلقائي`);
               processingFailures++;
               skippedRows++;
               continue;

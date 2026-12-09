@@ -771,7 +771,7 @@ async function runImport(request: Request, progress: Progress) {
     await (supabaseService as any).rpc('link_source_person_ids');
 
     // Update import_logs with final metrics
-    const reviewNote = rowsNeedingReview > 0 ? `${rowsNeedingReview} صف بدون رقم قومي صحيح يحتاج مراجعة (المطابقة بالرقم القومي فقط)` : '';
+    const reviewNote = rowsNeedingReview > 0 ? `${rowsNeedingReview} صف بدون رقم قومي صحيح يحتاج مراجعة (الماتشينج بالرقم القومي فقط)` : '';
     await supabaseService
       .from('import_logs')
       .update({

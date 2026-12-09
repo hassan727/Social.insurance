@@ -27,7 +27,7 @@ export async function GET(request: Request) {
       if (subset === 'job_conflicts') {
         filename = `تقرير_التعارض_الوظيفي_وتعديل_المهن_${account}.xlsx`;
       } else if (subset === 'matched') {
-        filename = `تقرير_المطابقة_التامة_${account}.xlsx`;
+        filename = `تقرير_الماتشينج_التامة_${account}.xlsx`;
       } else if (subset === 'discrepancies') {
         filename = `تقرير_تناقض_البيانات_${account}.xlsx`;
       } else if (subset === 'missing_in_print') {

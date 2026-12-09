@@ -369,9 +369,9 @@ const SHEET_NAME_AR: Record<string, string> = {
 };
 
 const LINK_META: Record<string, { label: string; color: string; bg: string; border: string }> = {
-  nid_exact: { label: 'مطابقة بالرقم القومي', color: 'var(--success)', bg: 'rgba(5,150,105,0.08)', border: 'rgba(5,150,105,0.25)' },
-  code_and_name: { label: 'مطابقة بالكود والاسم', color: 'var(--warn)', bg: 'rgba(180,83,9,0.08)', border: 'rgba(180,83,9,0.25)' },
-  name_only: { label: 'مطابقة بالاسم فقط', color: 'var(--danger)', bg: 'rgba(220,38,38,0.07)', border: 'rgba(220,38,38,0.25)' },
+  nid_exact: { label: 'ماتشينج بالرقم القومي', color: 'var(--success)', bg: 'rgba(5,150,105,0.08)', border: 'rgba(5,150,105,0.25)' },
+  code_and_name: { label: 'ماتشينج بالكود والاسم', color: 'var(--warn)', bg: 'rgba(180,83,9,0.08)', border: 'rgba(180,83,9,0.25)' },
+  name_only: { label: 'ماتشينج بالاسم فقط', color: 'var(--danger)', bg: 'rgba(220,38,38,0.07)', border: 'rgba(220,38,38,0.25)' },
   unknown: { label: 'طريقة الربط غير مسجلة', color: 'var(--ink-3)', bg: 'rgba(15,23,42,0.05)', border: 'rgba(15,23,42,0.1)' },
 };
 
