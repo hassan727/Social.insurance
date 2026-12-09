@@ -8,7 +8,14 @@ import { addAccountToPersonContext, computeActivity, loadActivityContext, loadAc
 import { resignationDateOf } from '@/lib/sheetDates';
 import { checkNationalId } from '@/lib/nationalId';
 import { buildLitMonths, monthKey, monthSourceLabel, normCode, normNid, type MonthRow } from '@/lib/monthLighting';
-import { resolveEmployeeState, type ResolvedEmployeeState } from '@/lib/employeeReconciliation';
+import {
+  buildResolvedState,
+  jobTitleFromRows,
+  loadWaradRows,
+  socialS1FromRows,
+  type ResolvedEmployeeState,
+} from '@/lib/employeeReconciliation';
+import { getOfficialPrintDate } from '@/lib/officialPrintRecord';
 import { parseAnyDate } from '@/lib/dates';
 
 /** A date cell from any source as yyyy-mm-dd; other values keep their text. */
@@ -741,7 +748,24 @@ export interface MonthAvailability {
   hasInsurance: boolean;
 }
 
+const periodsCache = new Map<string, { value: MonthAvailability[]; at: number }>();
+const ACCOUNT_TTL_MS = Number(process.env.ACTIVITY_TTL_MS ?? 15 * 60_000);
+
+/**
+ * The months each account has imported. Account-level, read-only, and it changes
+ * only when an import lands — so it is cached on the same window as the rest of
+ * the app instead of being re-read on every card (2026-12-09).
+ */
 export async function getAvailableImportedPeriods(accountId?: number | number[] | null): Promise<MonthAvailability[]> {
+  const key = JSON.stringify(accountId ?? null);
+  const hit = periodsCache.get(key);
+  if (hit && Date.now() - hit.at < ACCOUNT_TTL_MS) return hit.value;
+  const value = await computeAvailableImportedPeriods(accountId);
+  periodsCache.set(key, { value, at: Date.now() });
+  return value;
+}
+
+async function computeAvailableImportedPeriods(accountId?: number | number[] | null): Promise<MonthAvailability[]> {
   let logsQuery = supabaseService
     .from('import_logs')
     .select('source_type, period_year, period_month')
@@ -1028,6 +1052,30 @@ async function activityOf(person: ActivityInput): Promise<{ state: 'active' | 'n
   }
 }
 
+let accountCatalog: { id: number; account_code: string; aliases: string[] | null }[] | null = null;
+let accountCatalogAt = 0;
+
+/** The account catalog: read once per window, not once per card. */
+async function loadAccountCatalog(): Promise<{ id: number; account_code: string; aliases: string[] | null }[]> {
+  if (accountCatalog && Date.now() - accountCatalogAt < ACCOUNT_TTL_MS) return accountCatalog;
+  const { data } = await supabaseService
+    .from('company_accounts')
+    .select('id, account_code, aliases')
+    .eq('is_active', true);
+  accountCatalog = (data || []) as { id: number; account_code: string; aliases: string[] | null }[];
+  accountCatalogAt = Date.now();
+  return accountCatalog;
+}
+
+/** Does this person have any monthly row at all? One read, two counts. */
+async function hasDataOfNid(nid: string): Promise<boolean> {
+  const [pay, ins] = await Promise.all([
+    supabaseService.from('monthly_payroll_records').select('id', { head: true, count: 'exact' }).eq('national_id', nid),
+    supabaseService.from('monthly_insurance_records').select('id', { head: true, count: 'exact' }).eq('national_id', nid),
+  ]);
+  return (pay.count ?? 0) + (ins.count ?? 0) > 0;
+}
+
 export async function getEmployeeFullDetails(params: {
   national_id?: string | null;
   employee_code?: string | null;
@@ -1047,10 +1095,7 @@ export async function getEmployeeFullDetails(params: {
   // Account catalog FIRST: a requested-account filter must match by account
   // IDENTITY (code/aliases), never by raw text equality — the UI passes the
   // canonical code (MG) while sources store text (m.g / مودرن جاس).
-  const { data: allAccounts } = await supabaseService
-    .from('company_accounts')
-    .select('id, account_code, aliases')
-    .eq('is_active', true);
+  const allAccounts = await loadAccountCatalog();
   const resolveAccountText = (txt: unknown): number | null => {
     const t = String(txt || '').trim().toLowerCase();
     if (!t) return null;
@@ -1067,47 +1112,111 @@ export async function getEmployeeFullDetails(params: {
   };
   const requestedAccountId = (requestedAccount && requestedAccount !== '—') ? resolveAccountText(requestedAccount) : null;
 
-  // 0. Resolve the employee's master record FIRST (exact national_id), so
-  // account evidence is available before any monthly fact is fetched.
-  let masterEmp: Record<string, unknown> | null = null;
-  if (hasValidNid) {
-    let mQuery = supabaseService.from('employees_master').select('*').eq('national_id', cleanNid);
+  // ── Wave 1: the four reads that only need the search terms, together ───────
+  // The master row, the warad rows, the resignation rows and the account probe of
+  // the monthly sheets do not depend on each other. Awaiting them one after the
+  // other cost four round trips before a single fact was known, and each round
+  // trip to the database is 250-350 ms from here (measured 2026-12-09). They now
+  // leave together and are collected once.
+  const buildMasterQuery = () => {
+    let q = supabaseService.from('employees_master').select('*').eq('national_id', cleanNid);
     if (requestedAccountId !== null) {
       const aliasOr = [`account_id.eq.${requestedAccountId}`, ...aliasTextsOf(requestedAccountId).map((t) => `company_account.ilike.${t}`)].join(',');
-      mQuery = mQuery.or(aliasOr);
+      q = q.or(aliasOr);
     } else if (requestedAccount && requestedAccount !== '—') {
-      mQuery = mQuery.ilike('company_account', requestedAccount);
+      q = q.ilike('company_account', requestedAccount);
     }
-    const { data: mData } = await mQuery.limit(1).maybeSingle();
-    if (mData) masterEmp = mData;
-  }
+    return q.limit(1).maybeSingle();
+  };
 
-  // 1. Fetch matching incoming insurance records
-  let incomingQuery = supabaseService.from('incoming_insurance_records').select('*');
-  if (hasValidNid) {
-    // STRICT ISOLATION: When a 14-digit National ID is provided, ONLY match that exact National ID.
-    // Never combine with employee_code using OR, as codes overlap between companies.
-    incomingQuery = incomingQuery.eq('national_id', cleanNid).order('created_at', { ascending: false });
-  } else {
-    const incomingOrConditions: string[] = [];
-    if (national_id) incomingOrConditions.push(`national_id.eq.${national_id}`);
-    if (employee_code) {
-      if (requestedAccountId !== null) {
-        const aliasOr = aliasTextsOf(requestedAccountId).map((t) => `company_account.ilike.${t}`).join(',');
-        incomingQuery = incomingQuery.eq('employee_code', employee_code).or(aliasOr);
-      } else if (requestedAccount && requestedAccount !== '—') {
-        incomingQuery = incomingQuery.eq('employee_code', employee_code).ilike('company_account', requestedAccount);
-      } else {
-        incomingOrConditions.push(`employee_code.eq.${employee_code}`);
+  const buildIncomingQuery = () => {
+    let q = supabaseService.from('incoming_insurance_records').select('*');
+    if (hasValidNid) {
+      // STRICT ISOLATION: with a 14-digit national ID, ONLY that exact id matches.
+      // Never combined with employee_code using OR: codes overlap between companies.
+      q = q.eq('national_id', cleanNid).order('created_at', { ascending: false });
+    } else {
+      const ors: string[] = [];
+      if (national_id) ors.push(`national_id.eq.${national_id}`);
+      if (employee_code) {
+        if (requestedAccountId !== null) {
+          const aliasOr = aliasTextsOf(requestedAccountId).map((t) => `company_account.ilike.${t}`).join(',');
+          q = q.eq('employee_code', employee_code).or(aliasOr);
+        } else if (requestedAccount && requestedAccount !== '—') {
+          q = q.eq('employee_code', employee_code).ilike('company_account', requestedAccount);
+        } else {
+          ors.push(`employee_code.eq.${employee_code}`);
+        }
       }
+      if (ors.length > 0) q = q.or(ors.join(',')).order('created_at', { ascending: false });
     }
-    if (incomingOrConditions.length > 0) {
-      incomingQuery = incomingQuery.or(incomingOrConditions.join(',')).order('created_at', { ascending: false });
-    }
-  }
+    return q.limit(10);
+  };
 
+  const buildResignationQuery = () => {
+    let q = supabaseService.from('resignation_records').select('*');
+    if (hasValidNid) {
+      q = q.eq('national_id', cleanNid);
+    } else {
+      const ors: string[] = [];
+      if (national_id) ors.push(`national_id.eq.${national_id}`);
+      if (employee_code) {
+        if (requestedAccountId !== null) {
+          const aliasOr = aliasTextsOf(requestedAccountId).map((t) => `company_account.ilike.${t}`).join(',');
+          q = q.eq('employee_code', employee_code).or(aliasOr);
+        } else if (requestedAccount && requestedAccount !== '—') {
+          q = q.eq('employee_code', employee_code).ilike('company_account', requestedAccount);
+        } else {
+          ors.push(`employee_code.eq.${employee_code}`);
+        }
+      }
+      if (ors.length > 0) q = q.or(ors.join(','));
+    }
+    return q.limit(10);
+  };
+
+  const buildProbeQuery = (table: 'monthly_payroll_records' | 'monthly_insurance_records') => {
+    let q = supabaseService.from(table).select('account_id, period_year, period_month');
+    if (hasValidNid) q = q.eq('national_id', cleanNid);
+    else if (employee_code) q = q.eq('employee_code', employee_code);
+    return q.limit(5000);
+  };
+
+  const probeWanted = hasValidNid || Boolean(employee_code);
+  // A national id scopes the monthly rows on its own (every account he was paid
+  // in), so those reads do not have to wait for the account probe. Started here
+  // they land in the same round trip as wave 1; the code-only path still needs
+  // the resolved account and stays sequential.
+  const earlyMonthlyP = hasValidNid ? (async () => {
+    const [payData, miData, qPay, qIns] = await Promise.all([
+      supabaseService.from('monthly_payroll_records').select('*').eq('national_id', cleanNid).not('account_id', 'is', null)
+        .order('period_year', { ascending: true }).order('period_month', { ascending: true }),
+      supabaseService.from('monthly_insurance_records').select('*').eq('national_id', cleanNid).not('account_id', 'is', null)
+        .order('period_year', { ascending: true }).order('period_month', { ascending: true }),
+      supabaseService.from('monthly_payroll_records').select('*', { count: 'exact', head: true }).eq('national_id', cleanNid).is('account_id', null),
+      supabaseService.from('monthly_insurance_records').select('*', { count: 'exact', head: true }).eq('national_id', cleanNid).is('account_id', null),
+    ]);
+    return { payData, miData, quarantinedPay: qPay.count ?? 0, quarantinedIns: qIns.count ?? 0 };
+  })() : null;
+
+  const [masterRes, incomingRes, resignationRes, payProbeRes, insProbeRes] = await Promise.all([
+    hasValidNid ? buildMasterQuery() : Promise.resolve({ data: null as Record<string, unknown> | null }),
+    buildIncomingQuery(),
+    buildResignationQuery(),
+    probeWanted ? buildProbeQuery('monthly_payroll_records') : Promise.resolve({ data: [] as unknown[] }),
+    probeWanted ? buildProbeQuery('monthly_insurance_records') : Promise.resolve({ data: [] as unknown[] }),
+  ]);
+
+  lap('wave1 master+warad+res+probe');
+  let masterEmp: Record<string, unknown> | null = null;
+  const { data: mData } = masterRes as { data: Record<string, unknown> | null };
+  if (mData) masterEmp = mData;
+
+  // 1. The warad rows, chosen by the same rule as before: the person's own row
+  // with an insurance number and a status first, then any with a number, then any
+  // with a status, then the first row. Nothing is invented when none qualifies.
   let incomingRecord: Record<string, unknown> | null = null;
-  const { data } = await incomingQuery.limit(10);
+  const { data } = incomingRes as { data: Record<string, unknown>[] | null };
   if (data && data.length > 0) {
     let candidatePool = data;
     if (requestedAccount && requestedAccount !== '—') {
@@ -1130,28 +1239,9 @@ export async function getEmployeeFullDetails(params: {
     });
   }
 
-  // 2. Fetch resignation (RES.) records
-  let resQuery = supabaseService.from('resignation_records').select('*');
-  if (hasValidNid) {
-    resQuery = resQuery.eq('national_id', cleanNid);
-  } else {
-    const resOrConditions: string[] = [];
-    if (national_id) resOrConditions.push(`national_id.eq.${national_id}`);
-    if (employee_code) {
-      if (requestedAccountId !== null) {
-        const aliasOr = aliasTextsOf(requestedAccountId).map((t) => `company_account.ilike.${t}`).join(',');
-        resQuery = resQuery.eq('employee_code', employee_code).or(aliasOr);
-      } else if (requestedAccount && requestedAccount !== '—') {
-        resQuery = resQuery.eq('employee_code', employee_code).ilike('company_account', requestedAccount);
-      } else {
-        resOrConditions.push(`employee_code.eq.${employee_code}`);
-      }
-    }
-    if (resOrConditions.length > 0) resQuery = resQuery.or(resOrConditions.join(','));
-  }
-
+  // 2. Resignation (RES.) rows.
   let resignationRecords: Record<string, unknown>[] = [];
-  const { data: resData } = await resQuery.limit(10);
+  const { data: resData } = resignationRes as { data: Record<string, unknown>[] | null };
   if (resData) resignationRecords = resData;
 
   // Account resolution rule (consistent everywhere): scope by account ONLY
@@ -1173,14 +1263,10 @@ export async function getEmployeeFullDetails(params: {
   let monthlyAccountId: number | null = null;
   const monthlySpans = new Map<number, number>();
   let unattributedMonthly = 0;
-  if (hasValidNid || employee_code) {
+  if (probeWanted) {
     const probes: { account_id: number | null; period_year: number | null; period_month: number | null }[] = [];
-    for (const table of ['monthly_payroll_records', 'monthly_insurance_records'] as const) {
-      let q = supabaseService.from(table).select('account_id, period_year, period_month');
-      if (hasValidNid) q = q.eq('national_id', cleanNid);
-      else if (employee_code) q = q.eq('employee_code', employee_code);
-      const { data: probeRows } = await q.limit(5000);
-      if (probeRows) probes.push(...(probeRows as { account_id: number | null; period_year: number | null; period_month: number | null }[]));
+    for (const r of [(payProbeRes as { data: unknown[] }).data, (insProbeRes as { data: unknown[] }).data]) {
+      if (r) probes.push(...(r as { account_id: number | null; period_year: number | null; period_month: number | null }[]));
     }
     const attributed = probes.filter((r) => r.account_id !== null && r.account_id !== undefined);
     attributed.sort((a, b) => ((b.period_year ?? 0) - (a.period_year ?? 0)) || ((b.period_month ?? 0) - (a.period_month ?? 0)));
@@ -1226,11 +1312,98 @@ export async function getEmployeeFullDetails(params: {
   const accountContradiction = false;
   const withholdMonthly = resolvedAccountId === null;
 
-  // 3. Fetch all monthly payroll records for this employee — scoped to the
-  // employee's account. Without a national_id or code there is NO fetch at
-  // all (a name alone must never pull an unfiltered monthly scan).
+  // ── Two reads that depend only on wave 1, started now ──
+  // The activity verdict is decided from one person's own monthly rows plus his
+  // account's last two months; nothing read below can change it. The sheet rows
+  // are keyed by his master id and his national id, both known. Starting both
+  // here lets them run alongside the payroll/insurance wave instead of queueing
+  // behind it, which is where ~600 ms of the request used to go.
+  type SheetRowRec = {
+    sheet_id: string;
+    row_national_id?: string | null;
+    row_data: Record<string, unknown>;
+    dynamic_sheets?: { sheet_name: string; display_name: string; account_id?: number | null } | null;
+  };
+  const activityInput = {
+    company_account: resolvedAccountId !== null ? codeOf(resolvedAccountId) : ((masterEmp?.company_account as string) || (incomingRecord?.company_account as string) || (requestedAccount && requestedAccount !== '—' ? requestedAccount : null)),
+    employee_code: (masterEmp?.employee_code as string) || (incomingRecord?.employee_code as string) || null,
+    national_id: (masterEmp?.national_id as string) || (incomingRecord?.national_id as string) || null,
+    employee_name: (masterEmp?.employee_name as string) || (incomingRecord?.employee_name as string) || null,
+  };
+  const activityP = loadActivityContextForPeople([activityInput]);
+
+  const sheetNidEarly = hasValidNid ? cleanNid : (national_id || (incomingRecord?.national_id as string) || '');
+  const sheetRecordsP: Promise<SheetRowRec[]> = (async () => {
+    const conds: string[] = [];
+    if (masterEmp?.id) conds.push(`employee_id.eq.${masterEmp.id}`);
+    if (hasValidNid) conds.push(`row_national_id.eq.${cleanNid}`);
+    else if (sheetNidEarly) conds.push(`row_national_id.eq.${sheetNidEarly}`);
+    if (conds.length === 0) return [];
+    const { data: sRows } = await supabaseService
+      .from('sheet_data')
+      .select('sheet_id, row_national_id, row_data, dynamic_sheets(sheet_name, display_name, account_id)')
+      .or(conds.join(','))
+      .eq('is_latest', true)
+      .order('created_at', { ascending: false });
+    return (sRows || []) as unknown as SheetRowRec[];
+  })();
+
+  // Everything below is decided by a national id (or the master row) that wave 1
+  // already returned. None of it can change with the monthly wave, so it is
+  // asked for now and awaited where it is used, instead of one round trip after
+  // another at the end of the request.
+  const activityNid = hasValidNid ? cleanNid : null;
+  const waradRowsP = loadWaradRows(activityNid);
+  const printDateP = getOfficialPrintDate();
+  const exactRowsP = masterEmp?.person_uid
+    ? getExactRowsForPerson(String(masterEmp.person_uid))
+    : Promise.resolve([] as ExactPersonRow[]);
+  // A Supabase builder is lazy: it only sends its request when awaited. Each read
+  // below is wrapped in an async call so it leaves now, not when its turn comes.
+  const payrollCodeRowsP = hasValidNid
+    ? (async () => supabaseService
+        .from('monthly_payroll_records')
+        .select('employee_code')
+        .eq('national_id', cleanNid)
+        .not('employee_code', 'is', null)
+        .limit(5))()
+    : Promise.resolve({ data: [] as { employee_code: string | null }[] });
+  const dupNameHead = String(masterEmp?.employee_name || '').trim().split(/\s+/).slice(0, 3).join(' ');
+  const dupLookupWanted = Boolean(hasValidNid && masterEmp && dupNameHead.length >= 4);
+  const dupNameRowsP = dupLookupWanted
+    ? (async () => supabaseService
+        .from('employees_master')
+        .select('national_id, employee_code, employee_name, company_account')
+        .ilike('employee_name', `%${dupNameHead}%`)
+        .limit(60))()
+    : Promise.resolve({ data: [] as { national_id: string | null; employee_code: string | null; employee_name: string | null; company_account: string | null }[] });
+  const dupSelfHasDataP = dupLookupWanted ? hasDataOfNid(cleanNid) : Promise.resolve(false);
+  const resolvedActivityP = activityOf({
+    company_account: (resolvedAccountId === null ? null : ((allAccounts || []).find((a) => a.id === resolvedAccountId)?.account_code ?? null)) ?? (requestedAccount || null),
+    employee_code: employee_code || null,
+    national_id: hasValidNid ? cleanNid : (national_id || null),
+    employee_name: employee_name || null,
+  });
+
+  // 3+4. Payroll and monthly insurance for this employee, plus the quarantine
+  // counts of his rows with no account, in one wave. The scoping rules are the
+  // same as before — only the waiting is shared.
   let payrollRecords: Record<string, unknown>[] = [];
-  if ((hasValidNid || employee_code) && !withholdMonthly && !accountContradiction) {
+  let monthlyInsRecords: Record<string, unknown>[] = [];
+  const monthlyWanted = (hasValidNid || Boolean(employee_code)) && !withholdMonthly && !accountContradiction;
+  if (monthlyWanted && earlyMonthlyP) {
+    // Already in flight since wave 1.
+    const { payData, miData, quarantinedPay, quarantinedIns } = await earlyMonthlyP;
+    if (payData?.data) payrollRecords = payData.data;
+    if (miData?.data) monthlyInsRecords = miData.data;
+    if (quarantinedPay > 0 && resolvedAccountId !== null) {
+      conflicts.push(`${quarantinedPay} سجل مرتبات شهري للموظف بلا حساب مؤكد — أُقصيت من العرض وتحتاج مراجعة`);
+    }
+    if (quarantinedIns > 0 && resolvedAccountId !== null) {
+      conflicts.push(`${quarantinedIns} سجل تأمينات شهري للموظف بلا حساب مؤكد — أُقصيت من العرض وتحتاج مراجعة`);
+    }
+    lap('wave2 payroll+insurance');
+  } else if (monthlyWanted) {
     let payrollQuery = supabaseService.from('monthly_payroll_records').select('*');
     if (hasValidNid) {
       // A national id identifies the person in every company, so his months are
@@ -1246,33 +1419,9 @@ export async function getEmployeeFullDetails(params: {
       if (national_id) payrollOrConditions.push(`national_id.eq.${national_id}`);
       if (employee_code) payrollOrConditions.push(`employee_code.eq.${employee_code}`);
       if (payrollOrConditions.length > 0) payrollQuery = payrollQuery.or(payrollOrConditions.join(','));
-      if (resolvedAccountId !== null) {
-        payrollQuery = payrollQuery.eq('account_id', resolvedAccountId);
-      }
+      if (resolvedAccountId !== null) payrollQuery = payrollQuery.eq('account_id', resolvedAccountId);
     }
-    const { data: payData } = await payrollQuery.order('period_year', { ascending: true }).order('period_month', { ascending: true });
-    if (payData) payrollRecords = payData;
 
-    // Quarantine surface: same person's rows with NO account attribution are
-    // excluded above; count and report them instead of silently mixing.
-    if (hasValidNid && resolvedAccountId !== null) {
-      const { count: quarantinedPay } = await supabaseService
-        .from('monthly_payroll_records')
-        .select('*', { count: 'exact', head: true })
-        .eq('national_id', cleanNid)
-        .is('account_id', null);
-      if (quarantinedPay && quarantinedPay > 0) {
-        conflicts.push(`${quarantinedPay} سجل مرتبات شهري للموظف بلا حساب مؤكد — أُقصيت من العرض وتحتاج مراجعة`);
-      }
-    }
-  } else if (employee_name) {
-    conflicts.push('البحث بالاسم فقط لا يكفي لجلب السجلات الشهرية — يلزم الرقم القومي أو كود الموظف');
-  }
-
-  // 4. Fetch all monthly insurance records for this employee — same
-  // account scoping and no-identifier guard as payroll.
-  let monthlyInsRecords: Record<string, unknown>[] = [];
-  if ((hasValidNid || employee_code) && !withholdMonthly && !accountContradiction) {
     let miQuery = supabaseService.from('monthly_insurance_records').select('*');
     if (hasValidNid) {
       // Same rule as payroll: insurance months come from every account, by the
@@ -1283,23 +1432,34 @@ export async function getEmployeeFullDetails(params: {
       if (national_id) miOrConditions.push(`national_id.eq.${national_id}`);
       if (employee_code) miOrConditions.push(`employee_code.eq.${employee_code}`);
       if (miOrConditions.length > 0) miQuery = miQuery.or(miOrConditions.join(','));
-      if (resolvedAccountId !== null) {
-        miQuery = miQuery.eq('account_id', resolvedAccountId);
-      }
+      if (resolvedAccountId !== null) miQuery = miQuery.eq('account_id', resolvedAccountId);
     }
-    const { data: miData } = await miQuery.order('period_year', { ascending: true }).order('period_month', { ascending: true });
-    if (miData) monthlyInsRecords = miData;
 
-    if (hasValidNid && resolvedAccountId !== null) {
-      const { count: quarantinedIns } = await supabaseService
-        .from('monthly_insurance_records')
-        .select('*', { count: 'exact', head: true })
-        .eq('national_id', cleanNid)
-        .is('account_id', null);
-      if (quarantinedIns && quarantinedIns > 0) {
-        conflicts.push(`${quarantinedIns} سجل تأمينات شهري للموظف بلا حساب مؤكد — أُقصيت من العرض وتحتاج مراجعة`);
-      }
+    const quarantineWanted = hasValidNid && resolvedAccountId !== null;
+    const payQuarantineP = quarantineWanted
+      ? supabaseService.from('monthly_payroll_records').select('*', { count: 'exact', head: true }).eq('national_id', cleanNid).is('account_id', null)
+      : Promise.resolve({ count: 0 as number | null });
+    const insQuarantineP = quarantineWanted
+      ? supabaseService.from('monthly_insurance_records').select('*', { count: 'exact', head: true }).eq('national_id', cleanNid).is('account_id', null)
+      : Promise.resolve({ count: 0 as number | null });
+
+    const [{ data: payData }, { data: miData }, { count: quarantinedPay }, { count: quarantinedIns }] = await Promise.all([
+      payrollQuery.order('period_year', { ascending: true }).order('period_month', { ascending: true }),
+      miQuery.order('period_year', { ascending: true }).order('period_month', { ascending: true }),
+      payQuarantineP,
+      insQuarantineP,
+    ]);
+    if (payData) payrollRecords = payData;
+    if (miData) monthlyInsRecords = miData;
+    if (quarantinedPay && quarantinedPay > 0) {
+      conflicts.push(`${quarantinedPay} سجل مرتبات شهري للموظف بلا حساب مؤكد — أُقصيت من العرض وتحتاج مراجعة`);
     }
+    if (quarantinedIns && quarantinedIns > 0) {
+      conflicts.push(`${quarantinedIns} سجل تأمينات شهري للموظف بلا حساب مؤكد — أُقصيت من العرض وتحتاج مراجعة`);
+    }
+    lap('wave2 payroll+insurance');
+  } else if (employee_name) {
+    conflicts.push('البحث بالاسم فقط لا يكفي لجلب السجلات الشهرية — يلزم الرقم القومي أو كود الموظف');
   }
 
   // 5. Get available imported periods — for THIS account only
@@ -1313,6 +1473,7 @@ export async function getEmployeeFullDetails(params: {
     const rowAccount = (row as { account_id?: number | null }).account_id;
     if (typeof rowAccount === 'number') monthAccountIds.add(rowAccount);
   }
+  lap('before periods');
   const availablePeriods = await getAvailableImportedPeriods(
     monthAccountIds.size > 1 ? [...monthAccountIds] : resolvedAccountId
   );
@@ -1459,32 +1620,10 @@ export async function getEmployeeFullDetails(params: {
     }
   }
 
-  // Fetch sheet_data records for this employee
-  const sheetOrConds: string[] = [];
-  if (masterEmp?.id) sheetOrConds.push(`employee_id.eq.${masterEmp.id}`);
-  if (hasValidNid) {
-    sheetOrConds.push(`row_national_id.eq.${cleanNid}`);
-  } else {
-    if (targetNid) sheetOrConds.push(`row_national_id.eq.${targetNid}`);
-  }
-
-  let allSheetRecords: Array<{
-    sheet_id: string;
-    row_data: Record<string, unknown>;
-    dynamic_sheets?: { sheet_name: string; display_name: string; account_id?: number | null } | null;
-  }> = [];
-
-  if (sheetOrConds.length > 0) {
-    const { data: sRows } = await supabaseService
-      .from('sheet_data')
-      .select('sheet_id, row_data, dynamic_sheets(sheet_name, display_name, account_id)')
-      .or(sheetOrConds.join(','))
-      .eq('is_latest', true)
-      .order('created_at', { ascending: false });
-    if (sRows) {
-      allSheetRecords = sRows as unknown as typeof allSheetRecords;
-    }
-  }
+  // The sheet rows were asked for right after wave 1, keyed by the same
+  // employee id and national id this block used to build its filter from.
+  const __sheetT0 = Date.now();
+  const allSheetRecords: SheetRowRec[] = await sheetRecordsP;
 
   // Rows whose national ID column is missing or shifted are found by the employee code, but only
   // inside the employee's OWN account (codes repeat across EG/MG/GASCO/DMC) and only when the row
@@ -1510,6 +1649,7 @@ export async function getEmployeeFullDetails(params: {
     }
   }
 
+  if (process.env.DETAILS_TIMING) console.log(`[details] sheet_data ${Date.now() - __sheetT0}ms rows=${allSheetRecords.length}`);
   // Organize by sheet_name
   const sheetsByName: Record<string, Record<string, unknown>[]> = {};
   for (const sr of allSheetRecords) {
@@ -1777,30 +1917,16 @@ export async function getEmployeeFullDetails(params: {
   const hasResignation = resignationRecords.length > 0;
   // The status is computed from the data, never read from the stored status text
   // (Hassan, 2026-12-07: nothing stored may contradict the rule).
-  const activityInput = {
-    company_account: resolvedAccountId !== null ? codeOf(resolvedAccountId) : companyAccount,
-    employee_code: (masterEmp?.employee_code as string) || (incomingRecord?.employee_code as string) || null,
-    national_id: (masterEmp?.national_id as string) || (incomingRecord?.national_id as string) || null,
-    employee_name: (masterEmp?.employee_name as string) || (incomingRecord?.employee_name as string) || null,
-  };
   // One person's months, not the whole table: the table-wide sweep cost the
-  // first details request ~50s on a cold instance (measured 2026-12-08).
-  const activityAccountIds = monthAccountIds.size
-    ? [...monthAccountIds]
-    : (resolvedAccountId !== null ? [resolvedAccountId] : []);
-  const computedActivity = computeActivity(
-    activityInput,
-    await loadActivityContextForPeople(
-      activityAccountIds.length
-        ? activityAccountIds.map((id) => ({ ...activityInput, company_account: codeOf(id) }))
-        : [activityInput]
-    )
-  );
+  // first details request ~50s on a cold instance (measured 2026-12-08). The
+  // context was started right after wave 1; computeActivity reads only the
+  // resolved account, so that is the one context asked for.
+  const computedActivity = computeActivity(activityInput, await activityP);
   lap('activity');
   // Temporary equivalence check (DETAILS_TIMING only): the same person resolved
   // from the table-wide sweep must land on the same state, or the cheaper read
   // is not a drop-in replacement.
-  if (process.env.DETAILS_TIMING) {
+  if (process.env.DETAILS_EQUIV) {
     const tableWide = computeActivity(activityInput, await loadActivityContext());
     console.log(`[details] ${tableWide.state === computedActivity.state ? 'ACTIVITY MATCH' : 'ACTIVITY MISMATCH'} nid=${activityInput.national_id} perPerson=${computedActivity.state} table=${tableWide.state}`);
   }
@@ -1874,16 +2000,15 @@ export async function getEmployeeFullDetails(params: {
     conflicts.push(`تعارض ${label}: ${parts} — لم تُختر قيمة تلقائيًا ويحتاج مراجعة`);
   }
 
-  const exactRows = masterEmp?.person_uid ? await getExactRowsForPerson(String(masterEmp.person_uid)) : [];
+  const exactRows = await exactRowsP;
+  lap('exactRows');
 
-    const resolvedActivity = await activityOf({
-    company_account: (resolvedAccountId === null ? null : ((allAccounts || []).find((a) => a.id === resolvedAccountId)?.account_code ?? null)) ?? (requestedAccount || null),
-    employee_code: employee_code || null,
-    national_id: hasValidNid ? cleanNid : (national_id || null),
-    employee_name: employee_name || null,
-  });
+  const resolvedActivity = await resolvedActivityP;
   const resignationRow = resignationRecords[0] as { resignation_date?: string | null; supply_date?: string | null } | undefined;
-  const resolvedState = await resolveEmployeeState({
+  // The state is decided over facts this request already holds: the warad rows,
+  // the official print date, and the س1/وظيفة cells of the sheet rows above.
+  // resolveEmployeeState stays the batch path (search) and would re-read all four.
+  const stateInput = {
     national_id: hasValidNid ? cleanNid : (national_id || null),
     s6ComputedDate: s6_calculation?.calculatedDate ?? null,
     s1ComputedDate: s1_calculation?.calculatedDate ?? null,
@@ -1897,16 +2022,23 @@ export async function getEmployeeFullDetails(params: {
     },
     activity: resolvedActivity,
     systemNumber: (incomingRecord?.insurance_number as string) || (masterEmp?.insurance_number as string) || null,
-  });
+    s1SocialDate: socialS1FromRows(activityNid, allSheetRecords),
+    jobTitleSheet: jobTitleFromRows(activityNid, allSheetRecords),
+  };
+  const resolvedState = buildResolvedState(stateInput, await waradRowsP, await printDateP);
+  lap('resolvedState');
+  if (process.env.DETAILS_EQUIV) {
+    // Temporary proof that the preloaded facts decide the same state the batch
+    // resolver would: same input, its own four reads.
+    const { resolveEmployeeState: legacyResolve } = await import('@/lib/employeeReconciliation');
+    const legacy = await legacyResolve(stateInput);
+    const a = JSON.stringify(resolvedState);
+    const b = JSON.stringify(legacy);
+    console.log(`[details] STATE ${a === b ? 'MATCH' : 'MISMATCH'}${a === b ? '' : ` new=${a} legacy=${b}`}`);
+  }
   // A code that two sources disagree about is shown, never resolved by the app.
-  const payrollCodeRow = hasValidNid
-    ? await supabaseService
-        .from('monthly_payroll_records')
-        .select('employee_code')
-        .eq('national_id', cleanNid)
-        .not('employee_code', 'is', null)
-        .limit(5)
-    : { data: [] as { employee_code: string | null }[] };
+  const payrollCodeRow = await payrollCodeRowsP;
+  lap('payrollCode');
   const payrollCode = (payrollCodeRow.data || [])
     .map((r: { employee_code: string | null }) => r.employee_code)
     .find((c) => normCode(c)) || null;
@@ -1936,24 +2068,15 @@ export async function getEmployeeFullDetails(params: {
         const id = resolveAccountText(v);
         return id !== null ? String(id) : (String(v || '').trim().toLowerCase() || null);
       };
-      const hasDataOf = async (nid: string): Promise<boolean> => {
-        const [pay, ins] = await Promise.all([
-          supabaseService.from('monthly_payroll_records').select('id', { head: true, count: 'exact' }).eq('national_id', nid),
-          supabaseService.from('monthly_insurance_records').select('id', { head: true, count: 'exact' }).eq('national_id', nid),
-        ]);
-        return (pay.count ?? 0) + (ins.count ?? 0) > 0;
-      };
-      const { data: nameRows } = await supabaseService
-        .from('employees_master')
-        .select('national_id, employee_code, employee_name, company_account')
-        .ilike('employee_name', `%${nameHead}%`)
-        .limit(60);
+      const hasDataOf = hasDataOfNid;
+      const { data: nameRows } = await dupNameRowsP;
+      lap('dupNameRows');
       const target = {
         national_id: cleanNid,
         employee_name: masterName,
         company_account: acctKey(masterEmp.company_account),
         employee_code: (masterEmp.employee_code as string) || null,
-        has_data: await hasDataOf(cleanNid),
+        has_data: await dupSelfHasDataP,
       };
       for (const row of ((nameRows || []) as { national_id: string | null; employee_code: string | null; employee_name: string | null; company_account: string | null }[])) {
         if (!row.national_id || row.national_id === cleanNid) continue;

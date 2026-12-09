@@ -121,7 +121,7 @@ const normForm = (f: string | null) =>
     .replace(/\s+/g, '')
     .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
 
-async function loadWaradRows(nid: string | null): Promise<WaradRow[]> {
+export async function loadWaradRows(nid: string | null): Promise<WaradRow[]> {
   if (!nid) return [];
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -136,6 +136,48 @@ async function loadWaradRows(nid: string | null): Promise<WaradRow[]> {
   } catch {
     return [];
   }
+}
+
+/** A sheet row the caller already holds (lookupService reads them for the card). */
+export type PreloadedSheetRow = {
+  row_national_id?: string | null;
+  row_data: Record<string, unknown> | null;
+  dynamic_sheets?: { sheet_name?: string | null } | null;
+};
+
+/**
+ * The س1 date from شيت التأمينات, taken from rows already in hand instead of a
+ * second read of the same table. Same rule as loadSocialS1For: only the rows
+ * carrying this national id, only the Social sheet, newest date wins.
+ */
+export function socialS1FromRows(nid: string | null, rows: PreloadedSheetRow[]): string | null {
+  const clean = /^\d{14}$/.test(String(nid ?? '')) ? String(nid) : null;
+  if (!clean) return null;
+  let best: string | null = null;
+  for (const r of rows) {
+    if (String(r.row_national_id || '') !== clean) continue;
+    const sheet = String(r.dynamic_sheets?.sheet_name || '');
+    if (!/^Social/i.test(sheet)) continue;
+    const raw = r.row_data?.['تاريخ بدايه الاشتراك'] ?? r.row_data?.subscription_start_date ?? '';
+    const value = ymd(raw);
+    if (!value) continue;
+    if (!best || String(value) > String(best)) best = value;
+  }
+  return best;
+}
+
+/** The «الوظيفة» value from the Database sheet, taken from rows already in hand. */
+export function jobTitleFromRows(nid: string | null, rows: PreloadedSheetRow[]): string | null {
+  const clean = /^\d{14}$/.test(String(nid ?? '')) ? String(nid) : null;
+  if (!clean) return null;
+  for (const r of rows) {
+    if (String(r.row_national_id || '') !== clean) continue;
+    const sheet = String(r.dynamic_sheets?.sheet_name || '');
+    if (!/^Database/i.test(sheet)) continue;
+    const value = cleanText(r.row_data?.['الوظيفه'] ?? r.row_data?.job_title);
+    if (value) return value;
+  }
+  return null;
 }
 
 export interface ReconcileInput {

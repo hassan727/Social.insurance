@@ -425,10 +425,26 @@ async function lastTwoPayrollMonths(sb: any, accountId: number): Promise<string[
   return months;
 }
 
+// An account's last two payroll months are account-level facts: they change only
+// when a new month is imported, never per person. Cached on the same window as
+// the rest of the app, so a person's context costs one round trip, not three.
+const accountMonthsCache = new Map<number, { months: string[]; at: number }>();
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function lastTwoPayrollMonthsCached(sb: any, accountId: number): Promise<string[]> {
+  const hit = accountMonthsCache.get(accountId);
+  if (hit && Date.now() - hit.at < Number(process.env.ACTIVITY_TTL_MS ?? 15 * 60_000)) return hit.months;
+  const months = await lastTwoPayrollMonths(sb, accountId);
+  // An account with no payroll yet is not cached: its first import must show up
+  // immediately, not when the window turns over.
+  if (months.length) accountMonthsCache.set(accountId, { months, at: Date.now() });
+  return months;
+}
+
 /** One account, read for one person only: its last two months and his rows. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function personAccountCtx(sb: any, accountId: number, nid: string, rawCode: string): Promise<AccountCtx> {
-  const months = await lastTwoPayrollMonths(sb, accountId);
+  const months = await lastTwoPayrollMonthsCached(sb, accountId);
   const ctx: AccountCtx = { months, latest: months[months.length - 1] || '', byNid: new Map(), byCode: new Map(), codeNames: new Map() };
   const reads: Promise<void>[] = [];
   if (nid) {
