@@ -236,7 +236,7 @@ export default function HistoryPage() {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24, flexWrap: 'wrap', gap: 16 }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-              <div style={{ width: 42, height: 42, borderRadius: 12, background: 'rgba(79,70,229,0.07)', border: '1px solid rgba(79,70,229,0.28)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <div style={{ width: 42, height: 42, borderRadius: 12, background: 'var(--brand-wash-2)', border: '1px solid var(--brand-wash-5)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <Server style={{ width: 22, height: 22, color: 'var(--primary)' }} />
               </div>
               <div>
@@ -252,7 +252,7 @@ export default function HistoryPage() {
 
           <div style={{ display: 'flex', gap: 10 }}>
             {/* Tabs Selector */}
-            <div style={{ display: 'flex', background: 'rgba(15,23,42,0.05)', borderRadius: 12, padding: 3, border: '1px solid rgba(15,23,42,0.08)' }}>
+            <div style={{ display: 'flex', background: 'var(--ink-wash-4)', borderRadius: 12, padding: 3, border: '1px solid var(--ink-wash-6)' }}>
               <button
                 onClick={() => setActiveTab('tables')}
                 style={{
@@ -260,7 +260,7 @@ export default function HistoryPage() {
                   borderRadius: 9,
                   border: 'none',
                   background: activeTab === 'tables' ? 'var(--primary)' : 'transparent',
-                  color: activeTab === 'tables' ? '#ffffff' : 'var(--ink-3)',
+                  color: activeTab === 'tables' ? 'var(--white)' : 'var(--ink-3)',
                   fontSize: 13,
                   fontWeight: 800,
                   cursor: 'pointer',
@@ -276,7 +276,7 @@ export default function HistoryPage() {
                   borderRadius: 9,
                   border: 'none',
                   background: activeTab === 'logs' ? 'var(--primary)' : 'transparent',
-                  color: activeTab === 'logs' ? '#ffffff' : 'var(--ink-3)',
+                  color: activeTab === 'logs' ? 'var(--white)' : 'var(--ink-3)',
                   fontSize: 13,
                   fontWeight: 800,
                   cursor: 'pointer',
@@ -290,7 +290,7 @@ export default function HistoryPage() {
             <button
               onClick={() => loadData(true)}
               disabled={loading}
-              style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 16px', borderRadius: 12, background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.08)', color: 'var(--ink-1)', cursor: 'pointer', fontSize: 13, fontWeight: 700 }}
+              style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 16px', borderRadius: 12, background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-6)', color: 'var(--ink-1)', cursor: 'pointer', fontSize: 13, fontWeight: 700 }}
             >
               <RefreshCw style={{ width: 14, height: 14 }} className={loading ? 'spin' : ''} />
               تحديث البيانات
@@ -304,11 +304,11 @@ export default function HistoryPage() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 20 }}>
 
               {/* CARD 1: وارد التأمينات */}
-              <div style={{ background: 'rgba(15,23,42,0.03)', border: '1px solid rgba(79,70,229,0.08)', borderRadius: 20, padding: 24, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+              <div style={{ background: 'var(--ink-wash-2)', border: '1px solid var(--brand-wash-3)', borderRadius: 20, padding: 24, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <div style={{ width: 40, height: 40, borderRadius: 10, background: 'rgba(79,70,229,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary)' }}>
+                      <div style={{ width: 40, height: 40, borderRadius: 10, background: 'var(--brand-wash-3)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary)' }}>
                         <Database style={{ width: 20, height: 20 }} />
                       </div>
                       <div>
@@ -341,7 +341,7 @@ export default function HistoryPage() {
                   <button
                     disabled={actionLoading === 'sync_incoming'}
                     onClick={handleSyncIncoming}
-                    style={{ width: '100%', padding: '10px 16px', borderRadius: 10, background: 'rgba(99,102,241,0.18)', border: '1px solid rgba(79,70,229,0.28)', color: 'var(--primary-2)', fontWeight: 800, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                    style={{ width: '100%', padding: '10px 16px', borderRadius: 10, background: 'var(--primary-soft-a18)', border: '1px solid var(--brand-wash-5)', color: 'var(--primary-2)', fontWeight: 800, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
                   >
                     <ArrowRightLeft style={{ width: 16, height: 16 }} />
                     مزامنة الأرقام التأمينية مع الماستر الآن
@@ -349,7 +349,7 @@ export default function HistoryPage() {
 
                   <button
                     onClick={() => setConfirmClear({ table: 'incoming_insurance', label: 'أرقام وارد التأمين', count: stats?.incoming_insurance.total || 0 })}
-                    style={{ width: '100%', padding: '10px 16px', borderRadius: 10, background: 'rgba(220,38,38,0.07)', border: '1px solid rgba(220,38,38,0.25)', color: 'var(--danger)', fontWeight: 700, fontSize: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                    style={{ width: '100%', padding: '10px 16px', borderRadius: 10, background: 'var(--danger-a07)', border: '1px solid var(--danger-a25-3)', color: 'var(--danger)', fontWeight: 700, fontSize: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
                   >
                     <Trash2 style={{ width: 15, height: 15 }} />
                     مسح كافة سجلات وارد التأمين بالكامل
@@ -358,11 +358,11 @@ export default function HistoryPage() {
               </div>
 
               {/* CARD 2: سجل الاستقالات RES */}
-              <div style={{ background: 'rgba(15,23,42,0.03)', border: '1px solid rgba(244,63,94,0.25)', borderRadius: 20, padding: 24, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+              <div style={{ background: 'var(--ink-wash-2)', border: '1px solid var(--pink-a25-2)', borderRadius: 20, padding: 24, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <div style={{ width: 40, height: 40, borderRadius: 10, background: 'rgba(244,63,94,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--danger)' }}>
+                      <div style={{ width: 40, height: 40, borderRadius: 10, background: 'var(--pink-a15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--danger)' }}>
                         <ShieldAlert style={{ width: 20, height: 20 }} />
                       </div>
                       <div>
@@ -384,7 +384,7 @@ export default function HistoryPage() {
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span style={{ color: 'var(--ink-3)' }}>موظفون مسجلون كمستقيلين في الماستر:</span>
-                      <strong style={{ color: '#f43f5e', fontFamily: 'monospace' }}>
+                      <strong style={{ color: 'var(--pink-tone-3)', fontFamily: 'monospace' }}>
                         {stats ? stats.employees_master.resigned_count.toLocaleString('en-GB') : '—'}
                       </strong>
                     </div>
@@ -395,7 +395,7 @@ export default function HistoryPage() {
                   <button
                     disabled={actionLoading === 'sync_resignation'}
                     onClick={handleSyncResignations}
-                    style={{ width: '100%', padding: '10px 16px', borderRadius: 10, background: 'rgba(245,158,11,0.18)', border: '1px solid rgba(245,158,11,0.4)', color: 'var(--warn)', fontWeight: 800, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                    style={{ width: '100%', padding: '10px 16px', borderRadius: 10, background: 'var(--warn-a18)', border: '1px solid var(--warn-a4-4)', color: 'var(--warn)', fontWeight: 800, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
                   >
                     <ArrowRightLeft style={{ width: 16, height: 16 }} />
                     مزامنة وتحديث حالة المستقيلين في الماستر
@@ -403,7 +403,7 @@ export default function HistoryPage() {
 
                   <button
                     onClick={() => setConfirmClear({ table: 'resignation', label: 'سجل الاستقالات (RES.)', count: stats?.resignation.total || 0 })}
-                    style={{ width: '100%', padding: '10px 16px', borderRadius: 10, background: 'rgba(220,38,38,0.07)', border: '1px solid rgba(220,38,38,0.25)', color: 'var(--danger)', fontWeight: 700, fontSize: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                    style={{ width: '100%', padding: '10px 16px', borderRadius: 10, background: 'var(--danger-a07)', border: '1px solid var(--danger-a25-3)', color: 'var(--danger)', fontWeight: 700, fontSize: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
                   >
                     <Trash2 style={{ width: 15, height: 15 }} />
                     مسح كافة سجلات الاستقالات بالكامل
@@ -412,11 +412,11 @@ export default function HistoryPage() {
               </div>
 
               {/* CARD 3: شيتات غاز مصر المجمعة */}
-              <div style={{ background: 'rgba(15,23,42,0.03)', border: '1px solid rgba(2,132,199,0.08)', borderRadius: 20, padding: 24, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+              <div style={{ background: 'var(--ink-wash-2)', border: '1px solid var(--info-a08)', borderRadius: 20, padding: 24, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <div style={{ width: 40, height: 40, borderRadius: 10, background: 'rgba(2,132,199,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--info)' }}>
+                      <div style={{ width: 40, height: 40, borderRadius: 10, background: 'var(--info-a08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--info)' }}>
                         <Layers style={{ width: 20, height: 20 }} />
                       </div>
                       <div>
@@ -449,7 +449,7 @@ export default function HistoryPage() {
                   <button
                     disabled={actionLoading === 'dedup_sheets'}
                     onClick={handleDeduplicateSheets}
-                    style={{ width: '100%', padding: '10px 16px', borderRadius: 10, background: 'rgba(2,132,199,0.08)', border: '1px solid rgba(2,132,199,0.25)', color: 'var(--info)', fontWeight: 800, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                    style={{ width: '100%', padding: '10px 16px', borderRadius: 10, background: 'var(--info-a08)', border: '1px solid var(--info-a25)', color: 'var(--info)', fontWeight: 800, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
                   >
                     <CheckCircle2 style={{ width: 16, height: 16 }} />
                     تنظيف المكررات (إبقاء أحدث صف فقط مفعل)
@@ -457,7 +457,7 @@ export default function HistoryPage() {
 
                   <button
                     onClick={() => setConfirmClear({ table: 'sheet_data', label: 'صفوف شيت غاز مصر المجمعة (sheet_data)', count: stats?.sheet_data.total || 0 })}
-                    style={{ width: '100%', padding: '10px 16px', borderRadius: 10, background: 'rgba(220,38,38,0.07)', border: '1px solid rgba(220,38,38,0.25)', color: 'var(--danger)', fontWeight: 700, fontSize: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                    style={{ width: '100%', padding: '10px 16px', borderRadius: 10, background: 'var(--danger-a07)', border: '1px solid var(--danger-a25-3)', color: 'var(--danger)', fontWeight: 700, fontSize: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
                   >
                     <Trash2 style={{ width: 15, height: 15 }} />
                     مسح شيتات غاز مصر بالكامل لإعادة الرفع النظيف
@@ -466,11 +466,11 @@ export default function HistoryPage() {
               </div>
 
               {/* CARD 4: سجل الموظفين Master */}
-              <div style={{ background: 'rgba(15,23,42,0.03)', border: '1px solid rgba(52,211,153,0.25)', borderRadius: 20, padding: 24, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+              <div style={{ background: 'var(--ink-wash-2)', border: '1px solid var(--success-a25-2)', borderRadius: 20, padding: 24, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <div style={{ width: 40, height: 40, borderRadius: 10, background: 'rgba(52,211,153,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--success)' }}>
+                      <div style={{ width: 40, height: 40, borderRadius: 10, background: 'var(--success-a15-2)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--success)' }}>
                         <ShieldCheck style={{ width: 20, height: 20 }} />
                       </div>
                       <div>
@@ -499,8 +499,8 @@ export default function HistoryPage() {
                   </div>
                 </div>
 
-                <div style={{ padding: '12px 16px', borderRadius: 10, background: 'rgba(15,23,42,0.03)', border: '1px dashed rgba(15,23,42,0.08)', color: 'var(--ink-3)', fontSize: 12, textAlign: 'center' }}>
-                  هذا الجدول هو المرجع النهائي الذي تُبنى عليه كافة تقارير HR Letter والمطابقة واستدعاء الموظف 360°.
+                <div style={{ padding: '12px 16px', borderRadius: 10, background: 'var(--ink-wash-2)', border: '1px dashed var(--ink-wash-6)', color: 'var(--ink-3)', fontSize: 12, textAlign: 'center' }}>
+                  هذا الجدول هو المرجع النهائي الذي تُبنى عليه كافة تقارير HR Letter والمطابقة وفتح الموظف 360°.
                 </div>
               </div>
 
@@ -510,8 +510,8 @@ export default function HistoryPage() {
 
         {/* ── TAB 2: IMPORT BATCHES LOGS & CRUD ── */}
         {activeTab === 'logs' && (
-          <div style={{ background: 'rgba(15,23,42,0.03)', border: '1px solid rgba(15,23,42,0.08)', borderRadius: 20, overflow: 'hidden' }}>
-            <div style={{ padding: '16px 24px', borderBottom: '1px solid rgba(15,23,42,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ background: 'var(--ink-wash-2)', border: '1px solid var(--ink-wash-6)', borderRadius: 20, overflow: 'hidden' }}>
+            <div style={{ padding: '16px 24px', borderBottom: '1px solid var(--ink-wash-4)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <History style={{ width: 18, height: 18, color: 'var(--primary)' }} />
                 <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>سجل دفعات الاستيراد</h3>
@@ -522,7 +522,7 @@ export default function HistoryPage() {
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'right', fontSize: 13 }}>
                 <thead>
-                  <tr style={{ background: 'rgba(15,23,42,0.02)', color: 'var(--ink-3)', borderBottom: '1px solid rgba(15,23,42,0.05)' }}>
+                  <tr style={{ background: 'var(--ink-wash-1)', color: 'var(--ink-3)', borderBottom: '1px solid var(--ink-wash-4)' }}>
                     <th style={{ padding: '14px 20px' }}>اسم الملف</th>
                     <th style={{ padding: '14px 20px' }}>نوع المصدر</th>
                     <th style={{ padding: '14px 20px' }}>تاريخ الرفع</th>
@@ -533,12 +533,12 @@ export default function HistoryPage() {
                 </thead>
                 <tbody>
                   {logs.map((log) => (
-                    <tr key={log.id} style={{ borderBottom: '1px solid rgba(15,23,42,0.04)', transition: 'background 0.2s' }}>
+                    <tr key={log.id} style={{ borderBottom: '1px solid var(--ink-wash-3)', transition: 'background 0.2s' }}>
                       <td style={{ padding: '16px 20px', fontWeight: 800, color: 'var(--ink-0)' }}>
                         {log.file_name}
                       </td>
                       <td style={{ padding: '16px 20px' }}>
-                        <span style={{ fontSize: 11, fontWeight: 800, padding: '3px 10px', borderRadius: 6, background: 'rgba(79,70,229,0.08)', color: 'var(--primary-2)' }}>
+                        <span style={{ fontSize: 11, fontWeight: 800, padding: '3px 10px', borderRadius: 6, background: 'var(--brand-wash-3)', color: 'var(--primary-2)' }}>
                           {SOURCE_CFG[log.source_type]?.label || log.source_type}
                         </span>
                       </td>
@@ -555,7 +555,7 @@ export default function HistoryPage() {
                         <button
                           disabled={actionLoading === `delete_${log.id}`}
                           onClick={() => setConfirmDeleteLog({ id: log.id, fileName: log.file_name })}
-                          style={{ padding: '7px 12px', borderRadius: 8, background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(220,38,38,0.25)', color: 'var(--danger)', cursor: 'pointer', fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                          style={{ padding: '7px 12px', borderRadius: 8, background: 'var(--danger-a12)', border: '1px solid var(--danger-a25-3)', color: 'var(--danger)', cursor: 'pointer', fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}
                         >
                           <Trash2 style={{ width: 14, height: 14 }} />
                           حذف الدفعة
@@ -573,9 +573,9 @@ export default function HistoryPage() {
 
       {/* ── MODAL: Confirm Clear Table ── */}
       {confirmClear && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(6px)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-          <div style={{ background: 'var(--surface)', border: '1px solid rgba(239,68,68,0.4)', borderRadius: 20, padding: 28, maxWidth: 480, width: '100%', textAlign: 'right' }}>
-            <div style={{ width: 48, height: 48, borderRadius: 14, background: 'rgba(239,68,68,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--danger)', marginBottom: 16 }}>
+        <div style={{ position: 'fixed', inset: 0, background: 'var(--black-a75)', backdropFilter: 'blur(6px)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+          <div style={{ background: 'var(--surface)', border: '1px solid var(--danger-a4)', borderRadius: 20, padding: 28, maxWidth: 480, width: '100%', textAlign: 'right' }}>
+            <div style={{ width: 48, height: 48, borderRadius: 14, background: 'var(--danger-a15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--danger)', marginBottom: 16 }}>
               <AlertTriangle style={{ width: 26, height: 26 }} />
             </div>
             <h3 style={{ fontSize: 18, fontWeight: 900, color: 'var(--ink-0)', margin: '0 0 8px' }}>
@@ -588,13 +588,13 @@ export default function HistoryPage() {
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
               <button
                 onClick={() => setConfirmClear(null)}
-                style={{ padding: '10px 18px', borderRadius: 10, background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.1)', color: 'var(--ink-2)', fontWeight: 700, fontSize: 13, cursor: 'pointer' }}
+                style={{ padding: '10px 18px', borderRadius: 10, background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-7)', color: 'var(--ink-2)', fontWeight: 700, fontSize: 13, cursor: 'pointer' }}
               >
                 إلغاء
               </button>
               <button
                 onClick={handleClearTable}
-                style={{ padding: '10px 22px', borderRadius: 10, background: '#ef4444', border: 'none', color: '#ffffff', fontWeight: 800, fontSize: 13, cursor: 'pointer' }}
+                style={{ padding: '10px 22px', borderRadius: 10, background: 'var(--danger-tone-1)', border: 'none', color: 'var(--white)', fontWeight: 800, fontSize: 13, cursor: 'pointer' }}
               >
                 تأكيد المسح النهائي
               </button>
@@ -605,9 +605,9 @@ export default function HistoryPage() {
 
       {/* ── MODAL: Confirm Delete Single Import Batch ── */}
       {confirmDeleteLog && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(6px)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-          <div style={{ background: 'var(--surface)', border: '1px solid rgba(239,68,68,0.4)', borderRadius: 20, padding: 28, maxWidth: 480, width: '100%', textAlign: 'right' }}>
-            <div style={{ width: 48, height: 48, borderRadius: 14, background: 'rgba(239,68,68,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--danger)', marginBottom: 16 }}>
+        <div style={{ position: 'fixed', inset: 0, background: 'var(--black-a75)', backdropFilter: 'blur(6px)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+          <div style={{ background: 'var(--surface)', border: '1px solid var(--danger-a4)', borderRadius: 20, padding: 28, maxWidth: 480, width: '100%', textAlign: 'right' }}>
+            <div style={{ width: 48, height: 48, borderRadius: 14, background: 'var(--danger-a15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--danger)', marginBottom: 16 }}>
               <Trash2 style={{ width: 26, height: 26 }} />
             </div>
             <h3 style={{ fontSize: 18, fontWeight: 900, color: 'var(--ink-0)', margin: '0 0 8px' }}>
@@ -619,13 +619,13 @@ export default function HistoryPage() {
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
               <button
                 onClick={() => setConfirmDeleteLog(null)}
-                style={{ padding: '10px 18px', borderRadius: 10, background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.1)', color: 'var(--ink-2)', fontWeight: 700, fontSize: 13, cursor: 'pointer' }}
+                style={{ padding: '10px 18px', borderRadius: 10, background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-7)', color: 'var(--ink-2)', fontWeight: 700, fontSize: 13, cursor: 'pointer' }}
               >
                 إلغاء
               </button>
               <button
                 onClick={handleDeleteImport}
-                style={{ padding: '10px 22px', borderRadius: 10, background: '#ef4444', border: 'none', color: '#ffffff', fontWeight: 800, fontSize: 13, cursor: 'pointer' }}
+                style={{ padding: '10px 22px', borderRadius: 10, background: 'var(--danger-tone-1)', border: 'none', color: 'var(--white)', fontWeight: 800, fontSize: 13, cursor: 'pointer' }}
               >
                 تأكيد حذف الملف
               </button>

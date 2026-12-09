@@ -33,7 +33,7 @@ export function buildStatementWorkbook(input: StatementWorkbookInput): Buffer {
 
   const s = input.summary;
   const summaryRows: (string | number)[][] = [
-    ['الحساب', input.accountLabel],
+    ['Account', input.accountLabel],
     ['الفترة', describePeriod(input.period)],
     ['', ''],
     ['القواعد المطبقة', ''],
@@ -41,7 +41,7 @@ export function buildStatementWorkbook(input: StatementWorkbookInput): Buffer {
     ['', ''],
     ['عدد الأشخاص', s.people],
     ['مربوطين بشخص', s.linked],
-    ['مش مربوطين', s.unlinked],
+    ['غير مربوطين', s.unlinked],
     ['لهم مرتبات', s.withPayroll],
     ['لهم تأمينات', s.withInsurance],
     ['مرتبات وتأمينات', s.both],
@@ -49,7 +49,7 @@ export function buildStatementWorkbook(input: StatementWorkbookInput): Buffer {
     ['تأمينات بس', s.insuranceOnly],
     ['تحت الحد الأدنى', s.belowFloor],
     ['خارج نطاق الأجر التأميني', s.outOfBounds],
-    ['مفيش رقم تأميني', s.noInsuranceNumber],
+    ['لا يوجد رقم تأميني', s.noInsuranceNumber],
     ['', ''],
     ['إجمالي المرتبات', s.totalSalary],
     ['إجمالي الأجور التأمينية', s.totalInsuredWage],

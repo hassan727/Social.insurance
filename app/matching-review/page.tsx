@@ -92,7 +92,7 @@ export default function MatchingReviewPage() {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 28, flexWrap: 'wrap', gap: 16 }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-              <div style={{ width: 42, height: 42, borderRadius: 12, background: 'rgba(79,70,229,0.07)', border: '1px solid rgba(79,70,229,0.28)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <div style={{ width: 42, height: 42, borderRadius: 12, background: 'var(--brand-wash-2)', border: '1px solid var(--brand-wash-5)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <GitMerge style={{ width: 22, height: 22, color: 'var(--primary)' }} />
               </div>
               <div>
@@ -107,7 +107,7 @@ export default function MatchingReviewPage() {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div style={{ display: 'flex', background: 'rgba(15,23,42,0.04)', borderRadius: 10, padding: 3, border: '1px solid rgba(15,23,42,0.08)' }}>
+            <div style={{ display: 'flex', background: 'var(--ink-wash-3)', borderRadius: 10, padding: 3, border: '1px solid var(--ink-wash-6)' }}>
               <button
                 onClick={() => setStatusFilter('pending')}
                 style={{
@@ -115,7 +115,7 @@ export default function MatchingReviewPage() {
                   borderRadius: 8,
                   border: 'none',
                   background: statusFilter === 'pending' ? 'var(--primary)' : 'transparent',
-                  color: statusFilter === 'pending' ? '#fff' : 'var(--ink-3)',
+                  color: statusFilter === 'pending' ? 'var(--white)' : 'var(--ink-3)',
                   fontSize: 13,
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -131,7 +131,7 @@ export default function MatchingReviewPage() {
                   borderRadius: 8,
                   border: 'none',
                   background: statusFilter === 'confirmed_match' ? 'var(--success)' : 'transparent',
-                  color: statusFilter === 'confirmed_match' ? '#fff' : 'var(--ink-3)',
+                  color: statusFilter === 'confirmed_match' ? 'var(--white)' : 'var(--ink-3)',
                   fontSize: 13,
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -147,7 +147,7 @@ export default function MatchingReviewPage() {
                   borderRadius: 8,
                   border: 'none',
                   background: statusFilter === 'rejected_new_employee' ? 'var(--warn)' : 'transparent',
-                  color: statusFilter === 'rejected_new_employee' ? '#fff' : 'var(--ink-3)',
+                  color: statusFilter === 'rejected_new_employee' ? 'var(--white)' : 'var(--ink-3)',
                   fontSize: 13,
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -166,8 +166,8 @@ export default function MatchingReviewPage() {
                 gap: 6,
                 padding: '8px 14px',
                 borderRadius: 10,
-                background: 'rgba(15,23,42,0.05)',
-                border: '1px solid rgba(15,23,42,0.08)',
+                background: 'var(--ink-wash-4)',
+                border: '1px solid var(--ink-wash-6)',
                 color: 'var(--ink-1)',
                 cursor: 'pointer',
                 fontSize: 13,
@@ -187,7 +187,7 @@ export default function MatchingReviewPage() {
             <p style={{ fontSize: 15, fontWeight: 600 }}>جارٍ تحميل الحالات المعلقة...</p>
           </div>
         ) : candidates.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '80px 20px', background: 'rgba(15,23,42,0.02)', borderRadius: 20, border: '1px dashed rgba(15,23,42,0.08)' }}>
+          <div style={{ textAlign: 'center', padding: '80px 20px', background: 'var(--ink-wash-1)', borderRadius: 20, border: '1px dashed var(--ink-wash-6)' }}>
             <UserCheck style={{ width: 48, height: 48, margin: '0 auto 16px', color: 'var(--success)' }} />
             <h3 style={{ fontSize: 18, fontWeight: 800, color: 'var(--ink-0)', margin: '0 0 6px' }}>
               لا توجد حالات بانتظار المراجعة
@@ -207,16 +207,16 @@ export default function MatchingReviewPage() {
                 <div
                   key={c.id}
                   style={{
-                    background: 'rgba(15,23,42,0.03)',
-                    border: '1px solid rgba(15,23,42,0.08)',
+                    background: 'var(--ink-wash-2)',
+                    border: '1px solid var(--ink-wash-6)',
                     borderRadius: 18,
                     padding: '20px 24px',
                     transition: 'border 0.2s',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, borderBottom: '1px solid rgba(15,23,42,0.05)', paddingBottom: 12 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, borderBottom: '1px solid var(--ink-wash-4)', paddingBottom: 12 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <span style={{ fontSize: 11, fontWeight: 800, background: 'rgba(79,70,229,0.07)', color: 'var(--primary-2)', padding: '3px 10px', borderRadius: 6 }}>
+                      <span style={{ fontSize: 11, fontWeight: 800, background: 'var(--brand-wash-2)', color: 'var(--primary-2)', padding: '3px 10px', borderRadius: 6 }}>
                         ورقة: {c.sheet_name}
                       </span>
                       {c.row_number && (
@@ -225,9 +225,9 @@ export default function MatchingReviewPage() {
                         </span>
                       )}
                       {c.match_type && (
-                        <span style={{ fontSize: 10, fontWeight: 700, background: 'rgba(245,158,11,0.15)', color: 'var(--warn)', padding: '2px 8px', borderRadius: 5, border: '1px solid rgba(245,158,11,0.3)' }}>
-                          {c.match_type === 'candidate_name_plus_data' ? '🔗 اسم + بيانات داعمة'
-                           : c.match_type === 'candidate_name' ? '🔤 تشابه اسم'
+                        <span style={{ fontSize: 10, fontWeight: 700, background: 'var(--warn-a15)', color: 'var(--warn)', padding: '2px 8px', borderRadius: 5, border: '1px solid var(--warn-a3-3)' }}>
+                          {c.match_type === 'candidate_name_plus_data' ? 'اسم + بيانات داعمة'
+                           : c.match_type === 'candidate_name' ? 'تشابه اسم'
                            : c.match_type}
                         </span>
                       )}
@@ -237,7 +237,7 @@ export default function MatchingReviewPage() {
                       <span style={{ fontSize: 12, fontWeight: 800, color: confidencePercent >= 75 ? 'var(--success)' : 'var(--warn)' }}>
                         نسبة الثقة: {confidencePercent}%
                       </span>
-                      <div style={{ width: 80, height: 6, background: 'rgba(15,23,42,0.08)', borderRadius: 3, overflow: 'hidden' }}>
+                      <div style={{ width: 80, height: 6, background: 'var(--ink-wash-6)', borderRadius: 3, overflow: 'hidden' }}>
                         <div style={{ width: `${confidencePercent}%`, height: '100%', background: confidencePercent >= 75 ? 'var(--success)' : 'var(--warn)' }} />
                       </div>
                     </div>
@@ -246,7 +246,7 @@ export default function MatchingReviewPage() {
                   {/* Comparison Grid */}
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', gap: 16, alignItems: 'center', marginBottom: 20 }}>
                     {/* Incoming Row Data */}
-                    <div style={{ background: 'var(--surface-2)', border: '1px solid rgba(15,23,42,0.05)', borderRadius: 14, padding: 16 }}>
+                    <div style={{ background: 'var(--surface-2)', border: '1px solid var(--ink-wash-4)', borderRadius: 14, padding: 16 }}>
                       <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--info)', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
                         <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--info)' }} />
                         البيانات الواردة في الشيت
@@ -254,7 +254,7 @@ export default function MatchingReviewPage() {
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
                         <div>
                           <span style={{ color: 'var(--ink-3)' }}>الاسم: </span>
-                          <span style={{ fontWeight: 800, color: '#ffffff' }}>{c.raw_name || '—'}</span>
+                          <span style={{ fontWeight: 800, color: 'var(--white)' }}>{c.raw_name || '—'}</span>
                         </div>
                         <div>
                           <span style={{ color: 'var(--ink-3)' }}>الكود: </span>
@@ -274,7 +274,7 @@ export default function MatchingReviewPage() {
                     </div>
 
                     {/* Candidate Master Employee */}
-                    <div style={{ background: 'var(--surface-2)', border: '1px solid rgba(79,70,229,0.07)', borderRadius: 14, padding: 16 }}>
+                    <div style={{ background: 'var(--surface-2)', border: '1px solid var(--brand-wash-2)', borderRadius: 14, padding: 16 }}>
                       <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--primary-2)', marginBottom: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                           <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--primary)' }} />
@@ -294,10 +294,10 @@ export default function MatchingReviewPage() {
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
                           <div>
                             <span style={{ color: 'var(--ink-3)' }}>الاسم: </span>
-                            <span style={{ fontWeight: 800, color: '#ffffff' }}>{emp.employee_name}</span>
+                            <span style={{ fontWeight: 800, color: 'var(--white)' }}>{emp.employee_name}</span>
                           </div>
                           <div>
-                            <span style={{ color: 'var(--ink-3)' }}>الكود والحساب: </span>
+                            <span style={{ color: 'var(--ink-3)' }}>كود الأداء وAccount: </span>
                             <span style={{ fontFamily: 'monospace', fontWeight: 700, color: 'var(--success)' }}>
                               [{emp.company_account}] <CopyValue value={emp.employee_code} label="الكود" />
                             </span>
@@ -319,7 +319,7 @@ export default function MatchingReviewPage() {
 
                   {/* Actions Bar */}
                   {c.notes && (
-                    <div style={{ fontSize: 11, color: 'var(--ink-4)', marginBottom: 10, padding: '6px 10px', background: 'rgba(15,23,42,0.03)', borderRadius: 7, border: '1px solid rgba(15,23,42,0.05)' }}>
+                    <div style={{ fontSize: 11, color: 'var(--ink-4)', marginBottom: 10, padding: '6px 10px', background: 'var(--ink-wash-2)', borderRadius: 7, border: '1px solid var(--ink-wash-4)' }}>
                       🔎 سبب الترشيح: {c.notes}
                     </div>
                   )}
@@ -338,7 +338,7 @@ export default function MatchingReviewPage() {
                             borderRadius: 10,
                             background: 'var(--success)',
                             border: 'none',
-                            color: '#ffffff',
+                            color: 'var(--white)',
                             fontWeight: 800,
                             fontSize: 13,
                             cursor: isProcessing ? 'not-allowed' : 'pointer',
@@ -360,8 +360,8 @@ export default function MatchingReviewPage() {
                           gap: 8,
                           padding: '10px 18px',
                           borderRadius: 10,
-                          background: 'rgba(15,23,42,0.08)',
-                          border: '1px solid rgba(15,23,42,0.12)',
+                          background: 'var(--ink-wash-6)',
+                          border: '1px solid var(--ink-wash-8)',
                           color: 'var(--ink-0)',
                           fontWeight: 700,
                           fontSize: 13,
@@ -377,7 +377,7 @@ export default function MatchingReviewPage() {
 
                   {c.status !== 'pending' && (
                     <div style={{ fontSize: 12, color: c.status === 'confirmed_match' ? 'var(--success)' : 'var(--warn)', fontWeight: 700, textAlign: 'left' }}>
-                      {c.status === 'confirmed_match' ? '✅ تم تأكيد الربط بنجاح' : '➕ تم إنشاء موظف جديد'}
+                      {c.status === 'confirmed_match' ? 'تم تأكيد الربط' : 'تم إنشاء موظف جديد'}
                     </div>
                   )}
                 </div>

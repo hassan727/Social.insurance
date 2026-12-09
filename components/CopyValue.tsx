@@ -22,7 +22,7 @@ export default function CopyValue({ value, label, mono = true, stack = false }: 
     <span style={{ display: 'inline-flex', flexDirection: stack ? 'column' : 'row', alignItems: stack ? 'flex-start' : 'center', gap: stack ? 4 : 8, flexWrap: 'wrap', position: 'relative' }}>
       <span dir="ltr" style={{ fontFamily: mono ? 'monospace' : 'inherit', userSelect: 'all' }}>{v}</span>
       <button type="button" onClick={(e) => { e.stopPropagation(); e.preventDefault(); void copy(); }} aria-label={`نسخ ${label} ${v}`}
-        style={{ padding: '3px 10px', borderRadius: 8, border: '1px solid var(--border-2)', background: msg.startsWith('تم') ? '#dcfce7' : 'var(--surface)', color: 'var(--ink-1)', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
+        style={{ padding: '3px 10px', borderRadius: 8, border: '1px solid var(--border-2)', background: msg.startsWith('تم') ? 'var(--white-tone-1)' : 'var(--surface)', color: 'var(--ink-1)', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
         {msg.startsWith('تم') ? 'تم النسخ' : 'نسخ'}
       </button>
       <span role="status" aria-live="polite" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>{msg}</span>

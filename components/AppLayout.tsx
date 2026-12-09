@@ -38,8 +38,8 @@ export default function AppLayout({ children }: AppLayoutProps) {
       className={`app-layout${isThemed ? ' theme-pro' : ''}`}
       style={{
         minHeight: '100vh',
-        background: '#080d1a',
-        color: '#f1f5f9'
+        background: 'var(--ink-tone-2)',
+        color: 'var(--text-on-dark)'
       }}
     >
       {/* ── Header ── */}

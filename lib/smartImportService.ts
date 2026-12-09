@@ -700,7 +700,7 @@ export async function importSheet(
           new_employees: 0,
           updated_employees: 0,
           skipped_rows: 0,
-          errors: [`ورقة "${sheetName}" لها أكثر من تعريف محتمل لهذا الحساب (${scopedMatches.map((a) => `"${a.sheet_name}"`).join('، ')}) — لم تُستورد حتى تُراجع التعريفات. لم يُختر أي تعريف تلقائيًا.`],
+          errors: [`ورقة "${sheetName}" لها أكثر من تعريف محتمل لهذا الـ Account (${scopedMatches.map((a) => `"${a.sheet_name}"`).join('، ')}) — لم تُستورد حتى تُراجع التعريفات. لم يُختر أي تعريف تلقائيًا.`],
           import_id: importLogId,
         };
       }
@@ -768,7 +768,7 @@ export async function importSheet(
               new_employees: 0,
               updated_employees: 0,
               skipped_rows: 0,
-              errors: [`تعذر تثبيت تعريف ورقة "${sheetName}" لهذا الحساب (تعارض مع تعريف آخر أو مطالبة متزامنة) — لم تُستورد ولم تُربط بمصدر مشترك حتى تُراجع.`],
+              errors: [`تعذر تثبيت تعريف ورقة "${sheetName}" لهذا الـ Account (تعارض مع تعريف آخر أو مطالبة متزامنة) — لم تُستورد ولم تُربط بمصدر مشترك حتى تُراجع.`],
               import_id: importLogId,
             };
           }
@@ -779,7 +779,7 @@ export async function importSheet(
         // import to it and do NOT split it. Create a private account-scoped
         // source and leave the shared row for review.
         sheetDef = null; // falls through to auto-register (account-scoped)
-        warnings.push(`ورقة "${sheetName}" كانت مسجلة كمصدر مشترك قديم بين حسابات — اتعمل مصدر خاص بهذا الحساب والمصدر المشترك محتاج مراجعة يدوية.`);
+        warnings.push(`الورقة "${sheetName}" كانت مسجلة كمصدر مشترك قديم بين الـ Accounts — أُنشئ مصدر خاص بهذا الـ Account، والمصدر المشترك يحتاج مراجعة يدوية.`);
       }
     }
 
@@ -1277,7 +1277,7 @@ export async function importSheet(
           const monthEntries: Array<{ m: number; days: unknown; wage?: unknown }> = [];
           for (let m = 1; m <= 12; m++) {
             const days = rowData[`شهر ${m}`] ?? rowData[`شهر${m}`] ?? rowData[`M${m}`] ?? rowData[`شهر_${m}`];
-            const specificWage = rowData[`راتب شهر ${m}`] ?? rowData[`مرتب شهر ${m}`] ?? rowData[`راتب_${m}`];
+            const specificWage = rowData[`مرتب شهر ${m}`] ?? rowData[`مرتب شهر ${m}`] ?? rowData[`راتب_${m}`];
             if (days !== null && days !== undefined && String(days).trim() !== '' && String(days).trim() !== '0') {
               monthEntries.push({ m, days, wage: specificWage || totalWage });
             }
@@ -1347,7 +1347,7 @@ export async function importSheet(
             }
             if (!matchedEmp) {
               matchedEmp = byNo; // linked by the permanent number; the master national ID is NOT changed by an upload
-              warnings.push(`صف ${rowNumber}: الرقم القومي في الشيت (${rawNatId || '—'}) مختلف عن الماستر (${byNo.national_id || '—'}) للرقم الموحد ${rowPersonNo} (${byNo.employee_name}). اتربط الصف بالرقم الموحد، والماستر ما اتغيرش. تغيير الرقم القومي بيتم من الماستر بس.`);
+              warnings.push(`صف ${rowNumber}: الرقم القومي في الشيت (${rawNatId || '—'}) مختلف عن الماستر (${byNo.national_id || '—'}) للرقم الموحد ${rowPersonNo} (${byNo.employee_name}). اتربط الصف بالرقم الموحد، والماستر ما اتغيرش. تغيير الرقم القومي يتم من الماستر فقط.`);
             }
           }
         }
@@ -1494,7 +1494,7 @@ export async function importSheet(
                 row_number: rowNumber,
                 action_required: 'نفس الكود برقم قومي مختلف في نفس الحساب — لم يُستورد ويحتاج مراجعة',
               });
-              errors.push(`صف ${rowNumber}: الكود ${rawCode || '—'} مستخدم بالفعل${holder ? ` للموظف ${holder.employee_name} (${holder.person_uid || '—'}، رقم قومي ${holder.national_id || '—'})` : ' لموظف آخر'} برقم قومي مختلف في نفس الحساب — لم يُستورد. لو ده تصحيح لرقمه القومي: ضيف عمود "الرقم الموحد" بقيمة ${holder?.person_uid || 'رقمه'} أو اعتمد التصحيح صراحةً؛ مفيش مطابقة بالكود ولا نقل تلقائي`);
+              errors.push(`صف ${rowNumber}: كود الأداء ${rawCode || '—'} مستخدم بالفعل${holder ? ` للموظف ${holder.employee_name} (${holder.person_uid || '—'}، رقم قومي ${holder.national_id || '—'})` : ' لموظف آخر'} برقم قومي مختلف في نفس الـ Account — لم يُستورد. إذا كان هذا تصحيحًا لرقمه القومي: أضف عمود "الرقم الموحد" بقيمة ${holder?.person_uid || 'رقمه'} أو اعتمد التصحيح صراحةً؛ لا توجد مطابقة بالكود ولا نقل تلقائي`);
               processingFailures++;
               skippedRows++;
               continue;
@@ -1757,7 +1757,7 @@ export async function importSheet(
               db.from('employees_master').select('id').eq('account_id', acct).order('id').range(from, to) as unknown as PromiseLike<{ data: Array<{ id: string }> | null; error: { message: string } | null }>
             );
           } catch (accErr) {
-            warnings.push(`تعذر تحديد موظفي الحساب لتطبيق لقطة الورقة: ${accErr instanceof Error ? accErr.message : String(accErr)}`);
+            warnings.push(`تعذر تحديد موظفي الـ Account لتطبيق لقطة الورقة: ${accErr instanceof Error ? accErr.message : String(accErr)}`);
             continue;
           }
           const staleEmpIds = (accEmps || [])
@@ -1780,14 +1780,14 @@ export async function importSheet(
           }
         }
       } else if (currentSheetId && accountId === null) {
-        warnings.push('تعذر تحديد الحساب بدقة — تم الاحتفاظ بلقطة الورقة السابقة دون حذف أي صفوف قديمة.');
+        warnings.push('تعذر تحديد الـ Account بدقة — تم الاحتفاظ بلقطة الورقة السابقة دون حذف أي صفوف قديمة.');
       } else if (currentSheetId && processingFailures === 0 && nonEmptyRows > 0 && incompleteMapping) {
         // (warning already pushed above — keep this branch so no generic
         // message contradicts it)
       } else if (currentSheetId && crossAccountConflicts.length > 0) {
         // Blocked cross-account rows mean this import is NOT a verified full
         // snapshot of the sheet: never prune old rows on a partial sync.
-        warnings.push(`${crossAccountConflicts.length} صف/صفوف محجوبة لتعارض الحساب — الاستيراد جزئي لهذه الورقة، ولم تُعتبر لقطة كاملة (لم تُحذف أي صفوف قديمة).`);
+        warnings.push(`${crossAccountConflicts.length} صف/صفوف محجوبة لتعارض الـ Account — الاستيراد جزئي لهذه الورقة، ولم تُعتبر لقطة كاملة (لم تُحذف أي صفوف قديمة).`);
       } else if (currentSheetId && processingFailures > 0) {
         warnings.push(`المزامنة لم تكتمل: ${processingFailures} صف/عملية فشلت — تم الاحتفاظ بلقطة الورقة السابقة دون حذف أي صفوف قديمة، وراجع الأخطاء أعلاه.`);
       } else if (currentSheetId && nonEmptyRows === 0) {
@@ -1807,7 +1807,7 @@ export async function importSheet(
 
       if (crossAccountConflicts.length > 0) {
         warnings.push(
-          `${crossAccountConflicts.length} صف/صفوف تطابق موظفين مسجلين بحساب آخر — لم يُعد إسنادهم تلقائيًا ولم تتغير بياناتهم؛ نقل الموظف بين الحسابات يتم فقط بقرار مراجعة صريح منك.`
+          `${crossAccountConflicts.length} صف/صفوف تطابق موظفين مسجلين بـ Account آخر — لم يُعد إسنادهم تلقائيًا ولم تتغير بياناتهم؛ نقل الموظف بين الحسابات يتم فقط بقرار مراجعة صريح منك.`
         );
       }
 

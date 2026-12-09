@@ -61,9 +61,9 @@ const SEVERITY_COLORS: Record<string, string> = {
 };
 
 const SEVERITY_LABELS: Record<string, string> = {
-  critical: '🔴 حرج',
-  warning: '🟡 تحذير',
-  info: '🔵 معلومة',
+  critical: 'حرج',
+  warning: 'تحذير',
+  info: 'معلومة',
 };
 
 const TYPE_LABELS: Record<string, string> = {
@@ -82,7 +82,7 @@ const TYPE_LABELS: Record<string, string> = {
   missing_phone: 'بلا رقم هاتف',
   missing_hire_date: 'بلا تاريخ استلام عمل',
   missing_insurance_number: 'بلا رقم تأميني',
-  name_variation_same_code: 'تغيير اسم لنفس الكود',
+  name_variation_same_code: 'تغيير اسم لنفس كود الأداء',
   code_in_insurance_not_in_master: 'كود في التأمينات غير موجود في الماستر',
   invalid_national_id: 'رقم قومي لا يجتاز الفحص',
 };
@@ -207,10 +207,10 @@ export default function DataQualityPage() {
             style={{
               display: 'flex', alignItems: 'center', gap: 8,
               padding: '10px 20px', borderRadius: 12,
-              background: running ? 'rgba(79,70,229,0.05)' : 'var(--primary-2)',
-              border: '1px solid rgba(79,70,229,0.28)',
-              color: '#fff', fontSize: 13, fontWeight: 700, cursor: running ? 'default' : 'pointer',
-              boxShadow: running ? 'none' : '0 4px 20px rgba(79,70,229,0.22)',
+              background: running ? 'var(--primary-a05)' : 'var(--primary-2)',
+              border: '1px solid var(--brand-wash-5)',
+              color: 'var(--white)', fontSize: 13, fontWeight: 700, cursor: running ? 'default' : 'pointer',
+              boxShadow: running ? 'none' : '0 4px 20px var(--brand-wash-4)',
             }}
           >
             {running
@@ -222,7 +222,7 @@ export default function DataQualityPage() {
 
         {/* ── Last Run Result ── */}
         {lastRunResult && (
-          <div style={{ marginBottom: 20, padding: '14px 18px', borderRadius: 12, background: lastRunResult.success ? 'rgba(5,150,105,0.08)' : 'rgba(251,113,133,0.08)', border: `1px solid ${lastRunResult.success ? 'rgba(52,211,153,0.25)' : 'rgba(251,113,133,0.25)'}` }}>
+          <div style={{ marginBottom: 20, padding: '14px 18px', borderRadius: 12, background: lastRunResult.success ? 'var(--success-wash)' : 'var(--pink-a08-3)', border: `1px solid ${lastRunResult.success ? 'var(--success-a25-2)' : 'var(--pink-a25-4)'}` }}>
             <div style={{ fontSize: 13, fontWeight: 700, color: lastRunResult.success ? 'var(--success)' : 'var(--danger)', marginBottom: 6 }}>
               {lastRunResult.success ? '✅' : '⚠️'} نتيجة الفحص — {lastRunResult.duration_ms}ms
             </div>
@@ -250,7 +250,7 @@ export default function DataQualityPage() {
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 24 }}>
             <button
               onClick={() => setSelectedType('')}
-              style={{ padding: '5px 12px', borderRadius: 8, background: !selectedType ? 'rgba(79,70,229,0.07)' : 'rgba(15,23,42,0.04)', border: `1px solid ${!selectedType ? 'rgba(79,70,229,0.28)' : 'rgba(15,23,42,0.08)'}`, color: !selectedType ? 'var(--primary)' : 'var(--ink-3)', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+              style={{ padding: '5px 12px', borderRadius: 8, background: !selectedType ? 'var(--brand-wash-2)' : 'var(--ink-wash-3)', border: `1px solid ${!selectedType ? 'var(--brand-wash-5)' : 'var(--ink-wash-6)'}`, color: !selectedType ? 'var(--primary)' : 'var(--ink-3)', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
             >
               الكل ({stats.total_open})
             </button>
@@ -261,7 +261,7 @@ export default function DataQualityPage() {
                 <button
                   key={discrepancy_type}
                   onClick={() => setSelectedType(isSelected ? '' : discrepancy_type)}
-                  style={{ padding: '5px 12px', borderRadius: 8, background: isSelected ? `${color}20` : 'rgba(15,23,42,0.04)', border: `1px solid ${isSelected ? `${color}50` : 'rgba(15,23,42,0.08)'}`, color: isSelected ? color : 'var(--ink-3)', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                  style={{ padding: '5px 12px', borderRadius: 8, background: isSelected ? `${color}20` : 'var(--ink-wash-3)', border: `1px solid ${isSelected ? `${color}50` : 'var(--ink-wash-6)'}`, color: isSelected ? color : 'var(--ink-3)', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
                 >
                   {TYPE_LABELS[discrepancy_type] ?? discrepancy_type} ({count})
                 </button>
@@ -321,7 +321,7 @@ export default function DataQualityPage() {
                       <Link
                         href={`/employee/${d.employee_id}`}
                         onClick={(e) => e.stopPropagation()}
-                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 28, height: 28, borderRadius: 7, background: 'rgba(79,70,229,0.06)', border: '1px solid rgba(79,70,229,0.07)', color: 'var(--primary)', textDecoration: 'none' }}
+                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 28, height: 28, borderRadius: 7, background: 'var(--brand-wash-1)', border: '1px solid var(--brand-wash-2)', color: 'var(--primary)', textDecoration: 'none' }}
                         title="ملف الموظف"
                       >
                         <ExternalLink style={{ width: 11, height: 11 }} />
@@ -334,7 +334,7 @@ export default function DataQualityPage() {
                 {isExpanded && (
                   <div style={{ padding: '0 14px 14px', borderTop: `1px solid ${color}15` }}>
                     {/* Description */}
-                    <div style={{ padding: '10px 0', fontSize: 12, color: 'var(--ink-3)', borderBottom: '1px solid rgba(15,23,42,0.05)' }}>
+                    <div style={{ padding: '10px 0', fontSize: 12, color: 'var(--ink-3)', borderBottom: '1px solid var(--ink-wash-4)' }}>
                       {d.description}
                     </div>
 
@@ -342,13 +342,13 @@ export default function DataQualityPage() {
                     {(d.value_a || d.value_b) && (
                       <div style={{ display: 'flex', gap: 10, marginTop: 10, flexWrap: 'wrap' }}>
                         {d.source_a && d.value_a && (
-                          <div style={{ flex: 1, minWidth: 120, padding: '8px 10px', borderRadius: 8, background: 'rgba(251,113,133,0.08)', border: '1px solid rgba(251,113,133,0.2)' }}>
+                          <div style={{ flex: 1, minWidth: 120, padding: '8px 10px', borderRadius: 8, background: 'var(--pink-a08-3)', border: '1px solid var(--pink-a2-3)' }}>
                             <div style={{ fontSize: 9, color: 'var(--ink-4)', fontWeight: 700, marginBottom: 3 }}>{d.source_a}</div>
                             <div style={{ fontSize: 12, color: 'var(--danger)', fontWeight: 700 }}>{d.value_a}</div>
                           </div>
                         )}
                         {d.source_b && d.value_b && (
-                          <div style={{ flex: 1, minWidth: 120, padding: '8px 10px', borderRadius: 8, background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(180,83,9,0.08)' }}>
+                          <div style={{ flex: 1, minWidth: 120, padding: '8px 10px', borderRadius: 8, background: 'var(--warn-a08-2)', border: '1px solid var(--danger-a08-2)' }}>
                             <div style={{ fontSize: 9, color: 'var(--ink-4)', fontWeight: 700, marginBottom: 3 }}>{d.source_b}</div>
                             <div style={{ fontSize: 12, color: 'var(--warn)', fontWeight: 700 }}>{d.value_b}</div>
                           </div>
@@ -366,19 +366,19 @@ export default function DataQualityPage() {
                     <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
                       <button
                         onClick={() => resolve(d.id, 'resolved')}
-                        style={{ padding: '5px 12px', borderRadius: 7, background: 'rgba(5,150,105,0.08)', border: '1px solid rgba(5,150,105,0.25)', color: 'var(--success)', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                        style={{ padding: '5px 12px', borderRadius: 7, background: 'var(--success-wash)', border: '1px solid var(--success-line)', color: 'var(--success)', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
                       >
                         ✅ تم الحل
                       </button>
                       <button
                         onClick={() => resolve(d.id, 'ignored')}
-                        style={{ padding: '5px 12px', borderRadius: 7, background: 'rgba(15,23,42,0.04)', border: '1px solid rgba(15,23,42,0.08)', color: 'var(--ink-4)', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                        style={{ padding: '5px 12px', borderRadius: 7, background: 'var(--ink-wash-3)', border: '1px solid var(--ink-wash-6)', color: 'var(--ink-4)', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
                       >
                         تجاهل
                       </button>
                       <button
                         onClick={() => resolve(d.id, 'false_positive')}
-                        style={{ padding: '5px 12px', borderRadius: 7, background: 'rgba(15,23,42,0.04)', border: '1px solid rgba(15,23,42,0.08)', color: 'var(--ink-4)', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                        style={{ padding: '5px 12px', borderRadius: 7, background: 'var(--ink-wash-3)', border: '1px solid var(--ink-wash-6)', color: 'var(--ink-4)', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
                       >
                         إيجابية كاذبة
                       </button>

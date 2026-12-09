@@ -15,19 +15,19 @@ interface Timeline {
 }
 
 const KIND: Record<string, string> = {
-  name_change: 'تعديل الاسم', identity_change: 'تعديل الرقم القومي / الكود', account_transfer: 'نقل بين الحسابات',
-  stamp_correction: 'تصحيح الحساب', initial_import: 'أول تسجيل', data_update: 'تحديث بيانات', profile_change: 'تعديل بيانات الملف', insurance_job_change: 'تعديل المهنة التأمينية',
+  name_change: 'تعديل الاسم', identity_change: 'تعديل الرقم القومي / كود الأداء', account_transfer: 'نقل بين الـ Accounts',
+  stamp_correction: 'تصحيح الـ Account', initial_import: 'أول تسجيل', data_update: 'تحديث بيانات', profile_change: 'تعديل بيانات الملف', insurance_job_change: 'تعديل المهنة التأمينية',
   'source_update:monthly_payroll_records': 'تحديث صف مرتبات', 'source_update:monthly_insurance_records': 'تحديث صف تأمين شهري',
   'source_update:incoming_insurance_records': 'تحديث صف الوارد', 'source_update:resignation_records': 'تحديث صف استقالة',
   'source_row_added:monthly_payroll_records': 'صف مرتبات جديد', 'source_row_added:monthly_insurance_records': 'صف تأمين شهري جديد',
   'source_row_added:incoming_insurance_records': 'صف وارد جديد', 'source_row_added:resignation_records': 'صف استقالة جديد',
 };
 const LATEST: Record<string, string> = { payroll: 'آخر مرتبات', monthly_insurance: 'آخر تأمين شهري', incoming: 'آخر وارد', resignation: 'آخر استقالة' };
-const box: React.CSSProperties = { background: 'rgba(15,23,42,0.03)', border: '1px solid rgba(15,23,42,0.08)', borderRadius: 12, padding: 14 };
-const inp: React.CSSProperties = { width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid rgba(15,23,42,0.12)', background: 'var(--surface-2)', color: 'var(--ink-1)', fontSize: 13 };
+const box: React.CSSProperties = { background: 'var(--ink-wash-2)', border: '1px solid var(--ink-wash-6)', borderRadius: 12, padding: 14 };
+const inp: React.CSSProperties = { width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--ink-wash-8)', background: 'var(--surface-2)', color: 'var(--ink-1)', fontSize: 13 };
 const show = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v));
 
-const CORE_FIELDS: [string, string][] = [['employee_name', 'الاسم'], ['national_id', 'الرقم القومي'], ['employee_code', 'كود الموظف في الحساب'], ['insurance_job_title', 'المهنة التأمينية (ثابتة، تتغير بتعديلك فقط)']];
+const CORE_FIELDS: [string, string][] = [['employee_name', 'الاسم'], ['national_id', 'الرقم القومي'], ['employee_code', 'كود الأداء في الـ Account'], ['insurance_job_title', 'المهنة التأمينية (ثابتة، تتغير بتعديلك فقط)']];
 const PROFILE_FIELDS: [string, string][] = [['current_job_title', 'المهنة (المرتبات)'], ['current_region', 'المنطقة'],
   ['current_department', 'القسم'], ['insurance_number', 'الرقم التأميني'], ['insurance_status', 'حالة التأمين'], ['insurance_salary', 'الأجر التأميني'],
   ['insurance_start_date', 'بداية الاشتراك'], ['hire_date', 'تاريخ التعيين'], ['resignation_date', 'تاريخ الاستقالة'], ['last_working_day', 'آخر يوم عمل'],
@@ -64,11 +64,11 @@ export function EmployeeCoreEditor({ id, employee, onSaved }: { id: string; empl
     <details style={{ ...box, marginBottom: 16 }} dir="rtl">
       <summary style={{ cursor: 'pointer', fontWeight: 800, fontSize: 13, color: 'var(--ink-2)' }}>سجل الماستر المخزن — للمراجعة فقط، ليس مصدر الحقيقة</summary>
       <div style={{ fontSize: 12, color: 'var(--ink-3)', margin: '8px 0' }}>
-        الحالة المخزنة: {statusAr(employee.current_status)} · القيم هنا كما هي في الماستر، والحالة المعتمدة هي اللي في البطاقات تحت.
+        الحالة المخزنة: {statusAr(employee.current_status)} · القيم هنا كما هي في الماستر، والحالة المعتمدة هي الظاهرة في البطاقات أدناه.
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
         <label style={{ fontSize: 12 }}>الرقم الموحد (ثابت)<input style={{ ...inp, opacity: 0.7 }} value={String(employee.operating_no || employee.person_uid || '')} readOnly /></label>
-        <label style={{ fontSize: 12 }}>الحساب (يتغير بالنقل فقط)<input style={{ ...inp, opacity: 0.7 }} value={String(employee.company_account || '')} readOnly /></label>
+        <label style={{ fontSize: 12 }}>Account (يتغير بالنقل فقط)<input style={{ ...inp, opacity: 0.7 }} value={String(employee.company_account || '')} readOnly /></label>
         {CORE_FIELDS.map(([k, l]) => field(k, l))}
       </div>
       <div style={{ fontWeight: 700, fontSize: 13, margin: '12px 0 6px' }}>باقي البيانات</div>
@@ -78,7 +78,7 @@ export function EmployeeCoreEditor({ id, employee, onSaved }: { id: string; empl
         <label style={{ fontSize: 12 }}>السبب (اختياري)<input style={inp} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
       </div>
       <div style={{ marginTop: 10, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        <button onClick={save} disabled={busy || !by.trim()} style={{ padding: '8px 18px', borderRadius: 8, border: 'none', background: 'var(--primary)', color: '#fff', fontWeight: 700, opacity: busy || !by.trim() ? 0.5 : 1 }}>
+        <button onClick={save} disabled={busy || !by.trim()} style={{ padding: '8px 18px', borderRadius: 8, border: 'none', background: 'var(--primary)', color: 'var(--white)', fontWeight: 700, opacity: busy || !by.trim() ? 0.5 : 1 }}>
           {busy ? 'جاري الحفظ...' : 'حفظ التعديل'}
         </button>
         {msg && <span style={{ color: msg.ok ? 'var(--success)' : 'var(--danger)', fontSize: 13 }}>{msg.text}</span>}
@@ -91,7 +91,7 @@ export function EmployeeTimeline({ id }: { id: string }) {
   const [tl, setTl] = useState<Timeline | null>(null); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { (async () => {
     try { const r = await fetch(`/api/employee/${id}/timeline`); if (!r.ok) throw new Error(await r.text()); setTl(await r.json()); }
-    catch (e) { setErr(e instanceof Error ? e.message : 'فشل التحميل'); } })(); }, [id]);
+    catch (e) { setErr(e instanceof Error ? e.message : 'تعذر التحميل'); } })(); }, [id]);
   if (err) return <div style={{ color: 'var(--danger)' }}>{err}</div>;
   if (!tl) return <div style={{ color: 'var(--ink-3)' }}>جاري التحميل...</div>;
   return (
@@ -101,7 +101,7 @@ export function EmployeeTimeline({ id }: { id: string }) {
         {Object.entries(tl.latest).map(([k, row]) => (
           <details key={k} style={{ marginBottom: 6 }}>
             <summary style={{ cursor: 'pointer', fontSize: 13 }}>{LATEST[k] || k}{row ? '' : ' — لا يوجد'}</summary>
-            {row && <div style={{ fontSize: 12, color: '#cbd5e1', padding: '6px 10px' }}>
+            {row && <div style={{ fontSize: 12, color: 'var(--border-2)', padding: '6px 10px' }}>
               {Object.entries({ ...row, ...((row.raw_data as Record<string, unknown>) || {}) }).filter(([f]) => !['raw_data', 'id', 'import_id', 'person_id', 'identity_key', 'row_key'].includes(f) && row[f] !== '' ).map(([f, v]) => (
                 <div key={f}><span style={{ color: 'var(--ink-3)' }}>{f}:</span> {show(v)}</div>))}
             </div>}
@@ -113,7 +113,7 @@ export function EmployeeTimeline({ id }: { id: string }) {
         {tl.events.map((e, i) => {
           const keys = e.fields && e.fields.length ? e.fields : Object.keys(e.new_values || {});
           return (
-            <div key={i} style={{ borderTop: i ? '1px solid rgba(15,23,42,0.06)' : 'none', padding: '8px 0' }}>
+            <div key={i} style={{ borderTop: i ? '1px solid var(--ink-wash-5)' : 'none', padding: '8px 0' }}>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', fontSize: 12 }}>
                 <b style={{ color: 'var(--primary)' }}>{KIND[e.kind] || e.kind}</b>
                 <span style={{ color: 'var(--ink-4)' }}>{new Date(e.at).toLocaleString('en-GB')}</span>

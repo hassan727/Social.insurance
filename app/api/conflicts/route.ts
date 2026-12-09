@@ -19,7 +19,7 @@ import { isVisibleAccountLabel, visibleAccountOf } from '@/lib/visibleAccounts';
 const TYPE_LABEL: Record<string, string> = {
   job_title_conflict: 'تعارض مسمى وظيفي',
   import_name_differs: 'الاسم في الملف يختلف عن الماستر',
-  import_code_conflict: 'تعارض كود الموظف',
+  import_code_conflict: 'تعارض كود الأداء',
   import_no_national_id: 'صف بدون رقم قومي',
   import_unmatched_person: 'رقم قومي غير موجود في الماستر',
   import_empty_row_only: 'صف مرتبات بدون بيانات',

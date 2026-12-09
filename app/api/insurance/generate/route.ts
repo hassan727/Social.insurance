@@ -236,7 +236,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
-      message: `✅ تم توليد وحفظ شيت تأمينات شهر ${monthName} ${period_year} بنجاح لـ ${recordsToInsert.length} موظف.`,
+      message: `تم توليد وحفظ شيت تأمينات شهر ${monthName} ${period_year} بنجاح لـ ${recordsToInsert.length} موظف.`,
       summary: {
         totalEmployees: recordsToInsert.length,
         matchedHistoryCount,

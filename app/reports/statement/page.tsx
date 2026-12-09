@@ -29,7 +29,7 @@ const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'ماي�
 
 const card: React.CSSProperties = {
   background: 'var(--surface)',
-  border: '1px solid rgba(129, 140, 248, 0.25)',
+  border: '1px solid var(--primary-soft-a25-2)',
   borderRadius: 14,
   padding: '12px 14px',
 };
@@ -56,7 +56,7 @@ export default function MonthlyStatementPage() {
 
   const load = useCallback(async () => {
     if (!accountId) {
-      setError('اختر الحساب الأول: مفيش كشف من غير حساب');
+      setError('اختر Account أولًا: لا يوجد كشف بدون Account');
       return;
     }
     setLoading(true);
@@ -90,9 +90,9 @@ export default function MonthlyStatementPage() {
     ? [
         { label: 'عدد الأشخاص', value: data.summary.people },
         { label: 'مرتبات وتأمينات', value: data.summary.both },
-        { label: 'مرتبات بس', value: data.summary.payrollOnly },
-        { label: 'تأمينات بس', value: data.summary.insuranceOnly },
-        { label: 'مش مربوطين بشخص', value: data.summary.unlinked },
+        { label: 'مرتبات فقط', value: data.summary.payrollOnly },
+        { label: 'تأمينات فقط', value: data.summary.insuranceOnly },
+        { label: 'غير مربوطين بشخص', value: data.summary.unlinked },
         { label: 'تحت الحد الأدنى', value: data.summary.belowFloor },
         { label: 'خارج نطاق التأميني', value: data.summary.outOfBounds },
         { label: 'إجمالي المرتبات', value: data.summary.totalSalary.toLocaleString('en-GB') },
@@ -106,7 +106,7 @@ export default function MonthlyStatementPage() {
       <div>
         <h1 style={{ margin: 0, fontSize: '1.4rem' }}>الكشف الشهري</h1>
         <p style={{ margin: '6px 0 0', fontSize: '0.9rem', color: 'var(--ink-3)' }}>
-          حساب واحد، شهر واحد، وكل رقم محسوب من قاعدة البيانات. مفيش حساب افتراضي ومفيش شهر افتراضي غير النهارده.
+          حساب واحد، شهر واحد، وكل رقم محسوب من قاعدة البيانات. لا يوجد حساب افتراضي ولا شهر افتراضي غير الشهر الحالي.
         </p>
       </div>
 
@@ -172,19 +172,19 @@ export default function MonthlyStatementPage() {
 
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem' }}>
           <input type="checkbox" checked={onlyIssues} onChange={(e) => setOnlyIssues(e.target.checked)} />
-          الصفوف اللي فيها ملاحظات بس
+          الصفوف التي تحتوي على ملاحظات فقط
         </label>
       </div>
 
       {error && (
-        <div style={{ ...card, borderColor: 'rgba(248, 113, 113, 0.5)', color: '#fca5a5' }} role="alert">
+        <div style={{ ...card, borderColor: 'var(--pink-a5-2)', color: 'var(--field-border-invalid)' }} role="alert">
           {error}
         </div>
       )}
 
       {data && data.empty && (
         <div style={{ ...card }}>
-          مفيش أي بيانات للحساب {accountLabel} في {MONTHS[data.period.month - 1]} {data.period.year}. مش معناها صفر، معناها مفيش رفع للشهر ده.
+          لا توجد أي بيانات للـ Account {accountLabel} في {MONTHS[data.period.month - 1]} {data.period.year}. مش معناها صفر، معناها مفيش رفع للشهر ده.
         </div>
       )}
 
@@ -208,7 +208,7 @@ export default function MonthlyStatementPage() {
               <thead>
                 <tr>
                   {STATEMENT_COLUMNS.map((c) => (
-                    <th key={c.key} style={{ padding: '8px 10px', whiteSpace: 'nowrap', borderBottom: '1px solid rgba(255,255,255,0.12)' }}>
+                    <th key={c.key} style={{ padding: '8px 10px', whiteSpace: 'nowrap', borderBottom: '1px solid var(--white-a12)' }}>
                       {c.label}
                     </th>
                   ))}
@@ -221,7 +221,7 @@ export default function MonthlyStatementPage() {
                       const v = row[c.key];
                       const text = c.key === 'issues' ? (Array.isArray(v) ? v.join('، ') : '') : v === null || v === undefined ? '—' : String(v);
                       return (
-                        <td key={c.key} style={{ padding: '7px 10px', borderBottom: '1px solid rgba(255,255,255,0.06)', whiteSpace: c.key === 'issues' ? 'normal' : 'nowrap' }}>
+                        <td key={c.key} style={{ padding: '7px 10px', borderBottom: '1px solid var(--white-a06)', whiteSpace: c.key === 'issues' ? 'normal' : 'nowrap' }}>
                           {text}
                         </td>
                       );

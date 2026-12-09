@@ -144,7 +144,7 @@ export function buildStatement(input: BuildInput): { rows: StatementRow[]; summa
     row.netPay = readNumberField(rec.raw, 'net_pay');
     row.deductions = readNumberField(rec.raw, 'deductions');
     row.insuranceNumber = row.insuranceNumber ?? (text(readFieldValue(rec.raw, 'insurance_number')) || null);
-    if (!row.linked) row.issues.push('صف المرتب مش مربوط بشخص');
+    if (!row.linked) row.issues.push('صف المرتب غير مربوط بشخص');
     rows.set(base.key, row);
   }
 
@@ -170,16 +170,16 @@ export function buildStatement(input: BuildInput): { rows: StatementRow[]; summa
         row.issues.push('الحصص محسوبة من الإعدادات لأن الملف مفيهوش الحصص');
       }
     }
-    if (!row.linked) row.issues.push('صف التأمينات مش مربوط بشخص');
+    if (!row.linked) row.issues.push('صف التأمينات غير مربوط بشخص');
     rows.set(base.key, row);
   }
 
   const out: StatementRow[] = [];
   for (const row of rows.values()) {
-    if (!row.hasPayroll) row.issues.push('مفيش مرتب الشهر ده');
-    if (!row.hasInsurance) row.issues.push('مفيش تأمينات الشهر ده');
-    if (row.hasInsurance && row.insuredWage === null) row.issues.push('الأجر التأميني مش مقروء');
-    if (row.hasInsurance && !row.insuranceNumber) row.issues.push('مفيش رقم تأميني');
+    if (!row.hasPayroll) row.issues.push('لا يوجد مرتب لهذا الشهر');
+    if (!row.hasInsurance) row.issues.push('لا توجد تأمينات لهذا الشهر');
+    if (row.hasInsurance && row.insuredWage === null) row.issues.push('الأجر التأميني غير مقروء');
+    if (row.hasInsurance && !row.insuranceNumber) row.issues.push('لا يوجد رقم تأميني');
     row.minWageOk = row.salary === null ? null : row.salary >= rules.minWage;
     if (row.minWageOk === false) row.issues.push(`المرتب أقل من الحد الأدنى ${rules.minWage}`);
     row.insWageInBounds =

@@ -92,7 +92,7 @@ const keywords = ['كود', 'code', 'اسم', 'name', 'قومي', 'national', '�
 
 function nidProblem(rawCell: unknown): string {
   const raw = String(rawCell ?? '').trim();
-  if (!raw) return 'الرقم القومي فاضي';
+  if (!raw) return 'الرقم القومي فارغ';
   const c = cleanNationalId(rawCell);
   if (!c) return /[^\d\s\-.eE+٠-٩]/.test(raw) ? 'الرقم القومي يحتوي على حروف أو رموز' : 'الرقم القومي أقل من 7 أرقام';
   return `الرقم القومي ${c.length} رقم والمطلوب 14`;
@@ -115,7 +115,7 @@ function* walk(workbook: XLSX.WorkBook, ctx: Ctx, onlySheet?: string): Generator
     const headers = ((raw[hIdx] as unknown[]) || []).map((h) => norm(String(h || '')));
     const nidCol = headers.findIndex((h) => h.includes('قومي') || h.includes('national') || h === 'بطاقه' || h.includes('رقم البطاقه'));
     const compCol = headers.findIndex((h) => h === 'الشركه');
-    const codeCol = headers.findIndex((h) => h === 'كود' || h === 'الكود' || h === 'كود الموظف' || h === 'رقم الموظف' || h === 'code');
+    const codeCol = headers.findIndex((h) => h === 'كود' || h === 'الكود' || h === 'كود الأداء' || h === 'رقم الموظف' || h === 'code');
     const nameCol = headers.findIndex((h) => h === 'الاسم' || h === 'اسم الموظف' || h === 'اسم' || h === 'name');
     const dataRowsList = raw.slice(hIdx + 1).map((r, i) => ({ r: r as unknown[], rowNo: startRow + hIdx + i + 2 })).filter((x) => x.r.some((v) => String(v ?? '').trim() !== ''));
     if (nidCol < 0) { yield { sheet: name, hasNid: false, notes: ['لا يوجد عمود رقم قومي في هذه الورقة'], dataRows: dataRowsList.length }; continue; }
@@ -135,14 +135,14 @@ function* walk(workbook: XLSX.WorkBook, ctx: Ctx, onlySheet?: string): Generator
       }
       const key = `${nid}|${acc}`;
       base.import_account = ctx.accText(acc);
-      if (seen.has(key)) { yield { sheet: name, hasNid: true, notes: [], dataRows: 0, row: { ...base, category: 'duplicate', reason: `نفس الرقم القومي والحساب مكرر، أول ظهور في الصف ${seen.get(key)}` } }; continue; }
+      if (seen.has(key)) { yield { sheet: name, hasNid: true, notes: [], dataRows: 0, row: { ...base, category: 'duplicate', reason: `نفس الرقم القومي والـ Account مكرر، أول ظهور في الصف ${seen.get(key)}` } }; continue; }
       seen.set(key, rowNo);
       const hits = ctx.byNid.get(nid);
       if (!hits) { yield { sheet: name, hasNid: true, notes: [], dataRows: 0, row: { ...base, category: 'new', reason: 'الرقم القومي غير موجود في النظام، سيُنشأ موظف جديد' } }; continue; }
       const same = hits.find((h) => h.account_id === acc);
-      if (same) { yield { sheet: name, hasNid: true, notes: [], dataRows: 0, row: { ...base, category: 'matched', employee_id: same.id, reason: 'موجود بنفس الحساب، سيُحدَّث' } }; continue; }
+      if (same) { yield { sheet: name, hasNid: true, notes: [], dataRows: 0, row: { ...base, category: 'matched', employee_id: same.id, reason: 'موجود بنفس الـ Account، سيُحدَّث' } }; continue; }
       const h0 = hits[0];
-      yield { sheet: name, hasNid: true, notes: [], dataRows: 0, row: { ...base, category: 'held_other_account', employee_id: h0.id, existing_account: h0.company_account, reason: `موجود في حساب آخر (${h0.company_account || 'غير معروف'})، لن يُنقل تلقائيًا` } };
+      yield { sheet: name, hasNid: true, notes: [], dataRows: 0, row: { ...base, category: 'held_other_account', employee_id: h0.id, existing_account: h0.company_account, reason: `موجود في Account آخر (${h0.company_account || 'غير معروف'})، لن يُنقل تلقائيًا` } };
     }
   }
 }
@@ -249,7 +249,7 @@ export async function validateOverrides(workbook: XLSX.WorkBook, accountId: numb
     if (!x || !inp) { rejected.push({ national_id: nid, reason: 'الرقم القومي ليس في صفوف الشركة غير المعروفة في هذا الملف' }); continue; }
     const normalOk = x.approvable && x.suggested_account_id === w.account_id;
     const manualOk = !!w.manual && x.status === 'conflict' && x.candidate_accounts.includes(w.account_id);
-    if (!normalOk && !manualOk) { rejected.push({ national_id: nid, reason: 'الدليل لا يدعم هذا الحساب' }); continue; }
+    if (!normalOk && !manualOk) { rejected.push({ national_id: nid, reason: 'الدليل لا يدعم هذا الـ Account' }); continue; }
     ok.set(nid, w.account_id);
     verified.push({ national_id: nid, account_id: w.account_id, manual: manualOk && !normalOk, name: inp.name, code: inp.code, status: x.status, evidence: x.evidence });
   }

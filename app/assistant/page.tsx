@@ -20,10 +20,10 @@ type AssistantAnswer = {
 type Turn = { question: string; answer: AssistantAnswer };
 
 const SUGGESTIONS = [
-  'كام موظف في كل حساب؟',
-  'مين الموظفين اللي مالهمش رقم تأميني؟',
-  'مين استقال الشهر اللي فات؟',
-  'فيه أرقام قومية مكررة؟',
+  'كم موظف في كل Account؟',
+  'من الموظفون الذين ليس لهم رقم تأميني؟',
+  'من استقال الشهر الماضي؟',
+  'هل توجد أرقام قومية مكررة؟',
 ];
 
 function columnsOf(rows: AssistantRow[]): string[] {
@@ -37,11 +37,11 @@ function columnsOf(rows: AssistantRow[]): string[] {
 // Column names arrive from the queries as English keys. He reads the page by
 // voice, so each one gets its Arabic name and the raw key stays in the title.
 const COLUMN_LABELS: Record<string, string> = {
-  account: 'الحساب',
+  account: 'Account',
   employees: 'عدد الموظفين',
   employee_code: 'الكود',
   employee_name: 'الاسم',
-  company_account: 'الحساب',
+  company_account: 'Account',
   current_status: 'الحالة',
   status: 'الحالة',
   insurance_number: 'رقم التأمين',
@@ -78,9 +78,9 @@ function cell(value: unknown): string {
 // out row by row with the Arabic column names; long ones give the count and the
 // first three rows.
 function spokenAnswer(answer: AssistantAnswer): string {
-  if (!answer.ok) return answer.message ?? 'حصلت مشكلة';
+  if (!answer.ok) return answer.message ?? 'حدث خطأ';
   const rows = answer.rows ?? [];
-  if (rows.length === 0) return answer.message ?? 'مفيش نتائج';
+  if (rows.length === 0) return answer.message ?? 'لا توجد نتائج';
   const columns = columnsOf(rows);
   const readRow = (row: AssistantRow) =>
     columns.map((column) => `${COLUMN_LABELS[column] ?? column} ${cell(row[column])}`).join('، ');
@@ -160,13 +160,13 @@ export default function AssistantPage() {
           ? ''
           : remaining === 0
             ? ' خلصت الأسئلة المجانية النهارده، وبترجع بكرة.'
-            : ` فاضل ${remaining} سؤال النهارده.`;
+            : ` متبقٍ ${remaining} سؤال اليوم.`;
       say(spokenAnswer(answer) + tail);
     } catch {
       setTurns((prev) => [
         {
           question: text,
-          answer: { ok: false, error_code: 'NETWORK', message: 'مش قادر أوصل للسيرفر. جرّب تاني.' },
+          answer: { ok: false, error_code: 'NETWORK', message: 'تعذر الاتصال بالسيرفر. أعد المحاولة.' },
         },
         ...prev,
       ]);
@@ -194,8 +194,8 @@ export default function AssistantPage() {
               width: 44,
               height: 44,
               borderRadius: 12,
-              background: '#4338ca',
-              color: '#fff',
+              background: 'var(--primary-2)',
+              color: 'var(--white)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -205,10 +205,10 @@ export default function AssistantPage() {
             <Bot size={22} />
           </span>
           <div>
-            <h1 style={{ margin: 0, fontSize: '1.35rem', fontWeight: 800, color: '#f1f5f9' }}>
+            <h1 style={{ margin: 0, fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-on-dark)' }}>
               Ask the system
             </h1>
-            <p style={{ margin: '4px 0 0', fontSize: '0.9rem', color: '#94a3b8' }}>
+            <p style={{ margin: '4px 0 0', fontSize: '0.9rem', color: 'var(--text-faint)' }}>
               اسأل بالعامية عن بيانات الموظفين والتأمينات.
             </p>
           </div>
@@ -251,13 +251,13 @@ export default function AssistantPage() {
         role="status"
         aria-live="polite"
         className="glass-card"
-        style={{ ...card, margin: '0 0 1rem', fontSize: '1rem', fontWeight: 700, color: quota && quota.remaining === 0 ? '#fb7185' : '#e2e8f0' }}
+        style={{ ...card, margin: '0 0 1rem', fontSize: '1rem', fontWeight: 700, color: quota && quota.remaining === 0 ? 'var(--pink-tone-4)' : 'var(--line)' }}
       >
         {quota === null
-          ? 'عدد الأسئلة المتبقية النهارده مش ظاهر دلوقتي.'
+          ? 'عدد الأسئلة المتبقية اليوم غير متاح الآن.'
           : quota.remaining === 0
-            ? `خلصت الأسئلة المجانية النهارده (${quota.limit} سؤال). بترجع بكرة.`
-            : `فاضل ${quota.remaining} سؤال من ${quota.limit} النهارده.`}
+            ? `انتهت الأسئلة المجانية اليوم (${quota.limit} سؤال). تتجدد غدًا.`
+            : `متبقٍ ${quota.remaining} سؤال من ${quota.limit} اليوم.`}
       </p>
 
       <form
@@ -270,7 +270,7 @@ export default function AssistantPage() {
       >
         <label
           htmlFor="assistant-question"
-          style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem', fontWeight: 700, color: '#cbd5e1' }}
+          style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem', fontWeight: 700, color: 'var(--border-2)' }}
         >
           سؤالك
         </label>
@@ -352,7 +352,7 @@ export default function AssistantPage() {
           const shown = rows.slice(0, 100);
           return (
             <article key={`${turn.question}-${index}`} className="glass-card" style={card}>
-              <p style={{ margin: 0, fontWeight: 700, color: '#e2e8f0' }}>{turn.question}</p>
+              <p style={{ margin: 0, fontWeight: 700, color: 'var(--line)' }}>{turn.question}</p>
 
               {!turn.answer.ok && (
                 <p
@@ -361,7 +361,7 @@ export default function AssistantPage() {
                     margin: '0.6rem 0 0',
                     padding: '0.7rem 0.9rem',
                     borderRadius: 12,
-                    color: '#fb7185',
+                    color: 'var(--pink-tone-4)',
                     fontSize: '0.9rem',
                     display: 'flex',
                     alignItems: 'flex-start',
@@ -385,20 +385,20 @@ export default function AssistantPage() {
                   style={{
                     margin: '0.6rem 0 0',
                     fontSize: '0.9rem',
-                    color: '#94a3b8',
+                    color: 'var(--text-faint)',
                     display: 'flex',
                     alignItems: 'center',
                     gap: '0.5rem',
                   }}
                 >
                   <Info size={16} />
-                  {turn.answer.message ?? 'مفيش نتائج مطابقة.'}
+                  {turn.answer.message ?? 'لا توجد نتائج مطابقة.'}
                 </p>
               )}
 
               {turn.answer.ok && rows.length > 0 && (
                 <>
-                  <p style={{ margin: '0.6rem 0 0', fontSize: '0.9rem', color: '#94a3b8' }}>
+                  <p style={{ margin: '0.6rem 0 0', fontSize: '0.9rem', color: 'var(--text-faint)' }}>
                     {turn.answer.total ?? turn.answer.count} نتيجة
                     {(turn.answer.total ?? rows.length) > shown.length
                       ? ` (معروض أول ${shown.length})`
@@ -432,7 +432,7 @@ export default function AssistantPage() {
               )}
 
               {turn.answer.query_id && (
-                <details style={{ marginTop: '0.75rem', fontSize: '0.78rem', color: '#94a3b8' }}>
+                <details style={{ marginTop: '0.75rem', fontSize: '0.78rem', color: 'var(--text-faint)' }}>
                   <summary style={{ cursor: 'pointer' }}>الاستعلام المستخدم</summary>
                   <p style={{ margin: '0.35rem 0 0' }}>
                     {turn.answer.query_id} · {JSON.stringify(turn.answer.params ?? {})}

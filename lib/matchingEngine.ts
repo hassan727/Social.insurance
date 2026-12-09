@@ -105,7 +105,7 @@ export async function matchIncomingRow(params: {
         employee_id: emp.id,
         confidence: 'exact_national_id',
         confidence_score: 1.0,
-        match_rule: 'الرقم القومي مطابق تماماً (14 رقم)',
+        match_rule: 'الرقم القومي مطابق (14 رقمًا)',
         requires_review: false,
         existing_employee: emp,
       };
@@ -191,8 +191,8 @@ export async function matchIncomingRow(params: {
           candidate_snapshot: hint as unknown as Json,
           status: 'pending',
           notes: nidContradiction
-            ? `نفس الكود (${code}) لكن الرقم القومي مختلف — تلميح مراجعة فقط، المطابقة بالرقم القومي فقط`
-            : `نفس الكود (${code}) — تلميح مراجعة فقط، المطابقة بالرقم القومي فقط`,
+            ? `نفس كود الأداء (${code}) لكن الرقم القومي مختلف — تلميح مراجعة فقط، المطابقة بالرقم القومي فقط`
+            : `نفس كود الأداء (${code}) — تلميح مراجعة فقط، المطابقة بالرقم القومي فقط`,
         })
         .select('id')
         .maybeSingle();
@@ -202,7 +202,7 @@ export async function matchIncomingRow(params: {
         confidence: 'candidate_review',
         confidence_score: 0.5,
         match_rule: nidContradiction
-          ? `نفس الكود (${code}) مع رقم قومي مختلف - بانتظار المراجعة اليدوية (لا دمج تلقائي)`
+          ? `نفس كود الأداء (${code}) مع رقم قومي مختلف - بانتظار المراجعة اليدوية (لا دمج تلقائي)`
           : `كود مشابه (${code}) - بانتظار المراجعة اليدوية (لا مطابقة تلقائية)`,
         candidate_id: insertedCandidate?.id,
         requires_review: true,

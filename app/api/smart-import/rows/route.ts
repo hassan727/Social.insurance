@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     const resolutionStatus = (['certain', 'probable', 'review', 'conflict', 'none'] as string[]).includes(rs) ? rs : null;
     if (!CATS.includes(category)) return NextResponse.json({ error: 'تصنيف غير معروف' }, { status: 400 });
     const accountId = await resolveAccountId(String(formData.get('company_account') || ''));
-    if (accountId === null) return NextResponse.json({ error: 'الحساب غير معروف' }, { status: 400 });
+    if (accountId === null) return NextResponse.json({ error: 'Account غير معروف' }, { status: 400 });
     const up = await readUploadedFile(formData);
     if ('error' in up) return NextResponse.json({ error: up.error }, { status: up.status });
     const workbook = XLSX.read(up.buffer, { type: 'buffer', cellDates: true, cellText: true, raw: false });

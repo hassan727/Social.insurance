@@ -568,7 +568,7 @@ async function enrichPersonDrafts(
           calculatedDate: null, formula: '—', sourceMonth: null, sourceYear: null,
           daysInMonth: null, workDays: null,
           status: 'insufficient_data',
-          message: 'لا يمكن احتساب س6 — حساب الموظف غير محسوم (تعارض بين الدليل ووارد التأمين) — يحتاج مراجعة',
+          message: 'لا يمكن احتساب س6 — Account الموظف غير محسوم (تعارض بين الدليل ووارد التأمين) — يحتاج مراجعة',
         };
 
         return {
@@ -578,7 +578,7 @@ async function enrichPersonDrafts(
           employee_name: p.employee_name || 'بدون اسم',
           company_account: withhold ? '—' : (companyAccount || '—'),
           account_display: accountDisplay,
-          first_both_month: withhold ? 'محجوب — حساب غير محسوم' : (firstBothMonth || 'غير متوفر'),
+          first_both_month: withhold ? 'محجوب — Account غير محسوم' : (firstBothMonth || 'غير متوفر'),
           first_both_year: withhold ? null : firstBothYear,
           first_both_m: withhold ? null : firstBothM,
           attendance_days: withhold ? '—' : (attendanceDays || '—'),
@@ -1021,7 +1021,7 @@ export function plainMonthState(hasPayFile: boolean, hasInsFile: boolean, inPay:
   const phrase = monthStatusPhrase(monthSource(inPay, inIns));
   if (phrase !== 'غير مسجل') return phrase;
   if (!hasPayFile && !hasInsFile) return 'ملفات الشهر غير مستوردة';
-  return 'مش موجود';
+  return 'غير موجود';
 }
 
 export function lastSalaryOf(rows: Record<string, unknown>[]): { amount: number; month: number; year: number } | null {
@@ -1923,7 +1923,7 @@ export async function getEmployeeFullDetails(params: {
   const recordedS1Date = (incomingRecord?.subscription_start_date as string) || (masterEmp?.insurance_start_date as string) || (socialInsData?.subscriptionStartDate as string) || null;
   const s1_calculation = computeS1Date(s1Common?.year, s1Common?.month, s1Common?.attendance_days, recordedS1Date);
 
-  // ── S6 Calculation (استمارة س6 - نهاية الاشتراك): last month in both payroll and insurance ──
+  // ── S6 Calculation (س6 - نهاية الاشتراك): last month in both payroll and insurance ──
   const hasResignation = resignationRecords.length > 0;
   // The status is computed from the data, never read from the stored status text
   // (Hassan, 2026-12-07: nothing stored may contradict the rule).
@@ -1972,7 +1972,7 @@ export async function getEmployeeFullDetails(params: {
   // selection). Surfaced in the SAME conflicts list the profile already
   // shows — values labeled with their sources, scalar stays withheld.
   const FIELD_LABELS: Record<string, string> = {
-    employee_code: 'كود الموظف', national_id: 'الرقم القومي',
+    employee_code: 'كود الأداء', national_id: 'الرقم القومي',
     current_job_title: 'الوظيفة', current_region: 'المنطقة',
     current_department: 'الإدارة', current_status: 'حالة العمل',
     insurance_number: 'الرقم التأميني', insurance_status: 'الحالة التأمينية',

@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     // Same accounts source as execute: explicit selection, validated against
     // company_accounts — no hardcoded allowlist, no default.
     if (!companyAccount || !(await resolveAccountId(companyAccount))) {
-      return NextResponse.json({ error: 'يجب اختيار حساب شركة صالح صراحةً قبل المعاينة — لا يوجد حساب افتراضي' }, { status: 400 });
+      return NextResponse.json({ error: 'يجب اختيار Account شركة صالح صراحةً قبل المعاينة — لا يوجد Account افتراضي' }, { status: 400 });
     }
 
     const up = await readUploadedFile(formData);

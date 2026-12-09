@@ -23,10 +23,10 @@ interface SavedReport {
 }
 
 const AVAILABLE_FIELDS = [
-  { key: 'employee_code', label: 'كود الموظف', group: 'المعلومات الأساسية' },
+  { key: 'employee_code', label: 'كود الأداء', group: 'المعلومات الأساسية' },
   { key: 'national_id', label: 'الرقم القومي', group: 'المعلومات الأساسية' },
   { key: 'employee_name', label: 'اسم الموظف', group: 'المعلومات الأساسية' },
-  { key: 'company_account', label: 'الحساب (Account)', group: 'المعلومات الأساسية' },
+  { key: 'company_account', label: 'Account', group: 'المعلومات الأساسية' },
   { key: 'current_status', label: 'الحالة المخزنة في السجل', group: 'المعلومات الأساسية' },
   { key: 'activity_state', label: 'الحالة (محسوبة)', group: 'المعلومات الأساسية' },
   { key: 'current_job_title', label: 'الوظيفة الحالية', group: 'المعلومات الوظيفية' },
@@ -235,7 +235,7 @@ export default function ReportBuilderPage() {
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24, flexWrap: 'wrap', gap: 16 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(79,70,229,0.07)', border: '1px solid rgba(79,70,229,0.28)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ width: 44, height: 44, borderRadius: 12, background: 'var(--brand-wash-2)', border: '1px solid var(--brand-wash-5)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <FileSpreadsheet style={{ width: 22, height: 22, color: 'var(--primary)' }} />
             </div>
             <div>
@@ -258,8 +258,8 @@ export default function ReportBuilderPage() {
                 gap: 6,
                 padding: '9px 16px',
                 borderRadius: 10,
-                background: 'rgba(15,23,42,0.05)',
-                border: '1px solid rgba(15,23,42,0.1)',
+                background: 'var(--ink-wash-4)',
+                border: '1px solid var(--ink-wash-7)',
                 color: 'var(--ink-1)',
                 cursor: 'pointer',
                 fontSize: 13,
@@ -280,8 +280,8 @@ export default function ReportBuilderPage() {
                 gap: 6,
                 padding: '9px 16px',
                 borderRadius: 10,
-                background: 'rgba(79,70,229,0.08)',
-                border: '1px solid rgba(79,70,229,0.22)',
+                background: 'var(--brand-wash-3)',
+                border: '1px solid var(--brand-wash-4)',
                 color: 'var(--primary-2)',
                 cursor: saving ? 'not-allowed' : 'pointer',
                 fontSize: 13,
@@ -297,7 +297,7 @@ export default function ReportBuilderPage() {
         {/* Builder Controls Grid */}
         <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1.8fr', gap: 24, marginBottom: 28 }}>
           {/* Left Panel: Report Config & Column Selection */}
-          <div style={{ background: 'rgba(15,23,42,0.03)', border: '1px solid rgba(15,23,42,0.08)', borderRadius: 18, padding: 20 }}>
+          <div style={{ background: 'var(--ink-wash-2)', border: '1px solid var(--ink-wash-6)', borderRadius: 18, padding: 20 }}>
             <div style={{ marginBottom: 18 }}>
               <label style={{ fontSize: 12, fontWeight: 800, color: 'var(--ink-2)', display: 'block', marginBottom: 6 }}>
                 عنوان التقرير
@@ -309,7 +309,7 @@ export default function ReportBuilderPage() {
                 style={{
                   width: '100%',
                   background: 'var(--surface-2)',
-                  border: '1px solid rgba(15,23,42,0.08)',
+                  border: '1px solid var(--ink-wash-6)',
                   borderRadius: 10,
                   padding: '9px 12px',
                   color: 'var(--ink-0)',
@@ -322,7 +322,7 @@ export default function ReportBuilderPage() {
 
             <div style={{ marginBottom: 18 }}>
               <label style={{ fontSize: 12, fontWeight: 800, color: 'var(--ink-2)', display: 'block', marginBottom: 6 }}>
-                الحساب المستهدف
+                Account المستهدف
               </label>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
                 {(['ALL', 'E.G', 'm.g'] as const).map((acc) => (
@@ -333,8 +333,8 @@ export default function ReportBuilderPage() {
                     style={{
                       padding: '8px 12px',
                       borderRadius: 8,
-                      border: account === acc ? '1px solid var(--primary)' : '1px solid rgba(15,23,42,0.08)',
-                      background: account === acc ? 'rgba(79,70,229,0.07)' : 'rgba(15,23,42,0.03)',
+                      border: account === acc ? '1px solid var(--primary)' : '1px solid var(--ink-wash-6)',
+                      background: account === acc ? 'var(--brand-wash-2)' : 'var(--ink-wash-2)',
                       color: account === acc ? 'var(--ink-0)' : 'var(--ink-3)',
                       fontSize: 13,
                       fontWeight: 700,
@@ -374,8 +374,8 @@ export default function ReportBuilderPage() {
                         justifyContent: 'space-between',
                         padding: '7px 10px',
                         borderRadius: 8,
-                        background: isChecked ? 'rgba(79,70,229,0.05)' : 'rgba(15,23,42,0.02)',
-                        border: `1px solid ${isChecked ? 'rgba(79,70,229,0.08)' : 'rgba(15,23,42,0.05)'}`,
+                        background: isChecked ? 'var(--primary-a05)' : 'var(--ink-wash-1)',
+                        border: `1px solid ${isChecked ? 'var(--brand-wash-3)' : 'var(--ink-wash-4)'}`,
                         cursor: 'pointer',
                         fontSize: 12,
                         userSelect: 'none',
@@ -402,7 +402,7 @@ export default function ReportBuilderPage() {
 
           {/* Right Panel: Filter Builder & Actions */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div style={{ background: 'rgba(15,23,42,0.03)', border: '1px solid rgba(15,23,42,0.08)', borderRadius: 18, padding: 20, flex: 1 }}>
+            <div style={{ background: 'var(--ink-wash-2)', border: '1px solid var(--ink-wash-6)', borderRadius: 18, padding: 20, flex: 1 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <Filter style={{ width: 16, height: 16, color: 'var(--info)' }} />
@@ -417,8 +417,8 @@ export default function ReportBuilderPage() {
                     gap: 4,
                     padding: '5px 12px',
                     borderRadius: 8,
-                    background: 'rgba(2,132,199,0.08)',
-                    border: '1px solid rgba(2,132,199,0.22)',
+                    background: 'var(--info-a08)',
+                    border: '1px solid var(--info-a22)',
                     color: 'var(--info)',
                     fontSize: 12,
                     fontWeight: 700,
@@ -446,7 +446,7 @@ export default function ReportBuilderPage() {
                         background: 'var(--surface-2)',
                         padding: '8px 10px',
                         borderRadius: 10,
-                        border: '1px solid rgba(15,23,42,0.05)',
+                        border: '1px solid var(--ink-wash-4)',
                       }}
                     >
                       <select
@@ -454,7 +454,7 @@ export default function ReportBuilderPage() {
                         onChange={(e) => updateFilter(idx, { field: e.target.value })}
                         style={{
                           background: 'var(--bg)',
-                          border: '1px solid rgba(15,23,42,0.08)',
+                          border: '1px solid var(--ink-wash-6)',
                           borderRadius: 8,
                           padding: '6px 8px',
                           color: 'var(--ink-1)',
@@ -472,7 +472,7 @@ export default function ReportBuilderPage() {
                         onChange={(e) => updateFilter(idx, { operator: e.target.value as any })}
                         style={{
                           background: 'var(--bg)',
-                          border: '1px solid rgba(15,23,42,0.08)',
+                          border: '1px solid var(--ink-wash-6)',
                           borderRadius: 8,
                           padding: '6px 8px',
                           color: 'var(--ink-1)',
@@ -497,7 +497,7 @@ export default function ReportBuilderPage() {
                           onChange={(e) => updateFilter(idx, { value: e.target.value })}
                           style={{
                             background: 'var(--bg)',
-                            border: '1px solid rgba(15,23,42,0.08)',
+                            border: '1px solid var(--ink-wash-6)',
                             borderRadius: 8,
                             padding: '6px 10px',
                             color: 'var(--ink-0)',
@@ -515,7 +515,7 @@ export default function ReportBuilderPage() {
                         style={{
                           background: 'none',
                           border: 'none',
-                          color: '#ef4444',
+                          color: 'var(--danger-tone-1)',
                           cursor: 'pointer',
                           padding: 4,
                         }}
@@ -542,15 +542,15 @@ export default function ReportBuilderPage() {
                   borderRadius: 12,
                   background: 'var(--primary)',
                   border: 'none',
-                  color: '#ffffff',
+                  color: 'var(--white)',
                   fontSize: 14,
                   fontWeight: 800,
                   cursor: loading ? 'not-allowed' : 'pointer',
                   opacity: loading ? 0.7 : 1,
-                  boxShadow: '0 4px 14px rgba(79,70,229,0.22)',
+                  boxShadow: '0 4px 14px var(--brand-wash-4)',
                 }}
               >
-                <Play style={{ width: 16, height: 16, fill: '#fff' }} />
+                <Play style={{ width: 16, height: 16, fill: 'var(--white)' }} />
                 {loading ? 'جارٍ الاستعلام...' : 'تشغيل الاستعلام وعرض النتائج'}
               </button>
 
@@ -564,8 +564,8 @@ export default function ReportBuilderPage() {
                   gap: 8,
                   padding: '12px 20px',
                   borderRadius: 12,
-                  background: 'rgba(5,150,105,0.08)',
-                  border: '1px solid rgba(5,150,105,0.25)',
+                  background: 'var(--success-wash)',
+                  border: '1px solid var(--success-line)',
                   color: 'var(--success)',
                   fontSize: 14,
                   fontWeight: 800,
@@ -581,7 +581,7 @@ export default function ReportBuilderPage() {
         </div>
 
         {/* Results Table */}
-        <div style={{ background: 'rgba(15,23,42,0.03)', border: '1px solid rgba(15,23,42,0.08)', borderRadius: 18, padding: 20 }}>
+        <div style={{ background: 'var(--ink-wash-2)', border: '1px solid var(--ink-wash-6)', borderRadius: 18, padding: 20 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <Table style={{ width: 18, height: 18, color: 'var(--primary)' }} />
@@ -605,7 +605,7 @@ export default function ReportBuilderPage() {
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
                 <thead>
-                  <tr style={{ background: 'var(--surface)', borderBottom: '1px solid rgba(15,23,42,0.08)' }}>
+                  <tr style={{ background: 'var(--surface)', borderBottom: '1px solid var(--ink-wash-6)' }}>
                     <th style={{ padding: '12px 14px', textAlign: 'right', color: 'var(--ink-3)', fontWeight: 800, width: 40 }}>#</th>
                     {selectedFields.map((fieldKey) => {
                       const f = AVAILABLE_FIELDS.find((x) => x.key === fieldKey);
@@ -622,8 +622,8 @@ export default function ReportBuilderPage() {
                     <tr
                       key={idx}
                       style={{
-                        borderBottom: '1px solid rgba(15,23,42,0.04)',
-                        background: idx % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.01)',
+                        borderBottom: '1px solid var(--ink-wash-3)',
+                        background: idx % 2 === 0 ? 'transparent' : 'var(--white-a01)',
                       }}
                     >
                       <td style={{ padding: '10px 14px', color: 'var(--ink-4)', fontSize: 11, fontFamily: 'monospace' }}>
@@ -649,8 +649,8 @@ export default function ReportBuilderPage() {
 
       {/* Saved Reports Modal */}
       {showSavedModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)', zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-          <div style={{ background: 'var(--surface)', border: '1px solid rgba(15,23,42,0.1)', borderRadius: 20, width: '100%', maxWidth: 600, maxHeight: '80vh', overflowY: 'auto', padding: 24 }}>
+        <div style={{ position: 'fixed', inset: 0, background: 'var(--black-a7)', backdropFilter: 'blur(4px)', zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+          <div style={{ background: 'var(--surface)', border: '1px solid var(--ink-wash-7)', borderRadius: 20, width: '100%', maxWidth: 600, maxHeight: '80vh', overflowY: 'auto', padding: 24 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
               <h3 style={{ fontSize: 18, fontWeight: 900, color: 'var(--ink-0)', margin: 0 }}>
                 التقارير المحفوظة ({savedReports.length})
@@ -674,8 +674,8 @@ export default function ReportBuilderPage() {
                   <div
                     key={sr.id}
                     style={{
-                      background: 'rgba(15,23,42,0.03)',
-                      border: '1px solid rgba(15,23,42,0.08)',
+                      background: 'var(--ink-wash-2)',
+                      border: '1px solid var(--ink-wash-6)',
                       borderRadius: 14,
                       padding: 16,
                       display: 'flex',
@@ -688,7 +688,7 @@ export default function ReportBuilderPage() {
                         {sr.report_name}
                       </div>
                       <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>
-                        الحساب: {sr.report_config?.company_account || 'الكل'} | {sr.report_config?.selected_fields?.length || 0} عمود
+                        Account: {sr.report_config?.company_account || 'الكل'} | {sr.report_config?.selected_fields?.length || 0} عمود
                       </div>
                     </div>
 
@@ -700,7 +700,7 @@ export default function ReportBuilderPage() {
                         borderRadius: 8,
                         background: 'var(--primary)',
                         border: 'none',
-                        color: '#fff',
+                        color: 'var(--white)',
                         fontWeight: 700,
                         fontSize: 12,
                         cursor: 'pointer',

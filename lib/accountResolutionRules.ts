@@ -107,13 +107,13 @@ export function decide(inp: InputRow, dated: DatedRec[], undated: UndatedRec[], 
     // No dated record. In the incoming insurance file, the account where the person is currently insured is the most recent.
     acc = [...new Set(undated.filter((r) => r.source === 'incoming' && r.insured && r.account_id !== null).map((r) => r.account_id as number))][0];
     status = 'probable';
-    ev.push(`لا توجد سجلات بتواريخ. المصادر تذكر أكثر من حساب: ${uAccts.map(label).join(' و')}`);
+    ev.push(`لا توجد سجلات بتواريخ. المصادر تذكر أكثر من Account: ${uAccts.map(label).join(' و')}`);
     for (const r of undated) if (r.account_id !== null) ev.push(`${SRC[r.source]}: ${label(r.account_id)}${r.note ? ` (${r.note})` : ''}`);
     ev.push(`الأحدث هو الحساب المؤمن عليه حاليًا في ملف وارد التأمين: ${label(acc)}`);
     const r0 = undated.find((r) => r.source === 'incoming' && r.insured && r.account_id === acc)!; rec = { code: r0.code, name: r0.name };
   } else if (uAccts.length > 1) {
     status = 'conflict';
-    ev.push(`لا توجد سجلات بتواريخ. المصادر بدون تاريخ تذكر أكثر من حساب: ${uAccts.map(label).join(' و')}. لا اقتراح، يبقى للمراجعة.`);
+    ev.push(`لا توجد سجلات بتواريخ. المصادر بدون تاريخ تذكر أكثر من Account: ${uAccts.map(label).join(' و')}. لا اقتراح، يبقى للمراجعة.`);
     for (const r of undated) if (r.account_id !== null) ev.push(`${SRC[r.source]}: ${label(r.account_id)}${r.note ? ` (${r.note})` : ''}`);
   } else {
     status = 'none';

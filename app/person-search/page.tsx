@@ -12,11 +12,11 @@ const SRC: Record<string, string> = {
 };
 
 const FLD: Record<string, string> = {
-  code: 'الكود', account: 'الحساب', jobTitle: 'الوظيفة', insuranceJobTitle: 'المهنة بالتأمينات',
+  code: 'الكود', account: 'Account', jobTitle: 'الوظيفة', insuranceJobTitle: 'المهنة بالتأمينات',
   insuranceNumber: 'الرقم التأميني', hireDate: 'تاريخ التعيين', storedStatus: 'الحالة المخزنة',
   insuranceSalary: 'أجر التأمين', subscriptionStart: 'بداية الاشتراك', status: 'الحالة',
   printFile: 'ملف البرنت', printDate: 'تاريخ البرنت', months: 'الشهور', monthsCount: 'عدد الشهور',
-  latestMonth: 'آخر شهر', salary: 'الراتب', formType: 'نوع الاستمارة', crmNumber: 'رقم CRM',
+  latestMonth: 'آخر شهر', salary: 'المرتب', formType: 'نوع الاستمارة', crmNumber: 'رقم CRM',
   supplyMethod: 'طريقة التوريد', recordDate: 'تاريخ الحركة', insuranceStatus: 'الحالة التأمينية',
   resignationDate: 'تاريخ الاستقالة', lastWorkingDay: 'آخر يوم عمل', resignationType: 'نوع الاستقالة',
   signedDate: 'تاريخ الإمضاء', phone: 'الهاتف', present: 'موجود',

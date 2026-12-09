@@ -17,17 +17,17 @@ export default function ReviewCard({ r, statusWord, action }: { r: DetailRow; st
     <article aria-labelledby={`rc-${r.sheet}-${r.row_number}`} style={{ border: '1px solid var(--border-2)', borderRadius: 14, padding: 14, background: 'var(--surface)' }}>
       <h4 id={`rc-${r.sheet}-${r.row_number}`} style={{ margin: '0 0 6px', fontSize: 16 }}>{name}</h4>
       <dl style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '2px 12px', margin: '0 0 10px', fontSize: 13 }}>
-        <dt style={{ fontWeight: 700 }}>الرقم القومي</dt><dd style={{ margin: 0 }}>{r.nid_raw ? <CopyValue value={r.nid_raw} label={`الرقم القومي لـ ${name}`} /> : 'فاضي'}</dd>
+        <dt style={{ fontWeight: 700 }}>الرقم القومي</dt><dd style={{ margin: 0 }}>{r.nid_raw ? <CopyValue value={r.nid_raw} label={`الرقم القومي لـ ${name}`} /> : '—'}</dd>
         <dt style={{ fontWeight: 700 }}>الكود</dt><dd style={{ margin: 0 }}>{r.code ? <CopyValue value={r.code} label={`كود ${name}`} /> : '-'}</dd>
         <dt style={{ fontWeight: 700 }}>في الملف المرفوع</dt><dd style={{ margin: 0 }}>الورقة {r.sheet}، الصف {r.row_number}</dd>
       </dl>
-      <p style={{ margin: '0 0 10px', fontSize: 14 }}><strong>الحالة: {statusWord}.</strong> الحساب المقترح: {suggestion}.</p>
+      <p style={{ margin: '0 0 10px', fontSize: 14 }}><strong>الحالة: {statusWord}.</strong> الـ Account المقترح: {suggestion}.</p>
       {res?.flags && res.flags.length > 0 && (
         <ul aria-label={`تنبيهات ${name}`} style={{ listStyle: 'none', padding: 0, margin: '0 0 10px', display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
           {res.flags.map((f, i) => (
             <li key={i} style={f.kind === 'not_insured'
               ? { flexBasis: '100%', background: 'var(--surface)', color: 'var(--ink-1)', border: '1px solid var(--border-2)', borderRadius: 10, padding: '6px 12px', fontSize: 13, lineHeight: 1.6 }
-              : { background: '#dc2626', color: '#fff', border: '2px solid #991b1b', borderRadius: 999, padding: '3px 12px', fontWeight: 800, fontSize: 13, lineHeight: 1.5 }}>
+              : { background: 'var(--danger)', color: 'var(--white)', border: '2px solid var(--danger-tone-2)', borderRadius: 999, padding: '3px 12px', fontWeight: 800, fontSize: 13, lineHeight: 1.5 }}>
               {f.kind !== 'not_insured' && <span aria-hidden="true">⚠ </span>}{f.text}
             </li>
           ))}
@@ -38,7 +38,7 @@ export default function ReviewCard({ r, statusWord, action }: { r: DetailRow; st
         <div style={{ overflowX: 'auto', margin: '0 0 8px' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, minWidth: 420 }}>
             <caption style={{ textAlign: 'start', fontWeight: 700, padding: '0 0 6px' }}>الأدلة ({sources.length})</caption>
-            <thead><tr>{['النوع', 'الحساب', 'الحالة', 'التاريخ', 'الورقة', 'الصف'].map((h) => <th key={h} scope="col" style={head}>{h}</th>)}</tr></thead>
+            <thead><tr>{['النوع', 'Account', 'الحالة', 'التاريخ', 'الورقة', 'الصف'].map((h) => <th key={h} scope="col" style={head}>{h}</th>)}</tr></thead>
             <tbody>
               {sources.map((x, i) => (
                 <tr key={i}>

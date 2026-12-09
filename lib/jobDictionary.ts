@@ -86,7 +86,7 @@ export function compareTitles(
   if (fa.source === 'unclassified' || fb.source === 'unclassified') {
     return {
       status: 'غير مصنف',
-      details: `مسمى مش مصنف: ${[fa.source === 'unclassified' ? a : '', fb.source === 'unclassified' ? b : ''].filter(Boolean).join(' و ')}`,
+      details: `مسمى غير مصنف: ${[fa.source === 'unclassified' ? a : '', fb.source === 'unclassified' ? b : ''].filter(Boolean).join(' و ')}`,
       actualFamily: fa.label, insuranceFamily: fb.label,
       actualSource: fa.source, insuranceSource: fb.source,
     };

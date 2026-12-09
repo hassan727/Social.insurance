@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'الرقم القومي لازم يكون 14 رقم' }, { status: 400 });
     }
     if (!title) {
-      return NextResponse.json({ error: 'اكتب القيمة الأول' }, { status: 400 });
+      return NextResponse.json({ error: 'أدخل القيمة أولًا' }, { status: 400 });
     }
     if (title.length > 120) {
       return NextResponse.json({ error: 'القيمة طويلة جداً' }, { status: 400 });
@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
       .limit(1);
     if (findErr) throw new Error(findErr.message);
     if (!found || found.length === 0) {
-      return NextResponse.json({ error: 'الموظف مش موجود في الماستر' }, { status: 404 });
+      return NextResponse.json({ error: 'الموظف غير موجود في الماستر' }, { status: 404 });
     }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data, error } = await (supabaseService as any).rpc('edit_employee_profile', {

@@ -143,39 +143,39 @@ function StampCorrectionCard({ employeeId, currentCompany, onDone }: { employeeI
     }
   };
 
-  if (msg) return <div role="status" aria-live="polite" style={{ fontSize: 12, color: 'var(--success)', padding: '10px 14px', borderRadius: 10, background: 'rgba(5,150,105,0.08)', border: '1px solid rgba(5,150,105,0.25)' }}>{msg}</div>;
+  if (msg) return <div role="status" aria-live="polite" style={{ fontSize: 12, color: 'var(--success)', padding: '10px 14px', borderRadius: 10, background: 'var(--success-wash)', border: '1px solid var(--success-line)' }}>{msg}</div>;
   if (!open) {
     return (
-      <button onClick={() => setOpen(true)} style={{ fontSize: 11, padding: '6px 14px', borderRadius: 8, background: 'rgba(180,83,9,0.08)', border: '1px solid rgba(180,83,9,0.25)', color: 'var(--warn)', cursor: 'pointer', fontWeight: 700 }}>
+      <button onClick={() => setOpen(true)} style={{ fontSize: 11, padding: '6px 14px', borderRadius: 8, background: 'var(--danger-a08-2)', border: '1px solid var(--danger-a25-2)', color: 'var(--warn)', cursor: 'pointer', fontWeight: 700 }}>
         تصحيح إسناد الشركة — الشركة الحالية مسجّلة غلط
       </button>
     );
   }
   return (
-    <div role="group" aria-label="تصحيح إسناد الشركة" style={{ padding: '12px 14px', borderRadius: 12, background: 'rgba(251,191,36,0.06)', border: '1px solid rgba(251,191,36,0.3)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <div role="group" aria-label="تصحيح إسناد الشركة" style={{ padding: '12px 14px', borderRadius: 12, background: 'var(--warn-a06)', border: '1px solid var(--warn-a3-4)', display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div style={{ fontSize: 12, color: 'var(--warn)', fontWeight: 800 }}>تصحيح إسناد — الشركة الحالية ({currentCompany}) مسجّلة بالخطأ</div>
       <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>هذا ليس نقلًا حقيقيًا: يُستخدم فقط عندما يكون التسجيل الحالي خطأً أصلًا. لو الموظف انتقل فعلًا بين الشركتين، سجّل «نقل فعلي» من نتيجة الاستيراد.</div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <label style={{ fontSize: 11, color: 'var(--ink-3)' }}>الشركة الصحيحة
-          <select value={target} onChange={(e) => setTarget(e.target.value)} style={{ marginRight: 6, fontSize: 12, padding: '3px 6px', borderRadius: 6, background: 'rgba(15,23,42,0.06)', border: '1px solid rgba(15,23,42,0.12)', color: 'var(--ink-1)' }}>
+          <select value={target} onChange={(e) => setTarget(e.target.value)} style={{ marginRight: 6, fontSize: 12, padding: '3px 6px', borderRadius: 6, background: 'var(--ink-wash-5)', border: '1px solid var(--ink-wash-8)', color: 'var(--ink-1)' }}>
             <option value="">—</option>
             {accounts.map((a) => <option key={a.account_code} value={canonicalOf(a)}>{a.account_name}</option>)}
           </select>
         </label>
         <label style={{ fontSize: 11, color: 'var(--ink-3)' }}>يسري من
-          <input type="date" value={date} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setDate(e.target.value)} style={{ marginRight: 6, fontSize: 12, padding: '3px 6px', borderRadius: 6, background: 'rgba(15,23,42,0.06)', border: '1px solid rgba(15,23,42,0.12)', color: 'var(--ink-1)' }} />
+          <input type="date" value={date} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setDate(e.target.value)} style={{ marginRight: 6, fontSize: 12, padding: '3px 6px', borderRadius: 6, background: 'var(--ink-wash-5)', border: '1px solid var(--ink-wash-8)', color: 'var(--ink-1)' }} />
         </label>
         <label style={{ fontSize: 11, color: 'var(--ink-3)' }}>اسم المُراجع
-          <input type="text" value={reviewer} onChange={(e) => setReviewer(e.target.value)} placeholder="من يؤكد التصحيح" style={{ marginRight: 6, fontSize: 12, padding: '3px 6px', borderRadius: 6, background: 'rgba(15,23,42,0.06)', border: '1px solid rgba(15,23,42,0.12)', color: 'var(--ink-1)', width: 120 }} />
+          <input type="text" value={reviewer} onChange={(e) => setReviewer(e.target.value)} placeholder="من يؤكد التصحيح" style={{ marginRight: 6, fontSize: 12, padding: '3px 6px', borderRadius: 6, background: 'var(--ink-wash-5)', border: '1px solid var(--ink-wash-8)', color: 'var(--ink-1)', width: 120 }} />
         </label>
       </div>
       <label style={{ fontSize: 11, color: 'var(--ink-3)' }}>سبب التصحيح (مطلوب)
-        <input type="text" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="مثال: أُسند لمودرن خطأً في دفعة الاستيراد الأولى" style={{ marginRight: 6, fontSize: 12, padding: '3px 6px', borderRadius: 6, background: 'rgba(15,23,42,0.06)', border: '1px solid rgba(15,23,42,0.12)', color: 'var(--ink-1)', width: '100%', marginTop: 4 }} />
+        <input type="text" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="مثال: أُسند لمودرن خطأً في دفعة الاستيراد الأولى" style={{ marginRight: 6, fontSize: 12, padding: '3px 6px', borderRadius: 6, background: 'var(--ink-wash-5)', border: '1px solid var(--ink-wash-8)', color: 'var(--ink-1)', width: '100%', marginTop: 4 }} />
       </label>
       {err && <div role="alert" aria-live="assertive" style={{ fontSize: 11, fontWeight: 700, color: 'var(--danger)' }}>{err}</div>}
       <div style={{ display: 'flex', gap: 8 }}>
-        <button disabled={busy} onClick={submit} style={{ fontSize: 11, padding: '4px 12px', borderRadius: 6, background: 'rgba(180,83,9,0.08)', border: '1px solid rgba(180,83,9,0.3)', color: 'var(--warn)', cursor: 'pointer', fontWeight: 800 }}>{busy ? 'جارٍ التأكيد...' : 'تأكيد التصحيح'}</button>
-        <button disabled={busy} onClick={() => setOpen(false)} style={{ fontSize: 11, padding: '4px 12px', borderRadius: 6, background: 'transparent', border: '1px solid rgba(100,116,139,0.35)', color: 'var(--ink-3)', cursor: 'pointer' }}>إلغاء</button>
+        <button disabled={busy} onClick={submit} style={{ fontSize: 11, padding: '4px 12px', borderRadius: 6, background: 'var(--danger-a08-2)', border: '1px solid var(--danger-a3-2)', color: 'var(--warn)', cursor: 'pointer', fontWeight: 800 }}>{busy ? 'جارٍ التأكيد...' : 'تأكيد التصحيح'}</button>
+        <button disabled={busy} onClick={() => setOpen(false)} style={{ fontSize: 11, padding: '4px 12px', borderRadius: 6, background: 'transparent', border: '1px solid var(--slate-a35)', color: 'var(--ink-3)', cursor: 'pointer' }}>إلغاء</button>
       </div>
     </div>
   );
@@ -237,7 +237,7 @@ function InfoRow({ label, value, mono = false, accent, icon }: {
   // not a code (Hassan, 2026-12-08).
   const empty = label.includes('كود') ? 'لا يوجد كود' : '—';
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '10px 14px', borderRadius: 10, background: 'rgba(15,23,42,0.02)', border: '1px solid rgba(15,23,42,0.07)' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '10px 14px', borderRadius: 10, background: 'var(--ink-wash-1)', border: '1px solid var(--ink-a07)' }}>
       <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--ink-4)', display: 'flex', alignItems: 'center', gap: 4, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
         {icon}
         {label}
@@ -260,7 +260,7 @@ function SectionCard({ title, icon, children, color = 'var(--primary)', badge }:
   title: string; icon: React.ReactNode; children: React.ReactNode; color?: string; badge?: string | number;
 }) {
   return (
-    <div style={{ background: 'rgba(15,23,42,0.02)', border: `1px solid ${color}22`, borderRadius: 16, overflow: 'hidden' }}>
+    <div style={{ background: 'var(--ink-wash-1)', border: `1px solid ${color}22`, borderRadius: 16, overflow: 'hidden' }}>
       <div style={{ padding: '12px 16px', borderBottom: `1px solid ${color}15`, display: 'flex', alignItems: 'center', gap: 8 }}>
         <div style={{ width: 28, height: 28, borderRadius: 8, background: `${color}20`, display: 'flex', alignItems: 'center', justifyContent: 'center', color }}>{icon}</div>
         <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-1)' }}>{title}</span>
@@ -280,7 +280,7 @@ function StatusBadge({ status }: { status: string | null | undefined }) {
   const isActive = !isNotActive && (lower.includes('active') || lower.includes('نشط') || lower.includes('مستمر'));
   const isResigned = lower.includes('resign') || lower.includes('استق') || lower.includes('منتهي');
   const isNew = lower.includes('new') || lower.includes('جديد');
-  const color = isNotActive ? '#dc2626' : isActive ? 'var(--success)' : isResigned ? 'var(--danger)' : isNew ? 'var(--warn)' : 'var(--ink-3)';
+  const color = isNotActive ? 'var(--danger)' : isActive ? 'var(--success)' : isResigned ? 'var(--danger)' : isNew ? 'var(--warn)' : 'var(--ink-3)';
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 12px', borderRadius: 999, background: `${color}18`, border: `1px solid ${color}40`, fontSize: 12, fontWeight: 700, color }}>
       <span style={{ width: 6, height: 6, borderRadius: '50%', background: color, display: 'inline-block' }} />
@@ -293,7 +293,7 @@ function CompletenessBar({ score }: { score: number }) {
   const color = score >= 80 ? 'var(--success)' : score >= 50 ? 'var(--warn)' : 'var(--danger)';
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-      <div style={{ flex: 1, height: 6, borderRadius: 999, background: 'rgba(15,23,42,0.08)' }}>
+      <div style={{ flex: 1, height: 6, borderRadius: 999, background: 'var(--ink-wash-6)' }}>
         <div style={{ width: `${score}%`, height: '100%', borderRadius: 999, background: color, transition: 'width 0.6s ease' }} />
       </div>
       <span style={{ fontSize: 12, fontWeight: 700, color, minWidth: 36 }}>{score}%</span>
@@ -369,10 +369,10 @@ const SHEET_NAME_AR: Record<string, string> = {
 };
 
 const LINK_META: Record<string, { label: string; color: string; bg: string; border: string }> = {
-  nid_exact: { label: 'مطابقة بالرقم القومي', color: 'var(--success)', bg: 'rgba(5,150,105,0.08)', border: 'rgba(5,150,105,0.25)' },
-  code_and_name: { label: 'مطابقة بالكود والاسم', color: 'var(--warn)', bg: 'rgba(180,83,9,0.08)', border: 'rgba(180,83,9,0.25)' },
-  name_only: { label: 'مطابقة بالاسم فقط', color: 'var(--danger)', bg: 'rgba(220,38,38,0.07)', border: 'rgba(220,38,38,0.25)' },
-  unknown: { label: 'طريقة الربط غير مسجلة', color: 'var(--ink-3)', bg: 'rgba(15,23,42,0.05)', border: 'rgba(15,23,42,0.1)' },
+  nid_exact: { label: 'مطابقة بالرقم القومي', color: 'var(--success)', bg: 'var(--success-wash)', border: 'var(--success-line)' },
+  code_and_name: { label: 'مطابقة بكود الأداء والاسم', color: 'var(--warn)', bg: 'var(--danger-a08-2)', border: 'var(--danger-a25-2)' },
+  name_only: { label: 'مطابقة بالاسم فقط', color: 'var(--danger)', bg: 'var(--danger-a07)', border: 'var(--danger-a25-3)' },
+  unknown: { label: 'طريقة الربط غير مسجلة', color: 'var(--ink-3)', bg: 'var(--ink-wash-4)', border: 'var(--ink-wash-7)' },
 };
 
 const SHEET_ICONS: Record<string, React.ReactNode> = {
@@ -397,12 +397,12 @@ function SheetDataPanel({ sheetName, entry }: { sheetName: string; entry: SheetE
   const [expanded, setExpanded] = useState(false);
 
   return (
-    <div style={{ background: 'rgba(15,23,42,0.02)', border: '1px solid rgba(15,23,42,0.06)', borderRadius: 10, overflow: 'hidden' }}>
+    <div style={{ background: 'var(--ink-wash-1)', border: '1px solid var(--ink-wash-5)', borderRadius: 10, overflow: 'hidden' }}>
       <button
         onClick={() => setExpanded(!expanded)}
         style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--ink-3)', textAlign: 'right' }}
       >
-        <div style={{ width: 24, height: 24, borderRadius: 6, background: 'rgba(79,70,229,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary)' }}>
+        <div style={{ width: 24, height: 24, borderRadius: 6, background: 'var(--brand-wash-3)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary)' }}>
           {SHEET_ICONS[sheetName] ?? <Layers style={{ width: 13, height: 13 }} />}
         </div>
         <div style={{ flex: 1, textAlign: 'right' }}>
@@ -471,7 +471,7 @@ export default function EmployeeProfilePage({
       const json = await res.json();
       setData(json);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'فشل التحميل');
+      setError(e instanceof Error ? e.message : 'تعذر التحميل');
     } finally {
       setLoading(false);
     }
@@ -482,8 +482,8 @@ export default function EmployeeProfilePage({
   if (loading) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 16, padding: '80px 20px' }}>
-        <div style={{ width: 48, height: 48, border: '3px solid rgba(79,70,229,0.22)', borderTop: '3px solid var(--primary)', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
-        <div style={{ color: 'var(--ink-3)', fontSize: 14, fontWeight: 600 }}>جاري تحميل ملف الموظف...</div>
+        <div style={{ width: 48, height: 48, border: '3px solid var(--brand-wash-4)', borderTop: '3px solid var(--primary)', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+        <div style={{ color: 'var(--ink-3)', fontSize: 14, fontWeight: 600 }}>جارٍ تحميل ملف الموظف...</div>
       </div>
     );
   }
@@ -529,7 +529,7 @@ export default function EmployeeProfilePage({
     return true;
   }));
   const FIELD_LABELS: Record<string, string> = {
-    employee_code: 'كود الموظف', national_id: 'الرقم القومي',
+    employee_code: 'كود الأداء', national_id: 'الرقم القومي',
     current_job_title: 'الوظيفة', current_region: 'المنطقة',
     current_department: 'الإدارة', current_status: 'حالة العمل',
     insurance_number: 'الرقم التأميني', insurance_status: 'الحالة التأمينية',
@@ -602,7 +602,7 @@ export default function EmployeeProfilePage({
               width: 64, height: 64, borderRadius: 18,
               background: 'var(--primary-2)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: 24, fontWeight: 900, color: '#fff', flexShrink: 0,
+              fontSize: 24, fontWeight: 900, color: 'var(--white)', flexShrink: 0,
               boxShadow: 'none',
             }}>
               {emp.employee_name?.charAt(0) ?? '?'}
@@ -618,8 +618,8 @@ export default function EmployeeProfilePage({
                   <span style={{
                     display: 'inline-flex', alignItems: 'center', padding: '3px 10px', borderRadius: 8, fontSize: 11, fontWeight: 800, whiteSpace: 'nowrap',
                     color: emp.resolved.activityLabel === 'Active' ? 'var(--success)' : 'var(--danger)',
-                    background: emp.resolved.activityLabel === 'Active' ? 'rgba(52,211,153,0.12)' : 'rgba(251,113,133,0.12)',
-                    border: `1px solid ${emp.resolved.activityLabel === 'Active' ? 'rgba(52,211,153,0.3)' : 'rgba(251,113,133,0.3)'}`,
+                    background: emp.resolved.activityLabel === 'Active' ? 'var(--success-a12-2)' : 'var(--pink-a12)',
+                    border: `1px solid ${emp.resolved.activityLabel === 'Active' ? 'var(--success-a3-2)' : 'var(--pink-a3-2)'}`,
                   }}>
                     {emp.resolved.activityLabel}
                   </span>
@@ -629,7 +629,7 @@ export default function EmployeeProfilePage({
                 <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'var(--ink-3)' }}>
                   <Hash style={{ width: 12, height: 12 }} />
                   <span style={{ fontFamily: "'JetBrains Mono', monospace", fontWeight: 700, color: 'var(--primary)' }}>{emp.employee_code ?? '—'}</span>
-                  <CopyBtn value={emp.employee_code} label="كود الموظف" />
+                  <CopyBtn value={emp.employee_code} label="كود الأداء" />
                 </span>
                 <span style={{ fontSize: 12, color: 'var(--ink-3)', fontWeight: 700 }}>
                   {emp.company_account === 'E.G' ? '🏢 E.G' : emp.company_account === 'm.g' ? '🏗️ m.g' : emp.company_account}
@@ -651,7 +651,7 @@ export default function EmployeeProfilePage({
               <div style={{ display: 'flex', gap: 8 }}>
                 <button
                   onClick={load}
-                  style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '6px 12px', borderRadius: 8, background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.08)', color: 'var(--ink-3)', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                  style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '6px 12px', borderRadius: 8, background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-6)', color: 'var(--ink-3)', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
                 >
                   <RefreshCw style={{ width: 11, height: 11 }} />
                   تحديث
@@ -666,8 +666,8 @@ export default function EmployeeProfilePage({
               return (
                 <span key={sheet} style={{
                   fontSize: 10, fontWeight: 700, padding: '3px 10px', borderRadius: 999,
-                  background: found ? 'rgba(5,150,105,0.08)' : 'rgba(15,23,42,0.04)',
-                  border: `1px solid ${found ? 'rgba(5,150,105,0.25)' : 'rgba(15,23,42,0.08)'}`,
+                  background: found ? 'var(--success-wash)' : 'var(--ink-wash-3)',
+                  border: `1px solid ${found ? 'var(--success-line)' : 'var(--ink-wash-6)'}`,
                   color: found ? 'var(--success)' : 'var(--ink-4)',
                   display: 'flex', alignItems: 'center', gap: 4,
                 }}>
@@ -679,7 +679,7 @@ export default function EmployeeProfilePage({
         </div>
 
         {/* ── Tabs ── */}
-        <div style={{ display: 'flex', gap: 4, marginBottom: 20, borderBottom: '1px solid rgba(15,23,42,0.07)', paddingBottom: 0 }}>
+        <div style={{ display: 'flex', gap: 4, marginBottom: 20, borderBottom: '1px solid var(--ink-a07)', paddingBottom: 0 }}>
           {TABS.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
@@ -689,8 +689,8 @@ export default function EmployeeProfilePage({
                 style={{
                   display: 'flex', alignItems: 'center', gap: 6,
                   padding: '10px 16px', borderRadius: '10px 10px 0 0',
-                  background: isActive ? 'rgba(79,70,229,0.06)' : 'transparent',
-                  border: isActive ? '1px solid rgba(79,70,229,0.22)' : '1px solid transparent',
+                  background: isActive ? 'var(--brand-wash-1)' : 'transparent',
+                  border: isActive ? '1px solid var(--brand-wash-4)' : '1px solid transparent',
                   borderBottom: isActive ? '1px solid var(--primary)' : 'transparent',
                   marginBottom: isActive ? -1 : 0,
                   color: isActive ? 'var(--primary)' : 'var(--ink-3)',
@@ -725,19 +725,19 @@ export default function EmployeeProfilePage({
             <SectionCard title="بيانات الهوية" icon={<User style={{ width: 14, height: 14 }} />} color="var(--primary)">
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 <InfoRow label="الرقم القومي" value={cv('national_id', emp.national_id)} mono icon={<Hash style={{ width: 9, height: 9 }} />} accent={ca('national_id', 'var(--primary)')} />
-                <InfoRow label="كود الموظف" value={cv('employee_code', emp.employee_code)} mono accent={ca('employee_code', 'var(--primary)')} />
-                <InfoRow label="الحساب" value={emp.company_account} />
+                <InfoRow label="كود الأداء" value={cv('employee_code', emp.employee_code)} mono accent={ca('employee_code', 'var(--primary)')} />
+                <InfoRow label="Account" value={emp.company_account} />
                 <InfoRow label="الحالة" value={emp.resolved?.activityLabel ?? '—'} accent={ca('current_status')} />
               </div>
             </SectionCard>
 
             {/* Employment */}
-            <SectionCard title="البيانات الوظيفية" icon={<Briefcase style={{ width: 14, height: 14 }} />} color="#38bdf8">
+            <SectionCard title="البيانات الوظيفية" icon={<Briefcase style={{ width: 14, height: 14 }} />} color="var(--accent-sky)">
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 <InfoRow label="الوظيفة" value={emp.resolved?.jobTitle ?? emp.current_job_title} accent={ca('current_job_title')} />
                 <InfoRow label="الإدارة" value={cv('current_department', emp.current_department)} accent={ca('current_department')} />
                 <InfoRow label="المنطقة" value={cv('current_region', emp.current_region)} accent={ca('current_region')} />
-                <InfoRow label="تاريخ الاستلام" value={cv('hire_date', dmy(emp.hire_date))} icon={<Calendar style={{ width: 9, height: 9 }} />} accent={ca('hire_date', '#38bdf8')} />
+                <InfoRow label="تاريخ الاستلام" value={cv('hire_date', dmy(emp.hire_date))} icon={<Calendar style={{ width: 9, height: 9 }} />} accent={ca('hire_date', 'var(--accent-sky)')} />
                 {emp.resignation_date && (
                   <InfoRow label="تاريخ الاستقالة" value={dmy(emp.resignation_date)} accent="var(--danger)" />
                 )}
@@ -762,7 +762,7 @@ export default function EmployeeProfilePage({
                   value={insuranceWords(emp.resolved?.insurance) || cv('insurance_status', emp.insurance_status)}
                   accent={emp.resolved?.insurance?.state === 'insured' ? 'var(--success)' : emp.resolved?.insurance?.state === 'not_insured' ? 'var(--danger)' : ca('insurance_status', 'var(--success)')}
                 />
-                <InfoRow label="الأجر التأميني" value={cv('insurance_salary', emp.insurance_salary != null ? formatEgp(emp.insurance_salary) : null)} accent={ca('insurance_salary', '#a3e635')} />
+                <InfoRow label="الأجر التأميني" value={cv('insurance_salary', emp.insurance_salary != null ? formatEgp(emp.insurance_salary) : null)} accent={ca('insurance_salary', 'var(--warn-tone-5)')} />
                 <InfoRow label="الوظيفة في التأمينات" value={cv('insurance_job_title', emp.insurance_job_title)} accent={ca('insurance_job_title')} />
                 <InfoRow label="تاريخ بداية الاشتراك" value={emp.resolved?.s1?.date ? dmy(emp.resolved.s1.date) : '—'} icon={<Calendar style={{ width: 9, height: 9 }} />} accent={ca('insurance_start_date')} />
               </div>

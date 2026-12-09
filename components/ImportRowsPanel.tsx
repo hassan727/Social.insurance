@@ -59,7 +59,7 @@ export default function ImportRowsPanel({ title, categoryKey, fetchRows, renderA
 
   const cols = ['الورقة', 'رقم الصف', 'الكود', 'الاسم', 'الرقم القومي كما في الملف', 'السبب', ...(extraColumns || []).map((c) => c.header), 'إجراء'];
   const action = (r: DetailRow) => renderAction(r) ?? <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>{emptyActionText}</span>;
-  const nidCell = (v: string, who = '') => v ? <CopyValue value={v} label={`الرقم القومي${who ? ' لـ ' + who : ''}`} /> : <span>فاضي</span>;
+  const nidCell = (v: string, who = '') => v ? <CopyValue value={v} label={`الرقم القومي${who ? ' لـ ' + who : ''}`} /> : <span>—</span>;
   const codeCell = (v: string, who = '') => v ? <CopyValue value={v} label={`الكود${who ? ' لـ ' + who : ''}`} /> : <span>-</span>;
 
   return (
@@ -94,7 +94,7 @@ export default function ImportRowsPanel({ title, categoryKey, fetchRows, renderA
       </label>
 
       <div role="status" aria-live="polite" style={{ fontSize: 14, color: 'var(--ink-2)', margin: '0 0 10px' }}>
-        {loading ? 'جاري تحميل الصفوف...' : total !== null ? `معروض ${rows.length.toLocaleString('en-US')} من ${total.toLocaleString('en-US')}` : ''}
+        {loading ? 'جارٍ تحميل الصفوف...' : total !== null ? `معروض ${rows.length.toLocaleString('en-US')} من ${total.toLocaleString('en-US')}` : ''}
       </div>
       {err && <p role="alert" style={{ color: 'var(--danger)', fontWeight: 700 }}>{err}</p>}
 

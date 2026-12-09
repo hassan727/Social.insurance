@@ -65,25 +65,25 @@ function getStatusBadge(status: MatchedForensicRecord['finalForensicStatus']): {
 } {
   switch (status) {
     case 'مطابق ومعتمد':
-      return { bg: 'rgba(16,185,129,0.12)', border: 'rgba(16,185,129,0.4)', color: 'var(--success)', icon: <CheckCircle2 size={13} />, label: 'مطابق ✓' };
+      return { bg: 'var(--success-a12)', border: 'var(--success-a4)', color: 'var(--success)', icon: <CheckCircle2 size={13} />, label: 'مطابق' };
     case 'تعيين جديد بعد تاريخ البرنت':
-      return { bg: 'rgba(234,179,8,0.12)', border: 'rgba(234,179,8,0.4)', color: 'var(--warn)', icon: <Clock size={13} />, label: 'تعيين جديد 🆕' };
+      return { bg: 'var(--warn-a12)', border: 'var(--warn-a4)', color: 'var(--warn)', icon: <Clock size={13} />, label: 'تعيين جديد 🆕' };
     case 'تم توريد س1 بوارد التأمين وجارٍ الاعتماد':
-      return { bg: 'rgba(59,130,246,0.12)', border: 'rgba(59,130,246,0.4)', color: 'var(--info)', icon: <FileText size={13} />, label: 'تم توريد س1 📋' };
+      return { bg: 'var(--primary-soft-a12)', border: 'var(--primary-soft-a4)', color: 'var(--info)', icon: <FileText size={13} />, label: 'تم توريد س1 📋' };
     case 'تم توريد س1 بعد تاريخ البرنت':
-      return { bg: 'rgba(56,189,248,0.12)', border: 'rgba(56,189,248,0.4)', color: 'var(--primary)', icon: <Clock size={13} />, label: 'توريد س1 بعد البرنت 📋' };
+      return { bg: 'var(--sky-a12)', border: 'var(--sky-a4)', color: 'var(--primary)', icon: <Clock size={13} />, label: 'توريد س1 بعد البرنت 📋' };
     case 'مستقيل في شيت الاستقالات (RES)':
-      return { bg: 'rgba(148,163,184,0.12)', border: 'rgba(148,163,184,0.4)', color: 'var(--ink-3)', icon: <UserX size={13} />, label: 'مستقيل' };
+      return { bg: 'var(--slate-a12)', border: 'var(--slate-a4)', color: 'var(--ink-3)', icon: <UserX size={13} />, label: 'مستقيل' };
     case 'مخالفة تأمينية مؤكدة (غير مؤمن عليه ولم يُرصد له توريد س1)':
-      return { bg: 'rgba(239,68,68,0.15)', border: 'rgba(239,68,68,0.5)', color: 'var(--danger)', icon: <AlertTriangle size={13} />, label: 'مخالفة مؤكدة ⚠️' };
+      return { bg: 'var(--danger-a15)', border: 'var(--danger-a5)', color: 'var(--danger)', icon: <AlertTriangle size={13} />, label: 'مخالفة مؤكدة' };
     case 'مسجل بالتأمينات ولا يتقاضى راتباً بالمرتبات':
-      return { bg: 'rgba(168,85,247,0.12)', border: 'rgba(168,85,247,0.4)', color: 'var(--violet)', icon: <UserCheck size={13} />, label: 'بلا مرتبات 🔍' };
+      return { bg: 'var(--violet-a12)', border: 'var(--violet-a4)', color: 'var(--violet)', icon: <UserCheck size={13} />, label: 'بلا مرتبات' };
     case 'تعارض مسميات وظيفية رسمي':
-      return { bg: 'rgba(249,115,22,0.12)', border: 'rgba(249,115,22,0.4)', color: 'var(--warn)', icon: <Briefcase size={13} />, label: 'تعارض وظيفي ⚠️' };
+      return { bg: 'var(--warn-a12-2)', border: 'var(--warn-a4-2)', color: 'var(--warn)', icon: <Briefcase size={13} />, label: 'تعارض وظيفي' };
     case 'تعارض أرقام تأمينية أو أسماء':
-      return { bg: 'rgba(239,68,68,0.12)', border: 'rgba(239,68,68,0.4)', color: 'var(--danger)', icon: <XCircle size={13} />, label: 'تعارض بيانات 🔴' };
+      return { bg: 'var(--danger-a12)', border: 'var(--danger-a4)', color: 'var(--danger)', icon: <XCircle size={13} />, label: 'تعارض بيانات' };
     default:
-      return { bg: 'rgba(100,116,139,0.12)', border: 'rgba(100,116,139,0.4)', color: 'var(--ink-3)', icon: null, label: status };
+      return { bg: 'var(--slate-a12-2)', border: 'var(--slate-a4-2)', color: 'var(--ink-3)', icon: null, label: status };
   }
 }
 
@@ -113,7 +113,7 @@ function SummaryCard({
       style={{
         background: 'var(--surface)',
         border: isActive ? `2px solid ${color}` : '1px solid var(--border)',
-        boxShadow: isActive ? '0 4px 14px rgba(15,23,42,0.12)' : '0 1px 3px rgba(15,23,42,0.06)',
+        boxShadow: isActive ? '0 4px 14px var(--ink-wash-8)' : '0 1px 3px var(--ink-wash-5)',
         borderRadius: 14,
         padding: '1.1rem 1.25rem',
         display: 'flex',
@@ -132,7 +132,7 @@ function SummaryCard({
           <span style={{ fontSize: '0.82rem', fontWeight: 700, lineHeight: 1.5 }}>{label}</span>
         </div>
         {isActive && (
-          <span style={{ fontSize: '0.65rem', background: color, color: '#ffffff', padding: '1px 6px', borderRadius: 6, fontWeight: 900 }}>
+          <span style={{ fontSize: '0.65rem', background: color, color: 'var(--white)', padding: '1px 6px', borderRadius: 6, fontWeight: 900 }}>
             نشط
           </span>
         )}
@@ -365,18 +365,18 @@ export default function OfficialPrintAuditPanel() {
         border: '1px solid var(--border)',
         borderRadius: 18,
         padding: '1.5rem 2rem',
-        boxShadow: '0 1px 3px rgba(15,23,42,0.06)',
+        boxShadow: '0 1px 3px var(--ink-wash-5)',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
           {/* Title */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
             <div style={{
               width: 48, height: 48, borderRadius: 14,
-              background: '#dc2626',
+              background: 'var(--danger)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              boxShadow: '0 8px 24px rgba(220,38,38,0.4)',
+              boxShadow: '0 8px 24px var(--danger-a4-2)',
             }}>
-              <ShieldCheck size={26} color="#fff" />
+              <ShieldCheck size={26} color="var(--white)" />
             </div>
             <div>
               <h2 style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--ink-0)', margin: 0 }}>
@@ -430,7 +430,7 @@ export default function OfficialPrintAuditPanel() {
                 </>
               ) : (
                 <span style={{ fontSize: '0.84rem', color: 'var(--warn)', fontWeight: 700 }}>
-                  مفيش برنت تأمينات مرفوع لسه. ارفع ملف البرنت الأول عشان الأرقام تتحسب عليه.
+                  لا يوجد برنت تأمينات مرفوع بعد. ارفع ملف البرنت أولًا ليتم احتساب الأرقام عليه.
                 </span>
               )}
             </div>
@@ -439,7 +439,7 @@ export default function OfficialPrintAuditPanel() {
           {/* Controls Row */}
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
             {/* Account Selector */}
-            <div style={{ display: 'flex', gap: 0, borderRadius: 10, overflow: 'hidden', border: '1px solid rgba(148,163,184,0.2)' }}>
+            <div style={{ display: 'flex', gap: 0, borderRadius: 10, overflow: 'hidden', border: '1px solid var(--slate-a2)' }}>
               {(['ALL', 'E.G', 'm.g'] as AccountFilter[]).map((acc) => (
                 <button
                   key={acc}
@@ -451,8 +451,8 @@ export default function OfficialPrintAuditPanel() {
                     fontWeight: 700,
                     fontSize: '0.82rem',
                     transition: 'all 0.2s',
-                    background: account === acc ? '#dc2626' : 'var(--surface-2)',
-                    color: account === acc ? '#fff' : 'var(--ink-4)',
+                    background: account === acc ? 'var(--danger)' : 'var(--surface-2)',
+                    color: account === acc ? 'var(--white)' : 'var(--ink-4)',
                   }}
                 >
                   {acc === 'ALL' ? '🏢 الكل' : `🏭 ${acc}`}
@@ -466,7 +466,7 @@ export default function OfficialPrintAuditPanel() {
               disabled={loading}
               style={{
                 display: 'flex', alignItems: 'center', gap: 6,
-                padding: '8px 16px', borderRadius: 10, border: '1px solid rgba(148,163,184,0.2)',
+                padding: '8px 16px', borderRadius: 10, border: '1px solid var(--slate-a2)',
                 background: 'var(--surface-2)', color: 'var(--ink-3)', fontWeight: 700,
                 fontSize: '0.82rem', cursor: loading ? 'not-allowed' : 'pointer',
               }}
@@ -477,15 +477,15 @@ export default function OfficialPrintAuditPanel() {
 
             {/* Export Dropdown Group */}
             <div style={{ position: 'relative' }}>
-              <div style={{ display: 'flex', borderRadius: 10, overflow: 'hidden', boxShadow: !exporting && summary ? '0 4px 14px rgba(22,163,74,0.4)' : 'none' }}>
+              <div style={{ display: 'flex', borderRadius: 10, overflow: 'hidden', boxShadow: !exporting && summary ? '0 4px 14px var(--success-a4-2)' : 'none' }}>
                 <button
                   onClick={() => handleExport('all')}
                   disabled={exporting || loading || !summary}
                   style={{
                     display: 'flex', alignItems: 'center', gap: 6,
                     padding: '8px 16px', border: 'none',
-                    background: exporting || !summary ? 'rgba(100,116,139,0.3)' : '#16a34a',
-                    color: exporting || !summary ? 'var(--ink-4)' : '#fff',
+                    background: exporting || !summary ? 'var(--slate-a3)' : 'var(--success-tone-3)',
+                    color: exporting || !summary ? 'var(--ink-4)' : 'var(--white)',
                     fontWeight: 800, fontSize: '0.82rem',
                     cursor: exporting || loading || !summary ? 'not-allowed' : 'pointer',
                     transition: 'all 0.2s',
@@ -498,9 +498,9 @@ export default function OfficialPrintAuditPanel() {
                   onClick={() => setExportMenuOpen(!exportMenuOpen)}
                   disabled={exporting || loading || !summary}
                   style={{
-                    padding: '8px 10px', border: 'none', borderRight: '1px solid rgba(255,255,255,0.2)',
-                    background: exporting || !summary ? 'rgba(100,116,139,0.3)' : '#15803d',
-                    color: '#fff', cursor: exporting || loading || !summary ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center',
+                    padding: '8px 10px', border: 'none', borderRight: '1px solid var(--white-a2)',
+                    background: exporting || !summary ? 'var(--slate-a3)' : 'var(--success-tone-4)',
+                    color: 'var(--white)', cursor: exporting || loading || !summary ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center',
                   }}
                   title="خيارات تصدير التقارير الفردية"
                 >
@@ -513,20 +513,20 @@ export default function OfficialPrintAuditPanel() {
                 <div style={{
                   position: 'absolute', top: '115%', left: 0, zIndex: 100,
                   minWidth: 280, background: 'var(--surface)', backdropFilter: 'blur(16px)',
-                  border: '1px solid rgba(148,163,184,0.25)', borderRadius: 12, padding: '6px',
-                  boxShadow: '0 12px 32px rgba(15,23,42,0.18)', display: 'flex', flexDirection: 'column', gap: 4,
+                  border: '1px solid var(--slate-a25)', borderRadius: 12, padding: '6px',
+                  boxShadow: '0 12px 32px var(--ink-a18)', display: 'flex', flexDirection: 'column', gap: 4,
                 }}>
-                  <div style={{ padding: '6px 10px', fontSize: '0.72rem', color: 'var(--ink-3)', fontWeight: 700, borderBottom: '1px solid rgba(148,163,184,0.1)' }}>
-                    📊 تصدير كل تقرير على حدة (Excel):
+                  <div style={{ padding: '6px 10px', fontSize: '0.72rem', color: 'var(--ink-3)', fontWeight: 700, borderBottom: '1px solid var(--slate-wash-2)' }}>
+                    تصدير كل تقرير على حدة (Excel):
                   </div>
                   {[
                     { id: 'all', label: '📑 المصنف الشامل الكامل (7 شيتات)', icon: FileSpreadsheet, color: 'var(--primary)' },
                     { id: 'job_conflicts', label: '💼 تقرير التعارض الوظيفي وتعديل المهن', icon: Briefcase, color: 'var(--warn)' },
                     { id: 'matched', label: '👥 تقرير المطابقة التامة بين البرنت والمرتبات', icon: CheckCircle2, color: 'var(--success)' },
                     { id: 'missing_in_print', label: '⚠️ تقرير غير المسجلين بالبرنت والمخالفات وس1', icon: AlertTriangle, color: 'var(--danger)' },
-                    { id: 'missing_in_payroll', label: '🚪 تقرير المسجلين بلا مرتبات واستمارة 6', icon: UserX, color: 'var(--violet)' },
+                    { id: 'missing_in_payroll', label: '🚪 تقرير المسجلين بلا مرتبات وس6', icon: UserX, color: 'var(--violet)' },
                     { id: 'discrepancies', label: '🔄 تقرير تناقض البيانات والأجور والشركات', icon: XCircle, color: 'var(--danger)' },
-                    { id: 'actions', label: '📋 تقرير الإجراءات التنفيذية ونماذج التعديل', icon: FileText, color: '#a78bfa' },
+                    { id: 'actions', label: '📋 تقرير الإجراءات التنفيذية ونماذج التعديل', icon: FileText, color: 'var(--violet-tone-1)' },
                   ].map((item) => (
                     <button
                       key={item.id}
@@ -539,7 +539,7 @@ export default function OfficialPrintAuditPanel() {
                         cursor: 'pointer', textAlign: 'right', width: '100%',
                         transition: 'background 0.15s',
                       }}
-                      onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.08)')}
+                      onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--on-dark-wash)')}
                       onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
                     >
                       <item.icon size={14} style={{ color: item.color }} />
@@ -557,7 +557,7 @@ export default function OfficialPrintAuditPanel() {
       {/* ── Error State ───────────────────────────────────────────────────── */}
       {error && (
         <div style={{
-          background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)',
+          background: 'var(--danger-a1)', border: '1px solid var(--danger-a3)',
           borderRadius: 14, padding: '1rem 1.5rem',
           display: 'flex', alignItems: 'center', gap: 10, color: 'var(--danger)',
         }}>
@@ -569,11 +569,11 @@ export default function OfficialPrintAuditPanel() {
       {/* ── Notice after a saved edit ─────────────────────────────────────── */}
       {notice && (
         <div style={{
-          background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.3)',
+          background: 'var(--success-a1)', border: '1px solid var(--success-a3)',
           borderRadius: 14, padding: '0.85rem 1.25rem',
           display: 'flex', alignItems: 'center', gap: 10, color: 'var(--ink-2)',
         }}>
-          <CheckCircle2 size={18} color="#059669" />
+          <CheckCircle2 size={18} color="var(--success-tone-5)" />
           <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>{notice}</span>
         </div>
       )}
@@ -582,7 +582,7 @@ export default function OfficialPrintAuditPanel() {
       {loading && (
         <div style={{
           background: 'var(--surface)', borderRadius: 16,
-          border: '1px solid rgba(148,163,184,0.1)',
+          border: '1px solid var(--slate-wash-2)',
           padding: '3rem', textAlign: 'center', color: 'var(--ink-3)',
         }}>
           <div style={{ fontSize: '2rem', marginBottom: 10 }}>⚙️</div>
@@ -600,7 +600,7 @@ export default function OfficialPrintAuditPanel() {
             <SummaryCard
               label="إجمالي الموظفين المحللين"
               value={summary.totalUniqueEmployeesAnalyzed}
-              color="#38bdf8" bg="rgba(56,189,248,0.1)" border="rgba(56,189,248,0.3)"
+              color="var(--accent-sky)" bg="var(--sky-a1)" border="var(--sky-a3)"
               icon={<TrendingUp size={16} />}
               subtitle={`حساب: ${account}`}
               onClick={() => handleFilterClick('all')}
@@ -609,7 +609,7 @@ export default function OfficialPrintAuditPanel() {
             <SummaryCard
               label="مطابق ومعتمد ✓"
               value={summary.matchedCount}
-              color="#34d399" bg="rgba(16,185,129,0.1)" border="rgba(16,185,129,0.3)"
+              color="var(--success-tone-2)" bg="var(--success-a1)" border="var(--success-a3)"
               icon={<CheckCircle2 size={16} />}
               subtitle="موجود بالبرنت والمرتبات"
               onClick={() => handleFilterClick('matched')}
@@ -618,16 +618,16 @@ export default function OfficialPrintAuditPanel() {
             <SummaryCard
               label="مستقيلون (RES) ✋"
               value={summary.resignedCount}
-              color="#94a3b8" bg="rgba(148,163,184,0.12)" border="rgba(148,163,184,0.4)"
+              color="var(--text-faint)" bg="var(--slate-a12)" border="var(--slate-a4)"
               icon={<UserX size={16} />}
-              subtitle="مسجلين في شيت الاستقالات — مش مخالفة"
+              subtitle="مسجلون في شيت الاستقالات — ليست مخالفة"
               onClick={() => handleFilterClick('resigned')}
               isActive={selectedFilter === 'resigned'}
             />
             <SummaryCard
               label="مخالفة تأمينية مؤكدة ⚠️"
               value={summary.confirmedUninsuredCount}
-              color="#f87171" bg="rgba(239,68,68,0.12)" border="rgba(239,68,68,0.4)"
+              color="var(--pink-tone-2)" bg="var(--danger-a12)" border="var(--danger-a4)"
               icon={<AlertTriangle size={16} />}
               subtitle="يلزم تقديم س1 عاجل"
               onClick={() => handleFilterClick('uninsured')}
@@ -636,7 +636,7 @@ export default function OfficialPrintAuditPanel() {
             <SummaryCard
               label="تم توريد س1 📋"
               value={summary.suppliedS1Count}
-              color="#60a5fa" bg="rgba(59,130,246,0.1)" border="rgba(59,130,246,0.3)"
+              color="var(--sky-tone-1)" bg="var(--primary-soft-a1)" border="var(--primary-soft-a3)"
               icon={<FileText size={16} />}
               subtitle="وارد التأمين برقم CRM"
               onClick={() => handleFilterClick('supplied_s1')}
@@ -645,7 +645,7 @@ export default function OfficialPrintAuditPanel() {
             <SummaryCard
               label="تعيين جديد 🆕"
               value={summary.hiredAfterPrintDateCount}
-              color="#fbbf24" bg="rgba(234,179,8,0.1)" border="rgba(234,179,8,0.3)"
+              color="var(--warn-tone-3)" bg="var(--warn-a1)" border="var(--warn-a3)"
               icon={<Clock size={16} />}
               subtitle="بعد تاريخ البرنت"
               onClick={() => handleFilterClick('new_hires')}
@@ -654,16 +654,16 @@ export default function OfficialPrintAuditPanel() {
             <SummaryCard
               label="تعارض مسميات ⚠️"
               value={summary.jobTitleConflictCount}
-              color="#fb923c" bg="rgba(249,115,22,0.1)" border="rgba(249,115,22,0.3)"
+              color="var(--warn-tone-4)" bg="var(--warn-a1-2)" border="var(--warn-a3-2)"
               icon={<Briefcase size={16} />}
               subtitle="وظيفة المرتبات ≠ التأمينات"
               onClick={() => handleFilterClick('job_conflicts')}
               isActive={selectedFilter === 'job_conflicts'}
             />
             <SummaryCard
-              label="بالتأمينات بلا مرتبات 🔍"
+              label="بالتأمينات بلا مرتبات"
               value={summary.missingInPayrollCount}
-              color="#c084fc" bg="rgba(168,85,247,0.1)" border="rgba(168,85,247,0.3)"
+              color="var(--violet-tone-2)" bg="var(--violet-a1)" border="var(--violet-a3)"
               icon={<UserCheck size={16} />}
               subtitle="مسجل تأمينياً فقط"
               onClick={() => handleFilterClick('missing_payroll')}
@@ -672,7 +672,7 @@ export default function OfficialPrintAuditPanel() {
             <SummaryCard
               label="تناقض بيانات 🔴"
               value={summary.dataDiscrepancyCount}
-              color="#fca5a5" bg="rgba(239,68,68,0.08)" border="rgba(239,68,68,0.3)"
+              color="var(--field-border-invalid)" bg="var(--danger-a08)" border="var(--danger-a3)"
               icon={<XCircle size={16} />}
               subtitle="أرقام تأمين / أسماء مختلفة"
               onClick={() => handleFilterClick('discrepancy')}
@@ -683,25 +683,25 @@ export default function OfficialPrintAuditPanel() {
           {/* ── Audit Meta Info ──────────────────────────────────────────── */}
           <div style={{
             background: 'var(--surface-2)',
-            border: '1px solid rgba(148,163,184,0.1)',
+            border: '1px solid var(--slate-wash-2)',
             borderRadius: 12,
             padding: '0.85rem 1.25rem',
             display: 'flex', flexWrap: 'wrap', gap: '1.5rem',
             fontSize: '0.8rem', color: 'var(--ink-4)',
           }}>
-            <span>📅 تاريخ التدقيق: <strong style={{ color: 'var(--ink-3)' }}>{summary.auditDate}</strong></span>
-            {summary.printReferenceDate ? <span>📋 مرجع البرنت: <strong style={{ color: 'var(--danger)' }}>{summary.printReferenceDate}</strong></span> : null}
-            <span>👥 إجمالي السجلات المحللة: <strong style={{ color: 'var(--primary)', fontFamily: 'IBM Plex Mono, monospace' }}>{recordsCount}</strong></span>
+            <span>تاريخ التدقيق: <strong style={{ color: 'var(--ink-3)' }}>{summary.auditDate}</strong></span>
+            {summary.printReferenceDate ? <span>مرجع البرنت: <strong style={{ color: 'var(--danger)' }}>{summary.printReferenceDate}</strong></span> : null}
+            <span>إجمالي السجلات المحللة: <strong style={{ color: 'var(--primary)', fontFamily: 'IBM Plex Mono, monospace' }}>{recordsCount}</strong></span>
             <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
               <Building2 size={12} />
-              {account === 'ALL' ? 'جميع الحسابات (E.G + m.g)' : `حساب: ${account}`}
+              {account === 'ALL' ? 'جميع الـ Accounts (E.G + m.g)' : `حساب: ${account}`}
             </span>
           </div>
 
           {/* ── The print record: the file and the date printed on it ────── */}
           <div style={{
             background: 'var(--surface-2)',
-            border: '1px solid rgba(148,163,184,0.12)',
+            border: '1px solid var(--slate-a12)',
             borderRadius: 12,
             padding: '0.85rem 1.25rem',
             display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '1rem',
@@ -709,7 +709,7 @@ export default function OfficialPrintAuditPanel() {
           }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <FileText size={14} />
-              ملف البرنت: <strong style={{ color: '#e2e8f0' }}>{printSource?.fileName || printRecord?.file_name || '—'}</strong>
+              ملف البرنت: <strong style={{ color: 'var(--line)' }}>{printSource?.fileName || printRecord?.file_name || '—'}</strong>
               {printSource?.fileName && printRecord?.file_name && printSource.fileName !== printRecord.file_name && (
                 <span style={{ fontSize: '0.72rem', color: 'var(--ink-4)' }}>
                   (تاريخ البرنت مسجل على ملف: {printRecord.file_name})
@@ -723,7 +723,7 @@ export default function OfficialPrintAuditPanel() {
                 value={printDateDraft}
                 onChange={(e) => setPrintDateDraft(e.target.value)}
                 aria-label="تاريخ البرنت"
-                style={{ padding: '4px 8px', borderRadius: 8, background: 'var(--surface)', border: '1px solid rgba(148,163,184,0.25)', color: '#e2e8f0', fontSize: '0.8rem' }}
+                style={{ padding: '4px 8px', borderRadius: 8, background: 'var(--surface)', border: '1px solid var(--slate-a25)', color: 'var(--line)', fontSize: '0.8rem' }}
               />
             </span>
             <button
@@ -731,32 +731,32 @@ export default function OfficialPrintAuditPanel() {
               disabled={savingPrintDate || !printDateDraft || printDateDraft === (printRecord?.print_date || '')}
               style={{
                 padding: '5px 14px', borderRadius: 8, border: 'none', cursor: 'pointer',
-                background: savingPrintDate || !printDateDraft || printDateDraft === (printRecord?.print_date || '') ? 'var(--border)' : '#6366f1',
-                color: '#fff', fontSize: '0.78rem', fontWeight: 800,
+                background: savingPrintDate || !printDateDraft || printDateDraft === (printRecord?.print_date || '') ? 'var(--border)' : 'var(--primary-soft)',
+                color: 'var(--white)', fontSize: '0.78rem', fontWeight: 800,
               }}
             >
               {savingPrintDate ? 'جارٍ الحفظ…' : 'حفظ تاريخ البرنت'}
             </button>
-            <span style={{ fontSize: '0.72rem', color: 'var(--ink-4)' }}>كل القواعد اللي بتقرأ تاريخ البرنت بتاخده من هنا.</span>
+            <span style={{ fontSize: '0.72rem', color: 'var(--ink-4)' }}>كل القواعد التي تقرأ تاريخ البرنت تأخذه من هنا.</span>
           </div>
 
           {/* ── Violation Alert Banner (if any) ──────────────────────────── */}
           {summary.confirmedUninsuredCount > 0 && (
             <div style={{
-              background: 'rgba(239,68,68,0.15)',
-              border: '1px solid rgba(239,68,68,0.5)',
+              background: 'var(--danger-a15)',
+              border: '1px solid var(--danger-a5)',
               borderRadius: 14,
               padding: '1rem 1.5rem',
               display: 'flex', alignItems: 'center', gap: 14,
             }}>
-              <AlertTriangle size={22} color="#f87171" style={{ flexShrink: 0 }} />
+              <AlertTriangle size={22} color="var(--pink-tone-2)" style={{ flexShrink: 0 }} />
               <div>
                 <div style={{ fontWeight: 800, color: 'var(--danger)', fontSize: '0.95rem' }}>
                   🚨 تنبيه: {summary.confirmedUninsuredCount} موظف بمخالفة تأمينية مؤكدة
                 </div>
                 <div style={{ fontSize: '0.8rem', color: 'var(--ink-3)', marginTop: 3 }}>
                   هؤلاء الموظفون يتقاضون مرتبات وليس لهم أي سجل بالبرنت أو وارد التأمين أو استقالة.
-                  يستلزم الأمر تقديم استمارة س1 لكل منهم فوراً.
+                  يستلزم الأمر تقديم س1 لكل منهم فوراً.
                 </div>
               </div>
             </div>
@@ -766,7 +766,7 @@ export default function OfficialPrintAuditPanel() {
           <div style={{
             background: 'var(--surface)',
             backdropFilter: 'blur(16px)',
-            border: '1px solid rgba(148,163,184,0.1)',
+            border: '1px solid var(--slate-wash-2)',
             borderRadius: 16,
             overflow: 'hidden',
           }}>
@@ -774,7 +774,7 @@ export default function OfficialPrintAuditPanel() {
             <div style={{
               padding: '1rem 1.5rem',
               display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10,
-              borderBottom: '1px solid rgba(148,163,184,0.1)',
+              borderBottom: '1px solid var(--slate-wash-2)',
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                 <div style={{ fontWeight: 800, color: 'var(--ink-0)', fontSize: '0.95rem' }}>
@@ -789,7 +789,7 @@ export default function OfficialPrintAuditPanel() {
                   {selectedFilter === 'discrepancy' && '🔴 تناقض أرقام تأمينية وأسماء'}
                 </div>
                 <span style={{
-                  fontSize: '0.75rem', color: 'var(--primary)', background: 'rgba(56,189,248,0.1)',
+                  fontSize: '0.75rem', color: 'var(--primary)', background: 'var(--sky-a1)',
                   padding: '2px 8px', borderRadius: 8, fontWeight: 700, fontFamily: 'IBM Plex Mono, monospace'
                 }}>
                   {listLoading ? 'جارٍ تحميل القائمة…' : `${sampleRecords.length} من ${filteredCount} سجل`}
@@ -806,7 +806,7 @@ export default function OfficialPrintAuditPanel() {
                   placeholder="بحث بالاسم / كود / رقم قومي..."
                   style={{
                     paddingRight: 32, paddingLeft: 12, paddingTop: 7, paddingBottom: 7,
-                    borderRadius: 10, border: '1px solid rgba(148,163,184,0.2)',
+                    borderRadius: 10, border: '1px solid var(--slate-a2)',
                     background: 'var(--surface-2)', color: 'var(--ink-0)', fontSize: '0.82rem',
                     width: 240,
                   }}
@@ -835,7 +835,7 @@ export default function OfficialPrintAuditPanel() {
                         position: 'sticky', top: 0, zIndex: 2, background: 'var(--surface)',
                         padding: '10px 12px', textAlign: 'right',
                         color: 'var(--ink-3)', fontWeight: 700, fontSize: '0.75rem',
-                        borderBottom: '1px solid rgba(148,163,184,0.1)',
+                        borderBottom: '1px solid var(--slate-wash-2)',
                         whiteSpace: 'nowrap',
                       }}>
                         {col}
@@ -867,7 +867,7 @@ export default function OfficialPrintAuditPanel() {
                           onMouseLeave={(e) => (e.currentTarget.style.background = isEven ? 'transparent' : 'var(--surface-2)')}
                         >
                           {/* المعرف المركب */}
-                          <td style={{ padding: '8px 12px', borderBottom: '1px solid rgba(148,163,184,0.06)' }}>
+                          <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--slate-wash-3)' }}>
                             <span style={{
                               fontFamily: 'IBM Plex Mono, monospace',
                               fontSize: '0.73rem', color: 'var(--primary)',
@@ -878,10 +878,10 @@ export default function OfficialPrintAuditPanel() {
                           </td>
 
                           {/* الشركة */}
-                          <td style={{ padding: '8px 12px', borderBottom: '1px solid rgba(148,163,184,0.06)' }}>
+                          <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--slate-wash-3)' }}>
                             <span style={{
                               display: 'inline-block', padding: '2px 8px', borderRadius: 6,
-                              background: rec.companyAccount === 'E.G' ? 'rgba(99,102,241,0.15)' : 'rgba(234,179,8,0.15)',
+                              background: rec.companyAccount === 'E.G' ? 'var(--primary-soft-a15)' : 'var(--warn-a15-2)',
                               color: rec.companyAccount === 'E.G' ? 'var(--primary)' : 'var(--warn)',
                               fontSize: '0.72rem', fontWeight: 700,
                             }}>
@@ -890,10 +890,10 @@ export default function OfficialPrintAuditPanel() {
                           </td>
 
                           {/* الرقم القومي */}
-                          <td style={{ padding: '8px 12px', borderBottom: '1px solid rgba(148,163,184,0.06)' }}>
+                          <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--slate-wash-3)' }}>
                             <span style={{
                               fontFamily: 'IBM Plex Mono, monospace',
-                              fontSize: '0.75rem', color: '#e2e8f0',
+                              fontSize: '0.75rem', color: 'var(--line)',
                               fontVariantNumeric: 'tabular-nums slashed-zero',
                               letterSpacing: '0.03em',
                             }}>
@@ -902,16 +902,16 @@ export default function OfficialPrintAuditPanel() {
                           </td>
 
                           {/* الاسم بالشركة */}
-                          <td style={{ padding: '8px 12px', borderBottom: '1px solid rgba(148,163,184,0.06)', maxWidth: 160 }}>
+                          <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--slate-wash-3)', maxWidth: 160 }}>
                             <span style={{ color: 'var(--ink-0)', fontWeight: 600, fontSize: '0.78rem' }}>
                               {rec.employeeName || '—'}
                             </span>
                           </td>
 
                           {/* الاسم بالبرنت */}
-                          <td style={{ padding: '8px 12px', borderBottom: '1px solid rgba(148,163,184,0.06)', maxWidth: 160 }}>
+                          <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--slate-wash-3)', maxWidth: 160 }}>
                             <span style={{
-                              color: rec.nameMatchConfidence === 'متطابق تماماً' ? 'var(--success)'
+                              color: rec.nameMatchConfidence === 'متطابق' ? 'var(--success)'
                                 : rec.nameMatchConfidence === 'غير مسجل بالبرنت' ? 'var(--danger)'
                                 : rec.nameMatchConfidence === 'غير مسجل بالماستر' ? 'var(--ink-3)'
                                 : 'var(--warn)',
@@ -922,14 +922,14 @@ export default function OfficialPrintAuditPanel() {
                           </td>
 
                           {/* الوظيفة الفعلية */}
-                          <td style={{ padding: '8px 12px', borderBottom: '1px solid rgba(148,163,184,0.06)' }}>
+                          <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--slate-wash-3)' }}>
                             <span style={{ color: 'var(--ink-3)', fontSize: '0.78rem' }}>
                               {rec.actualJobTitle || '—'}
                             </span>
                           </td>
 
                           {/* المهنة بالتأمينات */}
-                          <td style={{ padding: '8px 12px', borderBottom: '1px solid rgba(148,163,184,0.06)' }}>
+                          <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--slate-wash-3)' }}>
                             <span style={{
                               color: rec.jobConflictStatus === 'تعارض مسميات' ? 'var(--warn)' : 'var(--ink-3)',
                               fontSize: '0.78rem', fontWeight: rec.jobConflictStatus === 'تعارض مسميات' ? 700 : 400,
@@ -939,7 +939,7 @@ export default function OfficialPrintAuditPanel() {
                           </td>
 
                           {/* الحالة التأمينية */}
-                          <td style={{ padding: '8px 12px', borderBottom: '1px solid rgba(148,163,184,0.06)' }}>
+                          <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--slate-wash-3)' }}>
                             <span style={{
                               fontFamily: 'IBM Plex Mono, monospace',
                               fontSize: '0.72rem',
@@ -950,7 +950,7 @@ export default function OfficialPrintAuditPanel() {
                           </td>
 
                           {/* التصنيف الجنائي */}
-                          <td style={{ padding: '8px 12px', borderBottom: '1px solid rgba(148,163,184,0.06)' }}>
+                          <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--slate-wash-3)' }}>
                             <div style={{
                               display: 'inline-flex', alignItems: 'center', gap: 5,
                               padding: '3px 10px', borderRadius: 20,
@@ -974,7 +974,7 @@ export default function OfficialPrintAuditPanel() {
                                 افتح الملف وحل التعارض
                               </a>
                             ) : (
-                              <span style={{ color: 'var(--ink-4)', fontSize: '0.78rem' }}>مفيش ملف</span>
+                              <span style={{ color: 'var(--ink-4)', fontSize: '0.78rem' }}>لا يوجد ملف</span>
                             )}
                             {rec.employeeId && (
                               <button
@@ -1010,14 +1010,14 @@ export default function OfficialPrintAuditPanel() {
               <div style={{
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 gap: 10, padding: '1rem',
-                borderTop: '1px solid rgba(148,163,184,0.1)',
+                borderTop: '1px solid var(--slate-wash-2)',
               }}>
                 <button
                   onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                   disabled={currentPage === 1}
                   style={{
-                    padding: '5px 14px', borderRadius: 8, border: '1px solid rgba(148,163,184,0.2)',
-                    background: 'transparent', color: currentPage === 1 ? '#374151' : 'var(--ink-3)',
+                    padding: '5px 14px', borderRadius: 8, border: '1px solid var(--slate-a2)',
+                    background: 'transparent', color: currentPage === 1 ? 'var(--ink-tone-1)' : 'var(--ink-3)',
                     cursor: currentPage === 1 ? 'not-allowed' : 'pointer', fontWeight: 700,
                   }}
                 >
@@ -1030,8 +1030,8 @@ export default function OfficialPrintAuditPanel() {
                   onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                   disabled={currentPage === totalPages}
                   style={{
-                    padding: '5px 14px', borderRadius: 8, border: '1px solid rgba(148,163,184,0.2)',
-                    background: 'transparent', color: currentPage === totalPages ? '#374151' : 'var(--ink-3)',
+                    padding: '5px 14px', borderRadius: 8, border: '1px solid var(--slate-a2)',
+                    background: 'transparent', color: currentPage === totalPages ? 'var(--ink-tone-1)' : 'var(--ink-3)',
                     cursor: currentPage === totalPages ? 'not-allowed' : 'pointer', fontWeight: 700,
                   }}
                 >
@@ -1045,12 +1045,12 @@ export default function OfficialPrintAuditPanel() {
           {paginatedRecords.some((r) => r.actionRequired) && (
             <div style={{
               background: 'var(--surface-2)',
-              border: '1px solid rgba(148,163,184,0.1)',
+              border: '1px solid var(--slate-wash-2)',
               borderRadius: 14,
               padding: '1.25rem 1.5rem',
             }}>
               <div style={{ fontWeight: 800, color: 'var(--ink-0)', marginBottom: 12, fontSize: '0.9rem' }}>
-                📌 الإجراءات المطلوبة للصفحة الحالية
+                الإجراءات المطلوبة للصفحة الحالية
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {paginatedRecords
@@ -1098,7 +1098,7 @@ export default function OfficialPrintAuditPanel() {
         <div
           onClick={() => { if (!savingEdit) setEditing(null); }}
           style={{
-            position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.45)', zIndex: 400,
+            position: 'fixed', inset: 0, background: 'var(--ink-a45)', zIndex: 400,
             display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
           }}
         >
@@ -1107,7 +1107,7 @@ export default function OfficialPrintAuditPanel() {
             dir="rtl"
             style={{
               background: 'var(--surface)', borderRadius: 16, border: '1px solid var(--border)',
-              boxShadow: '0 20px 50px rgba(15,23,42,0.25)', padding: '1.25rem 1.5rem',
+              boxShadow: '0 20px 50px var(--ink-a25)', padding: '1.25rem 1.5rem',
               width: 'min(560px, 96vw)', display: 'flex', flexDirection: 'column', gap: 14,
             }}
           >
@@ -1130,7 +1130,7 @@ export default function OfficialPrintAuditPanel() {
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <span style={{ fontSize: '0.78rem', color: 'var(--ink-3)' }}>الحقل اللي هيتعدل</span>
+              <span style={{ fontSize: '0.78rem', color: 'var(--ink-3)' }}>الحقل المطلوب تعديله</span>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {([{ key: 'current_job_title', label: 'المسمى الفعلي (الماستر)' }, { key: 'insurance_job_title', label: 'المهنة التأمينية (الماستر)' }] as const).map((opt) => (
                   <button
@@ -1145,7 +1145,7 @@ export default function OfficialPrintAuditPanel() {
                     style={{
                       padding: '6px 12px', borderRadius: 10, fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer',
                       border: editField === opt.key ? '2px solid var(--primary)' : '1px solid var(--border)',
-                      background: editField === opt.key ? 'rgba(79,70,229,0.08)' : 'var(--surface)',
+                      background: editField === opt.key ? 'var(--brand-wash-3)' : 'var(--surface)',
                       color: editField === opt.key ? 'var(--primary)' : 'var(--ink-2)',
                     }}
                   >
@@ -1189,7 +1189,7 @@ export default function OfficialPrintAuditPanel() {
               <input
                 value={editorName}
                 onChange={(e) => setEditorName(e.target.value)}
-                placeholder="اسم الشخص اللي بيعدّل"
+                placeholder="اسم الشخص الذي يعدّل"
                 style={{
                   padding: '10px 12px', borderRadius: 10, border: '1px solid var(--border)',
                   background: 'var(--surface)', color: 'var(--ink-0)', fontSize: '0.9rem',
@@ -1206,7 +1206,7 @@ export default function OfficialPrintAuditPanel() {
                 disabled={savingEdit}
                 style={{
                   padding: '9px 18px', borderRadius: 10, border: 'none',
-                  background: savingEdit ? 'var(--border-2)' : 'var(--primary)', color: '#fff',
+                  background: savingEdit ? 'var(--border-2)' : 'var(--primary)', color: 'var(--white)',
                   fontSize: '0.85rem', fontWeight: 800, cursor: savingEdit ? 'wait' : 'pointer',
                 }}
               >
@@ -1227,7 +1227,7 @@ export default function OfficialPrintAuditPanel() {
             </div>
             <span style={{ fontSize: '0.72rem', color: 'var(--ink-4)' }}>
               الحفظ بيمشي على نفس مسار تعديل الماستر (فحص القيمة، منع التكرار، وسجل باسم من عدّل).
-              في قاعدة بيانات البرنامج فقط — شيتات جوجل مش بتتكتب من هنا.
+              في قاعدة بيانات البرنامج فقط — شيتات جوجل لا تُكتب من هنا.
             </span>
           </div>
         </div>

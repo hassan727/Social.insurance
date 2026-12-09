@@ -55,7 +55,7 @@ export function resolveChips(input: {
     if (input.insurance.state === 'insured') insurance = { label: 'مؤمن عليه', tone: 'success' };
     else if (input.insurance.state === 'not_insured') insurance = { label: 'غير مؤمن', tone: 'danger' };
     // No print row and nothing in وارد التأمين: never a verdict.
-    else insurance = input.insurance.printAvailable === false ? { label: 'مش موجود في البرنت', tone: 'neutral' } : null;
+    else insurance = input.insurance.printAvailable === false ? { label: 'غير موجود في برنت التأمينات', tone: 'neutral' } : null;
   } else {
     // From the sheet's own words only. Absence of words is not a verdict.
     const insured = insuredFromText(input.insuranceStatus);
@@ -71,7 +71,7 @@ export function resolveChips(input: {
 }
 
 export const chipColors: Record<Tone, { fg: string; bg: string; border: string }> = {
-  danger: { fg: 'var(--danger)', bg: 'rgba(244,63,94,0.15)', border: 'rgba(244,63,94,0.5)' },
-  success: { fg: 'var(--success)', bg: 'rgba(16,185,129,0.13)', border: 'rgba(16,185,129,0.4)' },
-  neutral: { fg: 'var(--ink-3)', bg: 'rgba(15,23,42,0.05)', border: 'rgba(15,23,42,0.08)' },
+  danger: { fg: 'var(--danger)', bg: 'var(--pink-a15)', border: 'var(--pink-a5-3)' },
+  success: { fg: 'var(--success)', bg: 'var(--success-a13)', border: 'var(--success-a4)' },
+  neutral: { fg: 'var(--ink-3)', bg: 'var(--ink-wash-4)', border: 'var(--ink-wash-6)' },
 };

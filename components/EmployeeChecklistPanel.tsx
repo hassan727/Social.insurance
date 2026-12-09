@@ -81,44 +81,44 @@ interface Props {
 const INSURANCE_OPTIONS: { value: InsuranceStatusOption; label: string; color: string; bg: string; border: string }[] = [
   {
     value: 'تم التجهيز',
-    label: '✅ تم التجهيز',
+    label: 'تم التجهيز',
     color: 'var(--success)',
-    bg: 'rgba(52,211,153,0.1)',
-    border: 'rgba(52,211,153,0.4)',
+    bg: 'var(--success-a1-2)',
+    border: 'var(--success-a4-3)',
   },
   {
     value: 'جاري التأمين',
-    label: '🔄 جاري التأمين',
+    label: 'جارٍ التأمين',
     color: 'var(--info)',
-    bg: 'rgba(2,132,199,0.06)',
-    border: 'rgba(56,189,248,0.4)',
+    bg: 'var(--info-a06)',
+    border: 'var(--sky-a4)',
   },
   {
     value: 'مؤمن عليه',
-    label: '🛡️ مؤمن عليه',
+    label: 'مؤمن عليه',
     color: 'var(--violet)',
-    bg: 'rgba(167,139,250,0.1)',
-    border: 'rgba(167,139,250,0.4)',
+    bg: 'var(--violet-a1-2)',
+    border: 'var(--violet-a4-2)',
   },
   {
     value: 'مناقضة',
     label: '⚠️ مناقضة',
     color: 'var(--warn)',
-    bg: 'rgba(251,191,36,0.1)',
-    border: 'rgba(251,191,36,0.4)',
+    bg: 'var(--warn-a1-3)',
+    border: 'var(--warn-a4-3)',
   },
   {
     value: 'تم التوريد',
-    label: '📤 تم التوريد',
+    label: 'تم التوريد',
     color: 'var(--primary)',
-    bg: 'rgba(129,140,248,0.1)',
-    border: 'rgba(129,140,248,0.4)',
+    bg: 'var(--primary-soft-a1-2)',
+    border: 'var(--primary-soft-a4-3)',
   },
 ];
 
 const ARCHIVES_SUPPLY_OPTIONS = ['—', 'تم التوريد', 'جاري التوريد', 'ناقص', 'لم يورد'];
 const REQUEST_TYPES = [
-  'شهادة راتب', 'شهادة خدمة', 'خطاب بنك', 'خطاب سفارة',
+  'شهادة مفردات مرتب', 'شهادة خدمة', 'خطاب بنك', 'خطاب سفارة',
   'صورة عقد', 'بدل فاقد', 'تعديل بيانات', 'أخرى',
 ];
 
@@ -155,8 +155,8 @@ function SectionHeader({
         justifyContent: 'space-between',
         gap: 10,
         padding: '12px 16px',
-        background: 'rgba(15,23,42,0.03)',
-        border: '1px solid rgba(15,23,42,0.06)',
+        background: 'var(--ink-wash-2)',
+        border: '1px solid var(--ink-wash-5)',
         borderRadius: expanded ? '14px 14px 0 0' : 14,
         cursor: 'pointer',
         textAlign: 'right',
@@ -347,7 +347,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
     <div
       style={{
         background: 'var(--surface)',
-        border: '1.5px solid rgba(129,140,248,0.3)',
+        border: '1.5px solid var(--primary-soft-a3-2)',
         borderRadius: 22,
         padding: '1.5rem',
         display: 'flex',
@@ -358,7 +358,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
       {/* ── Header ── */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div style={{ width: 42, height: 42, borderRadius: 12, background: 'rgba(129,140,248,0.2)', border: '1px solid rgba(129,140,248,0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ width: 42, height: 42, borderRadius: 12, background: 'var(--primary-soft-a2-2)', border: '1px solid var(--primary-soft-a35)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <Clipboard style={{ width: 22, height: 22, color: 'var(--primary)' }} />
           </div>
           <div>
@@ -386,7 +386,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
       {/* ════════════════════════════════════════════════════════
           SECTION 1 — Social Insurance Status
       ════════════════════════════════════════════════════════ */}
-      <div style={{ borderRadius: 14, overflow: 'hidden', border: '1px solid rgba(15,23,42,0.06)' }}>
+      <div style={{ borderRadius: 14, overflow: 'hidden', border: '1px solid var(--ink-wash-5)' }}>
         <SectionHeader
           icon={Shield}
           title="الحالة التأمينية"
@@ -397,7 +397,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
         />
 
         {openSections.social && (
-          <div style={{ padding: '16px', background: 'rgba(0,0,0,0.2)', display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ padding: '16px', background: 'var(--shadow-wash-2)', display: 'flex', flexDirection: 'column', gap: 14 }}>
             {/* Status cards grid */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 10 }}>
               {INSURANCE_OPTIONS.map((opt) => {
@@ -410,8 +410,8 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                     style={{
                       padding: '12px 14px',
                       borderRadius: 12,
-                      background: isSelected ? opt.bg : 'rgba(15,23,42,0.02)',
-                      border: `2px solid ${isSelected ? opt.border : 'rgba(15,23,42,0.06)'}`,
+                      background: isSelected ? opt.bg : 'var(--ink-wash-1)',
+                      border: `2px solid ${isSelected ? opt.border : 'var(--ink-wash-5)'}`,
                       cursor: 'pointer',
                       textAlign: 'right',
                       transition: 'all 0.15s ease',
@@ -435,8 +435,8 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                 style={{
                   padding: '12px 14px',
                   borderRadius: 12,
-                  background: 'rgba(251,191,36,0.08)',
-                  border: '1px solid rgba(251,191,36,0.4)',
+                  background: 'var(--warn-a08-2)',
+                  border: '1px solid var(--warn-a4-3)',
                 }}
               >
                 <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--warn)', display: 'block', marginBottom: 8 }}>
@@ -451,8 +451,8 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                     width: '100%',
                     padding: '10px 12px',
                     borderRadius: 10,
-                    background: 'rgba(0,0,0,0.3)',
-                    border: '1px solid rgba(251,191,36,0.3)',
+                    background: 'var(--shadow-wash)',
+                    border: '1px solid var(--warn-a3-4)',
                     color: 'var(--warn)',
                     fontSize: 13,
                     fontFamily: 'inherit',
@@ -487,7 +487,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
         const compScore = Math.round((presentCount / docKeys.length) * 100);
 
         return (
-          <div style={{ borderRadius: 14, overflow: 'hidden', border: '1px solid rgba(15,23,42,0.06)' }}>
+          <div style={{ borderRadius: 14, overflow: 'hidden', border: '1px solid var(--ink-wash-5)' }}>
             <SectionHeader
               icon={FolderCheck}
               title="الأرشيف — استيفاء المستندات وحالة التوريد"
@@ -498,7 +498,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
             />
 
             {openSections.archives && (
-              <div style={{ padding: '16px', background: 'rgba(0,0,0,0.2)', display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div style={{ padding: '16px', background: 'var(--shadow-wash-2)', display: 'flex', flexDirection: 'column', gap: 14 }}>
 
                 {/* Interactive documents grid */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8 }}>
@@ -512,8 +512,8 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                         style={{
                           padding: '10px 12px',
                           borderRadius: 10,
-                          background: isChecked ? 'rgba(52,211,153,0.1)' : 'rgba(248,113,113,0.08)',
-                          border: `1.5px solid ${isChecked ? 'rgba(52,211,153,0.45)' : 'rgba(248,113,113,0.35)'}`,
+                          background: isChecked ? 'var(--success-a1-2)' : 'var(--pink-a08-2)',
+                          border: `1.5px solid ${isChecked ? 'var(--success-a45)' : 'var(--pink-a35-2)'}`,
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'space-between',
@@ -547,7 +547,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                       onChange={(e) => update('archives_supply_status', e.target.value)}
                       style={{
                         width: '100%', padding: '10px 12px', borderRadius: 10,
-                        background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.08)',
+                        background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-6)',
                         color: 'var(--ink-0)', fontSize: 13, fontFamily: 'inherit', outline: 'none',
                       }}
                     >
@@ -567,7 +567,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                       disabled={state.archives_supply_status === '—'}
                       style={{
                         width: '100%', padding: '10px 12px', borderRadius: 10,
-                        background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.08)',
+                        background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-6)',
                         color: state.archives_supply_status === '—' ? 'var(--ink-3)' : 'var(--ink-0)',
                         fontSize: 13, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box',
                       }}
@@ -583,10 +583,10 @@ export default function EmployeeChecklistPanel({ details }: Props) {
       {/* ════════════════════════════════════════════════════════
           SECTION 3 — RES / س6
       ════════════════════════════════════════════════════════ */}
-      <div style={{ borderRadius: 14, overflow: 'hidden', border: `1px solid ${hasResignation ? 'rgba(251,113,133,0.4)' : 'rgba(15,23,42,0.06)'}` }}>
+      <div style={{ borderRadius: 14, overflow: 'hidden', border: `1px solid ${hasResignation ? 'var(--pink-a4)' : 'var(--ink-wash-5)'}` }}>
         <SectionHeader
           icon={FileCheck}
-          title="شيت الاستقالات — استمارة س6 والتوريد"
+          title="شيت الاستقالات — س6 والتوريد"
           badge={hasResignation ? 'مسجل في RES' : state.res_ready_for_s6 ? 'جاهز للتوريد' : 'مستمر'}
           badgeColor={hasResignation || state.res_ready_for_s6 ? 'var(--danger)' : 'var(--success)'}
           expanded={openSections.res}
@@ -594,10 +594,10 @@ export default function EmployeeChecklistPanel({ details }: Props) {
         />
 
         {openSections.res && (
-          <div style={{ padding: '16px', background: 'rgba(0,0,0,0.2)', display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ padding: '16px', background: 'var(--shadow-wash-2)', display: 'flex', flexDirection: 'column', gap: 12 }}>
             {/* Resignation summary from loaded data */}
             {details.resignation?.found && (
-              <div style={{ padding: '10px 14px', borderRadius: 10, background: 'rgba(251,113,133,0.08)', border: '1px solid rgba(251,113,133,0.3)', fontSize: 12, color: 'var(--danger)' }}>
+              <div style={{ padding: '10px 14px', borderRadius: 10, background: 'var(--pink-a08-3)', border: '1px solid var(--pink-a3-2)', fontSize: 12, color: 'var(--danger)' }}>
                 {details.resignation.records?.[0] && (
                   <div style={{ marginTop: 4, fontSize: 11, color: 'var(--ink-4)' }}>
                     تاريخ الاستقالة: {String(details.resignation.records[0].resignation_date ?? '—')} |
@@ -609,14 +609,14 @@ export default function EmployeeChecklistPanel({ details }: Props) {
             )}
 
             {!details.resignation?.found && (
-              <div style={{ padding: '10px 14px', borderRadius: 10, background: 'rgba(52,211,153,0.06)', border: '1px solid rgba(52,211,153,0.2)', fontSize: 12, color: 'var(--success)' }}>
+              <div style={{ padding: '10px 14px', borderRadius: 10, background: 'var(--success-a06-2)', border: '1px solid var(--success-a2)', fontSize: 12, color: 'var(--success)' }}>
                 مستمر
               </div>
             )}
 
             {/* S6 calculation summary */}
             {details.s6_calculation && (
-              <div style={{ padding: '10px 14px', borderRadius: 10, background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(15,23,42,0.06)', fontSize: 12 }}>
+              <div style={{ padding: '10px 14px', borderRadius: 10, background: 'var(--shadow-wash-2)', border: '1px solid var(--ink-wash-5)', fontSize: 12 }}>
                 <div style={{ color: 'var(--ink-4)', marginBottom: 4, fontWeight: 700 }}>نهاية الاشتراك (س6):</div>
                 <div style={{ color: (details.resolved?.s6?.date || details.s6_calculation.calculatedDate) ? 'var(--danger)' : 'var(--ink-3)', fontFamily: 'monospace', fontWeight: 800 }}>
                   {details.resolved?.s6?.date ? dmy(details.resolved.s6.date) : (details.s6_calculation.calculatedDate ? dmy(details.s6_calculation.calculatedDate) : (details.s6_calculation.status === 'active' ? 'مستمر بالخدمة' : (details.s6_calculation.message || '—')))}
@@ -633,8 +633,8 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                 style={{
                   display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px',
                   borderRadius: 12, cursor: 'pointer',
-                  background: state.res_ready_for_s6 ? 'rgba(251,113,133,0.12)' : 'rgba(15,23,42,0.03)',
-                  border: `1.5px solid ${state.res_ready_for_s6 ? 'rgba(251,113,133,0.5)' : 'rgba(15,23,42,0.08)'}`,
+                  background: state.res_ready_for_s6 ? 'var(--pink-a12)' : 'var(--ink-wash-2)',
+                  border: `1.5px solid ${state.res_ready_for_s6 ? 'var(--pink-a5)' : 'var(--ink-wash-6)'}`,
                   transition: 'all 0.15s ease',
                 }}
               >
@@ -642,8 +642,8 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                   onClick={() => update('res_ready_for_s6', !state.res_ready_for_s6)}
                   style={{
                     width: 22, height: 22, borderRadius: 6, flexShrink: 0,
-                    background: state.res_ready_for_s6 ? 'var(--danger)' : 'rgba(15,23,42,0.06)',
-                    border: `2px solid ${state.res_ready_for_s6 ? 'var(--danger)' : 'rgba(15,23,42,0.16)'}`,
+                    background: state.res_ready_for_s6 ? 'var(--danger)' : 'var(--ink-wash-5)',
+                    border: `2px solid ${state.res_ready_for_s6 ? 'var(--danger)' : 'var(--ink-wash-9)'}`,
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                   }}
                 >
@@ -660,8 +660,8 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                 style={{
                   display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px',
                   borderRadius: 12, cursor: 'pointer',
-                  background: state.res_supplied_s6 ? 'rgba(129,140,248,0.12)' : 'rgba(15,23,42,0.03)',
-                  border: `1.5px solid ${state.res_supplied_s6 ? 'rgba(129,140,248,0.5)' : 'rgba(15,23,42,0.08)'}`,
+                  background: state.res_supplied_s6 ? 'var(--primary-soft-a12-2)' : 'var(--ink-wash-2)',
+                  border: `1.5px solid ${state.res_supplied_s6 ? 'var(--primary-soft-a5)' : 'var(--ink-wash-6)'}`,
                   transition: 'all 0.15s ease',
                 }}
               >
@@ -669,8 +669,8 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                   onClick={() => update('res_supplied_s6', !state.res_supplied_s6)}
                   style={{
                     width: 22, height: 22, borderRadius: 6, flexShrink: 0,
-                    background: state.res_supplied_s6 ? 'var(--primary)' : 'rgba(15,23,42,0.06)',
-                    border: `2px solid ${state.res_supplied_s6 ? 'var(--primary)' : 'rgba(15,23,42,0.16)'}`,
+                    background: state.res_supplied_s6 ? 'var(--primary)' : 'var(--ink-wash-5)',
+                    border: `2px solid ${state.res_supplied_s6 ? 'var(--primary)' : 'var(--ink-wash-9)'}`,
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                   }}
                 >
@@ -696,7 +696,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                     onChange={(e) => update('res_supply_type', e.target.value)}
                     style={{
                       width: '100%', padding: '9px 12px', borderRadius: 9,
-                      background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.08)',
+                      background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-6)',
                       color: 'var(--ink-0)', fontSize: 12, fontFamily: 'inherit', outline: 'none',
                     }}
                   >
@@ -715,7 +715,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                     onChange={(e) => update('res_supply_date', e.target.value)}
                     style={{
                       width: '100%', padding: '9px 12px', borderRadius: 9,
-                      background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.08)',
+                      background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-6)',
                       color: 'var(--ink-0)', fontSize: 12, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box',
                     }}
                   />
@@ -729,7 +729,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
       {/* ════════════════════════════════════════════════════════
           SECTION 4 — New (ورقة الموظفين الجدد)
       ════════════════════════════════════════════════════════ */}
-      <div style={{ borderRadius: 14, overflow: 'hidden', border: `1px solid ${state.add_to_new_sheet ? 'rgba(56,189,248,0.5)' : 'rgba(15,23,42,0.06)'}` }}>
+      <div style={{ borderRadius: 14, overflow: 'hidden', border: `1px solid ${state.add_to_new_sheet ? 'var(--sky-a5)' : 'var(--ink-wash-5)'}` }}>
         <SectionHeader
           icon={UserPlus}
           title="شيت الموظفين الجدد — إضافة / تحديث"
@@ -740,14 +740,14 @@ export default function EmployeeChecklistPanel({ details }: Props) {
         />
 
         {openSections.newEmp && (
-          <div style={{ padding: '16px', background: 'rgba(0,0,0,0.2)', display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ padding: '16px', background: 'var(--shadow-wash-2)', display: 'flex', flexDirection: 'column', gap: 14 }}>
             {/* Toggle add to New */}
             <label
               style={{
                 display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px',
                 borderRadius: 12, cursor: 'pointer',
-                background: state.add_to_new_sheet ? 'rgba(2,132,199,0.06)' : 'rgba(15,23,42,0.03)',
-                border: `1.5px solid ${state.add_to_new_sheet ? 'rgba(56,189,248,0.5)' : 'rgba(15,23,42,0.08)'}`,
+                background: state.add_to_new_sheet ? 'var(--info-a06)' : 'var(--ink-wash-2)',
+                border: `1.5px solid ${state.add_to_new_sheet ? 'var(--sky-a5)' : 'var(--ink-wash-6)'}`,
                 transition: 'all 0.15s ease',
               }}
             >
@@ -755,8 +755,8 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                 onClick={() => update('add_to_new_sheet', !state.add_to_new_sheet)}
                 style={{
                   width: 22, height: 22, borderRadius: 6, flexShrink: 0,
-                  background: state.add_to_new_sheet ? 'var(--info)' : 'rgba(15,23,42,0.06)',
-                  border: `2px solid ${state.add_to_new_sheet ? 'var(--info)' : 'rgba(15,23,42,0.16)'}`,
+                  background: state.add_to_new_sheet ? 'var(--info)' : 'var(--ink-wash-5)',
+                  border: `2px solid ${state.add_to_new_sheet ? 'var(--info)' : 'var(--ink-wash-9)'}`,
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                 }}
               >
@@ -777,7 +777,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                   type="text"
                   value={state.new_employee_data.name}
                   onChange={(e) => updateNewEmp('name', e.target.value)}
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: 9, background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.08)', color: 'var(--ink-0)', fontSize: 12, outline: 'none', boxSizing: 'border-box' }}
+                  style={{ width: '100%', padding: '9px 12px', borderRadius: 9, background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-6)', color: 'var(--ink-0)', fontSize: 12, outline: 'none', boxSizing: 'border-box' }}
                 />
               </div>
               <div>
@@ -786,7 +786,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                   type="text"
                   value={state.new_employee_data.national_id}
                   onChange={(e) => updateNewEmp('national_id', e.target.value)}
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: 9, background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.08)', color: 'var(--ink-0)', fontSize: 12, outline: 'none', boxSizing: 'border-box' }}
+                  style={{ width: '100%', padding: '9px 12px', borderRadius: 9, background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-6)', color: 'var(--ink-0)', fontSize: 12, outline: 'none', boxSizing: 'border-box' }}
                 />
               </div>
               <div>
@@ -795,7 +795,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                   type="text"
                   value={state.new_employee_data.insurance_number}
                   onChange={(e) => updateNewEmp('insurance_number', e.target.value)}
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: 9, background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.08)', color: 'var(--ink-0)', fontSize: 12, outline: 'none', boxSizing: 'border-box' }}
+                  style={{ width: '100%', padding: '9px 12px', borderRadius: 9, background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-6)', color: 'var(--ink-0)', fontSize: 12, outline: 'none', boxSizing: 'border-box' }}
                 />
               </div>
               <div>
@@ -804,7 +804,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                   type="text"
                   value={state.new_employee_data.code}
                   onChange={(e) => updateNewEmp('code', e.target.value)}
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: 9, background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.08)', color: 'var(--ink-0)', fontSize: 12, outline: 'none', boxSizing: 'border-box' }}
+                  style={{ width: '100%', padding: '9px 12px', borderRadius: 9, background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-6)', color: 'var(--ink-0)', fontSize: 12, outline: 'none', boxSizing: 'border-box' }}
                 />
               </div>
               <div>
@@ -813,7 +813,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                   type="text"
                   value={state.new_employee_data.job}
                   onChange={(e) => updateNewEmp('job', e.target.value)}
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: 9, background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.08)', color: 'var(--ink-0)', fontSize: 12, outline: 'none', boxSizing: 'border-box' }}
+                  style={{ width: '100%', padding: '9px 12px', borderRadius: 9, background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-6)', color: 'var(--ink-0)', fontSize: 12, outline: 'none', boxSizing: 'border-box' }}
                 />
               </div>
               <div>
@@ -822,7 +822,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                   type="text"
                   value={state.new_employee_data.phone}
                   onChange={(e) => updateNewEmp('phone', e.target.value)}
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: 9, background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.08)', color: 'var(--ink-0)', fontSize: 12, outline: 'none', boxSizing: 'border-box' }}
+                  style={{ width: '100%', padding: '9px 12px', borderRadius: 9, background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-6)', color: 'var(--ink-0)', fontSize: 12, outline: 'none', boxSizing: 'border-box' }}
                 />
               </div>
               <div>
@@ -831,7 +831,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                   type="date"
                   value={state.new_employee_data.signing_date}
                   onChange={(e) => updateNewEmp('signing_date', e.target.value)}
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: 9, background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.08)', color: 'var(--ink-0)', fontSize: 12, outline: 'none', boxSizing: 'border-box' }}
+                  style={{ width: '100%', padding: '9px 12px', borderRadius: 9, background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-6)', color: 'var(--ink-0)', fontSize: 12, outline: 'none', boxSizing: 'border-box' }}
                 />
               </div>
               <div>
@@ -840,7 +840,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                   type="text"
                   value={state.new_employee_data.address}
                   onChange={(e) => updateNewEmp('address', e.target.value)}
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: 9, background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.08)', color: 'var(--ink-0)', fontSize: 12, outline: 'none', boxSizing: 'border-box' }}
+                  style={{ width: '100%', padding: '9px 12px', borderRadius: 9, background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-6)', color: 'var(--ink-0)', fontSize: 12, outline: 'none', boxSizing: 'border-box' }}
                 />
               </div>
             </div>
@@ -851,7 +851,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
       {/* ════════════════════════════════════════════════════════
           SECTION 4 — Requests (شيت الريكوستات)
       ════════════════════════════════════════════════════════ */}
-      <div style={{ borderRadius: 14, overflow: 'hidden', border: '1px solid rgba(15,23,42,0.06)' }}>
+      <div style={{ borderRadius: 14, overflow: 'hidden', border: '1px solid var(--ink-wash-5)' }}>
         <SectionHeader
           icon={FileText}
           title="إضافة طلب — شيت الطلبات"
@@ -862,7 +862,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
         />
 
         {openSections.requests && (
-          <div style={{ padding: '16px', background: 'rgba(0,0,0,0.2)', display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ padding: '16px', background: 'var(--shadow-wash-2)', display: 'flex', flexDirection: 'column', gap: 12 }}>
             {/* Existing requests */}
             {(details.unifiedProfile?.requests?.length ?? 0) > 0 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 4 }}>
@@ -872,8 +872,8 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                     key={i}
                     style={{
                       padding: '8px 12px', borderRadius: 10,
-                      background: 'rgba(15,23,42,0.03)',
-                      border: '1px solid rgba(15,23,42,0.06)',
+                      background: 'var(--ink-wash-2)',
+                      border: '1px solid var(--ink-wash-5)',
                       display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
                       fontSize: 12,
                     }}
@@ -886,8 +886,8 @@ export default function EmployeeChecklistPanel({ details }: Props) {
             )}
 
             {/* New request form */}
-            <div style={{ padding: '12px', borderRadius: 12, background: 'rgba(15,23,42,0.02)', border: '1px solid rgba(15,23,42,0.06)' }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--warn)', marginBottom: 10 }}>➕ إضافة طلب جديد</div>
+            <div style={{ padding: '12px', borderRadius: 12, background: 'var(--ink-wash-1)', border: '1px solid var(--ink-wash-5)' }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--warn)', marginBottom: 10 }}>إضافة طلب جديد</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 10 }}>
                 <div>
                   <label style={{ fontSize: 11, color: 'var(--ink-4)', display: 'block', marginBottom: 4, fontWeight: 700 }}>نوع الطلب</label>
@@ -896,7 +896,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                     onChange={(e) => update('request_type', e.target.value)}
                     style={{
                       width: '100%', padding: '9px 12px', borderRadius: 9,
-                      background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.08)',
+                      background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-6)',
                       color: 'var(--ink-0)', fontSize: 12, fontFamily: 'inherit', outline: 'none',
                     }}
                   >
@@ -913,7 +913,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                     onChange={(e) => update('request_status', e.target.value)}
                     style={{
                       width: '100%', padding: '9px 12px', borderRadius: 9,
-                      background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.08)',
+                      background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-6)',
                       color: 'var(--ink-0)', fontSize: 12, fontFamily: 'inherit', outline: 'none',
                     }}
                   >
@@ -930,7 +930,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                     onChange={(e) => update('request_date', e.target.value)}
                     style={{
                       width: '100%', padding: '9px 12px', borderRadius: 9,
-                      background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.08)',
+                      background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-6)',
                       color: 'var(--ink-0)', fontSize: 12, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box',
                     }}
                   />
@@ -945,7 +945,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                   placeholder="تفاصيل الطلب..."
                   style={{
                     width: '100%', padding: '9px 12px', borderRadius: 9,
-                    background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.08)',
+                    background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-6)',
                     color: 'var(--ink-0)', fontSize: 12, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box',
                   }}
                 />
@@ -958,7 +958,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
       {/* ════════════════════════════════════════════════════════
           SECTION 5 — General Note
       ════════════════════════════════════════════════════════ */}
-      <div style={{ borderRadius: 14, overflow: 'hidden', border: '1px solid rgba(15,23,42,0.06)' }}>
+      <div style={{ borderRadius: 14, overflow: 'hidden', border: '1px solid var(--ink-wash-5)' }}>
         <SectionHeader
           icon={Info}
           title="ملاحظة عامة على القائمة"
@@ -966,7 +966,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
           onToggle={() => toggleSection('note')}
         />
         {openSections.note && (
-          <div style={{ padding: '14px 16px', background: 'rgba(0,0,0,0.2)' }}>
+          <div style={{ padding: '14px 16px', background: 'var(--shadow-wash-2)' }}>
             <textarea
               value={state.checklist_note}
               onChange={(e) => update('checklist_note', e.target.value)}
@@ -974,7 +974,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
               rows={3}
               style={{
                 width: '100%', padding: '10px 12px', borderRadius: 10,
-                background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.08)',
+                background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-6)',
                 color: 'var(--ink-0)', fontSize: 13, fontFamily: 'inherit',
                 resize: 'vertical', outline: 'none', boxSizing: 'border-box',
               }}
@@ -996,15 +996,15 @@ export default function EmployeeChecklistPanel({ details }: Props) {
           background: saved
             ? 'var(--success)'
             : saving
-              ? 'rgba(79,70,229,0.22)'
+              ? 'var(--brand-wash-4)'
               : 'var(--primary-2)',
-          border: `2px solid ${saved ? 'var(--success)' : saving ? 'rgba(99,102,241,0.5)' : 'var(--primary)'}`,
-          color: saved ? '#ffffff' : saving ? 'var(--primary-2)' : '#ffffff',
+          border: `2px solid ${saved ? 'var(--success)' : saving ? 'var(--primary-soft-a5-2)' : 'var(--primary)'}`,
+          color: saved ? 'var(--white)' : saving ? 'var(--primary-2)' : 'var(--white)',
           fontSize: 15,
           fontWeight: 900,
           cursor: saving ? 'not-allowed' : 'pointer',
           transition: 'all 0.2s ease',
-          boxShadow: saved ? '0 0 20px rgba(52,211,153,0.3)' : saving ? 'none' : '0 0 20px rgba(79,70,229,0.22)',
+          boxShadow: saved ? '0 0 20px var(--success-a3-2)' : saving ? 'none' : '0 0 20px var(--brand-wash-4)',
         }}
       >
         {saving ? (
@@ -1027,7 +1027,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
 
       {/* Warning: مناقضة without note */}
       {state.insurance_status === 'مناقضة' && !state.discrepancy_note.trim() && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', borderRadius: 10, background: 'rgba(251,191,36,0.1)', border: '1px solid rgba(251,191,36,0.4)', fontSize: 12, color: 'var(--warn)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', borderRadius: 10, background: 'var(--warn-a1-3)', border: '1px solid var(--warn-a4-3)', fontSize: 12, color: 'var(--warn)' }}>
           <AlertTriangle style={{ width: 14, height: 14, flexShrink: 0 }} />
           يرجى كتابة نوع / سبب المناقضة قبل الحفظ
         </div>

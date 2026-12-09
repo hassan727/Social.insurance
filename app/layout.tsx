@@ -4,8 +4,8 @@ import { Toaster } from 'sonner';
 import AppLayout from '@/components/AppLayout';
 
 export const metadata: Metadata = {
-  title: 'استدعاء وفحص بيانات الموظفين',
-  description: 'منظومة احترافية متقدمة لاستدعاء وتدقيق بيانات الموظفين، التأمينات، المرتبات، وسجلات الاستقالات من ملفات Excel.',
+  title: 'بحث وفحص بيانات الموظفين',
+  description: 'منظومة متكاملة لبحث وتدقيق بيانات الموظفين والتأمينات والمرتبات وسجلات الاستقالات من ملفات Excel.',
 };
 
 export const viewport: Viewport = {
@@ -39,9 +39,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           expand
           toastOptions={{
             style: {
-              background: '#111827',
-              border: '1px solid rgba(99,102,241,0.25)',
-              color: '#f1f5f9',
+              background: 'var(--ink-tone-3)',
+              border: '1px solid var(--primary-soft-a25)',
+              color: 'var(--text-on-dark)',
               fontFamily: "'Cairo', sans-serif",
               fontSize: '13px',
               fontWeight: '600',

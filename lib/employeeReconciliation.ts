@@ -577,13 +577,13 @@ export function buildResolvedState(
     } else if (!hasWaradS6 && !hasSupply) {
       clauses.push('ومفيش س6 متوردة — راجعنا شيت وارد التأمينات وملقيناش أي بيانات توريد مسجلة له');
     } else if (!hasWaradS6) {
-      clauses.push('وفيه تاريخ توريد مسجل، بس مفيش س6 متوردة — راجعنا شيت وارد التأمينات وملقيناش فيها س6 ليه');
+      clauses.push('ويوجد تاريخ توريد مسجل، لكن لا توجد س6 موردة');
     } else if (!hasSupply) {
-      clauses.push('ومسجل له س6 في شيت وارد التأمينات، بس مفيش تاريخ توريد مسجل — راجعنا شيت وارد التأمينات');
+      clauses.push('ومسجل له س6 في شيت وارد التأمين، لكن لا يوجد تاريخ توريد مسجل');
     } else {
-      clauses.push('وس6 وتاريخ التوريد مسجلين في شيت وارد التأمينات');
+      clauses.push('وس6 وتاريخ التوريد مسجلان في شيت وارد التأمين');
     }
-    if (!hasCrm) clauses.push('ومفيش رقم CRM مسجل له');
+    if (!hasCrm) clauses.push('ولا يوجد رقم CRM مسجل له');
     return `${clauses.join('، ')}.`;
   })();
 
