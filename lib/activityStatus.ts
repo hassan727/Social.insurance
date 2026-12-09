@@ -347,7 +347,7 @@ export function computeActivity(p: ActivityInput, ctx: ActivityContext): Activit
   // but a person can appear in one of them, and this sentence used to claim both.
   return {
     state: 'active',
-    reason: `ظاهر في ${PAYROLL_LABEL} في ${inLastTwo.map((m) => `شهر ${m}`).join(' و ')} — راجعنا ${PAYROLL_LABEL}`,
+    reason: `ظاهر في ${PAYROLL_LABEL} في ${inLastTwo.map((m) => `شهر ${m}`).join(' و ')}`,
     matched_by: matchedBy,
     months: inLastTwo,
     sources,

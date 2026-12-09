@@ -154,7 +154,7 @@ function resolveDetailsAndNotes(rec: AnyRecord, result: AnyRecord, s1Info: AnyRe
   if (s1Info.status === 'calculated' && s1Date) {
     return `جاهز س1 (${s1Date})`;
   } else if (s1Info.status === 'recorded' && s1Date) {
-    return `متورد س1 (${s1Date})`;
+    return `مسجل س1 (${s1Date})`;
   } else if (s1Info.status === 'manual_review') {
     return 'س1 يحتاج مراجعة';
   } else if (s1Date) {

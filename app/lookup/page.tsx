@@ -650,16 +650,8 @@ export default function LookupPage() {
     return { date: `${dd}/${mm}/${yy}`, formula: calc.formula, monthLabel: `${sel.month}/${sel.year}` };
   };
 
-  // Why a picked month yields no س1: say it, instead of silently showing the
-  // default month's date as if it belonged to the month he clicked.
-  const s1PickedNote = (c: SearchCandidate): string | null => {
-    const sel = s1EmpMonths[c.id];
-    if (!sel) return null;
-    const rec = c.s1_months?.find((mm) => mm.year === sel.year && mm.month === sel.month);
-    if (!rec) return `شهر ${sel.month}/${sel.year} مش منوّر للموظف ده، فمفيش س1 منه`;
-    if (!rec.attendance_days) return `شهر ${sel.month}/${sel.year} مفيش فيه حضور مسجل، فمفيش س1 يتحسب منه`;
-    return null;
-  };
+  // A month that yields no س1 keeps the default date on screen. No sentence about why:
+  // the card shows facts, not the app's reasoning (Hassan, 2026-12-09).
 
   // Effective picked employee for the top month bar: explicit pick, or the only result.
   const effS1SelId = s1EmpSel || (candidates.length === 1 && candidates[0] ? candidates[0].id : null);
@@ -1510,22 +1502,12 @@ export default function LookupPage() {
                         ? `حالة شهر (${searchTargetPeriod.split('-')[1]}/${searchTargetPeriod.split('-')[0]})`
                         : '';
                       const s1Ov = s1OverrideFor(c);
-                      // One answer for س1: the date the resolver decided — supplied in
-                      // أرقام وارد التأمين, or computed from that month's attendance —
-                      // with the words that say which. A month picked in the bar above
-                      // overrides the date and says it was computed from that month
-                      // (Hassan, 2026-12-09: the ✗/✓ line and the date must never disagree).
+                      // س1: the date the resolver decided, shown plain. No status label and
+                      // no sentence: the ✓/✗ line below already says whether the form is in
+                      // أرقام وارد التأمين (Hassan, 2026-12-09: data only, no commentary).
                       const s1Info = c.s1_info;
                       const s1Date = dmy(s1Ov?.date || s1Info?.calculatedDate || '');
-                      const s1Basis = s1Ov ? 'picked' : (s1Info?.basis ?? (s1Info?.recordedDate ? 'supplied' : 'none'));
-                      const s1Note = s1Basis === 'picked'
-                        ? `محسوب من شهر ${s1Ov?.monthLabel}`
-                        : s1Basis === 'supplied'
-                          ? 'متورد في أرقام وارد التأمين'
-                          : s1Basis === 'computed'
-                            ? 'محسوب من الحضور — مش متورد'
-                            : (s1Info?.message || 'مفيش تاريخ');
-                      const s6Date = c.s6_info?.calculatedDate ? dmy(c.s6_info.calculatedDate) : (c.s6_info?.status === 'active' ? 'مستمر' : (c.s6_info?.message || null));
+                      const s6Date = c.s6_info?.calculatedDate ? dmy(c.s6_info.calculatedDate) : (c.s6_info?.status === 'active' ? 'مستمر' : '—');
                       const isRowSelected = selectedCandidate && (
                         selectedCandidate.id === c.id ||
                         ((selectedCandidate.account_id ?? null) === (c.account_id ?? null) && (
@@ -1759,27 +1741,20 @@ export default function LookupPage() {
                               </span>
                             </FieldCard>
 
-                            {/* S1 card: date; recomputes from the green month button picked at the top of the page */}
+                            {/* S1 card: the date only. A month picked at the top of the page
+                                replaces it with that month's date. */}
                             <div style={{ gridColumn: '1 / -1', background: 'var(--sky-a04)', border: '1px solid var(--sky-a18)', borderRadius: 12, padding: '8px 12px', minWidth: 0 }}>
                               <div style={{ fontSize: 10, color: 'var(--info)', marginBottom: 4, fontWeight: 700 }}>بداية الاشتراك (س1)</div>
                               <div className="font-mono-pro" style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-0)' }}>
                                 <CopyableCellNumber value={s1Date} label="تاريخ بداية الاشتراك (س1)" />
-                                <span style={{ fontSize: 9, marginRight: 6, fontWeight: 700, color: s1Basis === 'supplied' ? 'var(--success)' : s1Basis === 'none' ? 'var(--warn)' : 'var(--info)' }}>
-                                  ({s1Note})
-                                </span>
                               </div>
-                              {s1PickedNote(c) && (
-                                <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--warn)', marginTop: 4 }}>{s1PickedNote(c)}</div>
-                              )}
                             </div>
 
                             <FieldCard label="نهاية الاشتراك (س6)" accent="var(--danger)">
                               <CopyableCellNumber value={s6Date} label="تاريخ نهاية الاشتراك (س6)" />
                             </FieldCard>
 
-                            {/* وارد التأمينات: هل فيه س1؟ هل فيه س6 بتاريخه؟ ورقم السيستم.
-                                Hassan, 2026-12-07: الحاجات دي لازم تبان على الكارت عشان أي حد
-                                ياخد باله من غير ما يفتح حاجة. */}
+                            {/* وارد التأمينات: هل فيه س1؟ هل فيه س6 بتاريخه؟ ورقم السيستم. */}
                             <div style={{ gridColumn: '1 / -1', background: 'rgba(16,185,129,0.05)', border: '1px solid rgba(16,185,129,0.2)', borderRadius: 12, padding: '8px 12px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, fontSize: 11, fontWeight: 700 }}>
                               <span style={{ color: 'var(--ink-3)' }}>وارد التأمينات</span>
                               <span style={{ color: c.warad_s1_date ? 'var(--success)' : 'var(--ink-4)' }}>
@@ -1791,12 +1766,6 @@ export default function LookupPage() {
                               <span style={{ color: 'var(--ink-2)' }}>رقم السيستم: {c.system_number || '—'}</span>
                             </div>
 
-                            {/* شهر فيه رقمه القومي من غير كوده مش بينور — بنقول الشهر بدل ما يبان غايب */}
-                            {!!c.nid_only_months?.length && (
-                              <div style={{ gridColumn: '1 / -1', fontSize: 10, fontWeight: 700, color: 'var(--warn)' }}>
-                                شهور فيها رقمك القومي بس من غير كودك، فمش منوّرة: {c.nid_only_months.join(' · ')}
-                              </div>
-                            )}
 
                             {/* Purpose-based indicator */}
                             {searchPurpose === 's1' && (
@@ -2004,11 +1973,11 @@ export default function LookupPage() {
                             value: (() => {
                               const s1 = details.resolved?.s1;
                               if (!s1) return null;
-                              if (!s1.date) return s1.message || '—';
-                              return `${dmy(s1.date)} — ${s1.basis === 'supplied' ? 'متورد' : 'محسوب'}`;
+                              // The date only; a missing date stays missing.
+                              return s1.date ? dmy(s1.date) : '—';
                             })(),
                             mono: true,
-                            colorFn: (_v?: string) => details.resolved?.s1?.basis === 'supplied' ? 'var(--success)' : 'var(--info)',
+                            colorFn: (_v?: string) => 'var(--info)',
                             copy: !!details.resolved?.s1?.date
                           },
                           {
@@ -2018,9 +1987,7 @@ export default function LookupPage() {
                               ? dmy(details.resolved.s6.date)
                               : details.s6_calculation?.status === 'active'
                                 ? 'مستمر بالخدمة'
-                                : details.s6_calculation?.status === 'no_resignation'
-                                  ? 'مفيش استقالة مسجلة'
-                                  : 'مفيش بيانات',
+                                : '—',
                             mono: true,
                             colorFn: (_v?: string) => details.resignation?.found || details.s6_calculation?.calculatedDate ? 'var(--danger)' : details.s6_calculation?.status === 'active' ? 'var(--success)' : 'var(--ink-3)',
                             copy: !!details.s6_calculation?.calculatedDate

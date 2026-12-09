@@ -486,25 +486,11 @@ export function buildResolvedState(
     (s1Typed.length ? s1Typed : s1Rows).map((r) => ({ value: 'س1', date: ymd(r.subscription_start_date), source: 'وارد التأمين' }))
   );
   const waradS1Date = waradS1 ? ymd(waradS1.date) : null;
-  const otherStart = ymd(input.s1SocialDate);
-  const s1Base = resolveS1(input.s1 ?? null, waradS1Date);
-  // A start date another sheet carries is never the س1 date. It is not hidden either:
-  // when there is no س1 date at all, the reason says the other sheet has one, so a
-  // real date the system already holds is not lost to the person reading the card.
-  const s1: S1Resolution = !s1Base.date && otherStart
-    ? { ...s1Base, message: `${s1Base.message} — شيت التأمينات فيه تاريخ ${fmtDMY(otherStart)}، ومش س1 متورد` }
-    : s1Base;
+  const s1 = resolveS1(input.s1 ?? null, waradS1Date);
+  // Notes carry facts and their source only. No sentence about how the date was
+  // reached and no label describing it (Hassan, 2026-12-09).
   if (s1.date) {
-    dateNotes.push(
-      s1.basis === 'supplied'
-        ? `بداية الاشتراك (س1): ${fmtDMY(s1.date)} — متورد في أرقام وارد التأمين`
-        : `بداية الاشتراك (س1): ${fmtDMY(s1.date)} — محسوب (${s1.formula})، ومش متورد في أرقام وارد التأمين`
-    );
-  } else {
-    dateNotes.push(`بداية الاشتراك (س1): مفيش تاريخ — ${s1.message}`);
-  }
-  if (otherStart && otherStart !== s1.date) {
-    dateNotes.push(`شيت التأمينات فيه تاريخ بداية اشتراك ${fmtDMY(otherStart)} — مش مصدر س1، معروض للتأكيد فقط`);
+    dateNotes.push(`بداية الاشتراك (س1): ${fmtDMY(s1.date)} — ${s1.basis === 'supplied' ? 'وارد التأمين' : 'محسوب'}`);
   }
 
   // ── س6: latest of the movement in وارد التأمين, the computed month, the resignation ──
@@ -554,20 +540,13 @@ export function buildResolvedState(
     // over a row that exists is the app contradicting the sheet (Hassan, 2026-12-08).
     const s6Row = rows.find((r) => normForm(r.form_type) === 'س6');
     const s6RowExists = !!s6Row;
-    const s6Reason = s6Row
-      ? ['نوع الاستماره س6', s6Row.insurance_status ? `الحاله التامينية ${String(s6Row.insurance_status).trim()}` : null,
-         s6Row.termination_reason ? `سبب الانتهاء ${String(s6Row.termination_reason).trim()}` : null].filter(Boolean).join(' · ')
-      : '';
     if (!waradS6) {
       gaps.push({
         code: 's6',
-        label: s6RowExists
-          ? `س6 موجودة في وارد التأمين بدون تاريخ نهاية اشتراك — خلية «تاريخ نهاية الاشتراك» فاضية (${s6Reason})`
-          : 'س6 مش في وارد التأمين',
+        // The gap names what is missing. No description of the cell, no account of
+        // what was checked (Hassan, 2026-12-09).
+        label: s6RowExists ? 'س6 بدون تاريخ نهاية اشتراك' : 'س6 مش في وارد التأمين',
       });
-      if (s6RowExists) {
-        dateNotes.push('س6: الصف موجود في وارد التأمين ونوع الاستمارة س6، والخلية اللي اتقرأت وفاضية هي «تاريخ نهاية الاشتراك»');
-      }
     }
     const crm = String(input.resignation?.crm || '').trim() ||
       String(rows.map((r) => r.crm_number).find((c) => c && String(c).trim()) || '').trim();
@@ -575,37 +554,13 @@ export function buildResolvedState(
     if (!input.resignation?.supplyDate) gaps.push({ code: 'supply', label: 'تاريخ التوريد' });
   }
 
-  // ── one plain Arabic sentence built from the findings that actually ran ───
-  // No column names and no field list: every clause below is the outcome of a
-  // real check (a warad row exists? a supply date exists? a CRM number exists?),
-  // and each case says only what that check found.
-  const readinessSentence = (() => {
-    if (!resignationFound || !gaps.length) return '';
-    const hasWaradS6 = !!waradS6;
-    const hasSupply = !gaps.some((g) => g.code === 'supply');
-    const hasCrm = !gaps.some((g) => g.code === 'crm');
-    const clauses: string[] = ['الموظف ماضي استقالة'];
-    // A س6 row that exists without an end date is not a missing form. The sentence
-    // says what is there and which cell is empty (Hassan, 2026-12-08).
-    const s6RowHere = rows.some((r) => normForm(r.form_type) === 'س6');
-    if (s6RowHere && !hasWaradS6) {
-      clauses.push('وس6 موجودة في شيت وارد التأمين (نوع الاستمارة س6) بدون تاريخ نهاية اشتراك — الخلية فاضية' +
-        (hasSupply ? '' : '، ومفيش تاريخ توريد مسجل'));
-    } else if (!hasWaradS6 && !hasSupply) {
-      clauses.push('ومفيش س6 متوردة — راجعنا شيت وارد التأمينات وملقيناش أي بيانات توريد مسجلة له');
-    } else if (!hasWaradS6) {
-      clauses.push('ويوجد تاريخ توريد مسجل، لكن لا توجد س6 موردة');
-    } else if (!hasSupply) {
-      clauses.push('ومسجل له س6 في شيت وارد التأمين، لكن لا يوجد تاريخ توريد مسجل');
-    } else {
-      clauses.push('وس6 وتاريخ التوريد مسجلان في شيت وارد التأمين');
-    }
-    if (!hasCrm) clauses.push('ولا يوجد رقم CRM مسجل له');
-    return `${clauses.join('، ')}.`;
-  })();
+  // ── what is missing, named as a list: no sentence about what was checked ───
+  // Hassan, 2026-12-09: data facts only. «ناقص: …» names the missing items; it
+  // does not explain the app's reasoning and does not speak in the first person.
+  const gapSentence = gaps.length ? `ناقص: ${gaps.map((g) => g.label).join(' · ')}` : '';
 
   const notes: string[] = [];
-  if (readinessSentence) notes.push(readinessSentence);
+  if (gapSentence) notes.push(gapSentence);
 
   // The sentence may only date itself from a real event: the computed س6. The
   // warad record date is when a row was recorded, not when the thing happened.
@@ -620,7 +575,7 @@ export function buildResolvedState(
           ? 'وارد التأمين — س1'
           : 'وارد التأمين';
   const statusLine = factDate ? `${sourceName} ${fmtDMY(factDate)}` : sourceName;
-  const gapLine = readinessSentence;
+  const gapLine = gapSentence;
 
   return {
     insurance,

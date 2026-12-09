@@ -158,18 +158,18 @@ export function computeS1Date(
       status: 'recorded',
       basis: 'supplied',
       blocked: null,
-      message: 'س1 متورد في أرقام وارد التأمين — التاريخ من الاستمارة نفسها',
+      message: 'متورد في أرقام وارد التأمين',
     };
   }
 
   if (!y || !m || !daysInMonth) {
-    return emptyS1('مفيش شهر فيه مرتبات وتأمينات مع بعض — س1 محتاج شهر مشترك', 'no_shared_month');
+    return emptyS1('مفيش شهر فيه مرتبات وتأمينات مع بعض', 'no_shared_month');
   }
 
   if (attended === null || attended <= 0) {
     return {
       ...emptyS1(
-        `شهر ${m}/${y}: مفيش أيام حضور مسجلة — س1 = أيام الشهر − الحضور + 1، ومش بيتحسب من غير حضور`,
+        `شهر ${m}/${y}: مفيش أيام حضور مسجلة`,
         'no_attendance'
       ),
       sourceMonth: m,
@@ -182,7 +182,7 @@ export function computeS1Date(
   if (attended > daysInMonth) {
     return {
       ...emptyS1(
-        `شهر ${m}/${y}: الحضور المسجل ${attended} يوم أكبر من أيام الشهر (${daysInMonth}) — محتاج مراجعة`,
+        `شهر ${m}/${y}: الحضور ${attended} أكبر من أيام الشهر (${daysInMonth})`,
         'attendance_out_of_range'
       ),
       sourceMonth: m,
@@ -201,7 +201,7 @@ export function computeS1Date(
     status: 'calculated',
     basis: 'computed',
     blocked: null,
-    message: `س1 محسوب من حضور شهر ${m}/${y}: ${daysInMonth} − ${attended} + 1 = ${day} — التاريخ محسوب، مش متورد`,
+    message: `محسوب من حضور شهر ${m}/${y}`,
   };
 }
 
@@ -228,10 +228,10 @@ export function resolveS1(
       blocked: null,
       date: supplied,
       source: 'أرقام وارد التأمين — س1',
-      message: 'س1 متورد في أرقام وارد التأمين — التاريخ من الاستمارة نفسها',
+      message: 'متورد في أرقام وارد التأمين',
     };
   }
-  const info = computed ?? emptyS1('مفيش شهر فيه مرتبات وتأمينات مع بعض — س1 محتاج شهر مشترك', 'no_shared_month');
+  const info = computed ?? emptyS1('مفيش شهر فيه مرتبات وتأمينات مع بعض', 'no_shared_month');
   const date = info.basis === 'computed' ? info.calculatedDate : null;
   return {
     ...info,
@@ -269,7 +269,7 @@ export function computeS6Date(
       calculatedDate: null,
       formula: '—',
       status: isActive ? 'active' : 'no_resignation',
-      message: isActive ? 'مستمر — مفيش نهاية اشتراك' : 'مفيش استقالة مسجلة — مفيش تاريخ س6',
+      message: isActive ? 'مستمر' : 'مفيش استقالة مسجلة',
     };
   }
   if (!month || !attended || !daysInMonth) {
@@ -278,7 +278,7 @@ export function computeS6Date(
       calculatedDate: null,
       formula: '—',
       status: 'insufficient_data',
-      message: 'مفيش أيام حضور في آخر شهر فيه مرتبات وتأمينات — س6 مش بيتحسب من غيرها',
+      message: 'مفيش أيام حضور في آخر شهر فيه مرتبات وتأمينات',
     };
   }
   const day = Math.min(attended + 1, daysInMonth);
@@ -287,6 +287,6 @@ export function computeS6Date(
     calculatedDate: isoDate(Number(month.year), Number(month.month), day),
     formula: `اليوم اللي بعد آخر يوم حضور (${attended}) في شهر ${Number(month.month)}/${Number(month.year)}`,
     status: 'calculated',
-    message: `س6 = يوم ${day} من شهر ${Number(month.month)}/${Number(month.year)} — مسجل باستقالة`,
+    message: 'مسجل باستقالة',
   };
 }

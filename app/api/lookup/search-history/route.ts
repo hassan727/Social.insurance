@@ -165,7 +165,7 @@ export async function GET(request: NextRequest) {
       // S1 Readiness
       let s1Readiness = '—';
       if (s1Info.status === 'calculated') s1Readiness = `جاهز س1 (${str(s1Info.calculatedDate || s1Info.recordedDate)})`;
-      else if (s1Info.status === 'recorded') s1Readiness = `متورد (${str(s1Info.recordedDate || s1Info.calculatedDate)})`;
+      else if (s1Info.status === 'recorded') s1Readiness = `مسجل (${str(s1Info.recordedDate || s1Info.calculatedDate)})`;
       else if (s1Info.status === 'manual_review') s1Readiness = 'يحتاج مراجعة';
 
       // S6 Readiness
