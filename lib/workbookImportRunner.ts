@@ -34,6 +34,7 @@ function tabReport(sheetName: string, result: ImportResult) {
     new_employees: result.new_employees,
     updated_employees: result.updated_employees,
     skipped_rows: result.skipped_rows,
+    blank_rows: result.blank_rows ?? 0,
     errors: result.errors,
     warnings: result.warnings ?? null,
     success: result.success,

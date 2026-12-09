@@ -86,6 +86,8 @@ export interface ImportResult {
   new_employees: number;
   updated_employees: number;
   skipped_rows: number;
+  /** Padding rows (only blanks or placeholder dashes): ignored, in no count. */
+  blank_rows?: number;
   errors: string[];
   warnings?: string[];
   import_id: string;
@@ -658,6 +660,7 @@ export async function importSheet(
   let newEmployees = 0;
   let updatedEmployees = 0;
   let skippedRows = 0;
+  let blankRows = 0;
   let nonEmptyRows = 0;        // rows with any identity content (trailing blank rows are benign)
   let processingFailures = 0;  // parse/write failures: block snapshot prune (fail closed)
 
@@ -1150,9 +1153,13 @@ export async function importSheet(
           // Inspect the RAW row, not rowData: columns not present in the
           // registered mapping never reach rowData, but their content still
           // makes this a data row whose owner we cannot identify.
+          // A cell that is blank or only a placeholder dash (" - ", a formula
+          // filler in the code column) is not content: a row made only of those
+          // is padding at the end of a tab and is ignored, not counted anywhere.
           const hasAnyContent = (row as unknown[]).some(
-            (v) => v !== null && v !== undefined && String(v).trim() !== ''
+            (v) => v !== null && v !== undefined && !/^[\s\-\u2013\u2014]*$/.test(String(v))
           );
+          if (!hasAnyContent) { blankRows++; continue; }
           if (hasAnyContent) {
             await recordConflict('invalid_national_id', {
               employee_name: rawName || null,
@@ -1810,6 +1817,7 @@ export async function importSheet(
         new_employees: newEmployees,
         updated_employees: updatedEmployees,
         skipped_rows: skippedRows,
+        blank_rows: blankRows,
         errors: errors,
         warnings: warnings.length ? warnings : undefined,
         import_id: importLogId,
