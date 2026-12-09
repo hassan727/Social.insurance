@@ -1750,7 +1750,7 @@ export default function LookupPage() {
 
                             {/* S1 card: the date only. A month picked at the top of the page
                                 replaces it with that month's date. */}
-                            <div style={{ gridColumn: '1 / -1', background: 'var(--sky-a04)', border: '1px solid var(--sky-a18)', borderRadius: 12, padding: '8px 12px', minWidth: 0 }}>
+                            <div style={{ background: 'var(--sky-a04)', border: '1px solid var(--sky-a18)', borderRadius: 12, padding: '8px 12px', minWidth: 0 }}>
                               <div style={{ fontSize: 10, color: 'var(--info)', marginBottom: 4, fontWeight: 700 }}>بداية الاشتراك (س1)</div>
                               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                                 <span className="font-mono-pro" style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-0)' }}>
@@ -1785,8 +1785,8 @@ export default function LookupPage() {
                               items={(() => {
                                 const f = c.warad_fields;
                                 const items: Array<{ label: string; value: string }> = [
-                                  { label: 'س1', value: c.warad_s1_date ? `✓ ${dmy(c.warad_s1_date)}` : '✗ مش متورد' },
-                                  { label: 'س6', value: c.warad_s6_date ? `✓ ${dmy(c.warad_s6_date)}` : '✗ مش متورد' },
+                                  { label: 'س1', value: c.warad_s1_date ? `✓ ${dmy(c.warad_s1_date)}` : '✗ مش متورد في أرقام وارد التأمين' },
+                                  { label: 'س6', value: c.warad_s6_date ? `✓ ${dmy(c.warad_s6_date)}` : '✗ مش متورد في أرقام وارد التأمين' },
                                 ];
                                 const push = (label: string, raw?: string | null) => {
                                   const v = String(raw ?? '').trim();

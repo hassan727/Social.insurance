@@ -1412,6 +1412,13 @@ body:has(.theme-pro) .app-header [style*="position: fixed"]:not([style*="rgba(0,
 /* بيانات أرقام وارد التأمين على نتيجة البحث: كارت لكل عامود.
    على الموبايل كارتين في السطر بالظبط، والقيمة بتلف جوه الكارت، ومفيش سكرول أفقي.
    على الشاشة الكبيرة الكروت بتتوزع لوحدها (Hassan, 2026-12-09). */
+.warad-group {
+  grid-column: 1 / -1;
+  border: 1.5px solid var(--ink-wash-5);
+  border-radius: 14px;
+  padding: 10px;
+  min-width: 0;
+}
 .warad-cards {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1420,6 +1427,6 @@ body:has(.theme-pro) .app-header [style*="position: fixed"]:not([style*="rgba(0,
 }
 @media (min-width: 640px) {
   .warad-cards {
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
