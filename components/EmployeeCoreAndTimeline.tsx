@@ -101,7 +101,7 @@ export function EmployeeTimeline({ id }: { id: string }) {
         {Object.entries(tl.latest).map(([k, row]) => (
           <details key={k} style={{ marginBottom: 6 }}>
             <summary style={{ cursor: 'pointer', fontSize: 13 }}>{LATEST[k] || k}{row ? '' : ' — لا يوجد'}</summary>
-            {row && <div style={{ fontSize: 12, color: '#cbd5e1', padding: '6px 10px' }}>
+            {row && <div style={{ fontSize: 12, color: 'var(--border-2)', padding: '6px 10px' }}>
               {Object.entries({ ...row, ...((row.raw_data as Record<string, unknown>) || {}) }).filter(([f]) => !['raw_data', 'id', 'import_id', 'person_id', 'identity_key', 'row_key'].includes(f) && row[f] !== '' ).map(([f, v]) => (
                 <div key={f}><span style={{ color: 'var(--ink-3)' }}>{f}:</span> {show(v)}</div>))}
             </div>}

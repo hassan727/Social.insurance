@@ -137,13 +137,13 @@ function CrossAccountConflictItem({ sheet, c }: { sheet: string; c: { national_i
         c.employee_id && c.import_account ? (
           <button
             onClick={() => setOpen(true)}
-            style={{ marginTop: 4, fontSize: 11, padding: '3px 10px', borderRadius: 6, background: 'var(--success-wash)', border: '1px solid rgba(52,211,153,0.4)', color: 'var(--success)', cursor: 'pointer', fontWeight: 700 }}
+            style={{ marginTop: 4, fontSize: 11, padding: '3px 10px', borderRadius: 6, background: 'var(--success-wash)', border: '1px solid var(--success-a4-3)', color: 'var(--success)', cursor: 'pointer', fontWeight: 700 }}
           >
             تسجيل نقل فعلي إلى {c.import_account}
           </button>
         ) : null
       ) : (
-        <div style={{ marginTop: 6, padding: '10px 12px', borderRadius: 10, background: 'rgba(52,211,153,0.06)', border: '1px solid rgba(52,211,153,0.25)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ marginTop: 6, padding: '10px 12px', borderRadius: 10, background: 'var(--success-a06-2)', border: '1px solid var(--success-a25-2)', display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>نقل فعلي (الموظف انتقل فعلًا) — يُسجَّل بتاريخه الفعلي ويحتفظ بتاريخه في الشركة السابقة. إذا كانت الشركة الحالية مسجلة خطأً (وليس نقلًا حقيقيًا)، استخدم «تصحيح إسناد الشركة» من صفحة الموظف.</div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <label style={{ fontSize: 11, color: 'var(--ink-2)' }}>تاريخ النقل الفعلي
@@ -157,8 +157,8 @@ function CrossAccountConflictItem({ sheet, c }: { sheet: string; c: { national_i
             </label>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
-            <button disabled={busy} onClick={confirm} style={{ fontSize: 11, padding: '4px 12px', borderRadius: 6, background: 'rgba(52,211,153,0.2)', border: '1px solid rgba(52,211,153,0.5)', color: 'var(--success)', cursor: 'pointer', fontWeight: 800 }}>{busy ? 'جارٍ التأكيد...' : 'تأكيد النقل'}</button>
-            <button disabled={busy} onClick={() => setOpen(false)} style={{ fontSize: 11, padding: '4px 12px', borderRadius: 6, background: 'transparent', border: '1px solid rgba(100,116,139,0.35)', color: 'var(--ink-3)', cursor: 'pointer' }}>إلغاء</button>
+            <button disabled={busy} onClick={confirm} style={{ fontSize: 11, padding: '4px 12px', borderRadius: 6, background: 'var(--success-a2)', border: '1px solid var(--success-a5-2)', color: 'var(--success)', cursor: 'pointer', fontWeight: 800 }}>{busy ? 'جارٍ التأكيد...' : 'تأكيد النقل'}</button>
+            <button disabled={busy} onClick={() => setOpen(false)} style={{ fontSize: 11, padding: '4px 12px', borderRadius: 6, background: 'transparent', border: '1px solid var(--slate-a35)', color: 'var(--ink-3)', cursor: 'pointer' }}>إلغاء</button>
           </div>
         </div>
       )}
@@ -449,7 +449,7 @@ export default function SmartImportPage() {
     const chosen = approvals.get(nid);
     const chosenText = chosen !== undefined ? (res.candidate_texts[String(chosen)] || res.suggested_account_text) : null;
     const undo = (
-      <button type="button" onClick={() => unapproveOne(nid)} aria-label={`إلغاء اختيار Account ${r.name || nid}`} style={{ fontSize: 12, padding: '6px 12px', borderRadius: 8, border: '1px solid var(--success)', background: 'rgba(5,150,105,0.1)', color: 'var(--success)', fontWeight: 800, cursor: 'pointer' }}>
+      <button type="button" onClick={() => unapproveOne(nid)} aria-label={`إلغاء اختيار Account ${r.name || nid}`} style={{ fontSize: 12, padding: '6px 12px', borderRadius: 8, border: '1px solid var(--success)', background: 'var(--success-a1-3)', color: 'var(--success)', fontWeight: 800, cursor: 'pointer' }}>
         تم {manualNids.has(nid) ? 'الاختيار اليدوي' : 'الاعتماد'} ({chosenText}). إلغاء
       </button>
     );
@@ -507,7 +507,7 @@ export default function SmartImportPage() {
     if (st.done) return <span role="status" style={{ fontSize: 12, color: 'var(--success)', fontWeight: 700 }}>{st.done}</span>;
     if (!st.open) {
       return (
-        <button type="button" onClick={() => set({ open: true })} aria-label={`تعديل Account ${r.name || id} في الماستر من ${res.master_company_text} إلى ${toText}`} style={{ fontSize: 12, padding: '6px 12px', borderRadius: 8, border: '1px dashed var(--warning, #b45309)', background: 'var(--surface)', color: 'var(--ink-1)', fontWeight: 800, cursor: 'pointer' }}>
+        <button type="button" onClick={() => set({ open: true })} aria-label={`تعديل Account ${r.name || id} في الماستر من ${res.master_company_text} إلى ${toText}`} style={{ fontSize: 12, padding: '6px 12px', borderRadius: 8, border: '1px dashed var(--warning, var(--warn))', background: 'var(--surface)', color: 'var(--ink-1)', fontWeight: 800, cursor: 'pointer' }}>
           الماستر يقول {res.master_company_text}. تعديل الماستر إلى {toText}
         </button>
       );
@@ -717,11 +717,11 @@ export default function SmartImportPage() {
             onDragLeave={() => setIsDragging(false)}
             onDrop={handleDrop}
             style={{
-              border: `2px dashed ${isDragging ? 'var(--primary)' : 'rgba(100,116,139,0.25)'}`,
+              border: `2px dashed ${isDragging ? 'var(--primary)' : 'var(--slate-a25-2)'}`,
               borderRadius: 16,
               padding: '3rem 2rem',
               textAlign: 'center',
-              background: isDragging ? 'rgba(99,102,241,0.08)' : 'var(--ink-wash-1)',
+              background: isDragging ? 'var(--primary-soft-a08)' : 'var(--ink-wash-1)',
               transition: 'all 0.3s ease',
             }}
           >
@@ -903,7 +903,7 @@ export default function SmartImportPage() {
                       background: 'var(--primary-2)',
                       borderRadius: 9999,
                       position: 'relative',
-                      boxShadow: '0 0 20px rgba(99,102,241,0.5)',
+                      boxShadow: '0 0 20px var(--primary-soft-a5-2)',
                     }}
                   >
                     <div
@@ -936,7 +936,7 @@ export default function SmartImportPage() {
                           gap: 8,
                           padding: '8px 12px',
                           borderRadius: 10,
-                          background: isCompleted ? 'rgba(16,185,129,0.12)' : isCurrent ? 'var(--brand-wash-1)' : 'var(--ink-wash-4)',
+                          background: isCompleted ? 'var(--success-a12)' : isCurrent ? 'var(--brand-wash-1)' : 'var(--ink-wash-4)',
                           border: `1px solid ${isCompleted ? 'var(--success-line)' : isCurrent ? 'var(--brand-wash-4)' : 'var(--ink-wash-7)'}`,
                         }}
                       >
@@ -979,8 +979,8 @@ export default function SmartImportPage() {
                   style={{
                     padding: '16px 18px',
                     borderRadius: 14,
-                    background: selectedSheets.includes(sheet.excel_name) ? 'rgba(16,185,129,0.12)' : 'var(--ink-wash-3)',
-                    border: selectedSheets.includes(sheet.excel_name) ? '2px solid var(--success)' : sheet.is_registered ? '1px solid var(--ink-wash-5)' : '1px solid rgba(180,83,9,0.25)',
+                    background: selectedSheets.includes(sheet.excel_name) ? 'var(--success-a12)' : 'var(--ink-wash-3)',
+                    border: selectedSheets.includes(sheet.excel_name) ? '2px solid var(--success)' : sheet.is_registered ? '1px solid var(--ink-wash-5)' : '1px solid var(--danger-a25-2)',
                     cursor: 'pointer',
                     transition: 'all 0.2s ease',
                   }}
@@ -989,7 +989,7 @@ export default function SmartImportPage() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <span style={{ fontSize: 14, fontWeight: 800, color: 'var(--ink-0)' }}>{sheet.display_name}</span>
                       {!sheet.is_registered && (
-                        <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--warn)', padding: '2px 6px', borderRadius: 6, background: 'var(--warn-wash)', border: '1px solid rgba(180,83,9,0.25)' }}>
+                        <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--warn)', padding: '2px 6px', borderRadius: 6, background: 'var(--warn-wash)', border: '1px solid var(--danger-a25-2)' }}>
                           جديدة
                         </span>
                       )}

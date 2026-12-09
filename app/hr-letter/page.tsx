@@ -64,7 +64,7 @@ const optionStyle: CSSProperties = { background: 'var(--surface)' };
 const primaryBtn = (disabled: boolean): CSSProperties => ({
   display: 'inline-flex', alignItems: 'center', gap: 6,
   padding: '11px 18px', borderRadius: 12, border: '1px solid var(--primary)',
-  background: disabled ? 'rgba(79,70,229,0.4)' : 'var(--primary)',
+  background: disabled ? 'var(--primary-a4)' : 'var(--primary)',
   color: 'var(--white)', fontSize: 13, fontWeight: 700, fontFamily: 'inherit',
   cursor: disabled ? 'not-allowed' : 'pointer',
 });
@@ -80,12 +80,12 @@ const secondaryBtn = (disabled: boolean): CSSProperties => ({
 // Two-page on-screen preview (front = letter, back = blank + very faint line). Text comes from the same
 // function that builds the Word file, so what shows here is what goes into the file.
 const PAGE_W = 612, PAGE_H = 792;
-const faint: CSSProperties = { color: '#595959', fontSize: 9, textAlign: 'center', padding: '2px 0', whiteSpace: 'nowrap' };
+const faint: CSSProperties = { color: 'var(--slate-tone-2)', fontSize: 9, textAlign: 'center', padding: '2px 0', whiteSpace: 'nowrap' };
 
 function LetterPreview({ letter, assets }: { letter: Preview['letter']; assets: { logo: string; footer: string } | null }) {
   const page: CSSProperties = {
-    position: 'relative', width: PAGE_W, height: PAGE_H, background: 'var(--white)', color: '#000',
-    boxShadow: '0 2px 12px rgba(0,0,0,0.5)', margin: '0 auto 16px', overflow: 'hidden', direction: 'rtl',
+    position: 'relative', width: PAGE_W, height: PAGE_H, background: 'var(--white)', color: 'var(--black-tone-1)',
+    boxShadow: '0 2px 12px var(--black-a5)', margin: '0 auto 16px', overflow: 'hidden', direction: 'rtl',
     fontFamily: 'Arial, sans-serif', boxSizing: 'border-box',
   };
   const line: CSSProperties = { fontSize: 14, fontWeight: 700, lineHeight: 1.9, margin: '0 0 6px' };
@@ -95,7 +95,7 @@ function LetterPreview({ letter, assets }: { letter: Preview['letter']; assets: 
     <div id="hr-letter-preview">
       <style>{`
         @media print {
-          html, body { background: #fff !important; }
+          html, body { background: var(--surface) !important; }
           body * { visibility: hidden !important; }
           #hr-letter-preview, #hr-letter-preview * { visibility: visible !important; }
           #hr-letter-preview .hr-cap { display: none !important; }
@@ -108,7 +108,7 @@ function LetterPreview({ letter, assets }: { letter: Preview['letter']; assets: 
       `}</style>
       <div className="hr-cap" style={{ textAlign: 'center', fontSize: 12, color: 'var(--ink-3)', marginBottom: 8 }}>الصفحة الأولى (الوش)</div>
       <div className="hr-page" style={page}>
-        <div style={{ position: 'absolute', inset: 24, border: '4px double #000', pointerEvents: 'none' }} />
+        <div style={{ position: 'absolute', inset: 24, border: '4px double var(--black-tone-1)', pointerEvents: 'none' }} />
         {assets && <img alt="" src={assets.logo} style={{ position: 'absolute', top: 45, right: 72, width: 207 }} />}
         <div style={{ position: 'absolute', top: 124, right: 72, left: 40 }}>
           <p style={line}>مقدمة من / شركة المؤسسة العربية للتوريدات والمقاولات العمومية</p>
@@ -283,7 +283,7 @@ export default function HrLetterPage() {
           </button>
         </div>
         {error && (
-          <div style={{ marginTop: 12, borderRadius: 12, border: '1px solid rgba(220,38,38,0.28)', background: 'rgba(220,38,38,0.07)', padding: '10px 14px', fontSize: 13, color: 'var(--danger)' }}>
+          <div style={{ marginTop: 12, borderRadius: 12, border: '1px solid var(--danger-a28)', background: 'var(--danger-a07)', padding: '10px 14px', fontSize: 13, color: 'var(--danger)' }}>
             {error}
           </div>
         )}
@@ -292,7 +292,7 @@ export default function HrLetterPage() {
             <b style={{ color: 'var(--ink-0)' }}>{preview.employee.name}</b>
             <span style={{ color: 'var(--ink-3)' }}> — كود: {preview.employee.code}</span>
             {preview.employee.account && (
-              <span style={{ marginRight: 8, borderRadius: 9999, padding: '2px 10px', fontSize: 11, fontWeight: 700, background: 'rgba(52,211,153,0.15)', color: 'var(--success)', border: '1px solid var(--success-line)' }}>
+              <span style={{ marginRight: 8, borderRadius: 9999, padding: '2px 10px', fontSize: 11, fontWeight: 700, background: 'var(--success-a15-2)', color: 'var(--success)', border: '1px solid var(--success-line)' }}>
                 {preview.employee.account}
               </span>
             )}
@@ -357,7 +357,7 @@ export default function HrLetterPage() {
       {preview && (
         <div style={card}>
           <h2 style={h2style}><FileSpreadsheet style={{ width: 15, height: 15, color: 'var(--primary)' }} /> 3) النتيجة</h2>
-          <div style={{ borderRadius: 12, border: '1px solid rgba(180,83,9,0.25)', background: 'rgba(251,191,36,0.07)', padding: '12px 14px', fontSize: 14, lineHeight: 2.1, color: 'var(--ink-1)' }}>
+          <div style={{ borderRadius: 12, border: '1px solid var(--danger-a25-2)', background: 'var(--warn-a07)', padding: '12px 14px', fontSize: 14, lineHeight: 2.1, color: 'var(--ink-1)' }}>
             {sector === 'gov' ? (
               <>الأجر التأميني: <span style={{ fontSize: 19, fontWeight: 900, color: 'var(--warn)' }}>{preview.amount.toLocaleString('en-US')} جنيه</span></>
             ) : (
@@ -370,7 +370,7 @@ export default function HrLetterPage() {
             <br />التفقيط: <b style={{ color: 'var(--ink-0)' }}>فقط {preview.words} جنيها مصري لا غير</b>
           </div>
           {preview.warning && (
-            <div style={{ marginTop: 10, borderRadius: 12, border: '1px solid rgba(220,38,38,0.28)', background: 'rgba(220,38,38,0.07)', padding: '10px 14px', fontSize: 13, color: 'var(--danger)' }}>
+            <div style={{ marginTop: 10, borderRadius: 12, border: '1px solid var(--danger-a28)', background: 'var(--danger-a07)', padding: '10px 14px', fontSize: 13, color: 'var(--danger)' }}>
               {preview.warning}
             </div>
           )}

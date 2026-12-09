@@ -374,7 +374,7 @@ export default function ReportBuilderPage() {
                         justifyContent: 'space-between',
                         padding: '7px 10px',
                         borderRadius: 8,
-                        background: isChecked ? 'rgba(79,70,229,0.05)' : 'var(--ink-wash-1)',
+                        background: isChecked ? 'var(--primary-a05)' : 'var(--ink-wash-1)',
                         border: `1px solid ${isChecked ? 'var(--brand-wash-3)' : 'var(--ink-wash-4)'}`,
                         cursor: 'pointer',
                         fontSize: 12,
@@ -417,8 +417,8 @@ export default function ReportBuilderPage() {
                     gap: 4,
                     padding: '5px 12px',
                     borderRadius: 8,
-                    background: 'rgba(2,132,199,0.08)',
-                    border: '1px solid rgba(2,132,199,0.22)',
+                    background: 'var(--info-a08)',
+                    border: '1px solid var(--info-a22)',
                     color: 'var(--info)',
                     fontSize: 12,
                     fontWeight: 700,
@@ -515,7 +515,7 @@ export default function ReportBuilderPage() {
                         style={{
                           background: 'none',
                           border: 'none',
-                          color: '#ef4444',
+                          color: 'var(--danger-tone-1)',
                           cursor: 'pointer',
                           padding: 4,
                         }}
@@ -623,7 +623,7 @@ export default function ReportBuilderPage() {
                       key={idx}
                       style={{
                         borderBottom: '1px solid var(--ink-wash-3)',
-                        background: idx % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.01)',
+                        background: idx % 2 === 0 ? 'transparent' : 'var(--white-a01)',
                       }}
                     >
                       <td style={{ padding: '10px 14px', color: 'var(--ink-4)', fontSize: 11, fontFamily: 'monospace' }}>
@@ -649,7 +649,7 @@ export default function ReportBuilderPage() {
 
       {/* Saved Reports Modal */}
       {showSavedModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)', zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+        <div style={{ position: 'fixed', inset: 0, background: 'var(--black-a7)', backdropFilter: 'blur(4px)', zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
           <div style={{ background: 'var(--surface)', border: '1px solid var(--ink-wash-7)', borderRadius: 20, width: '100%', maxWidth: 600, maxHeight: '80vh', overflowY: 'auto', padding: 24 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
               <h3 style={{ fontSize: 18, fontWeight: 900, color: 'var(--ink-0)', margin: 0 }}>

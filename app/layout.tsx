@@ -39,8 +39,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           expand
           toastOptions={{
             style: {
-              background: '#111827',
-              border: '1px solid rgba(99,102,241,0.25)',
+              background: 'var(--ink-tone-3)',
+              border: '1px solid var(--primary-soft-a25)',
               color: 'var(--text-on-dark)',
               fontFamily: "'Cairo', sans-serif",
               fontSize: '13px',

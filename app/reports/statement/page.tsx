@@ -29,7 +29,7 @@ const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'ماي�
 
 const card: React.CSSProperties = {
   background: 'var(--surface)',
-  border: '1px solid rgba(129, 140, 248, 0.25)',
+  border: '1px solid var(--primary-soft-a25-2)',
   borderRadius: 14,
   padding: '12px 14px',
 };
@@ -177,7 +177,7 @@ export default function MonthlyStatementPage() {
       </div>
 
       {error && (
-        <div style={{ ...card, borderColor: 'rgba(248, 113, 113, 0.5)', color: '#fca5a5' }} role="alert">
+        <div style={{ ...card, borderColor: 'var(--pink-a5-2)', color: 'var(--field-border-invalid)' }} role="alert">
           {error}
         </div>
       )}
@@ -208,7 +208,7 @@ export default function MonthlyStatementPage() {
               <thead>
                 <tr>
                   {STATEMENT_COLUMNS.map((c) => (
-                    <th key={c.key} style={{ padding: '8px 10px', whiteSpace: 'nowrap', borderBottom: '1px solid rgba(255,255,255,0.12)' }}>
+                    <th key={c.key} style={{ padding: '8px 10px', whiteSpace: 'nowrap', borderBottom: '1px solid var(--white-a12)' }}>
                       {c.label}
                     </th>
                   ))}
@@ -221,7 +221,7 @@ export default function MonthlyStatementPage() {
                       const v = row[c.key];
                       const text = c.key === 'issues' ? (Array.isArray(v) ? v.join('، ') : '') : v === null || v === undefined ? '—' : String(v);
                       return (
-                        <td key={c.key} style={{ padding: '7px 10px', borderBottom: '1px solid rgba(255,255,255,0.06)', whiteSpace: c.key === 'issues' ? 'normal' : 'nowrap' }}>
+                        <td key={c.key} style={{ padding: '7px 10px', borderBottom: '1px solid var(--white-a06)', whiteSpace: c.key === 'issues' ? 'normal' : 'nowrap' }}>
                           {text}
                         </td>
                       );

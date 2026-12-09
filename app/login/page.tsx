@@ -76,14 +76,14 @@ export default function LoginPage() {
               >
                 <div style={{
                   position: 'absolute', inset: 0, borderRadius: 20,
-                  background: 'rgba(99,102,241,0.5)', filter: 'blur(16px)',
+                  background: 'var(--primary-soft-a5-2)', filter: 'blur(16px)',
                   animation: 'orb-pulse 3s ease-in-out infinite',
                 }} />
                 <div style={{
                   position: 'relative', width: 80, height: 80, borderRadius: 20,
-                  background: '#4338ca',
+                  background: 'var(--primary-2)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  boxShadow: '0 12px 40px rgba(99,102,241,0.5), 0 0 0 1px rgba(255,255,255,0.1)',
+                  boxShadow: '0 12px 40px var(--primary-soft-a5-2), 0 0 0 1px var(--white-a1)',
                 }}>
                   <ShieldCheck style={{ width: 42, height: 42, color: 'var(--white)' }} />
                 </div>
@@ -147,7 +147,7 @@ export default function LoginPage() {
                     className="input-dark"
                     style={{ paddingRight: 48, paddingLeft: 16, paddingTop: 14, paddingBottom: 14, borderRadius: 14, fontSize: 14 }}
                   />
-                  <User style={{ width: 18, height: 18, color: '#475569', position: 'absolute', right: 15, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
+                  <User style={{ width: 18, height: 18, color: 'var(--ink-3)', position: 'absolute', right: 15, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
                 </div>
               </motion.div>
 
@@ -171,11 +171,11 @@ export default function LoginPage() {
                     className="input-dark"
                     style={{ paddingRight: 48, paddingLeft: 48, paddingTop: 14, paddingBottom: 14, borderRadius: 14, fontSize: 14 }}
                   />
-                  <Lock style={{ width: 18, height: 18, color: '#475569', position: 'absolute', right: 15, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
+                  <Lock style={{ width: 18, height: 18, color: 'var(--ink-3)', position: 'absolute', right: 15, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
                   <button
                     type="button"
                     onClick={() => setShowPw(!showPw)}
-                    style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#475569', display: 'flex' }}
+                    style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--ink-3)', display: 'flex' }}
                   >
                     {showPw ? <EyeOff style={{ width: 17, height: 17 }} /> : <Eye style={{ width: 17, height: 17 }} />}
                   </button>
@@ -200,8 +200,8 @@ export default function LoginPage() {
                   <>
                     <span style={{
                       width: 18, height: 18, borderRadius: '50%',
-                      border: '2px solid rgba(255,255,255,0.25)',
-                      borderTop: '2px solid #fff',
+                      border: '2px solid var(--white-a25)',
+                      borderTop: '2px solid var(--surface)',
                       display: 'inline-block',
                       animation: 'spin-dual 0.7s linear infinite',
                     }} />
@@ -225,7 +225,7 @@ export default function LoginPage() {
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 10 }}>
                 <KeyRound style={{ width: 14, height: 14, color: 'var(--primary-soft)' }} />
-                <span style={{ fontSize: 11, color: '#475569' }}>محمي بتشفير آمن وفق معايير الأمان المؤسسي</span>
+                <span style={{ fontSize: 11, color: 'var(--ink-3)' }}>محمي بتشفير آمن وفق معايير الأمان المؤسسي</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
                 {['JWT', 'HTTPS', 'AES-256', 'TLS 1.3'].map((tag) => (
@@ -244,7 +244,7 @@ export default function LoginPage() {
           margin: '0 3rem',
           height: 12,
           borderRadius: '0 0 24px 24px',
-          background: 'rgba(99,102,241,0.2)',
+          background: 'var(--primary-soft-a2)',
           opacity: 0.5,
         }} />
       </motion.div>
@@ -255,7 +255,7 @@ export default function LoginPage() {
         animate={{ opacity: 0.35 }}
         transition={{ delay: 1 }}
         className="font-mono-pro"
-        style={{ position: 'absolute', bottom: 20, fontSize: 10, color: '#334155', zIndex: 10 }}
+        style={{ position: 'absolute', bottom: 20, fontSize: 10, color: 'var(--ink-2)', zIndex: 10 }}
       >
         نظام فتح الموظفين
       </motion.p>

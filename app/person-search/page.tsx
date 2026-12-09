@@ -59,16 +59,16 @@ export default function PersonSearchPage() {
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') void run(); }}
           placeholder="الاسم أو الرقم القومي..."
-          style={{ flex: 1, padding: '9px 12px', borderRadius: 10, border: '1px solid rgba(148,163,184,0.25)', background: 'rgba(148,163,184,0.12)', color: 'var(--text-on-dark)', fontSize: '0.9rem' }}
+          style={{ flex: 1, padding: '9px 12px', borderRadius: 10, border: '1px solid var(--slate-a25)', background: 'var(--slate-a12)', color: 'var(--text-on-dark)', fontSize: '0.9rem' }}
         />
         <button
           onClick={() => void run()}
           disabled={busy || q.trim().length < 2}
-          style={{ padding: '9px 18px', borderRadius: 10, border: 'none', cursor: 'pointer', background: 'var(--accent-sky)', color: '#04121f', fontWeight: 800, opacity: busy || q.trim().length < 2 ? 0.55 : 1 }}
+          style={{ padding: '9px 18px', borderRadius: 10, border: 'none', cursor: 'pointer', background: 'var(--accent-sky)', color: 'var(--ink-tone-7)', fontWeight: 800, opacity: busy || q.trim().length < 2 ? 0.55 : 1 }}
         >{busy ? 'بيدور…' : 'ابحث'}</button>
       </div>
 
-      {err && <div style={{ color: '#f87171', fontSize: '0.85rem', marginBottom: 12 }}>{err}</div>}
+      {err && <div style={{ color: 'var(--pink-tone-2)', fontSize: '0.85rem', marginBottom: 12 }}>{err}</div>}
 
       {data && !busy && (
         <div>
@@ -77,19 +77,19 @@ export default function PersonSearchPage() {
           </div>
 
           {!!data.warnings?.length && (
-            <div style={{ fontSize: '0.78rem', color: '#fbbf24', marginBottom: 8 }}>
+            <div style={{ fontSize: '0.78rem', color: 'var(--warn-tone-3)', marginBottom: 8 }}>
               {data.warnings.join(' · ')}
             </div>
           )}
 
           {data.people.length === 0 && (
-            <div style={{ padding: 14, borderRadius: 10, background: 'var(--slate-wash)', border: '1px dashed rgba(148,163,184,0.25)', fontSize: '0.85rem', color: '#cbd5e1' }}>
+            <div style={{ padding: 14, borderRadius: 10, background: 'var(--slate-wash)', border: '1px dashed var(--slate-a25)', fontSize: '0.85rem', color: 'var(--border-2)' }}>
               لا يوجد مصدر يحتوي على هذا الاسم أو الرقم. جرّب الرقم القومي كاملًا، أو اسمًا أقصر.
             </div>
           )}
 
           {data.people.map((p) => (
-            <div key={p.nationalId} style={{ border: '1px solid rgba(148,163,184,0.18)', borderRadius: 12, background: 'var(--slate-wash)', marginBottom: 8 }}>
+            <div key={p.nationalId} style={{ border: '1px solid var(--slate-a18)', borderRadius: 12, background: 'var(--slate-wash)', marginBottom: 8 }}>
               <button
                 onClick={() => setOpen(open === p.nationalId ? null : p.nationalId)}
                 style={{ width: '100%', textAlign: 'right', background: 'transparent', border: 'none', padding: '11px 13px', cursor: 'pointer', display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}
@@ -102,7 +102,7 @@ export default function PersonSearchPage() {
                 </span>
                 <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   {Object.keys(p.sources).map((s) => (
-                    <span key={s} style={{ fontSize: '0.71rem', fontWeight: 700, padding: '2px 8px', borderRadius: 8, background: 'rgba(56,189,248,0.14)', color: 'var(--accent-sky)' }}>{SRC[s] || s}</span>
+                    <span key={s} style={{ fontSize: '0.71rem', fontWeight: 700, padding: '2px 8px', borderRadius: 8, background: 'var(--sky-a14)', color: 'var(--accent-sky)' }}>{SRC[s] || s}</span>
                   ))}
                   <span style={{ fontSize: '0.71rem', color: 'var(--text-faint)' }}>{p.sourceCount} مصادر</span>
                 </span>
@@ -114,7 +114,7 @@ export default function PersonSearchPage() {
                     <div key={s} style={{ border: '1px solid var(--slate-wash-4)', borderRadius: 10, padding: 10, background: 'var(--slate-wash-3)' }}>
                       <div style={{ fontSize: '0.79rem', fontWeight: 800, color: 'var(--text-on-dark)', marginBottom: 6 }}>{SRC[s] || s}</div>
                       {Object.entries(hit).map(([k, v]) => (
-                        <div key={k} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: '0.75rem', color: '#cbd5e1' }}>
+                        <div key={k} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: '0.75rem', color: 'var(--border-2)' }}>
                           <span style={{ color: 'var(--text-faint)' }}>{FLD[k] || k}</span>
                           <span style={{ textAlign: 'left' }}>{show(v)}</span>
                         </div>

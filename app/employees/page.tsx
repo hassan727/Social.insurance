@@ -69,29 +69,29 @@ interface ApiResponse {
 
 function activityBadge(activity: ActivityInfo | null | undefined) {
   const state = activity?.state;
-  if (state === 'active') return { text: 'Active', bg: 'rgba(52,211,153,0.12)', color: 'var(--success)', border: 'rgba(52,211,153,0.3)' };
-  if (state === 'not_active') return { text: 'Not active', bg: '#fee2e2', color: '#991b1b', border: '#dc2626' };
-  if (state === 'resigned') return { text: 'استقالة', bg: 'rgba(251,113,133,0.12)', color: 'var(--danger)', border: 'rgba(251,113,133,0.3)' };
-  return { text: 'لا توجد بيانات مرتبات للـ Account', bg: 'rgba(100,116,139,0.15)', color: 'var(--ink-3)', border: 'rgba(100,116,139,0.3)' };
+  if (state === 'active') return { text: 'Active', bg: 'var(--success-a12-2)', color: 'var(--success)', border: 'var(--success-a3-2)' };
+  if (state === 'not_active') return { text: 'Not active', bg: 'var(--white-tone-2)', color: 'var(--danger-tone-2)', border: 'var(--danger)' };
+  if (state === 'resigned') return { text: 'استقالة', bg: 'var(--pink-a12)', color: 'var(--danger)', border: 'var(--pink-a3-2)' };
+  return { text: 'لا توجد بيانات مرتبات للـ Account', bg: 'var(--slate-a15)', color: 'var(--ink-3)', border: 'var(--slate-a3)' };
 }
 
 function statusBadge(status: string | null) {
-  if (!status) return { text: 'غير محدد', bg: 'rgba(100,116,139,0.15)', color: 'var(--ink-3)', border: 'rgba(100,116,139,0.3)' };
+  if (!status) return { text: 'غير محدد', bg: 'var(--slate-a15)', color: 'var(--ink-3)', border: 'var(--slate-a3)' };
   const s = status.trim();
   const l = s.toLowerCase();
   if (/not\s*active|غير\s*(نشط|مستمر|فعال)/i.test(s)) {
-    return { text: s, bg: '#fee2e2', color: '#991b1b', border: '#dc2626' };
+    return { text: s, bg: 'var(--white-tone-2)', color: 'var(--danger-tone-2)', border: 'var(--danger)' };
   }
   if (l.includes('active') || l.includes('نشط') || l.includes('مستمر')) {
-    return { text: s, bg: 'rgba(52,211,153,0.12)', color: 'var(--success)', border: 'rgba(52,211,153,0.3)' };
+    return { text: s, bg: 'var(--success-a12-2)', color: 'var(--success)', border: 'var(--success-a3-2)' };
   }
   if (l.includes('resign') || l.includes('استق') || l.includes('منتهي') || l.includes('انهاء')) {
-    return { text: s, bg: 'rgba(251,113,133,0.12)', color: 'var(--danger)', border: 'rgba(251,113,133,0.3)' };
+    return { text: s, bg: 'var(--pink-a12)', color: 'var(--danger)', border: 'var(--pink-a3-2)' };
   }
   if (l.includes('new') || l.includes('جديد')) {
-    return { text: s, bg: 'rgba(245,158,11,0.12)', color: 'var(--warn)', border: 'rgba(245,158,11,0.3)' };
+    return { text: s, bg: 'var(--warn-a12-3)', color: 'var(--warn)', border: 'var(--warn-a3-3)' };
   }
-  return { text: s, bg: 'var(--ink-wash-5)', color: 'var(--ink-2)', border: 'rgba(100,116,139,0.35)' };
+  return { text: s, bg: 'var(--ink-wash-5)', color: 'var(--ink-2)', border: 'var(--slate-a35)' };
 }
 
 function completenessColor(score: number | null) {
@@ -128,8 +128,8 @@ function CopyPill({ text, label }: { text: string; label?: string }) {
         gap: 5,
         padding: '3px 8px',
         borderRadius: 6,
-        background: copied ? 'rgba(52,211,153,0.2)' : 'var(--ink-wash-4)',
-        border: `1px solid ${copied ? 'rgba(52,211,153,0.5)' : 'var(--ink-wash-6)'}`,
+        background: copied ? 'var(--success-a2)' : 'var(--ink-wash-4)',
+        border: `1px solid ${copied ? 'var(--success-a5-2)' : 'var(--ink-wash-6)'}`,
         color: copied ? 'var(--success)' : 'var(--ink-1)',
         fontFamily: "'JetBrains Mono', monospace",
         fontSize: 12,
@@ -261,7 +261,7 @@ export default function EmployeesListPage() {
             onClick={() => { setAccount('ALL'); setOffset(0); }}
             style={{
               padding: '6px 14px', borderRadius: 10,
-              background: account === 'ALL' ? '#4f46e5' : 'var(--ink-wash-3)',
+              background: account === 'ALL' ? 'var(--primary)' : 'var(--ink-wash-3)',
               border: `1px solid ${account === 'ALL' ? 'var(--primary-soft)' : 'var(--ink-wash-6)'}`,
               color: account === 'ALL' ? 'var(--white)' : 'var(--ink-3)',
               fontSize: 12, fontWeight: 800, cursor: 'pointer',
@@ -276,7 +276,7 @@ export default function EmployeesListPage() {
               onClick={() => { setAccount(account === acc ? 'ALL' : acc); setOffset(0); }}
               style={{
                 padding: '6px 14px', borderRadius: 10,
-                background: account === acc ? '#4f46e5' : 'var(--ink-wash-3)',
+                background: account === acc ? 'var(--primary)' : 'var(--ink-wash-3)',
                 border: `1px solid ${account === acc ? 'var(--primary-soft)' : 'var(--ink-wash-6)'}`,
                 color: account === acc ? 'var(--white)' : 'var(--ink-3)',
                 fontSize: 12, fontWeight: 800, cursor: 'pointer',
@@ -328,8 +328,8 @@ export default function EmployeesListPage() {
           style={{
             display: 'flex', alignItems: 'center', gap: 6,
             padding: '11px 16px', borderRadius: 12,
-            background: (showFilters || status || activityF || hasInsurance || completeness) ? 'rgba(99,102,241,0.2)' : 'var(--ink-wash-3)',
-            border: `1px solid ${(showFilters || status || activityF || hasInsurance || completeness) ? 'rgba(99,102,241,0.4)' : 'var(--ink-wash-6)'}`,
+            background: (showFilters || status || activityF || hasInsurance || completeness) ? 'var(--primary-soft-a2)' : 'var(--ink-wash-3)',
+            border: `1px solid ${(showFilters || status || activityF || hasInsurance || completeness) ? 'var(--primary-soft-a4-2)' : 'var(--ink-wash-6)'}`,
             color: (showFilters || status || activityF || hasInsurance || completeness) ? 'var(--primary)' : 'var(--ink-3)',
             fontSize: 12, fontWeight: 800, cursor: 'pointer',
           }}
@@ -426,7 +426,7 @@ export default function EmployeesListPage() {
             {(status || activityF || hasInsurance || completeness) && (
               <button
                 onClick={() => { setStatus(''); setActivityF(''); setHasInsurance(''); setCompleteness(''); setOffset(0); }}
-                style={{ width: '100%', padding: '8px 12px', borderRadius: 8, background: 'rgba(251,113,133,0.12)', border: '1px solid rgba(251,113,133,0.3)', color: 'var(--danger)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                style={{ width: '100%', padding: '8px 12px', borderRadius: 8, background: 'var(--pink-a12)', border: '1px solid var(--pink-a3-2)', color: 'var(--danger)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
               >
                 مسح جميع الفلاتر
               </button>
@@ -626,11 +626,11 @@ export default function EmployeesListPage() {
       <div className="show-mobile" style={{ marginTop: 12 }}>
         {loading ? (
           <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--ink-4)', background: 'var(--surface-2)', borderRadius: 14, border: '1px solid var(--ink-wash-5)' }}>
-            <div style={{ width: 28, height: 28, border: '3px solid var(--brand-wash-4)', borderTop: '3px solid #6366f1', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto 10px' }} />
+            <div style={{ width: 28, height: 28, border: '3px solid var(--brand-wash-4)', borderTop: '3px solid var(--primary-soft)', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto 10px' }} />
             <span style={{ fontSize: 12 }}>جارٍ تحميل سجلات الموظفين...</span>
           </div>
         ) : loadError ? (
-          <div style={{ padding: '36px 20px', textAlign: 'center', background: 'var(--surface)', borderRadius: 14, border: '1px solid rgba(220,38,38,0.25)' }}>
+          <div style={{ padding: '36px 20px', textAlign: 'center', background: 'var(--surface)', borderRadius: 14, border: '1px solid var(--danger-a25-3)' }}>
             <AlertTriangle style={{ width: 32, height: 32, color: 'var(--danger)', margin: '0 auto 10px' }} />
             <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-0)', marginBottom: 6 }}>تعذّر تحميل سجلات الموظفين</div>
             <div style={{ fontSize: 12, color: 'var(--ink-3)', marginBottom: 14 }}>تعذر الاتصال بالسيرفر، ولا علاقة لذلك بالبيانات.</div>
@@ -659,7 +659,7 @@ export default function EmployeesListPage() {
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 10,
-                  boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
+                  boxShadow: '0 4px 16px var(--black-a4)',
                 }}
               >
                 {/* Card Top: Name & Badges */}
@@ -696,7 +696,7 @@ export default function EmployeesListPage() {
                 {/* Card Mid: National ID & Insurance */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8, fontSize: 12 }}>
                   {/* National ID */}
-                  <div style={{ padding: '8px 10px', borderRadius: 8, background: 'rgba(0,0,0,0.25)', border: '1px solid var(--slate-wash)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div style={{ padding: '8px 10px', borderRadius: 8, background: 'var(--black-a25)', border: '1px solid var(--slate-wash)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <span style={{ fontSize: 11, color: 'var(--ink-3)', fontWeight: 700 }}>الرقم القومي:</span>
                     {emp.national_id ? (
                       <CopyPill text={emp.national_id} label="الرقم القومي" />
@@ -706,7 +706,7 @@ export default function EmployeesListPage() {
                   </div>
 
                   {/* Insurance Number */}
-                  <div style={{ padding: '8px 10px', borderRadius: 8, background: 'rgba(0,0,0,0.25)', border: '1px solid var(--slate-wash)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div style={{ padding: '8px 10px', borderRadius: 8, background: 'var(--black-a25)', border: '1px solid var(--slate-wash)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <span style={{ fontSize: 11, color: 'var(--ink-3)', fontWeight: 700 }}>رقم التأمين:</span>
                     {emp.insurance_number ? (
                       <CopyPill text={emp.insurance_number} label="الرقم التأميني" />
@@ -720,9 +720,9 @@ export default function EmployeesListPage() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11 }}>
                   <span style={{
                     alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 3, padding: '2px 8px', borderRadius: 5, fontWeight: 800,
-                    background: emp.insurance_state === 'insured' ? 'rgba(52,211,153,0.12)' : 'rgba(251,113,133,0.12)',
+                    background: emp.insurance_state === 'insured' ? 'var(--success-a12-2)' : 'var(--pink-a12)',
                     color: emp.insurance_state === 'insured' ? 'var(--success)' : 'var(--danger)',
-                    border: `1px solid ${emp.insurance_state === 'insured' ? 'rgba(52,211,153,0.3)' : 'rgba(251,113,133,0.3)'}`,
+                    border: `1px solid ${emp.insurance_state === 'insured' ? 'var(--success-a3-2)' : 'var(--pink-a3-2)'}`,
                   }}>
                     {emp.insurance_state === 'insured' ? 'مؤمن عليه' : emp.insurance_state === 'not_insured' ? 'غير مؤمن عليه' : 'الحالة التأمينية غير محددة'}
                   </span>
@@ -731,7 +731,7 @@ export default function EmployeesListPage() {
                 </div>
 
                 {/* Card Job & Contact Strip */}
-                <div style={{ padding: '8px 10px', borderRadius: 8, background: 'rgba(0,0,0,0.15)', border: '1px solid var(--ink-wash-3)', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 }}>
+                <div style={{ padding: '8px 10px', borderRadius: 8, background: 'var(--black-a15)', border: '1px solid var(--ink-wash-3)', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, color: 'var(--ink-1)' }}>
                       <Briefcase style={{ width: 13, height: 13, color: 'var(--ink-4)' }} />
@@ -770,7 +770,7 @@ export default function EmployeesListPage() {
                     href={`/employee/${emp.id}`}
                     style={{
                       padding: '6px 12px', borderRadius: 8,
-                      background: '#4f46e5', color: 'var(--white)',
+                      background: 'var(--primary)', color: 'var(--white)',
                       fontSize: 12, fontWeight: 800,
                       textDecoration: 'none',
                       display: 'inline-flex', alignItems: 'center', gap: 4,
@@ -838,7 +838,7 @@ export default function EmployeesListPage() {
             alignItems: 'center',
             justifyContent: 'center',
             padding: 16,
-            background: 'rgba(0,0,0,0.85)',
+            background: 'var(--black-a85)',
             backdropFilter: 'blur(8px)',
           }}
           onClick={() => setShowCompletenessModal(false)}
@@ -849,9 +849,9 @@ export default function EmployeesListPage() {
               maxWidth: 640,
               borderRadius: 16,
               background: 'var(--surface)',
-              border: '1px solid rgba(148,163,184,0.2)',
+              border: '1px solid var(--slate-a2)',
               padding: 24,
-              boxShadow: '0 20px 50px rgba(0,0,0,0.8)',
+              boxShadow: '0 20px 50px var(--black-a8)',
               position: 'relative',
               color: 'var(--ink-1)',
               maxHeight: '90vh',
@@ -929,7 +929,7 @@ export default function EmployeesListPage() {
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 18 }}>
               <button
                 onClick={() => setShowCompletenessModal(false)}
-                style={{ padding: '8px 18px', borderRadius: 10, background: '#4f46e5', color: 'var(--white)', fontSize: 12, fontWeight: 800, border: 'none', cursor: 'pointer' }}
+                style={{ padding: '8px 18px', borderRadius: 10, background: 'var(--primary)', color: 'var(--white)', fontSize: 12, fontWeight: 800, border: 'none', cursor: 'pointer' }}
               >
                 إغلاق
               </button>

@@ -88,12 +88,12 @@ export default function ConflictReviewPage() {
         <button
           type="button"
           onClick={load}
-          style={{ marginRight: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 8, border: '1px solid var(--border, #e2e8f0)', background: 'var(--white)', cursor: 'pointer', fontSize: 12 }}
+          style={{ marginRight: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 8, border: '1px solid var(--border, var(--line))', background: 'var(--white)', cursor: 'pointer', fontSize: 12 }}
         >
           <RefreshCw style={{ width: 13, height: 13 }} /> تحديث
         </button>
       </div>
-      <p style={{ margin: '0 0 14px', fontSize: 12.5, color: 'var(--ink-3, #64748b)' }}>
+      <p style={{ margin: '0 0 14px', fontSize: 12.5, color: 'var(--ink-3, var(--text-muted))' }}>
         كل تعارض معروض باسم الموظف، والقيمتين المختلفتين، ومكان القيمة في الشيت: الورقة ورقم الصف والعمود. اعتماد أي قيمة يحفظها في الماستر فورًا، والتعديل في جوجل شيت يظل بيدك.
       </p>
 
@@ -105,9 +105,9 @@ export default function ConflictReviewPage() {
             onClick={() => setAccount(a)}
             style={{
               padding: '5px 11px', borderRadius: 999, fontSize: 12, fontWeight: 700, cursor: 'pointer',
-              border: '1px solid ' + (account === a ? 'var(--primary, #4f46e5)' : 'var(--line)'),
-              background: account === a ? 'var(--primary, #4f46e5)' : 'var(--white)',
-              color: account === a ? 'var(--white)' : 'var(--ink-1, #0f172a)',
+              border: '1px solid ' + (account === a ? 'var(--primary, var(--primary))' : 'var(--line)'),
+              background: account === a ? 'var(--primary, var(--primary))' : 'var(--white)',
+              color: account === a ? 'var(--white)' : 'var(--ink-1, var(--ink-0))',
             }}
           >
             {a === 'ALL' ? 'كل الـ Accounts' : a}
@@ -127,9 +127,9 @@ export default function ConflictReviewPage() {
             onClick={() => setStatus(key)}
             style={{
               padding: '5px 11px', borderRadius: 8, cursor: 'pointer', fontWeight: 700,
-              border: '1px solid ' + (status === key ? 'var(--ink-0, #0f172a)' : 'var(--line)'),
-              background: status === key ? '#0f172a' : 'var(--white)',
-              color: status === key ? 'var(--white)' : 'var(--ink-1, #0f172a)',
+              border: '1px solid ' + (status === key ? 'var(--ink-0, var(--ink-0))' : 'var(--line)'),
+              background: status === key ? 'var(--ink-0)' : 'var(--white)',
+              color: status === key ? 'var(--white)' : 'var(--ink-1, var(--ink-0))',
             }}
           >
             {label}
@@ -138,40 +138,40 @@ export default function ConflictReviewPage() {
       </div>
 
       {loading ? (
-        <div style={{ padding: 24, textAlign: 'center', fontSize: 13, color: 'var(--ink-3, #64748b)' }}>جارٍ تحميل التعارضات…</div>
+        <div style={{ padding: 24, textAlign: 'center', fontSize: 13, color: 'var(--ink-3, var(--text-muted))' }}>جارٍ تحميل التعارضات…</div>
       ) : shown.length === 0 ? (
-        <div style={{ padding: 28, textAlign: 'center', fontSize: 13, color: 'var(--ink-3, #64748b)', border: '1px dashed #e2e8f0', borderRadius: 12 }}>
+        <div style={{ padding: 28, textAlign: 'center', fontSize: 13, color: 'var(--ink-3, var(--text-muted))', border: '1px dashed var(--line)', borderRadius: 12 }}>
           لا يوجد تعارض في هذا الـ Account بالحالة المختارة
         </div>
       ) : (
         <div style={{ display: 'grid', gap: 10 }}>
           {shown.map((row) => (
-            <div key={row.id} style={{ border: '1px solid #e2e8f0', borderRadius: 12, background: 'var(--white)', padding: 14 }}>
+            <div key={row.id} style={{ border: '1px solid var(--line)', borderRadius: 12, background: 'var(--white)', padding: 14 }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: 8, marginBottom: 8 }}>
                 <span style={{ fontWeight: 800, fontSize: 14 }}>{row.employee.name || 'بدون اسم'}</span>
-                {row.employee.code && <span style={{ fontSize: 11.5, color: '#475569' }}>كود {row.employee.code}</span>}
-                {row.employee.nationalId && <span style={{ fontSize: 11.5, color: '#475569' }}>قومي {row.employee.nationalId}</span>}
-                <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 999, background: '#eef2ff', color: '#3730a3', fontWeight: 700 }}>{row.account}</span>
-                <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 999, background: '#fef3c7', color: '#92400e', fontWeight: 700 }}>{row.typeLabel}</span>
+                {row.employee.code && <span style={{ fontSize: 11.5, color: 'var(--ink-3)' }}>كود {row.employee.code}</span>}
+                {row.employee.nationalId && <span style={{ fontSize: 11.5, color: 'var(--ink-3)' }}>قومي {row.employee.nationalId}</span>}
+                <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 999, background: 'var(--bg)', color: 'var(--primary-tone-1)', fontWeight: 700 }}>{row.account}</span>
+                <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 999, background: 'var(--white-tone-3)', color: 'var(--danger-tone-3)', fontWeight: 700 }}>{row.typeLabel}</span>
                 {row.resolved && (
-                  <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 999, background: '#dcfce7', color: '#166534', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 999, background: 'var(--white-tone-1)', color: 'var(--ink-tone-4)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                     <CheckCircle2 style={{ width: 12, height: 12 }} /> محسوم {row.resolvedAt ? dmy(row.resolvedAt) : ''}
                   </span>
                 )}
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 8 }}>
-                <div style={{ padding: 10, borderRadius: 10, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                <div style={{ padding: 10, borderRadius: 10, background: 'var(--surface-2)', border: '1px solid var(--line)' }}>
                   <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 3 }}>القيمة في الماستر الآن</div>
                   <div style={{ fontSize: 13.5, fontWeight: 800 }}>{row.currentValue}</div>
                 </div>
-                <div style={{ padding: 10, borderRadius: 10, background: '#fffbeb', border: '1px solid #fde68a' }}>
-                  <div style={{ fontSize: 11, color: '#92400e', marginBottom: 3 }}>القيمة الأخرى</div>
+                <div style={{ padding: 10, borderRadius: 10, background: 'var(--white-tone-4)', border: '1px solid var(--white-tone-5)' }}>
+                  <div style={{ fontSize: 11, color: 'var(--danger-tone-3)', marginBottom: 3 }}>القيمة الأخرى</div>
                   <div style={{ fontSize: 13.5, fontWeight: 800 }}>{row.proposedValue}</div>
                 </div>
               </div>
 
-              <div style={{ fontSize: 12, color: '#334155', marginBottom: 8 }}>
+              <div style={{ fontSize: 12, color: 'var(--ink-2)', marginBottom: 8 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, marginBottom: 4 }}>
                   <MapPin style={{ width: 13, height: 13 }} /> مكان القيمة في الشيت
                 </div>
@@ -181,7 +181,7 @@ export default function ConflictReviewPage() {
                   <ul style={{ margin: 0, paddingRight: 18, lineHeight: 1.7 }}>
                     {row.provenance.map((p, i) => (
                       <li key={`${p.sheet}-${p.row}-${i}`} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <FileSpreadsheet style={{ width: 12, height: 12, color: '#0ea5e9' }} />
+                        <FileSpreadsheet style={{ width: 12, height: 12, color: 'var(--info-tone-2)' }} />
                         <span>
                           {p.sheet} — صف {p.row}
                           {p.column ? ` — عمود «${p.column}»` : ''}
@@ -201,7 +201,7 @@ export default function ConflictReviewPage() {
                     type="button"
                     disabled={saving === row.id}
                     onClick={() => resolve(row, row.proposedValue, 'اعتماد القيمة الأخرى وحفظها في الماستر من صفحة التعارضات')}
-                    style={{ padding: '7px 12px', borderRadius: 8, border: 'none', background: 'var(--primary, #4f46e5)', color: 'var(--white)', fontWeight: 800, fontSize: 12, cursor: 'pointer' }}
+                    style={{ padding: '7px 12px', borderRadius: 8, border: 'none', background: 'var(--primary, var(--primary))', color: 'var(--white)', fontWeight: 800, fontSize: 12, cursor: 'pointer' }}
                   >
                     {saving === row.id ? 'جارٍ الحفظ…' : 'اعتماد القيمة الأخرى'}
                   </button>
@@ -209,14 +209,14 @@ export default function ConflictReviewPage() {
                     type="button"
                     disabled={saving === row.id}
                     onClick={() => resolve(row, row.currentValue, 'إبقاء قيمة الماستر كما هي من صفحة التعارضات')}
-                    style={{ padding: '7px 12px', borderRadius: 8, border: '1px solid #e2e8f0', background: 'var(--white)', fontWeight: 800, fontSize: 12, cursor: 'pointer' }}
+                    style={{ padding: '7px 12px', borderRadius: 8, border: '1px solid var(--line)', background: 'var(--white)', fontWeight: 800, fontSize: 12, cursor: 'pointer' }}
                   >
                     إبقاء الماستر
                   </button>
                 </div>
               )}
               {!row.resolved && !row.field && (
-                <div style={{ fontSize: 11.5, color: '#92400e' }}>هذا التعارض يحتاج قرارًا في رقم قومي أو كود، ولا يُحسم من هذه الصفحة.</div>
+                <div style={{ fontSize: 11.5, color: 'var(--danger-tone-3)' }}>هذا التعارض يحتاج قرارًا في رقم قومي أو كود، ولا يُحسم من هذه الصفحة.</div>
               )}
             </div>
           ))}

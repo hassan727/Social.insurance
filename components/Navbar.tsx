@@ -35,14 +35,14 @@ const NAV_GROUPS: NavGroup[] = [
     id: 'assistant',
     label: 'Ask the system',
     icon: Bot,
-    color: '#7c3aed',
+    color: 'var(--violet)',
     href: '/assistant',
   },
   {
     id: 'employees',
     label: 'الموظفون',
     icon: Users,
-    color: '#4338ca',
+    color: 'var(--primary-2)',
     items: [
       {
         href: '/employees',
@@ -50,7 +50,7 @@ const NAV_GROUPS: NavGroup[] = [
         desc: 'استعراض السجلات والتصفية حسب الـ Account والحالة والتصدير',
         icon: Users,
         badge: 'الدليل',
-        badgeColor: '#4338ca',
+        badgeColor: 'var(--primary-2)',
       },
       {
         href: '/lookup',
@@ -58,7 +58,7 @@ const NAV_GROUPS: NavGroup[] = [
         desc: 'البحث الفوري وبطاقة الموظف الموحدة وجدول المرتبات والتأمينات من الشهر 1 إلى 12',
         icon: Search,
         badge: '360°',
-        badgeColor: '#a78bfa',
+        badgeColor: 'var(--violet-tone-1)',
       },
       {
         href: '/hr-letter',
@@ -66,7 +66,7 @@ const NAV_GROUPS: NavGroup[] = [
         desc: 'طباعة خطاب مفردات المرتب للموظف (الرقم القومي والجهة والربع) مع تصدير الطلبات إلى Excel',
         icon: FileSpreadsheet,
         badge: 'جديد',
-        badgeColor: '#34d399',
+        badgeColor: 'var(--success-tone-2)',
       },
     ],
   },
@@ -74,7 +74,7 @@ const NAV_GROUPS: NavGroup[] = [
     id: 'reports',
     label: 'التقارير',
     icon: FileSpreadsheet,
-    color: '#075985',
+    color: 'var(--info)',
     items: [
       {
         href: '/reports/statement',
@@ -82,14 +82,14 @@ const NAV_GROUPS: NavGroup[] = [
         desc: 'Account واحد وشهر واحد، وكل رقم من قاعدة البيانات، مع تصدير Excel',
         icon: FileSpreadsheet,
         badge: 'جديد',
-        badgeColor: '#0f766e',
+        badgeColor: 'var(--slate-tone-1)',
       },
       {
         href: '/reports',
         label: 'التقارير المعتمدة',
         desc: 'خطاب الموارد البشرية والمطابقة الشاملة والفاتورة والتكلفة الشاملة للعمالة (TCOE)',
         icon: FileSpreadsheet,
-        badgeColor: '#075985',
+        badgeColor: 'var(--info)',
       },
       {
         href: '/reports?tab=official_print_audit',
@@ -97,7 +97,7 @@ const NAV_GROUPS: NavGroup[] = [
         desc: 'مطابقة برنت التأمينات مع المرتبات، وكشف التعارض الوظيفي، وتعديل المهن',
         icon: ShieldCheck,
         badge: 'جديد',
-        badgeColor: '#f43f5e',
+        badgeColor: 'var(--pink-tone-3)',
       },
       {
         href: '/report-builder',
@@ -105,7 +105,7 @@ const NAV_GROUPS: NavGroup[] = [
         desc: 'بناء استعلام حر باختيار الأعمدة والمرشحات واستخراج شيتات مخصصة',
         icon: Sliders,
         badge: 'تخصيص',
-        badgeColor: '#06b6d4',
+        badgeColor: 'var(--info-tone-1)',
       },
     ],
   },
@@ -113,7 +113,7 @@ const NAV_GROUPS: NavGroup[] = [
     id: 'audit',
     label: 'التدقيق والحوكمة',
     icon: ShieldAlert,
-    color: '#b45309',
+    color: 'var(--warn)',
     items: [
       {
         href: '/data-quality',
@@ -121,7 +121,7 @@ const NAV_GROUPS: NavGroup[] = [
         desc: 'كشف الحقول التالفة والأرقام القومية الشاذة وتعارض التواريخ',
         icon: ShieldAlert,
         badge: 'تدقيق',
-        badgeColor: '#b45309',
+        badgeColor: 'var(--warn)',
       },
       {
         href: '/matching-review',
@@ -129,7 +129,7 @@ const NAV_GROUPS: NavGroup[] = [
         desc: 'مراجعة وحسم التعارضات والأسطر غير المتطابقة — مطابقة هرمية بالبيانات الفعلية',
         icon: GitMerge,
         badge: 'مطابقة',
-        badgeColor: '#ec4899',
+        badgeColor: 'var(--pink-tone-1)',
       },
       {
         href: '/conflict-review',
@@ -137,7 +137,7 @@ const NAV_GROUPS: NavGroup[] = [
         desc: 'مقارنة حقلًا بحقل — قبول أو رفض أو دمج يدوي لكل تعارض بين الشيتات',
         icon: ArrowLeft,
         badge: 'جديد',
-        badgeColor: '#b45309',
+        badgeColor: 'var(--warn)',
       },
     ],
   },
@@ -145,7 +145,7 @@ const NAV_GROUPS: NavGroup[] = [
     id: 'ingestion',
     label: 'الاستيراد والرفع',
     icon: UploadCloud,
-    color: '#34d399',
+    color: 'var(--success-tone-2)',
     items: [
       {
         href: '/smart-import',
@@ -153,7 +153,7 @@ const NAV_GROUPS: NavGroup[] = [
         desc: 'رفع شيت غاز مصر المجمع متعدد الأوراق مع التوزيع والمطابقة',
         icon: Sparkles,
         badge: 'متعدد الأوراق',
-        badgeColor: '#34d399',
+        badgeColor: 'var(--success-tone-2)',
       },
       {
         href: '/import',
@@ -161,7 +161,7 @@ const NAV_GROUPS: NavGroup[] = [
         desc: 'رفع شيتات المرتبات الشهرية والتأمينات الشهرية ووارد التأمين والاستقالات',
         icon: FileUp,
         badge: 'شهري/دوري',
-        badgeColor: '#10b981',
+        badgeColor: 'var(--success-tone-1)',
       },
     ],
   },
@@ -169,14 +169,14 @@ const NAV_GROUPS: NavGroup[] = [
     id: 'person-search',
     label: 'بحث الأشخاص',
     icon: Search,
-    color: '#0ea5e9',
+    color: 'var(--info-tone-2)',
     href: '/person-search',
   },
   {
     id: 'history',
     label: 'سجل العمليات',
     icon: History,
-    color: '#475569',
+    color: 'var(--ink-3)',
     href: '/history',
   },
 ];
@@ -308,7 +308,7 @@ export default function Navbar() {
                   position: 'absolute',
                   inset: 0,
                   borderRadius: '12px',
-                  background: 'rgba(99,102,241,0.4)',
+                  background: 'var(--primary-soft-a4-2)',
                   filter: 'blur(10px)',
                   opacity: 0.7
                 }} />
@@ -317,11 +317,11 @@ export default function Navbar() {
                   width: '38px',
                   height: '38px',
                   borderRadius: '12px',
-                  background: '#4338ca',
+                  background: 'var(--primary-2)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  boxShadow: '0 6px 24px rgba(99,102,241,0.4)'
+                  boxShadow: '0 6px 24px var(--primary-soft-a4-2)'
                 }}>
                   <ShieldCheck style={{ width: 20, height: 20, color: 'var(--white)' }} />
                 </div>
@@ -333,15 +333,15 @@ export default function Navbar() {
                   width: '10px',
                   height: '10px',
                   borderRadius: '50%',
-                  background: '#10b981',
-                  border: '2px solid #080d1a',
+                  background: 'var(--success-tone-1)',
+                  border: '2px solid var(--ink-tone-2)',
                   display: 'block'
                 }}>
                   <span style={{
                     position: 'absolute',
                     inset: '-2px',
                     borderRadius: '50%',
-                    background: 'rgba(16,185,129,0.5)',
+                    background: 'var(--success-a5)',
                     animation: 'ping-ring 2s cubic-bezier(0,0,0.2,1) infinite'
                   }} />
                 </span>
@@ -377,7 +377,7 @@ export default function Navbar() {
                 gap: '6px',
                 padding: '5px 8px',
                 borderRadius: '16px',
-                background: 'rgba(255,255,255,0.03)',
+                background: 'var(--white-a03)',
                 border: '1px solid var(--slate-wash-2)',
                 position: 'relative'
               }}
@@ -443,10 +443,10 @@ export default function Navbar() {
                         color: active ? group.color : 'var(--text-faint)',
                         background: active 
                           ? `${group.color}15` 
-                          : isDropdownOpen ? 'rgba(255,255,255,0.06)' : 'transparent',
+                          : isDropdownOpen ? 'var(--white-a06)' : 'transparent',
                         border: active 
                           ? `1px solid ${group.color}35` 
-                          : isDropdownOpen ? '1px solid rgba(148,163,184,0.18)' : '1px solid transparent',
+                          : isDropdownOpen ? '1px solid var(--slate-a18)' : '1px solid transparent',
                         cursor: 'pointer',
                         transition: 'all 0.2s ease',
                         whiteSpace: 'nowrap'
@@ -484,9 +484,9 @@ export default function Navbar() {
                             minWidth: '320px',
                             background: 'var(--surface)',
                             backdropFilter: 'blur(24px)',
-                            border: '1px solid rgba(148,163,184,0.18)',
+                            border: '1px solid var(--slate-a18)',
                             borderRadius: '18px',
-                            boxShadow: '0 8px 24px rgba(15,23,42,0.15)',
+                            boxShadow: '0 8px 24px var(--ink-a15)',
                             padding: '10px',
                             zIndex: 100,
                             overflow: 'hidden'
@@ -531,7 +531,7 @@ export default function Navbar() {
                                   onMouseEnter={(e) => {
                                     if (!isSubActive) {
                                       e.currentTarget.style.background = 'var(--ink-wash-3)';
-                                      e.currentTarget.style.borderColor = 'rgba(148,163,184,0.12)';
+                                      e.currentTarget.style.borderColor = 'var(--slate-a12)';
                                     }
                                   }}
                                   onMouseLeave={(e) => {
@@ -617,10 +617,10 @@ export default function Navbar() {
                 width: '40px',
                 height: '40px',
                 borderRadius: '10px',
-                background: mobileOpen ? 'rgba(99,102,241,0.15)' : 'rgba(255,255,255,0.05)',
+                background: mobileOpen ? 'var(--primary-soft-a15)' : 'var(--white-a05)',
                 border: '1px solid var(--slate-wash-2)',
                 cursor: 'pointer',
-                color: mobileOpen ? '#4338ca' : 'var(--text-faint)',
+                color: mobileOpen ? 'var(--primary-2)' : 'var(--text-faint)',
                 transition: 'all 0.2s ease',
                 flexShrink: 0
               }}
@@ -649,7 +649,7 @@ export default function Navbar() {
               style={{
                 position: 'fixed',
                 inset: 0,
-                background: 'rgba(0,0,0,0.65)',
+                background: 'var(--black-a65)',
                 backdropFilter: 'blur(4px)',
                 zIndex: 'var(--z-modal-backdrop)',
                 top: 'var(--navbar-height-mobile)'
@@ -670,8 +670,8 @@ export default function Navbar() {
                 width: 'min(340px, 88vw)',
                 maxWidth: '100%',
                 background: 'var(--surface)',
-                borderLeft: '1px solid rgba(99,102,241,0.2)',
-                boxShadow: '-8px 0 40px rgba(0,0,0,0.6)',
+                borderLeft: '1px solid var(--primary-soft-a2)',
+                boxShadow: '-8px 0 40px var(--black-a6)',
                 zIndex: 'var(--z-modal)',
                 overflowY: 'auto',
                 padding: '1.25rem 1rem'
@@ -694,7 +694,7 @@ export default function Navbar() {
                   alignItems: 'center',
                   gap: '8px'
                 }}>
-                  <Sparkles style={{ width: 16, height: 16, color: '#4338ca' }} />
+                  <Sparkles style={{ width: 16, height: 16, color: 'var(--primary-2)' }} />
                   المراكز والوظائف
                 </span>
                 <button

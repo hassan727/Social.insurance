@@ -225,7 +225,7 @@ export default function MatchingReviewPage() {
                         </span>
                       )}
                       {c.match_type && (
-                        <span style={{ fontSize: 10, fontWeight: 700, background: 'rgba(245,158,11,0.15)', color: 'var(--warn)', padding: '2px 8px', borderRadius: 5, border: '1px solid rgba(245,158,11,0.3)' }}>
+                        <span style={{ fontSize: 10, fontWeight: 700, background: 'var(--warn-a15)', color: 'var(--warn)', padding: '2px 8px', borderRadius: 5, border: '1px solid var(--warn-a3-3)' }}>
                           {c.match_type === 'candidate_name_plus_data' ? 'اسم + بيانات داعمة'
                            : c.match_type === 'candidate_name' ? 'تشابه اسم'
                            : c.match_type}

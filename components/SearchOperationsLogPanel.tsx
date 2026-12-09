@@ -51,11 +51,11 @@ interface Props {
 }
 
 const INSURANCE_STATUS_OPTIONS = [
-  { value: 'تم التجهيز', label: 'تم التجهيز', color: 'var(--success)', bg: 'rgba(52,211,153,0.15)', border: 'rgba(52,211,153,0.4)' },
-  { value: 'جاري التأمين', label: 'جارٍ التأمين', color: 'var(--info)', bg: 'rgba(56,189,248,0.15)', border: 'rgba(56,189,248,0.4)' },
-  { value: 'مؤمن عليه', label: 'مؤمن عليه', color: 'var(--violet)', bg: 'rgba(167,139,250,0.15)', border: 'rgba(167,139,250,0.4)' },
-  { value: 'مناقضة', label: '⚠️ مناقضة', color: 'var(--warn)', bg: 'var(--warn-wash)', border: 'rgba(251,191,36,0.4)' },
-  { value: 'تم التوريد', label: 'تم التوريد', color: 'var(--primary)', bg: 'rgba(129,140,248,0.15)', border: 'rgba(129,140,248,0.4)' },
+  { value: 'تم التجهيز', label: 'تم التجهيز', color: 'var(--success)', bg: 'var(--success-a15-2)', border: 'var(--success-a4-3)' },
+  { value: 'جاري التأمين', label: 'جارٍ التأمين', color: 'var(--info)', bg: 'var(--sky-a15)', border: 'var(--sky-a4)' },
+  { value: 'مؤمن عليه', label: 'مؤمن عليه', color: 'var(--violet)', bg: 'var(--violet-a15)', border: 'var(--violet-a4-2)' },
+  { value: 'مناقضة', label: '⚠️ مناقضة', color: 'var(--warn)', bg: 'var(--warn-wash)', border: 'var(--warn-a4-3)' },
+  { value: 'تم التوريد', label: 'تم التوريد', color: 'var(--primary)', bg: 'var(--primary-soft-a15-2)', border: 'var(--primary-soft-a4-3)' },
 ];
 
 /* ─── Copyable Number Helper Component ─── */
@@ -80,7 +80,7 @@ function CopyableNumber({ value, label }: { value?: string | null; label?: strin
           setTimeout(() => setCopied(false), 1500);
         }}
         style={{
-          background: copied ? 'rgba(52,211,153,0.25)' : 'var(--ink-wash-5)',
+          background: copied ? 'var(--success-a25-2)' : 'var(--ink-wash-5)',
           border: `1px solid ${copied ? 'var(--success)' : 'var(--ink-wash-9)'}`,
           borderRadius: 6,
           padding: '2px 5px',
@@ -535,12 +535,12 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
       ══════════════════════════════════════════════════════════ */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
         {[
-          { label: 'إجمالي سجل البحث', val: stats.total, color: 'var(--primary)', bg: 'rgba(79,70,229,0.05)', border: 'var(--brand-wash-3)', icon: Search },
-          { label: 'عمليات اليوم', val: stats.today, color: 'var(--info)', bg: 'rgba(2,132,199,0.06)', border: 'rgba(2,132,199,0.08)', icon: Calendar, badge: 'اليوم' },
-          { label: 'جاهز س1 (تسجيل جديد)', val: stats.s1_ready, color: 'var(--success)', bg: 'rgba(52,211,153,0.1)', border: 'rgba(52,211,153,0.25)', icon: FileSpreadsheet },
-          { label: 'جاهز س6 / مستقيل', val: stats.s6_ready, color: 'var(--danger)', bg: 'rgba(253,164,175,0.1)', border: 'rgba(253,164,175,0.25)', icon: AlertTriangle },
-          { label: 'مناقضات تحتاج استيفاء', val: stats.discrepancies, color: 'var(--warn)', bg: 'rgba(251,191,36,0.1)', border: 'rgba(251,191,36,0.25)', icon: AlertTriangle },
-          { label: 'تم التوريد فعلياً', val: stats.supplied, color: 'var(--violet)', bg: 'rgba(167,139,250,0.1)', border: 'rgba(167,139,250,0.25)', icon: ShieldCheck },
+          { label: 'إجمالي سجل البحث', val: stats.total, color: 'var(--primary)', bg: 'var(--primary-a05)', border: 'var(--brand-wash-3)', icon: Search },
+          { label: 'عمليات اليوم', val: stats.today, color: 'var(--info)', bg: 'var(--info-a06)', border: 'var(--info-a08)', icon: Calendar, badge: 'اليوم' },
+          { label: 'جاهز س1 (تسجيل جديد)', val: stats.s1_ready, color: 'var(--success)', bg: 'var(--success-a1-2)', border: 'var(--success-a25-2)', icon: FileSpreadsheet },
+          { label: 'جاهز س6 / مستقيل', val: stats.s6_ready, color: 'var(--danger)', bg: 'var(--pink-a1)', border: 'var(--pink-a25-3)', icon: AlertTriangle },
+          { label: 'مناقضات تحتاج استيفاء', val: stats.discrepancies, color: 'var(--warn)', bg: 'var(--warn-a1-3)', border: 'var(--warn-a25)', icon: AlertTriangle },
+          { label: 'تم التوريد فعلياً', val: stats.supplied, color: 'var(--violet)', bg: 'var(--violet-a1-2)', border: 'var(--violet-a25)', icon: ShieldCheck },
         ].map((c, i) => (
           <div
             key={i}
@@ -607,7 +607,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
       {/* ══════════════════════════════════════════════════════════
           3. TOOLBAR: Search, Dates, Actions & Selection Banner
       ══════════════════════════════════════════════════════════ */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '12px 16px', borderRadius: 16, background: 'rgba(0,0,0,0.25)', border: '1px solid var(--ink-wash-5)' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '12px 16px', borderRadius: 16, background: 'var(--black-a25)', border: '1px solid var(--ink-wash-5)' }}>
 
         {/* Left Side: Filter inputs */}
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, flex: 1, minWidth: 280 }}>
@@ -668,7 +668,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
               display: 'inline-flex', alignItems: 'center', gap: 6,
               padding: '6px 12px', borderRadius: 10, fontSize: 11,
               fontWeight: uniqueOnly ? 800 : 600,
-              background: uniqueOnly ? 'rgba(52,211,153,0.15)' : 'var(--ink-wash-2)',
+              background: uniqueOnly ? 'var(--success-a15-2)' : 'var(--ink-wash-2)',
               border: `1px solid ${uniqueOnly ? 'var(--success)' : 'var(--ink-wash-5)'}`,
               color: 'var(--ink-0)',
               cursor: 'pointer',
@@ -702,7 +702,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
             style={{
               display: 'inline-flex', alignItems: 'center', gap: 6,
               padding: '8px 12px', borderRadius: 10, fontSize: 12, fontWeight: 700,
-              background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.3)',
+              background: 'var(--danger-a15)', border: '1px solid var(--danger-a3)',
               color: 'var(--danger)', cursor: 'pointer',
             }}
             title="مسح جميع عمليات وبحوث اليوم دفعة واحدة وتطهير السجل"
@@ -738,7 +738,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
               border: 'none', color: 'var(--ink-0)',
               cursor: exporting || records.length === 0 ? 'not-allowed' : 'pointer',
               opacity: exporting || records.length === 0 ? 0.6 : 1,
-              boxShadow: selectedIds.size > 0 ? '0 0 14px rgba(16,185,129,0.4)' : 'none',
+              boxShadow: selectedIds.size > 0 ? '0 0 14px var(--success-a4)' : 'none',
               transition: 'all 0.15s ease',
             }}
           >
@@ -763,7 +763,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
             exit={{ opacity: 0, height: 0 }}
             style={{
               padding: '10px 16px', borderRadius: 12,
-              background: 'rgba(16,185,129,0.12)', border: '1.5px solid rgba(16,185,129,0.4)',
+              background: 'var(--success-a12)', border: '1.5px solid var(--success-a4)',
               display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10,
             }}
           >
@@ -778,7 +778,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                   onClick={toggleSelectAll}
                   style={{
                     padding: '3px 10px', borderRadius: 6, fontSize: 11, fontWeight: 800,
-                    background: 'rgba(52,211,153,0.2)', border: '1px solid rgba(52,211,153,0.4)',
+                    background: 'var(--success-a2)', border: '1px solid var(--success-a4-3)',
                     color: 'var(--success)', cursor: 'pointer',
                   }}
                   title="تحديد كافة الموظفين الظاهرين في الجدول حالياً"
@@ -812,7 +812,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                       position: 'absolute', top: 'calc(100% + 4px)', left: 0,
                       background: 'var(--surface)', border: '1px solid var(--ink-wash-8)',
                       borderRadius: 10, padding: 6, zIndex: 50, minWidth: 160,
-                      boxShadow: '0 10px 30px rgba(0,0,0,0.5)',
+                      boxShadow: '0 10px 30px var(--black-a5)',
                       display: 'flex', flexDirection: 'column', gap: 4,
                     }}
                   >
@@ -841,7 +841,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                 style={{
                   display: 'inline-flex', alignItems: 'center', gap: 6,
                   padding: '6px 12px', borderRadius: 8, fontSize: 11, fontWeight: 800,
-                  background: 'rgba(239,68,68,0.25)', border: '1px solid rgba(239,68,68,0.4)',
+                  background: 'var(--danger-a25)', border: '1px solid var(--danger-a4)',
                   color: 'var(--danger)', cursor: 'pointer',
                 }}
               >
@@ -869,7 +869,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
       {/* ══════════════════════════════════════════════════════════
           4. DYNAMIC TABLE (ALL VALUES WHITE + COPYABLE NUMBERS)
       ══════════════════════════════════════════════════════════ */}
-      <div style={{ borderRadius: 18, overflow: 'hidden', border: '1px solid var(--ink-wash-5)', background: 'rgba(255,255,255,0.92)' }}>
+      <div style={{ borderRadius: 18, overflow: 'hidden', border: '1px solid var(--ink-wash-5)', background: 'var(--white-a92)' }}>
         <div style={{ overflowX: 'auto', maxHeight: 580 }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'right', fontSize: 13 }}>
             <thead>
@@ -1039,7 +1039,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                         <span style={{ color: 'var(--ink-0)', fontSize: 13 }}>{r.employee_name || 'بدون اسم'}</span>
                         {r.has_resignation && (
-                          <span style={{ fontSize: 9, padding: '1px 5px', borderRadius: 4, background: 'rgba(244,63,94,0.25)', color: 'var(--ink-0)', border: '1px solid var(--danger)', fontWeight: 800 }}>
+                          <span style={{ fontSize: 9, padding: '1px 5px', borderRadius: 4, background: 'var(--pink-a25-2)', color: 'var(--ink-0)', border: '1px solid var(--danger)', fontWeight: 800 }}>
                             مستقيل
                           </span>
                         )}
@@ -1103,7 +1103,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                           </div>
                         </td>
                         <td style={{ padding: '10px 14px' }}>
-                          <span style={{ display: 'inline-block', fontSize: 11, fontWeight: 800, padding: '3px 10px', borderRadius: 8, background: 'rgba(251,191,36,0.2)', color: 'var(--ink-0)', border: '1px solid var(--warn)' }}>
+                          <span style={{ display: 'inline-block', fontSize: 11, fontWeight: 800, padding: '3px 10px', borderRadius: 8, background: 'var(--warn-a2-2)', color: 'var(--ink-0)', border: '1px solid var(--warn)' }}>
                             ⚠️ مناقضة
                           </span>
                         </td>
@@ -1213,8 +1213,8 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                           type="button"
                           onClick={() => openEditModal(r)}
                           style={{
-                            padding: 6, borderRadius: 6, background: 'rgba(56,189,248,0.2)',
-                            border: '1px solid rgba(56,189,248,0.4)', color: 'var(--ink-0)', cursor: 'pointer',
+                            padding: 6, borderRadius: 6, background: 'var(--sky-a2)',
+                            border: '1px solid var(--sky-a4)', color: 'var(--ink-0)', cursor: 'pointer',
                           }}
                           title="تعديل بيانات وسجل العملية"
                         >
@@ -1225,8 +1225,8 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                           type="button"
                           onClick={() => handleDeleteRow(r.id, r.employee_name)}
                           style={{
-                            padding: 6, borderRadius: 6, background: 'rgba(239,68,68,0.2)',
-                            border: '1px solid rgba(239,68,68,0.4)', color: 'var(--ink-0)', cursor: 'pointer',
+                            padding: 6, borderRadius: 6, background: 'var(--danger-a2)',
+                            border: '1px solid var(--danger-a4)', color: 'var(--ink-0)', cursor: 'pointer',
                           }}
                           title="حذف من سجل البحث"
                         >
@@ -1250,7 +1250,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
           <div
             style={{
               position: 'fixed', inset: 0, zIndex: 1000,
-              background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(10px)',
+              background: 'var(--black-a75)', backdropFilter: 'blur(10px)',
               display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
             }}
           >
@@ -1261,7 +1261,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
               style={{
                 width: '100%', maxWidth: 680, borderRadius: 20,
                 background: 'var(--surface)', border: '1.5px solid var(--brand-wash-5)',
-                boxShadow: '0 25px 60px rgba(0,0,0,0.85)',
+                boxShadow: '0 25px 60px var(--black-a85)',
                 padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: 16,
                 maxHeight: '92vh', overflowY: 'auto',
               }}
@@ -1289,7 +1289,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
               </div>
 
               {/* ── قسم 1: هوية الموظف ── */}
-              <div style={{ background: 'rgba(99,102,241,0.07)', borderRadius: 12, padding: '14px 16px', border: '1px solid var(--brand-wash-2)' }}>
+              <div style={{ background: 'var(--primary-soft-a07)', borderRadius: 12, padding: '14px 16px', border: '1px solid var(--brand-wash-2)' }}>
                 <p style={{ fontSize: 11, fontWeight: 800, color: 'var(--primary)', margin: '0 0 12px', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
                   🪪 بيانات هوية الموظف
                 </p>
@@ -1331,7 +1331,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
               </div>
 
               {/* ── قسم 2: بيانات التأمين ── */}
-              <div style={{ background: 'rgba(56,189,248,0.06)', borderRadius: 12, padding: '14px 16px', border: '1px solid rgba(56,189,248,0.2)' }}>
+              <div style={{ background: 'var(--sky-a06)', borderRadius: 12, padding: '14px 16px', border: '1px solid var(--sky-a2)' }}>
                 <p style={{ fontSize: 11, fontWeight: 800, color: 'var(--info)', margin: '0 0 12px', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
                   🛡️ بيانات التأمين
                 </p>
@@ -1383,7 +1383,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
               </div>
 
               {/* ── قسم 3: بيانات العمل ── */}
-              <div style={{ background: 'rgba(16,185,129,0.06)', borderRadius: 12, padding: '14px 16px', border: '1px solid var(--success-wash-2)' }}>
+              <div style={{ background: 'var(--success-a06)', borderRadius: 12, padding: '14px 16px', border: '1px solid var(--success-wash-2)' }}>
                 <p style={{ fontSize: 11, fontWeight: 800, color: 'var(--success)', margin: '0 0 12px', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
                   💼 بيانات العمل
                 </p>
@@ -1489,7 +1489,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                     rows={2}
                     style={{
                       width: '100%', padding: '10px 12px', borderRadius: 10,
-                      background: 'var(--shadow-wash)', border: '1px solid rgba(251,191,36,0.3)',
+                      background: 'var(--shadow-wash)', border: '1px solid var(--warn-a3-4)',
                       color: 'var(--warn)', fontSize: 12, outline: 'none', boxSizing: 'border-box', resize: 'none',
                     }}
                   />
@@ -1539,7 +1539,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
               </div>
 
               {/* Sync checkbox */}
-              <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontSize: 12, color: 'var(--primary)', background: 'rgba(79,70,229,0.05)', padding: '10px 14px', borderRadius: 10, border: '1px solid var(--brand-wash-2)' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontSize: 12, color: 'var(--primary)', background: 'var(--primary-a05)', padding: '10px 14px', borderRadius: 10, border: '1px solid var(--brand-wash-2)' }}>
                 <input
                   type="checkbox"
                   checked={editForm.syncWithMaster}
@@ -1588,7 +1588,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
           <div
             style={{
               position: 'fixed', inset: 0, zIndex: 1000,
-              background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(8px)',
+              background: 'var(--black-a7)', backdropFilter: 'blur(8px)',
               display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
             }}
           >
@@ -1598,8 +1598,8 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
               exit={{ scale: 0.95, opacity: 0 }}
               style={{
                 width: '100%', maxWidth: 560, borderRadius: 20,
-                background: 'var(--surface)', border: '1.5px solid rgba(56,189,248,0.35)',
-                boxShadow: '0 25px 60px rgba(0,0,0,0.8)',
+                background: 'var(--surface)', border: '1.5px solid var(--sky-a35)',
+                boxShadow: '0 25px 60px var(--black-a8)',
                 padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: 14,
                 maxHeight: '90vh', overflowY: 'auto',
               }}
@@ -1745,7 +1745,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                     placeholder="المستند الناقص أو سبب المناقضة..."
                     style={{
                       width: '100%', padding: '8px 10px', borderRadius: 8,
-                      background: 'var(--shadow-wash)', border: '1px solid rgba(251,191,36,0.3)',
+                      background: 'var(--shadow-wash)', border: '1px solid var(--warn-a3-4)',
                       color: 'var(--warn)', fontSize: 12, outline: 'none', boxSizing: 'border-box',
                     }}
                   />

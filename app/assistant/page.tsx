@@ -194,7 +194,7 @@ export default function AssistantPage() {
               width: 44,
               height: 44,
               borderRadius: 12,
-              background: '#4338ca',
+              background: 'var(--primary-2)',
               color: 'var(--white)',
               display: 'flex',
               alignItems: 'center',
@@ -251,7 +251,7 @@ export default function AssistantPage() {
         role="status"
         aria-live="polite"
         className="glass-card"
-        style={{ ...card, margin: '0 0 1rem', fontSize: '1rem', fontWeight: 700, color: quota && quota.remaining === 0 ? '#fb7185' : 'var(--line)' }}
+        style={{ ...card, margin: '0 0 1rem', fontSize: '1rem', fontWeight: 700, color: quota && quota.remaining === 0 ? 'var(--pink-tone-4)' : 'var(--line)' }}
       >
         {quota === null
           ? 'عدد الأسئلة المتبقية اليوم غير متاح الآن.'
@@ -270,7 +270,7 @@ export default function AssistantPage() {
       >
         <label
           htmlFor="assistant-question"
-          style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem', fontWeight: 700, color: '#cbd5e1' }}
+          style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem', fontWeight: 700, color: 'var(--border-2)' }}
         >
           سؤالك
         </label>
@@ -361,7 +361,7 @@ export default function AssistantPage() {
                     margin: '0.6rem 0 0',
                     padding: '0.7rem 0.9rem',
                     borderRadius: 12,
-                    color: '#fb7185',
+                    color: 'var(--pink-tone-4)',
                     fontSize: '0.9rem',
                     display: 'flex',
                     alignItems: 'flex-start',

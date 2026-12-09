@@ -108,7 +108,7 @@ function CopyableCellNumber({ value, label }: { value?: string | number | null; 
           setTimeout(() => setCopied(false), 1500);
         }}
         style={{
-          background: copied ? 'rgba(52,211,153,0.25)' : 'var(--ink-wash-5)',
+          background: copied ? 'var(--success-a25-2)' : 'var(--ink-wash-5)',
           border: `1px solid ${copied ? 'var(--success)' : 'var(--ink-wash-9)'}`,
           borderRadius: 6,
           padding: '2px 5px',
@@ -167,7 +167,7 @@ function InsJobEditField({ value, saving, onSave, placeholder, mono, label = 'م
           onClick={(e) => { e.stopPropagation(); setDraft(value || ''); setEditing(true); }}
           title={`تعديل ${label} — يُحفظ في الماستر (ملف الموظف)`}
           aria-label={`تعديل ${label}`}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px', borderRadius: 8, fontSize: 10, fontWeight: 800, background: 'var(--warn-wash)', border: '1px solid rgba(251,191,36,0.5)', color: 'var(--warn)', cursor: 'pointer', flexShrink: 0 }}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px', borderRadius: 8, fontSize: 10, fontWeight: 800, background: 'var(--warn-wash)', border: '1px solid var(--warn-a5)', color: 'var(--warn)', cursor: 'pointer', flexShrink: 0 }}
         >
           ✏️ تعديل
         </button>
@@ -951,12 +951,12 @@ export default function LookupPage() {
                             background: isActive
                               ? 'var(--brand-wash-3)'
                               : isBoth
-                                ? 'rgba(16, 185, 129, 0.08)'
+                                ? 'var(--success-a08)'
                                 : 'var(--ink-wash-2)',
                             border: isActive
                               ? '1.5px solid var(--primary)'
                               : isBoth
-                                ? '1px solid rgba(16, 185, 129, 0.4)'
+                                ? '1px solid var(--success-a4)'
                                 : '1px solid var(--ink-wash-5)',
                             color: isActive ? 'var(--ink-0)' : isBoth ? 'var(--success)' : 'var(--ink-4)',
                             cursor: 'pointer',
@@ -1030,8 +1030,8 @@ export default function LookupPage() {
                       fontSize: 12,
                       fontWeight: 800,
                       color: 'var(--info)',
-                      background: 'rgba(2,132,199,0.06)',
-                      border: '1px solid rgba(2,132,199,0.22)',
+                      background: 'var(--info-a06)',
+                      border: '1px solid var(--info-a22)',
                       borderRadius: 10,
                       padding: '4px 12px',
                       display: 'inline-flex',
@@ -1056,8 +1056,8 @@ export default function LookupPage() {
                           fontSize: 12,
                           fontWeight: 800,
                           color: 'var(--success)',
-                          background: 'rgba(52,211,153,0.15)',
-                          border: '1px solid rgba(52,211,153,0.4)',
+                          background: 'var(--success-a15-2)',
+                          border: '1px solid var(--success-a4-3)',
                           borderRadius: 10,
                           padding: '4px 12px',
                           display: 'inline-flex',
@@ -1076,7 +1076,7 @@ export default function LookupPage() {
                           fontWeight: 800,
                           color: 'var(--warn)',
                           background: 'var(--warn-wash)',
-                          border: '1px solid rgba(251,191,36,0.4)',
+                          border: '1px solid var(--warn-a4-3)',
                           borderRadius: 10,
                           padding: '4px 12px',
                           display: 'inline-flex',
@@ -1093,8 +1093,8 @@ export default function LookupPage() {
                         fontSize: 12,
                         fontWeight: 800,
                         color: 'var(--danger)',
-                        background: 'rgba(248,113,113,0.15)',
-                        border: '1px solid rgba(248,113,113,0.4)',
+                        background: 'var(--pink-a15-2)',
+                        border: '1px solid var(--pink-a4-3)',
                         borderRadius: 10,
                         padding: '4px 12px',
                         display: 'inline-flex',
@@ -1258,7 +1258,7 @@ export default function LookupPage() {
                         }}
                       >
                         <span>بحث</span>
-                        <span style={{ fontSize: 10, opacity: 0.7, background: 'rgba(15,23,42,0.14)', padding: '1px 5px', borderRadius: 4, fontFamily: 'monospace' }}>↵</span>
+                        <span style={{ fontSize: 10, opacity: 0.7, background: 'var(--ink-a14)', padding: '1px 5px', borderRadius: 4, fontFamily: 'monospace' }}>↵</span>
                       </button>
                     </div>
                   </div>
@@ -1295,7 +1295,7 @@ export default function LookupPage() {
                 >
                   <div style={{ position: 'relative', width: 60, height: 60, margin: '0 auto 20px' }}>
                     <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', border: '2.5px solid var(--brand-wash-2)', borderTop: '2.5px solid var(--primary)', animation: 'spin-dual 0.9s linear infinite' }} />
-                    <div style={{ position: 'absolute', inset: 10, borderRadius: '50%', border: '2px solid rgba(124,58,237,0.07)', borderBottom: '2px solid var(--violet)', animation: 'spin-dual 0.6s linear infinite reverse' }} />
+                    <div style={{ position: 'absolute', inset: 10, borderRadius: '50%', border: '2px solid var(--primary-a07)', borderBottom: '2px solid var(--violet)', animation: 'spin-dual 0.6s linear infinite reverse' }} />
                     <div style={{ position: 'absolute', inset: 20, borderRadius: '50%', background: 'var(--brand-wash-1)', animation: 'orb-pulse 2s ease-in-out infinite' }} />
                   </div>
                   <h3 style={{ fontSize: 15, fontWeight: 700, color: 'var(--ink-0)', marginBottom: 8 }}>جارٍ فحص بيانات الموظف...</h3>
@@ -1423,8 +1423,8 @@ export default function LookupPage() {
                           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); logPickedToHistory(c); loadEmployeeDetails(c); } }}
                           className="glass-card-hover"
                           style={{
-                            background: isRowSelected ? 'var(--brand-wash-1)' : 'rgba(255, 255, 255, 0.03)',
-                            border: isEmpPicked ? '1.5px solid rgba(129,140,248,0.7)' : '1px solid rgba(255, 255, 255, 0.12)',
+                            background: isRowSelected ? 'var(--brand-wash-1)' : 'var(--white-a03)',
+                            border: isEmpPicked ? '1.5px solid var(--primary-soft-a7)' : '1px solid var(--white-a12)',
                             borderRadius: 16,
                             padding: '14px 16px',
                             display: 'flex',
@@ -1454,8 +1454,8 @@ export default function LookupPage() {
                                   alignItems: 'center',
                                   justifyContent: 'center',
                                   padding: 0,
-                                  border: isEmpPicked ? '2px solid var(--primary)' : '2px solid rgba(15,23,42,0.2)',
-                                  background: isEmpPicked ? 'rgba(129,140,248,0.35)' : 'transparent',
+                                  border: isEmpPicked ? '2px solid var(--primary)' : '2px solid var(--ink-a2)',
+                                  background: isEmpPicked ? 'var(--primary-soft-a35)' : 'transparent',
                                   transition: 'all 0.15s ease',
                                 }}
                               >
@@ -1469,7 +1469,7 @@ export default function LookupPage() {
                               </span>
                             </div>
                             {c.account_display?.status === 'conflict' ? (
-                              <span style={{ fontSize: 10, padding: '3px 8px', borderRadius: 6, fontWeight: 800, background: 'var(--warn-wash)', border: '1px solid rgba(251,191,36,0.5)', color: 'var(--warn)' }}>
+                              <span style={{ fontSize: 10, padding: '3px 8px', borderRadius: 6, fontWeight: 800, background: 'var(--warn-wash)', border: '1px solid var(--warn-a5)', color: 'var(--warn)' }}>
                                 غير محسوم: {c.account_display.masterCode || '—'} / {c.account_display.waradCode || '—'}
                               </span>
                             ) : c.company_account && c.company_account !== '—' ? (
@@ -1478,13 +1478,13 @@ export default function LookupPage() {
                               </span>
                             ) : null}
                             {c.record_kind === 'unlinked_payroll' && (
-                              <span style={{ fontSize: 11, padding: '3px 8px', borderRadius: 6, fontWeight: 800, background: 'var(--warn-wash)', border: '1px solid rgba(251,191,36,0.5)', color: 'var(--warn)' }}>
+                              <span style={{ fontSize: 11, padding: '3px 8px', borderRadius: 6, fontWeight: 800, background: 'var(--warn-wash)', border: '1px solid var(--warn-a5)', color: 'var(--warn)' }}>
                                 غير مربوط بالرقم القومي
                               </span>
                             )}
                           </div>
                           {c.review_flags && c.review_flags.length > 0 && (
-                            <div role="alert" style={{ padding: '8px 12px', borderRadius: 10, background: 'rgba(239,68,68,0.14)', border: '1px solid rgba(239,68,68,0.6)', color: 'var(--danger)', fontSize: 13, fontWeight: 800, lineHeight: 1.6, overflowWrap: 'anywhere' }}>
+                            <div role="alert" style={{ padding: '8px 12px', borderRadius: 10, background: 'var(--danger-a14)', border: '1px solid var(--danger-a6)', color: 'var(--danger)', fontSize: 13, fontWeight: 800, lineHeight: 1.6, overflowWrap: 'anywhere' }}>
                               يحتاج مراجعة من المصدر: {c.review_flags.join('، ')}
                             </div>
                           )}
@@ -1528,12 +1528,12 @@ export default function LookupPage() {
                                         disabled={insJobSaving}
                                         placeholder="اكتب مهنة التأمينات…"
                                         aria-label="مهنة التأمينات"
-                                        style={{ flex: 1, minWidth: 0, background: 'var(--ink-wash-4)', border: '1px solid rgba(251,191,36,0.45)', borderRadius: 8, padding: '5px 8px', fontSize: 12, color: 'var(--ink-0)', outline: 'none' }}
+                                        style={{ flex: 1, minWidth: 0, background: 'var(--ink-wash-4)', border: '1px solid var(--warn-a45)', borderRadius: 8, padding: '5px 8px', fontSize: 12, color: 'var(--ink-0)', outline: 'none' }}
                                       />
                                       <button
                                         onClick={(e) => { e.stopPropagation(); commitEdit(); }}
                                         disabled={insJobSaving}
-                                        style={{ background: 'rgba(52,211,153,0.2)', border: '1px solid rgba(52,211,153,0.5)', color: 'var(--success)', borderRadius: 8, padding: '4px 10px', fontSize: 11, fontWeight: 800, cursor: insJobSaving ? 'wait' : 'pointer', whiteSpace: 'nowrap', opacity: insJobSaving ? 0.6 : 1 }}
+                                        style={{ background: 'var(--success-a2)', border: '1px solid var(--success-a5-2)', color: 'var(--success)', borderRadius: 8, padding: '4px 10px', fontSize: 11, fontWeight: 800, cursor: insJobSaving ? 'wait' : 'pointer', whiteSpace: 'nowrap', opacity: insJobSaving ? 0.6 : 1 }}
                                        aria-label="حفظ مهنة التأمينات">{insJobSaving ? 'بيحفظ…' : 'حفظ'}</button>
                                       <button
                                         onClick={(e) => { e.stopPropagation(); setInsJobEditing(null); }}
@@ -1552,7 +1552,7 @@ export default function LookupPage() {
                                         onClick={(e) => { e.stopPropagation(); setInsJobEditing(nid0); setInsJobDraft(c.insurance_job_title || ''); }}
                                         title="تعديل مهنة التأمينات لهذا الموظف — تُحفظ في ملف الموظف الأساسي"
                                         aria-label="تعديل مهنة التأمينات"
-                                        style={{ background: 'none', border: '1px solid rgba(251,191,36,0.35)', borderRadius: 8, cursor: 'pointer', fontSize: 11, padding: '3px 7px', color: 'var(--warn)', flexShrink: 0 }}
+                                        style={{ background: 'none', border: '1px solid var(--warn-a35-2)', borderRadius: 8, cursor: 'pointer', fontSize: 11, padding: '3px 7px', color: 'var(--warn)', flexShrink: 0 }}
                                       >تعديل</button>
                                     )}
                                   </div>
@@ -1561,7 +1561,7 @@ export default function LookupPage() {
                             </FieldCard>
                             <FieldCard label="الشركة">
                               {c.account_display?.status === 'conflict' ? (
-                                <span style={{ display: 'inline-block', fontSize: 11, padding: '3px 8px', borderRadius: 8, fontWeight: 800, lineHeight: 1.5, whiteSpace: 'normal', wordBreak: 'break-word', textAlign: 'center', background: 'var(--warn-wash)', border: '1px solid rgba(251,191,36,0.5)', color: 'var(--warn)' }}>
+                                <span style={{ display: 'inline-block', fontSize: 11, padding: '3px 8px', borderRadius: 8, fontWeight: 800, lineHeight: 1.5, whiteSpace: 'normal', wordBreak: 'break-word', textAlign: 'center', background: 'var(--warn-wash)', border: '1px solid var(--warn-a5)', color: 'var(--warn)' }}>
                                   غير محسوم: {c.account_display.masterCode || '—'}/{c.account_display.waradCode || '—'}
                                 </span>
                               ) : c.company_account && c.company_account !== '—' ? (
@@ -1612,7 +1612,7 @@ export default function LookupPage() {
                             </FieldCard>
 
                             {/* S1 card: date; recomputes from the green month button picked at the top of the page */}
-                            <div style={{ gridColumn: '1 / -1', background: 'rgba(56,189,248,0.04)', border: '1px solid rgba(56,189,248,0.18)', borderRadius: 12, padding: '8px 12px', minWidth: 0 }}>
+                            <div style={{ gridColumn: '1 / -1', background: 'var(--sky-a04)', border: '1px solid var(--sky-a18)', borderRadius: 12, padding: '8px 12px', minWidth: 0 }}>
                               <div style={{ fontSize: 10, color: 'var(--info)', marginBottom: 4, fontWeight: 700 }}>بداية الاشتراك (س1)</div>
                               <div className="font-mono-pro" style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-0)' }}>
                                 <CopyableCellNumber value={s1Date} label="تاريخ بداية الاشتراك (س1)" />
@@ -1631,12 +1631,12 @@ export default function LookupPage() {
                                   const st = c.s1_info?.status;
                                   const dt = s1Ov?.date || c.s1_info?.calculatedDate || c.s1_info?.recordedDate;
                                   if (s1Ov || st === 'calculated' || c.s1_info?.recordedDate) return (
-                                    <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'rgba(56,189,248,0.15)', border: '1px solid rgba(56,189,248,0.4)', color: 'var(--info)' }}>
+                                    <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'var(--sky-a15)', border: '1px solid var(--sky-a4)', color: 'var(--info)' }}>
                                       ✅ جاهز ({dt})
                                     </span>
                                   );
                                   return (
-                                    <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'rgba(245,158,11,0.15)', border: '1px solid rgba(245,158,11,0.4)', color: 'var(--warn)' }}>
+                                    <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'var(--warn-a15)', border: '1px solid var(--warn-a4-4)', color: 'var(--warn)' }}>
                                       ⚠ يراجع
                                     </span>
                                   );
@@ -1649,17 +1649,17 @@ export default function LookupPage() {
                                   const st = c.s6_info?.status;
                                   const dt = c.s6_info?.calculatedDate;
                                   if (st === 'active') return (
-                                    <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'var(--success-wash)', border: '1px solid rgba(16,185,129,0.4)', color: 'var(--success)' }}>
+                                    <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'var(--success-wash)', border: '1px solid var(--success-a4)', color: 'var(--success)' }}>
                                       🟢 مستمر
                                     </span>
                                   );
                                   if (st === 'calculated') return (
-                                    <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'rgba(253,164,175,0.15)', border: '1px solid rgba(253,164,175,0.4)', color: 'var(--danger)' }}>
+                                    <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'var(--pink-a15-3)', border: '1px solid var(--pink-a4-4)', color: 'var(--danger)' }}>
                                       ✅ جاهز ({dt})
                                     </span>
                                   );
                                   return (
-                                    <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'rgba(245,158,11,0.15)', border: '1px solid rgba(245,158,11,0.4)', color: 'var(--warn)' }}>
+                                    <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'var(--warn-a15)', border: '1px solid var(--warn-a4-4)', color: 'var(--warn)' }}>
                                       ⚠ يراجع
                                     </span>
                                   );
@@ -1668,21 +1668,21 @@ export default function LookupPage() {
                             )}
                             {searchPurpose === 'discrepancy' && (
                               <FieldCard label="موقف المناقضة ⚠️" accent="var(--warn)">
-                                <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'var(--warn-wash)', border: '1px solid rgba(251,191,36,0.4)', color: 'var(--warn)' }}>
+                                <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'var(--warn-wash)', border: '1px solid var(--warn-a4-3)', color: 'var(--warn)' }}>
                                   ⚠️ {c.insurance_status === 'مناقضة' ? 'مناقضة مسجلة' : 'فحص مناقضة'}
                                 </span>
                               </FieldCard>
                             )}
                             {searchPurpose === 'supplied' && (
                               <FieldCard label="موقف التوريد 📤" accent="var(--primary)">
-                                <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'rgba(129,140,248,0.15)', border: '1px solid rgba(129,140,248,0.4)', color: 'var(--primary)' }}>
+                                <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'var(--primary-soft-a15-2)', border: '1px solid var(--primary-soft-a4-3)', color: 'var(--primary)' }}>
                                   {c.insurance_status === 'تم التوريد' ? 'تم التوريد' : 'جاهز للتوريد'}
                                 </span>
                               </FieldCard>
                             )}
                             {searchPurpose === 'archives' && (
                               <FieldCard label="الأرشيف والمستندات 📁" accent="var(--success)">
-                                <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'rgba(52,211,153,0.15)', border: '1px solid rgba(52,211,153,0.4)', color: 'var(--success)' }}>
+                                <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'var(--success-a15-2)', border: '1px solid var(--success-a4-3)', color: 'var(--success)' }}>
                                   📁 فحص الأرشيف
                                 </span>
                               </FieldCard>
@@ -1719,7 +1719,7 @@ export default function LookupPage() {
                       position: 'static',
                       borderRadius: 18,
                       overflow: 'hidden',
-                      border: '2px solid rgba(79,70,229,0.30)',
+                      border: '2px solid var(--primary-a3)',
                       background: 'var(--surface)',
                       boxShadow: 'none',
                     }}>
@@ -1749,7 +1749,7 @@ export default function LookupPage() {
                                 ق.ق: {details.identifiers.national_id || '—'}
                               </span>
                               {details.accountDisplay?.status === 'conflict' ? (
-                                <span style={{ fontSize: 11, padding: '2px 9px', borderRadius: 7, fontWeight: 800, background: 'var(--warn-wash)', border: '1px solid rgba(251,191,36,0.5)', color: 'var(--warn)' }}>
+                                <span style={{ fontSize: 11, padding: '2px 9px', borderRadius: 7, fontWeight: 800, background: 'var(--warn-wash)', border: '1px solid var(--warn-a5)', color: 'var(--warn)' }}>
                                   Account: غير محسوم — دليل: {details.accountDisplay.masterCode || '—'} / وارد: {details.accountDisplay.waradCode || '—'}
                                 </span>
                               ) : details.accountDisplay?.status === 'resolved' && details.accountDisplay.code ? (
@@ -1775,7 +1775,7 @@ export default function LookupPage() {
 
                       {/* Readiness sentence: one plain line from what the checks actually found */}
                       {details.resolved?.gapLine || details.resolved?.activity?.reason ? (
-                        <div style={{ padding: '10px 18px', borderBottom: '1px solid var(--ink-wash-4)', background: 'rgba(79,70,229,0.05)' }}>
+                        <div style={{ padding: '10px 18px', borderBottom: '1px solid var(--ink-wash-4)', background: 'var(--primary-a05)' }}>
                           <span style={{ fontSize: 12.5, color: 'var(--ink-2)', lineHeight: 1.8 }}>
                             {details.resolved?.gapLine || details.resolved?.activity?.reason}
                           </span>
@@ -1865,7 +1865,7 @@ export default function LookupPage() {
                           </div>
                         ))}
                         {/* Insurance profession, editable straight on the card and saved in employees_master */}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '6px 10px', borderRadius: 10, background: 'rgba(251,191,36,0.07)', border: '1px solid rgba(251,191,36,0.35)', gridColumn: 'span 2' }} title="مهنة التأمينات — بتتحفظ في الماستر (ملف الموظف)">
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '6px 10px', borderRadius: 10, background: 'var(--warn-a07)', border: '1px solid var(--warn-a35-2)', gridColumn: 'span 2' }} title="مهنة التأمينات — بتتحفظ في الماستر (ملف الموظف)">
                           <span style={{ fontSize: 13 }}>✏️</span>
                           <div style={{ minWidth: 0, flex: 1 }}>
                             <div style={{ fontSize: 9, color: 'var(--warn)', fontWeight: 700, marginBottom: 1 }}>مهنة التأمينات (تعديل مباشر)</div>
@@ -1919,7 +1919,7 @@ export default function LookupPage() {
                       >
                         <Sparkles style={{ width: 18, height: 18, color: activeProfileTab === 'unified' ? 'var(--white)' : 'var(--primary)' }} />
                         <span>الملف الموحد الشامل</span>
-                        <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 9999, background: activeProfileTab === 'unified' ? 'rgba(255,255,255,0.22)' : 'var(--ink-wash-4)', fontWeight: 800 }}>
+                        <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 9999, background: activeProfileTab === 'unified' ? 'var(--white-a22)' : 'var(--ink-wash-4)', fontWeight: 800 }}>
                           بيانات الـ 13 ورقة
                         </span>
                       </button>
@@ -1950,7 +1950,7 @@ export default function LookupPage() {
                       >
                         <Clock style={{ width: 18, height: 18, color: activeProfileTab === 'timeline' ? 'var(--white)' : 'var(--info)' }} />
                         <span>فحص الشهور والجدول الزمني</span>
-                        <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 9999, background: activeProfileTab === 'timeline' ? 'rgba(255,255,255,0.22)' : 'var(--ink-wash-4)', fontWeight: 800 }}>
+                        <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 9999, background: activeProfileTab === 'timeline' ? 'var(--white-a22)' : 'var(--ink-wash-4)', fontWeight: 800 }}>
                           المرتبات والتأمينات
                         </span>
                       </button>
@@ -2026,7 +2026,7 @@ export default function LookupPage() {
                                         fontSize: 12,
                                         fontWeight: isCurrent ? 800 : 600,
                                         background: isCurrent
-                                          ? 'rgba(79,70,229,0.24)'
+                                          ? 'var(--primary-a24)'
                                           : 'var(--ink-wash-3)',
                                         border: isCurrent ? '1.5px solid var(--primary)' : '1px solid var(--ink-wash-5)',
                                         color: isCurrent ? 'var(--ink-0)' : 'var(--ink-2)',
@@ -2119,7 +2119,7 @@ export default function LookupPage() {
                               {(details.selectedMonthStatus.payrollRecord || details.selectedMonthStatus.insuranceRecord) && (
                                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12, paddingTop: 16, borderTop: '1px solid var(--ink-wash-4)' }}>
                                   {details.selectedMonthStatus.payrollRecord && (
-                                    <div style={{ padding: '1rem', borderRadius: 14, background: 'rgba(0,0,0,0.25)', border: '1px solid var(--ink-wash-4)' }}>
+                                    <div style={{ padding: '1rem', borderRadius: 14, background: 'var(--black-a25)', border: '1px solid var(--ink-wash-4)' }}>
                                       <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--primary)', marginBottom: 10 }}>بيانات المرتبات</p>
                                       <div className="font-mono-pro" style={{ fontSize: 12, color: 'var(--ink-4)', display: 'flex', flexDirection: 'column', gap: 6 }}>
                                         <span>أيام الحضور: <strong style={{ color: 'var(--ink-0)' }}>{String(details.selectedMonthStatus.payrollRecord.attendance_days || '—')}</strong></span>
@@ -2129,7 +2129,7 @@ export default function LookupPage() {
                                     </div>
                                   )}
                                   {details.selectedMonthStatus.insuranceRecord && (
-                                    <div style={{ padding: '1rem', borderRadius: 14, background: 'rgba(0,0,0,0.25)', border: '1px solid var(--ink-wash-4)' }}>
+                                    <div style={{ padding: '1rem', borderRadius: 14, background: 'var(--black-a25)', border: '1px solid var(--ink-wash-4)' }}>
                                       <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--success)', marginBottom: 10 }}>بيانات التأمينات</p>
                                       <div className="font-mono-pro" style={{ fontSize: 12, color: 'var(--ink-4)', display: 'flex', flexDirection: 'column', gap: 6 }}>
                                         <span>الرقم التأميني: <strong style={{ color: 'var(--ink-0)' }}>{String(details.selectedMonthStatus.insuranceRecord.insurance_number || '—')}</strong></span>
@@ -2147,7 +2147,7 @@ export default function LookupPage() {
                         {/* Employee Profile */}
                         <div className="glass-card" style={{ borderRadius: 24, overflow: 'hidden' }}>
                           {/* Header */}
-                          <div style={{ padding: '1.5rem 2rem', background: '#eef2ff', borderBottom: '1px solid var(--brand-wash-2)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+                          <div style={{ padding: '1.5rem 2rem', background: 'var(--bg)', borderBottom: '1px solid var(--brand-wash-2)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
                               <div style={{ width: 56, height: 56, borderRadius: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--brand-wash-3)', border: '1px solid var(--brand-wash-5)' }}>
                                 <User style={{ width: 28, height: 28, color: 'var(--primary)' }} />
@@ -2218,9 +2218,9 @@ export default function LookupPage() {
                             </div>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                               {[
-                                { label: 'في المرتبات', data: details.firstAppearances.payroll, color: 'var(--primary)', bg: 'rgba(79,70,229,0.05)', border: 'var(--brand-wash-2)' },
-                                { label: 'في التأمينات', data: details.firstAppearances.insurance, color: 'var(--success)', bg: 'rgba(16,185,129,0.08)', border: 'var(--success-wash-2)' },
-                                { label: 'في المصدرين معاً', data: details.firstAppearances.both, color: 'var(--violet)', bg: 'rgba(139,92,246,0.08)', border: 'rgba(124,58,237,0.07)' },
+                                { label: 'في المرتبات', data: details.firstAppearances.payroll, color: 'var(--primary)', bg: 'var(--primary-a05)', border: 'var(--brand-wash-2)' },
+                                { label: 'في التأمينات', data: details.firstAppearances.insurance, color: 'var(--success)', bg: 'var(--success-a08)', border: 'var(--success-wash-2)' },
+                                { label: 'في المصدرين معاً', data: details.firstAppearances.both, color: 'var(--violet)', bg: 'var(--violet-a08)', border: 'var(--primary-a07)' },
                               ].map(({ label, data, color, bg, border }) => (
                                 <div key={label} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', borderRadius: 14, background: bg, border: `1px solid ${border}` }}>
                                   <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-4)' }}>{label}:</span>
@@ -2238,7 +2238,7 @@ export default function LookupPage() {
                           {/* Resignation */}
                           <div className="glass-card" style={{ borderRadius: 24, padding: '1.5rem' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20, paddingBottom: 16, borderBottom: '1px solid var(--slate-wash)' }}>
-                              <div style={{ width: 40, height: 40, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(244,63,94,0.1)', border: '1px solid rgba(244,63,94,0.2)' }}>
+                              <div style={{ width: 40, height: 40, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--pink-a1-2)', border: '1px solid var(--pink-a2-2)' }}>
                                 <Briefcase style={{ width: 18, height: 18, color: 'var(--danger)' }} />
                               </div>
                               <div>
@@ -2249,7 +2249,7 @@ export default function LookupPage() {
                             {details.resignation.found ? (
                               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                                 {details.resignation.records.map((r, i) => (
-                                  <div key={i} style={{ padding: '1rem', borderRadius: 14, background: 'rgba(244,63,94,0.08)', border: '1px solid rgba(244,63,94,0.2)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                  <div key={i} style={{ padding: '1rem', borderRadius: 14, background: 'var(--pink-a08)', border: '1px solid var(--pink-a2-2)', display: 'flex', flexDirection: 'column', gap: 8 }}>
                                     {[
                                       { k: 'تاريخ الاستقالة', v: r.resignation_date },
                                       { k: 'آخر يوم عمل', v: r.last_working_day },
@@ -2267,13 +2267,13 @@ export default function LookupPage() {
                               </div>
                             ) : (
                               <div style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 12 }}>
-                                <div style={{ width: 64, height: 64, borderRadius: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(16,185,129,0.12)', border: '2px solid rgba(16,185,129,0.35)', marginBottom: 4 }}>
+                                <div style={{ width: 64, height: 64, borderRadius: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--success-a12)', border: '2px solid var(--success-a35)', marginBottom: 4 }}>
                                   <span style={{ fontSize: 30 }}>✅</span>
                                 </div>
                                 <div>
                                   <p style={{ fontSize: 14, fontWeight: 900, color: 'var(--success)', marginBottom: 6 }}>تم الفحص — لا توجد استقالة مسجلة</p>
                                 </div>
-                                <div style={{ padding: '8px 16px', borderRadius: 10, background: 'rgba(16,185,129,0.08)', border: '1px solid var(--success-wash-2)', fontSize: 11, color: 'var(--success)', fontWeight: 700 }}>
+                                <div style={{ padding: '8px 16px', borderRadius: 10, background: 'var(--success-a08)', border: '1px solid var(--success-wash-2)', fontSize: 11, color: 'var(--success)', fontWeight: 700 }}>
                                   ✓ تم البحث في سجل الاستقالات ولم يُعثر على سجل
                                 </div>
                               </div>
@@ -2384,8 +2384,8 @@ export default function LookupPage() {
                                       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handlePeriodChange(h.year, h.month); } }}
                                       onClick={() => handlePeriodChange(h.year, h.month)}
                                       style={{
-                                        background: isSelected ? 'rgba(79,70,229,0.05)' : 'var(--ink-wash-1)',
-                                        border: `1px solid ${isSelected ? 'rgba(79,70,229,0.24)' : 'var(--ink-wash-4)'}`,
+                                        background: isSelected ? 'var(--primary-a05)' : 'var(--ink-wash-1)',
+                                        border: `1px solid ${isSelected ? 'var(--primary-a24)' : 'var(--ink-wash-4)'}`,
                                         borderRadius: 14,
                                         padding: 14,
                                         display: 'flex',

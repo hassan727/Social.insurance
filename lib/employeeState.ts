@@ -61,7 +61,7 @@ export function resolveChips(input: {
 }
 
 export const chipColors: Record<Tone, { fg: string; bg: string; border: string }> = {
-  danger: { fg: 'var(--danger)', bg: 'rgba(244,63,94,0.15)', border: 'rgba(244,63,94,0.5)' },
-  success: { fg: 'var(--success)', bg: 'rgba(16,185,129,0.13)', border: 'rgba(16,185,129,0.4)' },
+  danger: { fg: 'var(--danger)', bg: 'var(--pink-a15)', border: 'var(--pink-a5-3)' },
+  success: { fg: 'var(--success)', bg: 'var(--success-a13)', border: 'var(--success-a4)' },
   neutral: { fg: 'var(--ink-3)', bg: 'var(--ink-wash-4)', border: 'var(--ink-wash-6)' },
 };

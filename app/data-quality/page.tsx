@@ -206,7 +206,7 @@ export default function DataQualityPage() {
             style={{
               display: 'flex', alignItems: 'center', gap: 8,
               padding: '10px 20px', borderRadius: 12,
-              background: running ? 'rgba(79,70,229,0.05)' : 'var(--primary-2)',
+              background: running ? 'var(--primary-a05)' : 'var(--primary-2)',
               border: '1px solid var(--brand-wash-5)',
               color: 'var(--white)', fontSize: 13, fontWeight: 700, cursor: running ? 'default' : 'pointer',
               boxShadow: running ? 'none' : '0 4px 20px var(--brand-wash-4)',
@@ -221,7 +221,7 @@ export default function DataQualityPage() {
 
         {/* ── Last Run Result ── */}
         {lastRunResult && (
-          <div style={{ marginBottom: 20, padding: '14px 18px', borderRadius: 12, background: lastRunResult.success ? 'var(--success-wash)' : 'rgba(251,113,133,0.08)', border: `1px solid ${lastRunResult.success ? 'rgba(52,211,153,0.25)' : 'rgba(251,113,133,0.25)'}` }}>
+          <div style={{ marginBottom: 20, padding: '14px 18px', borderRadius: 12, background: lastRunResult.success ? 'var(--success-wash)' : 'var(--pink-a08-3)', border: `1px solid ${lastRunResult.success ? 'var(--success-a25-2)' : 'var(--pink-a25-4)'}` }}>
             <div style={{ fontSize: 13, fontWeight: 700, color: lastRunResult.success ? 'var(--success)' : 'var(--danger)', marginBottom: 6 }}>
               {lastRunResult.success ? '✅' : '⚠️'} نتيجة الفحص — {lastRunResult.duration_ms}ms
             </div>
@@ -341,13 +341,13 @@ export default function DataQualityPage() {
                     {(d.value_a || d.value_b) && (
                       <div style={{ display: 'flex', gap: 10, marginTop: 10, flexWrap: 'wrap' }}>
                         {d.source_a && d.value_a && (
-                          <div style={{ flex: 1, minWidth: 120, padding: '8px 10px', borderRadius: 8, background: 'rgba(251,113,133,0.08)', border: '1px solid rgba(251,113,133,0.2)' }}>
+                          <div style={{ flex: 1, minWidth: 120, padding: '8px 10px', borderRadius: 8, background: 'var(--pink-a08-3)', border: '1px solid var(--pink-a2-3)' }}>
                             <div style={{ fontSize: 9, color: 'var(--ink-4)', fontWeight: 700, marginBottom: 3 }}>{d.source_a}</div>
                             <div style={{ fontSize: 12, color: 'var(--danger)', fontWeight: 700 }}>{d.value_a}</div>
                           </div>
                         )}
                         {d.source_b && d.value_b && (
-                          <div style={{ flex: 1, minWidth: 120, padding: '8px 10px', borderRadius: 8, background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(180,83,9,0.08)' }}>
+                          <div style={{ flex: 1, minWidth: 120, padding: '8px 10px', borderRadius: 8, background: 'var(--warn-a08-2)', border: '1px solid var(--danger-a08-2)' }}>
                             <div style={{ fontSize: 9, color: 'var(--ink-4)', fontWeight: 700, marginBottom: 3 }}>{d.source_b}</div>
                             <div style={{ fontSize: 12, color: 'var(--warn)', fontWeight: 700 }}>{d.value_b}</div>
                           </div>

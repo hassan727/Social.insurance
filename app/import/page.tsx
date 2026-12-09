@@ -21,10 +21,10 @@ const SOURCE_TYPES = [
     title: 'برنت التأمينات الاجتماعية',
     desc: 'برنت سيستم التأمينات المعتمد (المؤسسة العربية للتوريدات)',
     icon: ShieldCheck,
-    color: '#06b6d4',
-    bg: 'rgba(6,182,212,0.12)',
-    border: 'rgba(6,182,212,0.35)',
-    activeBg: 'rgba(6,182,212,0.22)',
+    color: 'var(--info-tone-1)',
+    bg: 'var(--info-a12)',
+    border: 'var(--info-a35)',
+    activeBg: 'var(--info-a22-2)',
   },
   {
     id: 'incoming_insurance' as SourceType,
@@ -34,7 +34,7 @@ const SOURCE_TYPES = [
     color: 'var(--primary)',
     bg: 'var(--brand-wash-1)',
     border: 'var(--brand-wash-4)',
-    activeBg: 'rgba(99,102,241,0.18)',
+    activeBg: 'var(--primary-soft-a18)',
   },
   {
     id: 'res' as SourceType,
@@ -42,9 +42,9 @@ const SOURCE_TYPES = [
     desc: 'سجل الاستقالات وآخر يوم عمل',
     icon: FileText,
     color: 'var(--danger)',
-    bg: 'rgba(244,63,94,0.1)',
-    border: 'rgba(244,63,94,0.25)',
-    activeBg: 'rgba(244,63,94,0.15)',
+    bg: 'var(--pink-a1-2)',
+    border: 'var(--pink-a25-2)',
+    activeBg: 'var(--pink-a15)',
   },
   {
     id: 'monthly_payroll' as SourceType,
@@ -52,9 +52,9 @@ const SOURCE_TYPES = [
     desc: 'ملف حضور ومرتبات شهر محدد',
     icon: FileSpreadsheet,
     color: 'var(--violet)',
-    bg: 'rgba(139,92,246,0.1)',
-    border: 'rgba(139,92,246,0.25)',
-    activeBg: 'rgba(124,58,237,0.08)',
+    bg: 'var(--violet-a1-3)',
+    border: 'var(--violet-a25-2)',
+    activeBg: 'var(--primary-a08)',
   },
   {
     id: 'monthly_insurance' as SourceType,
@@ -62,8 +62,8 @@ const SOURCE_TYPES = [
     desc: 'ملف اشتراكات تأمينية لشهر محدد',
     icon: FileCheck,
     color: 'var(--success)',
-    bg: 'rgba(16,185,129,0.1)',
-    border: 'rgba(16,185,129,0.25)',
+    bg: 'var(--success-a1)',
+    border: 'var(--success-a25)',
     activeBg: 'var(--success-wash)',
   },
 ];
@@ -346,7 +346,7 @@ export default function ImportPage() {
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                  <div style={{ width: 48, height: 48, borderRadius: 14, background: 'var(--success-wash-2)', border: '1px solid rgba(16,185,129,0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <div style={{ width: 48, height: 48, borderRadius: 14, background: 'var(--success-wash-2)', border: '1px solid var(--success-a35)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <CheckCircle2 style={{ width: 26, height: 26, color: 'var(--success)' }} />
                   </div>
                   <div>
@@ -387,7 +387,7 @@ export default function ImportPage() {
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                  <div style={{ width: 48, height: 48, borderRadius: 14, background: 'var(--success-wash-2)', border: '1px solid rgba(16,185,129,0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <div style={{ width: 48, height: 48, borderRadius: 14, background: 'var(--success-wash-2)', border: '1px solid var(--success-a35)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <CheckCircle2 style={{ width: 26, height: 26, color: 'var(--success)' }} />
                   </div>
                   <div>
@@ -409,7 +409,7 @@ export default function ImportPage() {
                   { label: 'سجلات مقبولة',  value: importResult.rowsAccepted,  color: 'var(--success)' },
                   { label: 'سجلات مرفوضة',  value: importResult.rowsRejected,  color: 'var(--danger)' },
                 ].map(({ label, value, color }) => (
-                  <div key={label} style={{ padding: '1rem', borderRadius: 14, background: 'rgba(0,0,0,0.25)', border: '1px solid var(--ink-wash-4)' }}>
+                  <div key={label} style={{ padding: '1rem', borderRadius: 14, background: 'var(--black-a25)', border: '1px solid var(--ink-wash-4)' }}>
                     <p style={{ fontSize: 11, color: 'var(--ink-4)', margin: '0 0 5px' }}>{label}</p>
                     <span className="font-mono-pro" style={{ fontSize: 24, fontWeight: 800, color }}>{value ?? 0}</span>
                   </div>
@@ -417,7 +417,7 @@ export default function ImportPage() {
               </div>
 
               {importResult.rejectedReasons?.length ? (
-                <div style={{ marginTop: 14, padding: '1rem', borderRadius: 14, background: 'rgba(244,63,94,0.08)', border: '1px solid rgba(244,63,94,0.2)' }}>
+                <div style={{ marginTop: 14, padding: '1rem', borderRadius: 14, background: 'var(--pink-a08)', border: '1px solid var(--pink-a2-2)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                     <AlertCircle style={{ width: 15, height: 15, color: 'var(--danger)' }} />
                     <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--danger)' }}>أسباب رفض بعض السجلات:</span>
@@ -505,7 +505,7 @@ export default function ImportPage() {
                 initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
                 style={{ overflow: 'hidden', marginBottom: 20 }}
               >
-                <div style={{ padding: '1rem 1.25rem', borderRadius: 16, background: 'rgba(99,102,241,0.08)', border: '1px solid var(--brand-wash-2)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                <div style={{ padding: '1rem 1.25rem', borderRadius: 16, background: 'var(--primary-soft-a08)', border: '1px solid var(--brand-wash-2)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <Calendar style={{ width: 18, height: 18, color: 'var(--primary)' }} />
                     <div>
@@ -530,7 +530,7 @@ export default function ImportPage() {
                       { label: 'الشهر', value: periodMonth, onChange: setPeriodMonth, options: Array.from({ length: 12 }, (_, i) => ({ v: i + 1, l: `${i + 1} · ${new Date(2026, i).toLocaleString('ar-EG', { month: 'long' })}` })) },
                       { label: 'السنة',  value: periodYear,  onChange: setPeriodYear,  options: Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - 3 + i).map((y) => ({ v: y, l: String(y) })) },
                     ].map((sel) => (
-                      <div key={sel.label} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', borderRadius: 12, background: 'var(--ink-wash-4)', border: `1px solid ${sel.value === null ? 'rgba(251,113,133,0.4)' : 'var(--ink-wash-5)'}` }}>
+                      <div key={sel.label} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', borderRadius: 12, background: 'var(--ink-wash-4)', border: `1px solid ${sel.value === null ? 'var(--pink-a4)' : 'var(--ink-wash-5)'}` }}>
                         <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-4)' }}>{sel.label}:</label>
                         <select
                           value={sel.value ?? ''}
@@ -565,9 +565,9 @@ export default function ImportPage() {
               if (e.dataTransfer.files?.[0]) handleFileProcess(e.dataTransfer.files[0]);
             }}
             style={{
-              border: `2px dashed ${isDragging ? activeSrc.color : selectedFile ? 'var(--success)' : 'rgba(100,116,139,0.25)'}`,
+              border: `2px dashed ${isDragging ? activeSrc.color : selectedFile ? 'var(--success)' : 'var(--slate-a25-2)'}`,
               borderRadius: 20, padding: '2.5rem', textAlign: 'center', cursor: 'pointer',
-              background: isDragging ? `${activeSrc.color}08` : selectedFile ? 'rgba(16,185,129,0.05)' : 'var(--ink-wash-1)',
+              background: isDragging ? `${activeSrc.color}08` : selectedFile ? 'var(--success-a05)' : 'var(--ink-wash-1)',
               transition: 'all 0.25s ease',
               transform: isDragging ? 'scale(1.01)' : 'scale(1)',
             }}
@@ -626,7 +626,7 @@ export default function ImportPage() {
                 style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 24px', borderRadius: 14, fontSize: 13, fontWeight: 700, cursor: loadingPreview ? 'not-allowed' : 'pointer' }}
               >
                 {loadingPreview
-                  ? <><span style={{ width: 16, height: 16, borderRadius: '50%', border: '2px solid rgba(255,255,255,0.25)', borderTop: '2px solid #fff', display: 'inline-block', animation: 'spin-dual 0.7s linear infinite' }} />جارٍ قراءة الملف...</>
+                  ? <><span style={{ width: 16, height: 16, borderRadius: '50%', border: '2px solid var(--white-a25)', borderTop: '2px solid var(--surface)', display: 'inline-block', animation: 'spin-dual 0.7s linear infinite' }} />جارٍ قراءة الملف...</>
                   : <><FileSpreadsheet style={{ width: 17, height: 17 }} />معاينة وفحص الملف<ChevronRight style={{ width: 15, height: 15 }} /></>
                 }
               </button>
@@ -669,7 +669,7 @@ export default function ImportPage() {
                       { label: 'تعارض كود (مراجعة)', value: previewCounts.review.import_code_conflict || 0, color: 'var(--danger)' },
                       { label: 'بدون رقم قومي (مراجعة)', value: previewCounts.review.import_no_national_id || 0, color: 'var(--danger)' },
                     ].map((c) => (
-                      <div key={c.label} style={{ background: 'rgba(0,0,0,0.25)', borderRadius: 12, padding: '10px 12px' }}>
+                      <div key={c.label} style={{ background: 'var(--black-a25)', borderRadius: 12, padding: '10px 12px' }}>
                         <div style={{ fontSize: 20, fontWeight: 800, color: c.color }}>{c.value}</div>
                         <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>{c.label}</div>
                       </div>
@@ -732,8 +732,8 @@ export default function ImportPage() {
                           key={col.key}
                           style={{
                             padding: '12px 14px', borderRadius: 14,
-                            background: matched ? 'rgba(16,185,129,0.06)' : col.required ? 'rgba(244,63,94,0.06)' : 'var(--ink-wash-1)',
-                            border: `1px solid ${matched ? 'rgba(16,185,129,0.25)' : col.required ? 'rgba(244,63,94,0.25)' : 'var(--ink-wash-5)'}`,
+                            background: matched ? 'var(--success-a06)' : col.required ? 'var(--pink-a06)' : 'var(--ink-wash-1)',
+                            border: `1px solid ${matched ? 'var(--success-a25)' : col.required ? 'var(--pink-a25-2)' : 'var(--ink-wash-5)'}`,
                             transition: 'all 0.2s',
                           }}
                         >
@@ -754,7 +754,7 @@ export default function ImportPage() {
                               setColumnMapping((p) => ({ ...p, [col.key]: val }));
                               toast.info(`${col.label} → "${val || 'لا شيء'}"`);
                             }}
-                            style={{ width: '100%', background: 'rgba(4,8,20,0.8)', border: '1px solid var(--ink-wash-7)', borderRadius: 10, padding: '7px 10px', fontSize: 12, fontWeight: 600, color: 'var(--ink-0)', outline: 'none', cursor: 'pointer', transition: 'border-color 0.2s' }}
+                            style={{ width: '100%', background: 'var(--black-a8-2)', border: '1px solid var(--ink-wash-7)', borderRadius: 10, padding: '7px 10px', fontSize: 12, fontWeight: 600, color: 'var(--ink-0)', outline: 'none', cursor: 'pointer', transition: 'border-color 0.2s' }}
                             onFocus={(e) => (e.target.style.borderColor = 'var(--primary)')}
                             onBlur={(e) => (e.target.style.borderColor = 'var(--ink-wash-7)')}
                           >
@@ -780,7 +780,7 @@ export default function ImportPage() {
                   </div>
                   <div style={{ borderRadius: 16, overflow: 'hidden', border: '1px solid var(--ink-wash-5)', maxHeight: 280, overflowY: 'auto', overflowX: 'auto' }}>
                     <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'right', minWidth: 600 }}>
-                      <thead style={{ position: 'sticky', top: 0, background: 'rgba(10,15,30,0.98)', borderBottom: '1px solid var(--brand-wash-3)' }}>
+                      <thead style={{ position: 'sticky', top: 0, background: 'var(--ink-a98)', borderBottom: '1px solid var(--brand-wash-3)' }}>
                         <tr>
                           {headers.map((h, i) => (
                             <th key={i} style={{ padding: '10px 14px', fontSize: 11, fontWeight: 700, color: 'var(--ink-4)', textTransform: 'uppercase', letterSpacing: '0.05em', whiteSpace: 'nowrap' }}>{h}</th>
@@ -790,7 +790,7 @@ export default function ImportPage() {
                       <tbody>
                         {previewRows.map((row, rIdx) => (
                           <tr key={rIdx} style={{ borderBottom: '1px solid var(--ink-wash-3)', transition: 'background 0.15s' }}
-                            onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(99,102,241,0.05)')}
+                            onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--primary-soft-a05)')}
                             onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
                           >
                             {headers.map((h, cIdx) => (
@@ -808,7 +808,7 @@ export default function ImportPage() {
                 {/* ════ STEP 3 — Execute Button ════ */}
                 <div style={{ paddingTop: 20, borderTop: '1px solid var(--ink-wash-4)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span style={{ width: 26, height: 26, borderRadius: 8, background: '#059669', color: 'var(--white)', fontSize: 12, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>3</span>
+                    <span style={{ width: 26, height: 26, borderRadius: 8, background: 'var(--success-tone-5)', color: 'var(--white)', fontSize: 12, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>3</span>
                     <p style={{ fontSize: 12, color: 'var(--ink-4)', margin: 0, maxWidth: 420 }}>
                       الضغط على الاعتماد سيحفظ البيانات مع قيود منع التكرار وحساب أول ظهور تلقائياً.
                     </p>
@@ -820,18 +820,18 @@ export default function ImportPage() {
                     disabled={importing || previewing}
                     style={{
                       display: 'flex', alignItems: 'center', gap: 10, padding: '13px 28px', borderRadius: 14, fontSize: 14, fontWeight: 800, cursor: (importing || previewing) ? 'not-allowed' : 'pointer',
-                      background: '#059669',
-                      border: '1px solid rgba(16,185,129,0.4)',
+                      background: 'var(--success-tone-5)',
+                      border: '1px solid var(--success-a4)',
                       color: 'var(--white)',
                       boxShadow: '0 4px 20px var(--success-line), inset 0 1px 0 var(--ink-wash-6)',
                       transition: 'all 0.25s ease',
                       opacity: (importing || previewing) ? 0.45 : 1,
                     }}
-                    onMouseEnter={(e) => { if (!importing) e.currentTarget.style.boxShadow = '0 8px 32px rgba(16,185,129,0.45)'; }}
+                    onMouseEnter={(e) => { if (!importing) e.currentTarget.style.boxShadow = '0 8px 32px var(--success-a45-2)'; }}
                     onMouseLeave={(e) => { e.currentTarget.style.boxShadow = '0 4px 20px var(--success-line), inset 0 1px 0 var(--ink-wash-6)'; }}
                   >
                     {importing
-                      ? <><span style={{ width: 18, height: 18, borderRadius: '50%', border: '2px solid rgba(255,255,255,0.3)', borderTop: '2px solid #fff', display: 'inline-block', animation: 'spin-dual 0.7s linear infinite' }} />جارٍ الاستيراد...</>
+                      ? <><span style={{ width: 18, height: 18, borderRadius: '50%', border: '2px solid var(--white-a3)', borderTop: '2px solid var(--surface)', display: 'inline-block', animation: 'spin-dual 0.7s linear infinite' }} />جارٍ الاستيراد...</>
                       : <><CheckCircle2 style={{ width: 19, height: 19 }} />اعتماد وحقن البيانات في القاعدة<ArrowLeft style={{ width: 16, height: 16 }} /></>
                     }
                   </button>

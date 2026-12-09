@@ -81,7 +81,7 @@ export default function HomePage() {
   }, []);
 
   return (
-    <div style={{ minHeight: '100vh', background: '#080d1a', color: '#f8fafc', paddingBottom: 60 }} dir="rtl">
+    <div style={{ minHeight: '100vh', background: 'var(--ink-tone-2)', color: 'var(--surface-2)', paddingBottom: 60 }} dir="rtl">
       <Navbar />
 
       <main style={{ maxWidth: 1400, margin: '0 auto', padding: '36px 24px' }}>
@@ -96,7 +96,7 @@ export default function HomePage() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
             <span style={{
               display: 'inline-flex', alignItems: 'center', gap: 6,
-              background: 'rgba(99,102,241,0.15)', border: '1px solid rgba(99,102,241,0.3)',
+              background: 'var(--primary-soft-a15)', border: '1px solid var(--primary-soft-a3-3)',
               color: 'var(--primary-2)', padding: '4px 12px', borderRadius: 9999, fontSize: 12, fontWeight: 800,
             }}>
               <Sparkles style={{ width: 13, height: 13 }} />
@@ -118,14 +118,14 @@ export default function HomePage() {
           <div style={{ background: 'var(--on-dark-wash-1)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 20 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
               <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-faint)' }}>إجمالي الموظفين</span>
-              <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(99,102,241,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Users style={{ width: 18, height: 18, color: '#818cf8' }} />
+              <div style={{ width: 36, height: 36, borderRadius: 10, background: 'var(--primary-soft-a15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Users style={{ width: 18, height: 18, color: 'var(--primary-soft-tone-1)' }} />
               </div>
             </div>
             <div style={{ fontSize: 30, fontWeight: 900, color: 'var(--white)', fontFamily: 'monospace' }}>
               {loading ? '—' : stats.totalEmployees.toLocaleString()}
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, fontSize: 12, color: '#34d399' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, fontSize: 12, color: 'var(--success-tone-2)' }}>
               <TrendingUp style={{ width: 14, height: 14 }} /> قاعدة بيانات موحدة
             </div>
           </div>
@@ -134,7 +134,7 @@ export default function HomePage() {
           <div style={{ background: 'var(--on-dark-wash-1)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 20 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
               <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-faint)' }}>Account غاز مصر (E.G)</span>
-              <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(56,189,248,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <div style={{ width: 36, height: 36, borderRadius: 10, background: 'var(--sky-a15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <Building2 style={{ width: 18, height: 18, color: 'var(--accent-sky)' }} />
               </div>
             </div>
@@ -150,11 +150,11 @@ export default function HomePage() {
           <div style={{ background: 'var(--on-dark-wash-1)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 20 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
               <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-faint)' }}>Account مودرن جاز (m.g)</span>
-              <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(168,85,247,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Building2 style={{ width: 18, height: 18, color: '#c084fc' }} />
+              <div style={{ width: 36, height: 36, borderRadius: 10, background: 'var(--violet-a15-2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Building2 style={{ width: 18, height: 18, color: 'var(--violet-tone-2)' }} />
               </div>
             </div>
-            <div style={{ fontSize: 30, fontWeight: 900, color: '#c084fc', fontFamily: 'monospace' }}>
+            <div style={{ fontSize: 30, fontWeight: 900, color: 'var(--violet-tone-2)', fontFamily: 'monospace' }}>
               {loading ? '—' : stats.mgCount.toLocaleString()}
             </div>
             <div style={{ marginTop: 8, fontSize: 12, color: 'var(--text-muted)' }}>
@@ -166,11 +166,11 @@ export default function HomePage() {
           <div style={{ background: 'var(--on-dark-wash-1)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 20 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
               <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-faint)' }}>المؤمن عليهم</span>
-              <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(16,185,129,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <ShieldCheck style={{ width: 18, height: 18, color: '#34d399' }} />
+              <div style={{ width: 36, height: 36, borderRadius: 10, background: 'var(--success-a15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <ShieldCheck style={{ width: 18, height: 18, color: 'var(--success-tone-2)' }} />
               </div>
             </div>
-            <div style={{ fontSize: 30, fontWeight: 900, color: '#34d399', fontFamily: 'monospace' }}>
+            <div style={{ fontSize: 30, fontWeight: 900, color: 'var(--success-tone-2)', fontFamily: 'monospace' }}>
               {loading ? '—' : stats.insuredCount.toLocaleString()}
             </div>
             <div style={{ marginTop: 8, fontSize: 12, color: 'var(--text-muted)' }}>
@@ -182,8 +182,8 @@ export default function HomePage() {
         {/* Quality & Conflicts Alert Bar */}
         {(stats.openDiscrepancies > 0 || stats.pendingMatches > 0) && (
           <div style={{
-            background: stats.criticalDiscrepancies > 0 ? 'rgba(239,68,68,0.08)' : 'rgba(245,158,11,0.08)',
-            border: `1px solid ${stats.criticalDiscrepancies > 0 ? 'rgba(239,68,68,0.25)' : 'rgba(245,158,11,0.25)'}`,
+            background: stats.criticalDiscrepancies > 0 ? 'var(--danger-a08)' : 'var(--warn-a08)',
+            border: `1px solid ${stats.criticalDiscrepancies > 0 ? 'var(--danger-a25)' : 'var(--warn-a25-2)'}`,
             borderRadius: 16,
             padding: '16px 20px',
             marginBottom: 32,
@@ -196,10 +196,10 @@ export default function HomePage() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <div style={{
                 width: 38, height: 38, borderRadius: 10,
-                background: stats.criticalDiscrepancies > 0 ? 'rgba(239,68,68,0.2)' : 'rgba(245,158,11,0.2)',
+                background: stats.criticalDiscrepancies > 0 ? 'var(--danger-a2)' : 'var(--warn-a2)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
               }}>
-                <AlertTriangle style={{ width: 20, height: 20, color: stats.criticalDiscrepancies > 0 ? '#ef4444' : '#f59e0b' }} />
+                <AlertTriangle style={{ width: 20, height: 20, color: stats.criticalDiscrepancies > 0 ? 'var(--danger-tone-1)' : 'var(--warn-tone-1)' }} />
               </div>
               <div>
                 <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--white)' }}>
@@ -218,7 +218,7 @@ export default function HomePage() {
                 style={{
                   display: 'flex', alignItems: 'center', gap: 6,
                   padding: '8px 16px', borderRadius: 8,
-                  background: '#ef4444', color: 'var(--white)', fontSize: 13, fontWeight: 700,
+                  background: 'var(--danger-tone-1)', color: 'var(--white)', fontSize: 13, fontWeight: 700,
                   textDecoration: 'none',
                 }}
               >
@@ -230,7 +230,7 @@ export default function HomePage() {
                   style={{
                     display: 'flex', alignItems: 'center', gap: 6,
                     padding: '8px 16px', borderRadius: 8,
-                    background: 'rgba(255,255,255,0.1)', color: 'var(--white)', fontSize: 13, fontWeight: 700,
+                    background: 'var(--white-a1)', color: 'var(--white)', fontSize: 13, fontWeight: 700,
                     textDecoration: 'none',
                   }}
                 >
@@ -256,8 +256,8 @@ export default function HomePage() {
             >
               <div style={{ background: 'var(--on-dark-wash-1)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 24, height: '100%' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-                  <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(99,102,241,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <Users style={{ width: 22, height: 22, color: '#818cf8' }} />
+                  <div style={{ width: 44, height: 44, borderRadius: 12, background: 'var(--primary-soft-a2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <Users style={{ width: 22, height: 22, color: 'var(--primary-soft-tone-1)' }} />
                   </div>
                   <ArrowUpRight style={{ width: 18, height: 18, color: 'var(--text-muted)' }} />
                 </div>
@@ -278,8 +278,8 @@ export default function HomePage() {
             >
               <div style={{ background: 'var(--on-dark-wash-1)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 24, height: '100%' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-                  <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(168,85,247,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <Search style={{ width: 22, height: 22, color: '#c084fc' }} />
+                  <div style={{ width: 44, height: 44, borderRadius: 12, background: 'var(--violet-a2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <Search style={{ width: 22, height: 22, color: 'var(--violet-tone-2)' }} />
                   </div>
                   <ArrowUpRight style={{ width: 18, height: 18, color: 'var(--text-muted)' }} />
                 </div>
@@ -300,8 +300,8 @@ export default function HomePage() {
             >
               <div style={{ background: 'var(--on-dark-wash-1)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 24, height: '100%' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-                  <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(6,182,212,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <Sliders style={{ width: 22, height: 22, color: '#06b6d4' }} />
+                  <div style={{ width: 44, height: 44, borderRadius: 12, background: 'var(--info-a2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <Sliders style={{ width: 22, height: 22, color: 'var(--info-tone-1)' }} />
                   </div>
                   <ArrowUpRight style={{ width: 18, height: 18, color: 'var(--text-muted)' }} />
                 </div>
@@ -322,8 +322,8 @@ export default function HomePage() {
             >
               <div style={{ background: 'var(--on-dark-wash-1)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 24, height: '100%' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-                  <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(245,158,11,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <AlertTriangle style={{ width: 22, height: 22, color: '#f59e0b' }} />
+                  <div style={{ width: 44, height: 44, borderRadius: 12, background: 'var(--warn-a2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <AlertTriangle style={{ width: 22, height: 22, color: 'var(--warn-tone-1)' }} />
                   </div>
                   <ArrowUpRight style={{ width: 18, height: 18, color: 'var(--text-muted)' }} />
                 </div>
@@ -344,8 +344,8 @@ export default function HomePage() {
             >
               <div style={{ background: 'var(--on-dark-wash-1)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 24, height: '100%' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-                  <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(236,72,153,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <GitMerge style={{ width: 22, height: 22, color: '#ec4899' }} />
+                  <div style={{ width: 44, height: 44, borderRadius: 12, background: 'var(--pink-a2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <GitMerge style={{ width: 22, height: 22, color: 'var(--pink-tone-1)' }} />
                   </div>
                   <ArrowUpRight style={{ width: 18, height: 18, color: 'var(--text-muted)' }} />
                 </div>
@@ -367,7 +367,7 @@ export default function HomePage() {
               <div style={{ background: 'var(--on-dark-wash-1)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 24, height: '100%' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
                   <div style={{ width: 44, height: 44, borderRadius: 12, background: 'var(--success-wash-2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <UploadCloud style={{ width: 22, height: 22, color: '#34d399' }} />
+                    <UploadCloud style={{ width: 22, height: 22, color: 'var(--success-tone-2)' }} />
                   </div>
                   <ArrowUpRight style={{ width: 18, height: 18, color: 'var(--text-muted)' }} />
                 </div>
