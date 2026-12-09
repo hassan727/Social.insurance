@@ -3,8 +3,15 @@ import { supabaseService } from '@/lib/supabaseServer';
 import { canonicalizeRow, baseSheetName, buildEmployeeSheetViews, displayPhone, type EmployeeSheetView } from './sheetFields';
 import { resolveAccountRecord } from '@/lib/accountResolver';
 import { computeActivity, loadActivityContext, type ActivityInput } from '@/lib/activityStatus';
-import { accountNeedsBoth } from '@/lib/monthLighting';
+import { buildLitMonths } from '@/lib/monthLighting';
 import { resolveEmployeeState, type ResolvedEmployeeState } from '@/lib/employeeReconciliation';
+import { parseAnyDate } from '@/lib/dates';
+
+/** A date cell from any source as yyyy-mm-dd; other values keep their text. */
+const isoDateOrNull = (v: unknown): string | null => {
+  if (v === null || v === undefined || v === '') return null;
+  return parseAnyDate(v) ?? String(v).trim();
+};
 
 export interface S1CalculationInfo {
   calculatedDate: string | null;
@@ -252,6 +259,8 @@ export interface SearchCandidate {
   activity_months?: string[];
   sources?: string[];
   joint_periods?: string[];
+  /** Source of each lit month: payroll / insurance / both (owner rule, 2026-12-07). */
+  joint_period_sources?: Record<string, string>;
   target_month_status?: {
     year: number;
     month: number;
@@ -336,9 +345,9 @@ function mergeIntoPersonMap(
       insurance_number: raw.insurance_number ? String(raw.insurance_number).trim() : null,
       job_title: (raw.current_job_title || raw.job_title) ? String(raw.current_job_title || raw.job_title).trim() : null,
       insurance_job_title: raw.insurance_job_title ? String(raw.insurance_job_title).trim() : null,
-      subscription_start_date: (raw.insurance_start_date || raw.subscription_start_date) ? String(raw.insurance_start_date || raw.subscription_start_date).trim() : null,
-      subscription_end_date: raw.subscription_end_date ? String(raw.subscription_end_date).trim() : null,
-      hire_date: raw.hire_date ? String(raw.hire_date).trim() : null,
+      subscription_start_date: isoDateOrNull(raw.insurance_start_date || raw.subscription_start_date),
+      subscription_end_date: isoDateOrNull(raw.subscription_end_date),
+      hire_date: isoDateOrNull(raw.hire_date),
       phone_number: raw.phone_number ? String(raw.phone_number).trim() : null,
     };
 
@@ -423,6 +432,7 @@ async function enrichPersonDrafts(
       let firstBothM: number | null = null;
       let attendanceDays: string | null = null;
       const jointPeriods: string[] = [];
+      const jointPeriodSources: Record<string, string> = {};
       let targetMonthStatus: {
         year: number;
         month: number;
@@ -454,7 +464,7 @@ async function enrichPersonDrafts(
           // Fetch all payroll records ordered ascending
           supabaseService
             .from('monthly_payroll_records')
-            .select('period_year, period_month, attendance_days')
+            .select('period_year, period_month, attendance_days, account_id')
             .or(orClause)
             .order('period_year', { ascending: true })
             .order('period_month', { ascending: true }),
@@ -462,7 +472,7 @@ async function enrichPersonDrafts(
           // Fetch all monthly insurance records ordered ascending
           supabaseService
             .from('monthly_insurance_records')
-            .select('period_year, period_month')
+            .select('period_year, period_month, account_id')
             .or(orClause)
             .order('period_year', { ascending: true })
             .order('period_month', { ascending: true }),
@@ -528,21 +538,40 @@ async function enrichPersonDrafts(
         // rows are withheld while the account is unresolved.
         const masterRaw = p.masterAccountRaw || (masterData.data?.company_account as string) || null;
         const waradRaw = p.waradAccountRaw || (incomingData.data?.company_account as string) || null;
-        const [masterAcc, waradAcc] = await Promise.all([
+        // Account decision (owner rule, 2026-12-07): the monthly rows decide,
+        // because those are the actual transactions; when they sit in more than
+        // one account the most recent month wins. With no monthly rows at all,
+        // the 13-tab workbook decides. The warad sheet never decides on its own:
+        // it stays visible as a warning when it disagrees.
+        const monthlyRows = [
+          ...(payData.data || []).map((r) => ({ y: Number(r.period_year), m: Number(r.period_month), a: Number(r.account_id), pay: true })),
+          ...(miData.data || []).map((r) => ({ y: Number(r.period_year), m: Number(r.period_month), a: Number(r.account_id), pay: false })),
+        ].filter((r) => Number.isInteger(r.a) && r.a > 0);
+        monthlyRows.sort((x, y) => (y.y - x.y) || (y.m - x.m) || (Number(y.pay) - Number(x.pay)));
+        const monthlyAccountId = monthlyRows.length ? monthlyRows[0].a : null;
+
+        const [masterAcc, waradAcc, monthlyAcc] = await Promise.all([
           masterRaw ? resolveAccountRecord(masterRaw) : Promise.resolve(null),
           waradRaw ? resolveAccountRecord(waradRaw) : Promise.resolve(null),
+          monthlyAccountId !== null ? resolveAccountRecord(String(monthlyAccountId)) : Promise.resolve(null),
         ]);
-        const isConflict = Boolean(masterAcc && waradAcc && masterAcc.id !== waradAcc.id);
-        const resolvedAcc = masterAcc && waradAcc && masterAcc.id === waradAcc.id ? masterAcc : (masterAcc || waradAcc);
-        accountDisplay = isConflict
-          ? { status: 'conflict' as const, code: null, masterCode: masterAcc?.account_code ?? null, waradCode: waradAcc?.account_code ?? null }
-          : resolvedAcc
-            ? { status: (masterAcc && waradAcc ? 'resolved' : 'single') as 'resolved' | 'single', code: resolvedAcc.account_code, masterCode: masterAcc?.account_code ?? null, waradCode: waradAcc?.account_code ?? null }
-            : { status: 'unknown' as const, code: null, masterCode: null, waradCode: null };
-        if (isConflict) {
-          companyAccount = null;
-        } else if (resolvedAcc) {
-          companyAccount = resolvedAcc.account_code;
+        const decidedAcc = monthlyAcc || masterAcc || null;
+        const accountWarning = Boolean(
+          decidedAcc &&
+            ((masterAcc && masterAcc.id !== decidedAcc.id) || (waradAcc && waradAcc.id !== decidedAcc.id))
+        );
+        const masterCodeShown = masterAcc?.account_code ?? null;
+        const waradCodeShown = waradAcc?.account_code ?? null;
+        accountDisplay = decidedAcc
+          ? {
+              status: (accountWarning ? 'conflict' : monthlyAcc && masterAcc ? 'resolved' : 'single') as 'conflict' | 'resolved' | 'single',
+              code: decidedAcc.account_code,
+              masterCode: masterCodeShown,
+              waradCode: waradCodeShown,
+            }
+          : { status: 'unknown' as const, code: null, masterCode: masterCodeShown, waradCode: waradCodeShown };
+        if (decidedAcc) {
+          companyAccount = decidedAcc.account_code;
         }
 
         const payrolls = payData.data || [];
@@ -557,13 +586,15 @@ async function enrichPersonDrafts(
           resignationSummary = `مستقيل ${rDate} ${rType}`.trim();
         }
 
-        // Month lighting rule (owner, 2026-12-01): every account except the
-        // "both sources" accounts lights a month on payroll alone.
-        if (!accountNeedsBoth(companyAccount)) {
-          for (const pr of payrolls) {
-            const pKey = `${pr.period_year}-${pr.period_month}`;
-            if (!jointPeriods.includes(pKey)) jointPeriods.push(pKey);
-          }
+        // Month lighting rule (owner, 2026-12-07): a month lights when the
+        // employee is in that month's payroll, or that month's insurance, or
+        // both. Every account. The source of each lit month is kept so the
+        // label can say what the month actually holds.
+        const payrollMonthKeys = payrolls.map((pr) => `${pr.period_year}-${pr.period_month}`);
+        const insuranceMonthKeys = insurances.map((mi) => `${mi.period_year}-${mi.period_month}`);
+        for (const lit of buildLitMonths(payrollMonthKeys, insuranceMonthKeys)) {
+          jointPeriods.push(lit.key);
+          jointPeriodSources[lit.key] = lit.source;
         }
 
         // Calculate all joint appearance periods (both payroll and insurance together)
@@ -673,7 +704,11 @@ async function enrichPersonDrafts(
         // monthly-derived claim (they are computed from rows that are NOT
         // account-scoped at this level) and never present absence of monthly
         // evidence as affirmative employment/termination.
-        const withhold = accountDisplay?.status === 'conflict';
+        // A disagreement between the sheets is a warning, not a block (owner
+        // rule, 2026-12-07): which month a person is in, and his computed
+        // status, are facts about the person, not about a spelling of the
+        // account. The warning badge stays on the card through account_display.
+        const withhold = false;
         const withheldS6: S6CalculationInfo = {
           calculatedDate: null, formula: '—', sourceMonth: null, sourceYear: null,
           daysInMonth: null, workDays: null,
@@ -709,7 +744,8 @@ async function enrichPersonDrafts(
           source: 'consolidated',
           source_label: Array.from(p.sources).join(' • '),
           sources: Array.from(p.sources),
-          joint_periods: withhold ? [] : jointPeriods,
+          joint_periods: jointPeriods,
+          joint_period_sources: jointPeriodSources,
           target_month_status: withhold ? null : targetMonthStatus,
           s1_info: withhold ? undefined : s1_info,
           s6_info: withhold ? withheldS6 : s6_info,
@@ -1084,9 +1120,9 @@ export interface EmployeeDetailsResult {
 
 
 export function plainMonthState(hasPayFile: boolean, hasInsFile: boolean, inPay: boolean, inIns: boolean): string {
-  if (inPay && inIns) return 'في الاتنين';
-  if (inPay) return 'في المرتبات بس';
-  if (inIns) return 'في التأمينات بس';
+  if (inPay && inIns) return 'مسجل في كلا الشيتين';
+  if (inPay) return 'مرتبات فقط';
+  if (inIns) return 'تأمينات فقط';
   if (!hasPayFile && !hasInsFile) return 'ملفات الشهر غير مستوردة';
   return 'مش موجود';
 }
@@ -1253,65 +1289,69 @@ export async function getEmployeeFullDetails(params: {
   // surfaced as a conflict and facts stay UNscoped — never silently filtered
   // by an untrusted source. A single available source scopes with a visible
   // pending-confirmation note. No source at all stays unscoped + noted.
+  // Account decision (owner rule, 2026-12-07), the SAME rule as the search
+  // card, so the summary and this panel can never disagree: the monthly rows
+  // decide, because those are the actual transactions (the most recent month
+  // wins when they sit in more than one account); with no monthly rows at all
+  // the 13-tab workbook decides; the warad sheet only ever produces a warning.
+  // A disagreement stays visible and never blocks the monthly facts.
   const masterAccountId = (masterEmp?.account_id as number | null) ?? null;
   const waradAccountId = resolveAccountText(incomingRecord?.company_account);
-  let resolvedAccountId: number | null = null;
-  let accountContradiction = false;
-  if (masterAccountId !== null && waradAccountId !== null) {
-    if (masterAccountId === waradAccountId) {
-      resolvedAccountId = masterAccountId;
-    } else {
-      // FAIL CLOSED: a known contradiction withholds attributed monthly
-      // facts entirely — an unscoped fetch would merge both accounts' rows
-      // into one timeline, which is the original contamination bug.
-      accountContradiction = true;
-      const codeOf = (id: number) => (allAccounts || []).find((a) => a.id === id)?.account_code ?? String(id);
-      conflicts.push(`تعارض حساب: الدليل ينسب الموظف إلى "${codeOf(masterAccountId)}" بينما وارد التأمين ينسبه إلى "${codeOf(waradAccountId)}" — حُجبت السجلات الشهرية حتى حسم الحساب وتحتاج مراجعة`);
-    }
-  } else if (masterAccountId !== null || waradAccountId !== null) {
-    resolvedAccountId = masterAccountId ?? waradAccountId;
-    conflicts.push('نسبة الحساب معتمدة على مصدر واحد فقط — تحتاج تأكيداً من المصدر الآخر');
-  } else if (requestedAccountId !== null) {
-    // The user picked one account-labeled search result: its account scopes every monthly fact.
-    resolvedAccountId = requestedAccountId;
-  }
+  const codeOf = (id: number) => (allAccounts || []).find((a) => a.id === id)?.account_code ?? String(id);
 
-  // When neither source resolves an account, the monthly rows' OWN
-  // account_id is the remaining source. If every attributed row agrees on
-  // exactly one account, scope to it (single-source, noted). If the rows
-  // span several accounts, FAIL CLOSED: withhold them rather than merge.
-  let withholdMonthly = resolvedAccountId === null;
-  if (resolvedAccountId === null && !accountContradiction && (hasValidNid || employee_code)) {
-    const probes: { account_id: number | null }[] = [];
+  let monthlyAccountId: number | null = null;
+  const monthlySpans = new Map<number, number>();
+  let unattributedMonthly = 0;
+  if (hasValidNid || employee_code) {
+    const probes: { account_id: number | null; period_year: number | null; period_month: number | null }[] = [];
     for (const table of ['monthly_payroll_records', 'monthly_insurance_records'] as const) {
-      let q = supabaseService.from(table).select('account_id');
+      let q = supabaseService.from(table).select('account_id, period_year, period_month');
       if (hasValidNid) q = q.eq('national_id', cleanNid);
       else if (employee_code) q = q.eq('employee_code', employee_code);
       const { data: probeRows } = await q.limit(5000);
-      if (probeRows) probes.push(...(probeRows as { account_id: number | null }[]));
+      if (probeRows) probes.push(...(probeRows as { account_id: number | null; period_year: number | null; period_month: number | null }[]));
     }
-    const byAccount = new Map<number, number>();
-    let unattributed = 0;
+    const attributed = probes.filter((r) => r.account_id !== null && r.account_id !== undefined);
+    attributed.sort((a, b) => ((b.period_year ?? 0) - (a.period_year ?? 0)) || ((b.period_month ?? 0) - (a.period_month ?? 0)));
+    if (attributed.length) monthlyAccountId = attributed[0].account_id as number;
     for (const row of probes) {
       const aid = row.account_id;
-      if (aid === null || aid === undefined) unattributed++;
-      else byAccount.set(aid, (byAccount.get(aid) ?? 0) + 1);
-    }
-    const codeOf = (id: number) => (allAccounts || []).find((a) => a.id === id)?.account_code ?? String(id);
-    if (byAccount.size === 1) {
-      resolvedAccountId = [...byAccount.keys()][0];
-      withholdMonthly = false;
-      conflicts.push('نسبة الحساب مستمدة من السجلات الشهرية نفسها (مصدر واحد) — تحتاج تأكيداً');
-      if (unattributed > 0) {
-        conflicts.push(`${unattributed} سجل شهري بلا حساب مؤكد — أُقصي من العرض ويحتاج مراجعة`);
-      }
-    } else if (byAccount.size > 1) {
-      const parts = [...byAccount.entries()].map(([id, n]) => `"${codeOf(id)}" (${n})`);
-      conflicts.push(`تعارض حساب: السجلات الشهرية نفسها موزعة على حسابات متعددة: ${parts.join('، ')}${unattributed ? ` إضافة إلى ${unattributed} بلا حساب` : ''} — حُجبت السجلات الشهرية حتى حسم الحساب`);
-    } else if (unattributed > 0) {
-      conflicts.push(`${unattributed} سجل شهري بلا أي نسبة حساب مؤكدة — حُجبت وتحتاج مراجعة`);
+      if (aid === null || aid === undefined) unattributedMonthly++;
+      else monthlySpans.set(aid, (monthlySpans.get(aid) ?? 0) + 1);
     }
   }
+
+  let resolvedAccountId: number | null = null;
+  if (monthlyAccountId !== null) resolvedAccountId = monthlyAccountId;
+  else if (masterAccountId !== null) resolvedAccountId = masterAccountId;
+  else if (waradAccountId !== null) resolvedAccountId = waradAccountId;
+  else if (requestedAccountId !== null) resolvedAccountId = requestedAccountId;
+
+  if (resolvedAccountId !== null) {
+    const others: string[] = [];
+    if (masterAccountId !== null && masterAccountId !== resolvedAccountId) others.push(`الدليل "${codeOf(masterAccountId)}"`);
+    if (waradAccountId !== null && waradAccountId !== resolvedAccountId) others.push(`وارد التأمين "${codeOf(waradAccountId)}"`);
+    if (others.length) {
+      conflicts.push(`تعارض حساب: السجلات الشهرية تنسب الموظف إلى "${codeOf(resolvedAccountId)}" بينما ${others.join(' و ')} — الحساب محسوم من الشهور والتعارض ظاهر للمراجعة`);
+    } else if (masterAccountId === null && waradAccountId === null) {
+      conflicts.push('نسبة الحساب مستمدة من السجلات الشهرية نفسها — تحتاج تأكيداً');
+    } else if (masterAccountId === null || waradAccountId === null) {
+      conflicts.push('نسبة الحساب معتمدة على مصدر واحد فقط — تحتاج تأكيداً من المصدر الآخر');
+    }
+    if (unattributedMonthly > 0) {
+      conflicts.push(`${unattributedMonthly} سجل شهري بلا حساب مؤكد — أُقصي من العرض ويحتاج مراجعة`);
+    }
+    if (monthlySpans.size > 1) {
+      const parts = [...monthlySpans.entries()].map(([id, n]) => `"${codeOf(id)}" (${n})`);
+      conflicts.push(`السجلات الشهرية موزعة على أكثر من حساب: ${parts.join('، ')} — الأحدث هو المعتمد`);
+    }
+  }
+
+  // Nothing decides only when the person has no monthly rows, no workbook
+  // account, no warad account and no account was requested. That is the only
+  // case where the monthly facts stay withheld.
+  const accountContradiction = false;
+  const withholdMonthly = resolvedAccountId === null;
 
   // 3. Fetch all monthly payroll records for this employee — scoped to the
   // employee's account. Without a national_id or code there is NO fetch at
@@ -1964,4 +2004,4 @@ export async function getEmployeeFullDetails(params: {
     s1_calculation,
     s6_calculation,
   };
-}
+          }
