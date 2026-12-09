@@ -33,10 +33,12 @@ function headerStateOf(details: EmployeeDetailsResult) {
 import SearchOperationsLogPanel from '@/components/SearchOperationsLogPanel';
 
 /* ─── Status helpers ─── */
+// The colors are keyed on the month's own words, produced by the single
+// formatter in lib/monthLighting.ts, never on a word inside a phrase.
+// A month in one sheet only keeps the brand tint it always had; «مرتبات وتأمينات»
+// stays neutral, as it always has, until the owner rules on a color for it.
 function getStatusCfg(status: string) {
-  if (status === 'في الاتنين')
-    return { cardCls: 'status-success', badgeCls: 'badge-emerald', Icon: CheckCircle2, iconColor: 'var(--success)' };
-  if (status.includes('بس'))
+  if (status === monthSourceLabel('payroll') || status === monthSourceLabel('insurance'))
     return { cardCls: 'status-info', badgeCls: 'badge-brand', Icon: FileSpreadsheet, iconColor: 'var(--primary)' };
   if (status.includes('غير مستورد'))
     return { cardCls: 'status-neutral', badgeCls: 'badge-slate', Icon: AlertCircle, iconColor: 'var(--ink-4)' };
