@@ -52,6 +52,7 @@ export default function ImportPage() {
   const dryOk = dry && dry.key === key ? dry.data : null;
 
   const pick = (f: File) => {
+    if (!account) { toast.warning('اختر الحساب أولاً، ثم ارفع الملف'); return; }
     if (!/\.(xlsx|xls)$/i.test(f.name)) { toast.error('صيغة الملف غير مدعومة. اختر ملف .xlsx أو .xls'); return; }
     if (f.size > 50 * 1024 * 1024) { toast.error('حجم الملف كبير جداً — الحد الأقصى 50 MB'); return; }
     setFile(f); setDry(null); setDone(null);
@@ -116,7 +117,7 @@ export default function ImportPage() {
       <div className="glass-card" style={{ borderRadius: 24, padding: '1.5rem 2rem', marginBottom: 20 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', marginBottom: 16 }}>
           <label htmlFor="acct" style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-3)' }}>الحساب الذي ينتمي له الملف:</label>
-          <select id="acct" value={account} onChange={(e) => { setAccount(e.target.value); setDry(null); }}
+          <select id="acct" value={account} onChange={(e) => { setAccount(e.target.value); setDry(null); if (!e.target.value) setFile(null); }}
             style={{ padding: '8px 14px', borderRadius: 12, border: `1px solid ${account ? 'rgba(5,150,105,0.25)' : 'rgba(251,113,133,0.4)'}`, background: 'transparent', color: 'var(--ink-0)', fontSize: 13, fontWeight: 700 }}>
             <option value="">اختر الحساب…</option>
             {accounts.map((a) => <option key={a.id} value={a.account_code}>{a.account_name}</option>)}
@@ -129,10 +130,10 @@ export default function ImportPage() {
           onDrop={(e) => { e.preventDefault(); setDragging(false); if (e.dataTransfer.files?.[0]) pick(e.dataTransfer.files[0]); }}
           style={{ border: `2px dashed ${dragging ? 'var(--primary)' : file ? 'var(--success)' : 'rgba(100,116,139,0.25)'}`, borderRadius: 20, padding: '2rem', textAlign: 'center', background: file ? 'rgba(16,185,129,0.05)' : 'rgba(15,23,42,0.02)' }}
         >
-          <input type="file" id="excel-file" accept=".xlsx,.xls" onChange={(e) => { if (e.target.files?.[0]) pick(e.target.files[0]); }} style={{ display: 'none' }} />
-          <label htmlFor="excel-file" style={{ cursor: 'pointer', display: 'block' }}>
+          <input type="file" id="excel-file" accept=".xlsx,.xls" disabled={!account} onChange={(e) => { if (e.target.files?.[0]) pick(e.target.files[0]); }} style={{ display: 'none' }} />
+          <label htmlFor="excel-file" style={{ cursor: account ? 'pointer' : 'not-allowed', display: 'block', opacity: account ? 1 : 0.55 }}>
             {file ? <FileCheck style={{ width: 32, height: 32, color: 'var(--success)' }} /> : <UploadCloud style={{ width: 32, height: 32, color: 'var(--ink-3)' }} />}
-            <p style={{ fontSize: 15, fontWeight: 800, color: 'var(--ink-0)', margin: '8px 0 4px' }}>{file ? file.name : 'اسحب ملف Excel هنا أو اضغط للاختيار'}</p>
+            <p style={{ fontSize: 15, fontWeight: 800, color: 'var(--ink-0)', margin: '8px 0 4px' }}>{file ? file.name : account ? 'اسحب ملف Excel (المنقحة) هنا أو اضغط للاختيار' : 'اختر الحساب أولاً لتفعيل رفع الملف'}</p>
             <p className="font-mono-pro" style={{ fontSize: 12, color: 'var(--ink-4)', margin: 0 }}>{file ? `${(file.size / 1024 / 1024).toFixed(2)} MB` : '.xlsx / .xls — حتى 50 MB'}</p>
           </label>
         </div>
