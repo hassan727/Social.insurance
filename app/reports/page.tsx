@@ -509,7 +509,7 @@ export default function ReportsPage() {
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   boxShadow: '0 8px 24px rgba(79, 70, 229, 0.35)',
                 }}>
-                  <FileSpreadsheet style={{ width: 24, height: 24, color: '#fff' }} />
+                  <FileSpreadsheet style={{ width: 24, height: 24, color: 'var(--white)' }} />
                 </div>
                 <div>
                   <h1 style={{ fontSize: '1.6rem', fontWeight: 800, margin: 0, color: 'var(--ink-0)' }}>
@@ -593,7 +593,7 @@ export default function ReportsPage() {
                   تقارير المرتبات والتأمينات
                 </span>
                 {activeReportsView === 'payroll_insurance' && (
-                  <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: 'var(--primary)', color: '#ffffff' }}>نشط</span>
+                  <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: 'var(--primary)', color: 'var(--white)' }}>نشط</span>
                 )}
               </div>
               <p style={{ margin: 0, fontSize: 12, color: activeReportsView === 'payroll_insurance' ? 'var(--ink-2)' : 'var(--ink-4)' }}>
@@ -641,7 +641,7 @@ export default function ReportsPage() {
                   الربط وتقارير الـ 13 شيت
                 </span>
                 {activeReportsView === 'cross_sheet' && (
-                  <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: 'var(--primary)', color: '#ffffff' }}>نشط</span>
+                  <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: 'var(--primary)', color: 'var(--white)' }}>نشط</span>
                 )}
               </div>
               <p style={{ margin: 0, fontSize: 12, color: activeReportsView === 'cross_sheet' ? 'var(--ink-2)' : 'var(--ink-4)' }}>
@@ -691,7 +691,7 @@ export default function ReportsPage() {
                 <span style={{
                   fontSize: 11, fontWeight: 900, padding: '3px 8px', borderRadius: 6,
                   background: activeReportsView === 'official_print_audit' ? '#e11d48' : 'rgba(244, 63, 94, 0.25)',
-                  color: activeReportsView === 'official_print_audit' ? '#ffffff' : '#9f1239',
+                  color: activeReportsView === 'official_print_audit' ? 'var(--white)' : '#9f1239',
                   border: '1px solid rgba(255, 255, 255, 0.2)',
                 }}>
                   {activeReportsView === 'official_print_audit' ? 'نشط الآن ✓' : 'برنت رسمي'}
@@ -784,7 +784,7 @@ export default function ReportsPage() {
                   {isSelected && (
                     <span style={{
                       position: 'absolute', top: -7, right: -5,
-                      background: 'var(--info)', color: '#ffffff',
+                      background: 'var(--info)', color: 'var(--white)',
                       fontSize: '0.62rem', fontWeight: 800, padding: '1px 5px',
                       borderRadius: 9999, boxShadow: '0 2px 6px rgba(0,0,0,0.5)',
                     }}>
@@ -1161,7 +1161,7 @@ export default function ReportsPage() {
                 display: 'inline-flex', alignItems: 'center', gap: 8,
                 padding: '11px 24px', borderRadius: 12,
                 background: 'var(--primary)',
-                border: 'none', color: '#fff', fontSize: '0.92rem', fontWeight: 800,
+                border: 'none', color: 'var(--white)', fontSize: '0.92rem', fontWeight: 800,
                 cursor: loading ? 'not-allowed' : 'pointer',
                 boxShadow: '0 4px 18px rgba(79, 70, 229, 0.4)',
                 opacity: loading ? 0.7 : 1,
@@ -1183,7 +1183,7 @@ export default function ReportsPage() {
                     display: 'inline-flex', alignItems: 'center', gap: 8,
                     padding: '11px 18px', borderRadius: 12,
                     background: '#0284c7',
-                    border: 'none', color: '#fff', fontSize: '0.88rem', fontWeight: 800,
+                    border: 'none', color: 'var(--white)', fontSize: '0.88rem', fontWeight: 800,
                     cursor: generateLoading ? 'not-allowed' : 'pointer',
                     boxShadow: '0 4px 16px rgba(2,132,199,0.25)',
                     opacity: generateLoading ? 0.7 : 1,
@@ -1204,7 +1204,7 @@ export default function ReportsPage() {
                   display: 'inline-flex', alignItems: 'center', gap: 8,
                   padding: '11px 20px', borderRadius: 12,
                   background: '#059669',
-                  border: 'none', color: '#fff', fontSize: '0.88rem', fontWeight: 800,
+                  border: 'none', color: 'var(--white)', fontSize: '0.88rem', fontWeight: 800,
                   cursor: exportingData ? 'not-allowed' : 'pointer',
                   opacity: exportingData ? 0.7 : 1,
                   boxShadow: '0 4px 16px rgba(16, 185, 129, 0.35)',
@@ -1762,7 +1762,7 @@ export default function ReportsPage() {
                 style={{
                   padding: '10px 22px', borderRadius: 10,
                   background: deleteLoading ? 'rgba(239, 68, 68, 0.4)' : '#dc2626',
-                  border: 'none', color: '#fff',
+                  border: 'none', color: 'var(--white)',
                   cursor: deleteLoading ? 'not-allowed' : 'pointer',
                   fontWeight: 700, fontSize: '0.9rem',
                   display: 'flex', alignItems: 'center', gap: 8,

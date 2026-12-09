@@ -41,7 +41,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             style: {
               background: '#111827',
               border: '1px solid rgba(99,102,241,0.25)',
-              color: '#f1f5f9',
+              color: 'var(--text-on-dark)',
               fontFamily: "'Cairo', sans-serif",
               fontSize: '13px',
               fontWeight: '600',

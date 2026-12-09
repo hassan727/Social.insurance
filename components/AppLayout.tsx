@@ -39,7 +39,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
       style={{
         minHeight: '100vh',
         background: '#080d1a',
-        color: '#f1f5f9'
+        color: 'var(--text-on-dark)'
       }}
     >
       {/* ── Header ── */}

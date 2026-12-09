@@ -32,8 +32,8 @@ const SOURCE_TYPES = [
     desc: 'ملف وارد التأمين والشركات',
     icon: Database,
     color: 'var(--primary)',
-    bg: 'rgba(79,70,229,0.06)',
-    border: 'rgba(79,70,229,0.22)',
+    bg: 'var(--brand-wash-1)',
+    border: 'var(--brand-wash-4)',
     activeBg: 'rgba(99,102,241,0.18)',
   },
   {
@@ -64,7 +64,7 @@ const SOURCE_TYPES = [
     color: 'var(--success)',
     bg: 'rgba(16,185,129,0.1)',
     border: 'rgba(16,185,129,0.25)',
-    activeBg: 'rgba(5,150,105,0.08)',
+    activeBg: 'var(--success-wash)',
   },
 ];
 
@@ -309,11 +309,11 @@ export default function ImportPage() {
             <motion.div
               initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -16 }}
               className="glass-card"
-              style={{ borderRadius: 18, padding: '1.25rem 1.5rem', marginBottom: 20, border: '1px solid rgba(79,70,229,0.22)' }}
+              style={{ borderRadius: 18, padding: '1.25rem 1.5rem', marginBottom: 20, border: '1px solid var(--brand-wash-4)' }}
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(79,70,229,0.07)', border: '1px solid rgba(79,70,229,0.22)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <div style={{ width: 36, height: 36, borderRadius: 10, background: 'var(--brand-wash-2)', border: '1px solid var(--brand-wash-4)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <RefreshCw style={{ width: 16, height: 16, color: 'var(--primary)', animation: 'spin-dual 0.9s linear infinite' }} />
                   </div>
                   <div>
@@ -356,7 +356,7 @@ export default function ImportPage() {
                 </div>
                 <button
                   onClick={() => setImportResult(null)}
-                  style={{ background: 'rgba(15,23,42,0.05)', border: 'none', borderRadius: 10, padding: 8, cursor: 'pointer', color: 'var(--ink-4)', display: 'flex' }}
+                  style={{ background: 'var(--ink-wash-4)', border: 'none', borderRadius: 10, padding: 8, cursor: 'pointer', color: 'var(--ink-4)', display: 'flex' }}
                 >
                   <X style={{ width: 16, height: 16 }} />
                 </button>
@@ -397,7 +397,7 @@ export default function ImportPage() {
                 </div>
                 <button
                   onClick={() => setImportResult(null)}
-                  style={{ background: 'rgba(15,23,42,0.05)', border: 'none', borderRadius: 10, padding: 8, cursor: 'pointer', color: 'var(--ink-4)', display: 'flex' }}
+                  style={{ background: 'var(--ink-wash-4)', border: 'none', borderRadius: 10, padding: 8, cursor: 'pointer', color: 'var(--ink-4)', display: 'flex' }}
                 >
                   <X style={{ width: 16, height: 16 }} />
                 </button>
@@ -409,7 +409,7 @@ export default function ImportPage() {
                   { label: 'سجلات مقبولة',  value: importResult.rowsAccepted,  color: 'var(--success)' },
                   { label: 'سجلات مرفوضة',  value: importResult.rowsRejected,  color: 'var(--danger)' },
                 ].map(({ label, value, color }) => (
-                  <div key={label} style={{ padding: '1rem', borderRadius: 14, background: 'rgba(0,0,0,0.25)', border: '1px solid rgba(15,23,42,0.05)' }}>
+                  <div key={label} style={{ padding: '1rem', borderRadius: 14, background: 'rgba(0,0,0,0.25)', border: '1px solid var(--ink-wash-4)' }}>
                     <p style={{ fontSize: 11, color: 'var(--ink-4)', margin: '0 0 5px' }}>{label}</p>
                     <span className="font-mono-pro" style={{ fontSize: 24, fontWeight: 800, color }}>{value ?? 0}</span>
                   </div>
@@ -442,9 +442,9 @@ export default function ImportPage() {
           style={{ borderRadius: 24, padding: '1.75rem 2rem', marginBottom: 20 }}
         >
           {/* Step header */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 22, paddingBottom: 18, borderBottom: '1px solid rgba(15,23,42,0.05)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 22, paddingBottom: 18, borderBottom: '1px solid var(--ink-wash-4)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <span style={{ width: 30, height: 30, borderRadius: 10, background: 'var(--primary-2)', color: '#fff', fontSize: 13, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <span style={{ width: 30, height: 30, borderRadius: 10, background: 'var(--primary-2)', color: 'var(--white)', fontSize: 13, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                 1
               </span>
               <div>
@@ -471,23 +471,23 @@ export default function ImportPage() {
                   }}
                   style={{
                     textAlign: 'right', padding: '1rem 1.25rem', borderRadius: 18, cursor: 'pointer',
-                    background: isSelected ? s.activeBg : 'rgba(15,23,42,0.02)',
-                    border: `1.5px solid ${isSelected ? s.border : 'rgba(15,23,42,0.06)'}`,
+                    background: isSelected ? s.activeBg : 'var(--ink-wash-1)',
+                    border: `1.5px solid ${isSelected ? s.border : 'var(--ink-wash-5)'}`,
                     transition: 'all 0.2s ease',
                     transform: isSelected ? 'scale(1.02)' : 'scale(1)',
                     boxShadow: isSelected ? `0 4px 20px ${s.color}20` : 'none',
                     position: 'relative',
                   }}
-                  onMouseEnter={(e) => { if (!isSelected) { e.currentTarget.style.background = 'rgba(15,23,42,0.04)'; e.currentTarget.style.borderColor = s.border; } }}
-                  onMouseLeave={(e) => { if (!isSelected) { e.currentTarget.style.background = 'rgba(15,23,42,0.02)'; e.currentTarget.style.borderColor = 'rgba(15,23,42,0.06)'; } }}
+                  onMouseEnter={(e) => { if (!isSelected) { e.currentTarget.style.background = 'var(--ink-wash-3)'; e.currentTarget.style.borderColor = s.border; } }}
+                  onMouseLeave={(e) => { if (!isSelected) { e.currentTarget.style.background = 'var(--ink-wash-1)'; e.currentTarget.style.borderColor = 'var(--ink-wash-5)'; } }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                    <div style={{ width: 38, height: 38, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', background: isSelected ? `${s.color}25` : 'rgba(15,23,42,0.04)', border: `1px solid ${isSelected ? s.border : 'transparent'}` }}>
+                    <div style={{ width: 38, height: 38, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', background: isSelected ? `${s.color}25` : 'var(--ink-wash-3)', border: `1px solid ${isSelected ? s.border : 'transparent'}` }}>
                       <Icon style={{ width: 19, height: 19, color: isSelected ? s.color : 'var(--ink-4)' }} />
                     </div>
                     {isSelected && (
                       <span style={{ width: 22, height: 22, borderRadius: '50%', background: s.color, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <Check style={{ width: 12, height: 12, color: '#fff' }} />
+                        <Check style={{ width: 12, height: 12, color: 'var(--white)' }} />
                       </span>
                     )}
                   </div>
@@ -505,7 +505,7 @@ export default function ImportPage() {
                 initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
                 style={{ overflow: 'hidden', marginBottom: 20 }}
               >
-                <div style={{ padding: '1rem 1.25rem', borderRadius: 16, background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(79,70,229,0.07)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                <div style={{ padding: '1rem 1.25rem', borderRadius: 16, background: 'rgba(99,102,241,0.08)', border: '1px solid var(--brand-wash-2)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <Calendar style={{ width: 18, height: 18, color: 'var(--primary)' }} />
                     <div>
@@ -530,7 +530,7 @@ export default function ImportPage() {
                       { label: 'الشهر', value: periodMonth, onChange: setPeriodMonth, options: Array.from({ length: 12 }, (_, i) => ({ v: i + 1, l: `${i + 1} · ${new Date(2026, i).toLocaleString('ar-EG', { month: 'long' })}` })) },
                       { label: 'السنة',  value: periodYear,  onChange: setPeriodYear,  options: Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - 3 + i).map((y) => ({ v: y, l: String(y) })) },
                     ].map((sel) => (
-                      <div key={sel.label} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', borderRadius: 12, background: 'rgba(15,23,42,0.05)', border: `1px solid ${sel.value === null ? 'rgba(251,113,133,0.4)' : 'rgba(15,23,42,0.06)'}` }}>
+                      <div key={sel.label} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', borderRadius: 12, background: 'var(--ink-wash-4)', border: `1px solid ${sel.value === null ? 'rgba(251,113,133,0.4)' : 'var(--ink-wash-5)'}` }}>
                         <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-4)' }}>{sel.label}:</label>
                         <select
                           value={sel.value ?? ''}
@@ -567,7 +567,7 @@ export default function ImportPage() {
             style={{
               border: `2px dashed ${isDragging ? activeSrc.color : selectedFile ? 'var(--success)' : 'rgba(100,116,139,0.25)'}`,
               borderRadius: 20, padding: '2.5rem', textAlign: 'center', cursor: 'pointer',
-              background: isDragging ? `${activeSrc.color}08` : selectedFile ? 'rgba(16,185,129,0.05)' : 'rgba(15,23,42,0.02)',
+              background: isDragging ? `${activeSrc.color}08` : selectedFile ? 'rgba(16,185,129,0.05)' : 'var(--ink-wash-1)',
               transition: 'all 0.25s ease',
               transform: isDragging ? 'scale(1.01)' : 'scale(1)',
             }}
@@ -578,8 +578,8 @@ export default function ImportPage() {
               {/* Icon */}
               <div style={{
                 width: 64, height: 64, borderRadius: 20, margin: '0 auto 16px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: selectedFile ? 'rgba(5,150,105,0.08)' : isDragging ? `${activeSrc.color}15` : 'rgba(15,23,42,0.04)',
-                border: `1px solid ${selectedFile ? 'rgba(5,150,105,0.25)' : isDragging ? activeSrc.border : 'rgba(15,23,42,0.06)'}`,
+                background: selectedFile ? 'var(--success-wash)' : isDragging ? `${activeSrc.color}15` : 'var(--ink-wash-3)',
+                border: `1px solid ${selectedFile ? 'var(--success-line)' : isDragging ? activeSrc.border : 'var(--ink-wash-5)'}`,
                 transition: 'all 0.25s',
               }}>
                 {selectedFile
@@ -652,7 +652,7 @@ export default function ImportPage() {
                     {existingImport ? ` (يوجد استيراد سابق: ${existingImport.file_name})` : ''}
                   </p>
                   <button type="button" onClick={handlePreviewCounts} disabled={previewing || importing}
-                    style={{ padding: '10px 20px', borderRadius: 12, fontWeight: 800, fontSize: 13, cursor: 'pointer', background: 'rgba(79,70,229,0.07)', border: '1px solid rgba(79,70,229,0.28)', color: 'var(--primary-2)' }}>
+                    style={{ padding: '10px 20px', borderRadius: 12, fontWeight: 800, fontSize: 13, cursor: 'pointer', background: 'var(--brand-wash-2)', border: '1px solid var(--brand-wash-5)', color: 'var(--primary-2)' }}>
                     {previewing ? (previewStage || 'جارٍ الحساب...') : 'اعرض الأرقام قبل الحفظ'}
                   </button>
                 </div>
@@ -682,9 +682,9 @@ export default function ImportPage() {
               <div className="glass-card" style={{ borderRadius: 24, padding: '1.75rem 2rem' }}>
 
                 {/* Step header */}
-                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 22, paddingBottom: 18, borderBottom: '1px solid rgba(15,23,42,0.05)' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 22, paddingBottom: 18, borderBottom: '1px solid var(--ink-wash-4)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <span style={{ width: 30, height: 30, borderRadius: 10, background: 'var(--primary-2)', color: '#fff', fontSize: 13, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>2</span>
+                    <span style={{ width: 30, height: 30, borderRadius: 10, background: 'var(--primary-2)', color: 'var(--white)', fontSize: 13, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>2</span>
                     <div>
                       <h2 style={{ fontSize: 15, fontWeight: 700, color: 'var(--ink-0)', margin: 0 }}>مطابقة وتدقيق الأعمدة</h2>
                       <p style={{ fontSize: 11, color: 'var(--ink-3)', margin: 0 }}>تم التعرف التلقائي — يمكنك التعديل يدوياً</p>
@@ -702,7 +702,7 @@ export default function ImportPage() {
 
                 {/* Sheet Tabs */}
                 {sheets.length > 1 && (
-                  <div style={{ marginBottom: 20, padding: '12px 16px', borderRadius: 14, background: 'rgba(15,23,42,0.02)', border: '1px solid rgba(15,23,42,0.05)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+                  <div style={{ marginBottom: 20, padding: '12px 16px', borderRadius: 14, background: 'var(--ink-wash-1)', border: '1px solid var(--ink-wash-4)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
                     <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-4)' }}>صفحات العمل ({sheets.length}):</span>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                       {sheets.map((s) => (
@@ -732,8 +732,8 @@ export default function ImportPage() {
                           key={col.key}
                           style={{
                             padding: '12px 14px', borderRadius: 14,
-                            background: matched ? 'rgba(16,185,129,0.06)' : col.required ? 'rgba(244,63,94,0.06)' : 'rgba(15,23,42,0.02)',
-                            border: `1px solid ${matched ? 'rgba(16,185,129,0.25)' : col.required ? 'rgba(244,63,94,0.25)' : 'rgba(15,23,42,0.06)'}`,
+                            background: matched ? 'rgba(16,185,129,0.06)' : col.required ? 'rgba(244,63,94,0.06)' : 'var(--ink-wash-1)',
+                            border: `1px solid ${matched ? 'rgba(16,185,129,0.25)' : col.required ? 'rgba(244,63,94,0.25)' : 'var(--ink-wash-5)'}`,
                             transition: 'all 0.2s',
                           }}
                         >
@@ -754,9 +754,9 @@ export default function ImportPage() {
                               setColumnMapping((p) => ({ ...p, [col.key]: val }));
                               toast.info(`${col.label} → "${val || 'لا شيء'}"`);
                             }}
-                            style={{ width: '100%', background: 'rgba(4,8,20,0.8)', border: '1px solid rgba(15,23,42,0.1)', borderRadius: 10, padding: '7px 10px', fontSize: 12, fontWeight: 600, color: 'var(--ink-0)', outline: 'none', cursor: 'pointer', transition: 'border-color 0.2s' }}
+                            style={{ width: '100%', background: 'rgba(4,8,20,0.8)', border: '1px solid var(--ink-wash-7)', borderRadius: 10, padding: '7px 10px', fontSize: 12, fontWeight: 600, color: 'var(--ink-0)', outline: 'none', cursor: 'pointer', transition: 'border-color 0.2s' }}
                             onFocus={(e) => (e.target.style.borderColor = 'var(--primary)')}
-                            onBlur={(e) => (e.target.style.borderColor = 'rgba(15,23,42,0.1)')}
+                            onBlur={(e) => (e.target.style.borderColor = 'var(--ink-wash-7)')}
                           >
                             <option value="">— اختر عمود Excel —</option>
                             {headers.map((h) => (
@@ -778,9 +778,9 @@ export default function ImportPage() {
                     </div>
                     <span style={{ fontSize: 11, color: 'var(--ink-3)' }}>القيم الأصلية كما هي في Excel</span>
                   </div>
-                  <div style={{ borderRadius: 16, overflow: 'hidden', border: '1px solid rgba(15,23,42,0.06)', maxHeight: 280, overflowY: 'auto', overflowX: 'auto' }}>
+                  <div style={{ borderRadius: 16, overflow: 'hidden', border: '1px solid var(--ink-wash-5)', maxHeight: 280, overflowY: 'auto', overflowX: 'auto' }}>
                     <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'right', minWidth: 600 }}>
-                      <thead style={{ position: 'sticky', top: 0, background: 'rgba(10,15,30,0.98)', borderBottom: '1px solid rgba(79,70,229,0.08)' }}>
+                      <thead style={{ position: 'sticky', top: 0, background: 'rgba(10,15,30,0.98)', borderBottom: '1px solid var(--brand-wash-3)' }}>
                         <tr>
                           {headers.map((h, i) => (
                             <th key={i} style={{ padding: '10px 14px', fontSize: 11, fontWeight: 700, color: 'var(--ink-4)', textTransform: 'uppercase', letterSpacing: '0.05em', whiteSpace: 'nowrap' }}>{h}</th>
@@ -789,7 +789,7 @@ export default function ImportPage() {
                       </thead>
                       <tbody>
                         {previewRows.map((row, rIdx) => (
-                          <tr key={rIdx} style={{ borderBottom: '1px solid rgba(15,23,42,0.04)', transition: 'background 0.15s' }}
+                          <tr key={rIdx} style={{ borderBottom: '1px solid var(--ink-wash-3)', transition: 'background 0.15s' }}
                             onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(99,102,241,0.05)')}
                             onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
                           >
@@ -806,9 +806,9 @@ export default function ImportPage() {
                 </div>
 
                 {/* ════ STEP 3 — Execute Button ════ */}
-                <div style={{ paddingTop: 20, borderTop: '1px solid rgba(15,23,42,0.05)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+                <div style={{ paddingTop: 20, borderTop: '1px solid var(--ink-wash-4)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span style={{ width: 26, height: 26, borderRadius: 8, background: '#059669', color: '#fff', fontSize: 12, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>3</span>
+                    <span style={{ width: 26, height: 26, borderRadius: 8, background: '#059669', color: 'var(--white)', fontSize: 12, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>3</span>
                     <p style={{ fontSize: 12, color: 'var(--ink-4)', margin: 0, maxWidth: 420 }}>
                       الضغط على الاعتماد سيحفظ البيانات مع قيود منع التكرار وحساب أول ظهور تلقائياً.
                     </p>
@@ -822,13 +822,13 @@ export default function ImportPage() {
                       display: 'flex', alignItems: 'center', gap: 10, padding: '13px 28px', borderRadius: 14, fontSize: 14, fontWeight: 800, cursor: (importing || previewing) ? 'not-allowed' : 'pointer',
                       background: '#059669',
                       border: '1px solid rgba(16,185,129,0.4)',
-                      color: '#fff',
-                      boxShadow: '0 4px 20px rgba(5,150,105,0.25), inset 0 1px 0 rgba(15,23,42,0.08)',
+                      color: 'var(--white)',
+                      boxShadow: '0 4px 20px var(--success-line), inset 0 1px 0 var(--ink-wash-6)',
                       transition: 'all 0.25s ease',
                       opacity: (importing || previewing) ? 0.45 : 1,
                     }}
                     onMouseEnter={(e) => { if (!importing) e.currentTarget.style.boxShadow = '0 8px 32px rgba(16,185,129,0.45)'; }}
-                    onMouseLeave={(e) => { e.currentTarget.style.boxShadow = '0 4px 20px rgba(5,150,105,0.25), inset 0 1px 0 rgba(15,23,42,0.08)'; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.boxShadow = '0 4px 20px var(--success-line), inset 0 1px 0 var(--ink-wash-6)'; }}
                   >
                     {importing
                       ? <><span style={{ width: 18, height: 18, borderRadius: '50%', border: '2px solid rgba(255,255,255,0.3)', borderTop: '2px solid #fff', display: 'inline-block', animation: 'spin-dual 0.7s linear infinite' }} />جارٍ الاستيراد...</>

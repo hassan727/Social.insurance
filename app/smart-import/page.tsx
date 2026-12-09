@@ -137,7 +137,7 @@ function CrossAccountConflictItem({ sheet, c }: { sheet: string; c: { national_i
         c.employee_id && c.import_account ? (
           <button
             onClick={() => setOpen(true)}
-            style={{ marginTop: 4, fontSize: 11, padding: '3px 10px', borderRadius: 6, background: 'rgba(5,150,105,0.08)', border: '1px solid rgba(52,211,153,0.4)', color: 'var(--success)', cursor: 'pointer', fontWeight: 700 }}
+            style={{ marginTop: 4, fontSize: 11, padding: '3px 10px', borderRadius: 6, background: 'var(--success-wash)', border: '1px solid rgba(52,211,153,0.4)', color: 'var(--success)', cursor: 'pointer', fontWeight: 700 }}
           >
             تسجيل نقل فعلي إلى {c.import_account}
           </button>
@@ -147,13 +147,13 @@ function CrossAccountConflictItem({ sheet, c }: { sheet: string; c: { national_i
           <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>نقل فعلي (الموظف انتقل فعلًا) — يُسجَّل بتاريخه الفعلي ويحتفظ بتاريخه في الشركة السابقة. إذا كانت الشركة الحالية مسجلة خطأً (وليس نقلًا حقيقيًا)، استخدم «تصحيح إسناد الشركة» من صفحة الموظف.</div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <label style={{ fontSize: 11, color: 'var(--ink-2)' }}>تاريخ النقل الفعلي
-              <input type="date" value={date} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setDate(e.target.value)} style={{ marginRight: 6, fontSize: 12, padding: '3px 6px', borderRadius: 6, background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.12)', color: 'var(--ink-1)' }} />
+              <input type="date" value={date} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setDate(e.target.value)} style={{ marginRight: 6, fontSize: 12, padding: '3px 6px', borderRadius: 6, background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-8)', color: 'var(--ink-1)' }} />
             </label>
             <label style={{ fontSize: 11, color: 'var(--ink-2)' }}>اسم المُراجع
-              <input type="text" value={reviewer} onChange={(e) => setReviewer(e.target.value)} placeholder="من يؤكد النقل" style={{ marginRight: 6, fontSize: 12, padding: '3px 6px', borderRadius: 6, background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.12)', color: 'var(--ink-1)', width: 130 }} />
+              <input type="text" value={reviewer} onChange={(e) => setReviewer(e.target.value)} placeholder="من يؤكد النقل" style={{ marginRight: 6, fontSize: 12, padding: '3px 6px', borderRadius: 6, background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-8)', color: 'var(--ink-1)', width: 130 }} />
             </label>
             <label style={{ fontSize: 11, color: 'var(--ink-2)' }}>السبب (اختياري)
-              <input type="text" value={reason} onChange={(e) => setReason(e.target.value)} style={{ marginRight: 6, fontSize: 12, padding: '3px 6px', borderRadius: 6, background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.12)', color: 'var(--ink-1)', width: 170 }} />
+              <input type="text" value={reason} onChange={(e) => setReason(e.target.value)} style={{ marginRight: 6, fontSize: 12, padding: '3px 6px', borderRadius: 6, background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-8)', color: 'var(--ink-1)', width: 170 }} />
             </label>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
@@ -653,7 +653,7 @@ export default function SmartImportPage() {
           className="glass-card"
           style={{ borderRadius: 20, padding: '2rem', marginBottom: 24 }}
         >
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '6px 16px', borderRadius: 9999, background: 'rgba(79,70,229,0.08)', border: '1px solid rgba(79,70,229,0.22)', marginBottom: 16 }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '6px 16px', borderRadius: 9999, background: 'var(--brand-wash-3)', border: '1px solid var(--brand-wash-4)', marginBottom: 16 }}>
             <Sparkles style={{ width: 14, height: 14, color: 'var(--primary)' }} />
             <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--primary-2)' }}>استيراد ذكي متعدد الورقات</span>
           </div>
@@ -721,7 +721,7 @@ export default function SmartImportPage() {
               borderRadius: 16,
               padding: '3rem 2rem',
               textAlign: 'center',
-              background: isDragging ? 'rgba(99,102,241,0.08)' : 'rgba(15,23,42,0.02)',
+              background: isDragging ? 'rgba(99,102,241,0.08)' : 'var(--ink-wash-1)',
               transition: 'all 0.3s ease',
             }}
           >
@@ -787,7 +787,7 @@ export default function SmartImportPage() {
                   <p style={{ fontSize: 14, color: 'var(--ink-2)', margin: '0 0 18px', lineHeight: 1.7 }}>
                     هذه معاينة فقط. لم يتم تغيير أي بيانات. الأرقام بالصفوف في كل ورقة، وقد يظهر نفس الشخص في أكثر من ورقة.
                   </p>
-                  <div role="status" aria-live="polite" style={{ margin: '0 0 18px', padding: '12px 16px', borderRadius: 12, border: '1px solid var(--border)', background: approvals.size > 0 ? 'rgba(5,150,105,0.08)' : 'var(--surface)', fontSize: 14, lineHeight: 1.8, color: 'var(--ink-1)' }}>
+                  <div role="status" aria-live="polite" style={{ margin: '0 0 18px', padding: '12px 16px', borderRadius: 12, border: '1px solid var(--border)', background: approvals.size > 0 ? 'var(--success-wash)' : 'var(--surface)', fontSize: 14, lineHeight: 1.8, color: 'var(--ink-1)' }}>
                     {approvals.size > 0
                       ? `تم اعتماد حساب ${approvals.size} شخص. لم يُكتب شيء بعد. سيُطبق الاعتماد فقط عند تنفيذ الاستيراد، ويُعاد التحقق منه وقتها.`
                       : 'لا توجد اعتمادات Accounts. صفوف الشركة غير المعروفة ستبقى معلّقة ولن تُستورد.'}
@@ -873,7 +873,7 @@ export default function SmartImportPage() {
 
             {/* Import Progress */}
             {importing && (
-              <div style={{ marginBottom: 24, padding: '20px', borderRadius: 14, background: 'rgba(79,70,229,0.06)', border: '1px solid rgba(79,70,229,0.22)' }}>
+              <div style={{ marginBottom: 24, padding: '20px', borderRadius: 14, background: 'var(--brand-wash-1)', border: '1px solid var(--brand-wash-4)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                     <RefreshCw style={{ width: 20, height: 20, color: 'var(--primary)' }} className="spin" />
@@ -893,7 +893,7 @@ export default function SmartImportPage() {
                 </div>
 
                 {/* Progress Bar */}
-                <div style={{ width: '100%', height: 8, borderRadius: 9999, background: 'rgba(15,23,42,0.1)', overflow: 'hidden', position: 'relative' }}>
+                <div style={{ width: '100%', height: 8, borderRadius: 9999, background: 'var(--ink-wash-7)', overflow: 'hidden', position: 'relative' }}>
                   <motion.div
                     initial={{ width: '0%' }}
                     animate={{ width: `${importProgress.overallProgress}%` }}
@@ -936,8 +936,8 @@ export default function SmartImportPage() {
                           gap: 8,
                           padding: '8px 12px',
                           borderRadius: 10,
-                          background: isCompleted ? 'rgba(16,185,129,0.12)' : isCurrent ? 'rgba(79,70,229,0.06)' : 'rgba(15,23,42,0.05)',
-                          border: `1px solid ${isCompleted ? 'rgba(5,150,105,0.25)' : isCurrent ? 'rgba(79,70,229,0.22)' : 'rgba(15,23,42,0.1)'}`,
+                          background: isCompleted ? 'rgba(16,185,129,0.12)' : isCurrent ? 'var(--brand-wash-1)' : 'var(--ink-wash-4)',
+                          border: `1px solid ${isCompleted ? 'var(--success-line)' : isCurrent ? 'var(--brand-wash-4)' : 'var(--ink-wash-7)'}`,
                         }}
                       >
                         {isCompleted ? (
@@ -979,8 +979,8 @@ export default function SmartImportPage() {
                   style={{
                     padding: '16px 18px',
                     borderRadius: 14,
-                    background: selectedSheets.includes(sheet.excel_name) ? 'rgba(16,185,129,0.12)' : 'rgba(15,23,42,0.04)',
-                    border: selectedSheets.includes(sheet.excel_name) ? '2px solid var(--success)' : sheet.is_registered ? '1px solid rgba(15,23,42,0.06)' : '1px solid rgba(180,83,9,0.25)',
+                    background: selectedSheets.includes(sheet.excel_name) ? 'rgba(16,185,129,0.12)' : 'var(--ink-wash-3)',
+                    border: selectedSheets.includes(sheet.excel_name) ? '2px solid var(--success)' : sheet.is_registered ? '1px solid var(--ink-wash-5)' : '1px solid rgba(180,83,9,0.25)',
                     cursor: 'pointer',
                     transition: 'all 0.2s ease',
                   }}
@@ -999,14 +999,14 @@ export default function SmartImportPage() {
                     )}
                   </div>
                   <p style={{ fontSize: 12, color: 'var(--ink-3)', margin: '0 0 10px', lineHeight: 1.5 }}>{sheet.description}</p>
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 8, background: 'rgba(15,23,42,0.06)', border: '1px solid rgba(15,23,42,0.1)' }}>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 8, background: 'var(--ink-wash-5)', border: '1px solid var(--ink-wash-7)' }}>
                     <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-2)' }}>{sheet.row_count} صف</span>
                   </div>
                 </div>
               ))}
             </div>
 
-            <div style={{ display: 'flex', gap: 12, paddingTop: 20, borderTop: '1px solid rgba(15,23,42,0.06)', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: 12, paddingTop: 20, borderTop: '1px solid var(--ink-wash-5)', flexWrap: 'wrap' }}>
               <button
                 onClick={() => setSelectedSheets(previewData.available_sheets.map(s => s.excel_name))}
                 className="btn-ghost"

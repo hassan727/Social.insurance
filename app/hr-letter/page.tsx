@@ -46,8 +46,8 @@ type PrintedRow = { code: string; name: string; nid: string; entity: string; qua
 const REQUESTS_HEADERS = ['الكود', 'الاسم', 'الرقم القومى ', 'الطلب', 'الحاله', 'التاريخ ', 'المستلم ', 'ملاحضات '];
 
 const card: CSSProperties = {
-  background: 'rgba(15,23,42,0.03)',
-  border: '1px solid rgba(15,23,42,0.08)',
+  background: 'var(--ink-wash-2)',
+  border: '1px solid var(--ink-wash-6)',
   borderRadius: 18,
   padding: 20,
   marginBottom: 16,
@@ -56,7 +56,7 @@ const h2style: CSSProperties = { fontSize: 15, fontWeight: 800, color: 'var(--in
 const labelStyle: CSSProperties = { display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--ink-3)', marginBottom: 6 };
 const inputStyle: CSSProperties = {
   width: '100%', padding: '11px 14px', borderRadius: 12,
-  background: 'rgba(15,23,42,0.04)', border: '1px solid rgba(15,23,42,0.08)',
+  background: 'var(--ink-wash-3)', border: '1px solid var(--ink-wash-6)',
   color: 'var(--ink-0)', fontSize: 13, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box',
 };
 const selectStyle: CSSProperties = { ...inputStyle, padding: '10px 12px' };
@@ -65,13 +65,13 @@ const primaryBtn = (disabled: boolean): CSSProperties => ({
   display: 'inline-flex', alignItems: 'center', gap: 6,
   padding: '11px 18px', borderRadius: 12, border: '1px solid var(--primary)',
   background: disabled ? 'rgba(79,70,229,0.4)' : 'var(--primary)',
-  color: '#ffffff', fontSize: 13, fontWeight: 700, fontFamily: 'inherit',
+  color: 'var(--white)', fontSize: 13, fontWeight: 700, fontFamily: 'inherit',
   cursor: disabled ? 'not-allowed' : 'pointer',
 });
 const secondaryBtn = (disabled: boolean): CSSProperties => ({
   display: 'inline-flex', alignItems: 'center', gap: 6,
   padding: '11px 16px', borderRadius: 12,
-  background: 'rgba(15,23,42,0.04)', border: '1px solid rgba(15,23,42,0.08)',
+  background: 'var(--ink-wash-3)', border: '1px solid var(--ink-wash-6)',
   color: disabled ? 'var(--ink-3)' : 'var(--ink-2)', fontSize: 13, fontWeight: 700, fontFamily: 'inherit',
   cursor: disabled ? 'not-allowed' : 'pointer',
 });
@@ -84,7 +84,7 @@ const faint: CSSProperties = { color: '#595959', fontSize: 9, textAlign: 'center
 
 function LetterPreview({ letter, assets }: { letter: Preview['letter']; assets: { logo: string; footer: string } | null }) {
   const page: CSSProperties = {
-    position: 'relative', width: PAGE_W, height: PAGE_H, background: '#fff', color: '#000',
+    position: 'relative', width: PAGE_W, height: PAGE_H, background: 'var(--white)', color: '#000',
     boxShadow: '0 2px 12px rgba(0,0,0,0.5)', margin: '0 auto 16px', overflow: 'hidden', direction: 'rtl',
     fontFamily: 'Arial, sans-serif', boxSizing: 'border-box',
   };
@@ -259,7 +259,7 @@ export default function HrLetterPage() {
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
         <h1 style={{ fontSize: 22, fontWeight: 900, color: 'var(--ink-0)', margin: 0 }}>مفردات مرتب</h1>
-        <span style={{ padding: '3px 10px', borderRadius: 9999, fontSize: 12, fontWeight: 700, background: 'rgba(79,70,229,0.08)', color: 'var(--primary)', border: '1px solid rgba(79,70,229,0.22)' }}>
+        <span style={{ padding: '3px 10px', borderRadius: 9999, fontSize: 12, fontWeight: 700, background: 'var(--brand-wash-3)', color: 'var(--primary)', border: '1px solid var(--brand-wash-4)' }}>
           خطاب رسمي بصيغة وورد
         </span>
       </div>
@@ -288,11 +288,11 @@ export default function HrLetterPage() {
           </div>
         )}
         {preview && (
-          <div style={{ marginTop: 12, borderRadius: 12, border: '1px dashed rgba(15,23,42,0.12)', background: 'rgba(15,23,42,0.03)', padding: '12px 14px', fontSize: 13, lineHeight: 2, color: 'var(--ink-2)' }}>
+          <div style={{ marginTop: 12, borderRadius: 12, border: '1px dashed var(--ink-wash-8)', background: 'var(--ink-wash-2)', padding: '12px 14px', fontSize: 13, lineHeight: 2, color: 'var(--ink-2)' }}>
             <b style={{ color: 'var(--ink-0)' }}>{preview.employee.name}</b>
             <span style={{ color: 'var(--ink-3)' }}> — كود: {preview.employee.code}</span>
             {preview.employee.account && (
-              <span style={{ marginRight: 8, borderRadius: 9999, padding: '2px 10px', fontSize: 11, fontWeight: 700, background: 'rgba(52,211,153,0.15)', color: 'var(--success)', border: '1px solid rgba(5,150,105,0.25)' }}>
+              <span style={{ marginRight: 8, borderRadius: 9999, padding: '2px 10px', fontSize: 11, fontWeight: 700, background: 'rgba(52,211,153,0.15)', color: 'var(--success)', border: '1px solid var(--success-line)' }}>
                 {preview.employee.account}
               </span>
             )}
@@ -408,19 +408,19 @@ export default function HrLetterPage() {
           <table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse', color: 'var(--ink-2)' }}>
             <thead>
               <tr style={{ color: 'var(--ink-4)', fontSize: 12 }}>
-                <th style={{ textAlign: 'right', padding: '6px 4px', borderBottom: '1px solid rgba(15,23,42,0.08)' }}>الاسم</th>
-                <th style={{ textAlign: 'right', padding: '6px 4px', borderBottom: '1px solid rgba(15,23,42,0.08)' }}>الجهة</th>
-                <th style={{ textAlign: 'right', padding: '6px 4px', borderBottom: '1px solid rgba(15,23,42,0.08)' }}>الربع</th>
-                <th style={{ borderBottom: '1px solid rgba(15,23,42,0.08)' }}></th>
+                <th style={{ textAlign: 'right', padding: '6px 4px', borderBottom: '1px solid var(--ink-wash-6)' }}>الاسم</th>
+                <th style={{ textAlign: 'right', padding: '6px 4px', borderBottom: '1px solid var(--ink-wash-6)' }}>الجهة</th>
+                <th style={{ textAlign: 'right', padding: '6px 4px', borderBottom: '1px solid var(--ink-wash-6)' }}>الربع</th>
+                <th style={{ borderBottom: '1px solid var(--ink-wash-6)' }}></th>
               </tr>
             </thead>
             <tbody>
               {printed.map((r, i) => (
                 <tr key={r.nid + r.entity}>
-                  <td style={{ padding: '8px 4px', borderBottom: '1px solid rgba(15,23,42,0.05)', color: 'var(--ink-0)' }}>{r.name}</td>
-                  <td style={{ padding: '8px 4px', borderBottom: '1px solid rgba(15,23,42,0.05)' }}>{r.entity}</td>
-                  <td style={{ padding: '8px 4px', borderBottom: '1px solid rgba(15,23,42,0.05)' }}>{r.quarter}</td>
-                  <td style={{ padding: '8px 4px', borderBottom: '1px solid rgba(15,23,42,0.05)' }}>
+                  <td style={{ padding: '8px 4px', borderBottom: '1px solid var(--ink-wash-4)', color: 'var(--ink-0)' }}>{r.name}</td>
+                  <td style={{ padding: '8px 4px', borderBottom: '1px solid var(--ink-wash-4)' }}>{r.entity}</td>
+                  <td style={{ padding: '8px 4px', borderBottom: '1px solid var(--ink-wash-4)' }}>{r.quarter}</td>
+                  <td style={{ padding: '8px 4px', borderBottom: '1px solid var(--ink-wash-4)' }}>
                     <button onClick={() => removeRow(i)}
                       style={{ background: 'none', border: 'none', color: 'var(--danger)', fontSize: 12, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4, fontFamily: 'inherit' }}>
                       <Trash2 style={{ width: 12, height: 12 }} />

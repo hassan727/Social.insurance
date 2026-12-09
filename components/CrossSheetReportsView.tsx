@@ -54,7 +54,7 @@ const TEMPLATE_ICONS: Record<string, React.ReactNode> = {
   active_resigned_conflict: <UserX style={{ width: 18, height: 18, color: '#f97316' }} />,
   all_employees: <Users style={{ width: 18, height: 18, color: '#818cf8' }} />,
   insured_employees: <ShieldCheck style={{ width: 18, height: 18, color: '#10b981' }} />,
-  resigned_employees: <UserX style={{ width: 18, height: 18, color: '#94a3b8' }} />,
+  resigned_employees: <UserX style={{ width: 18, height: 18, color: 'var(--text-faint)' }} />,
   new_employees: <Sparkles style={{ width: 18, height: 18, color: '#38bdf8' }} />,
 };
 
@@ -259,7 +259,7 @@ export default function CrossSheetReportsView() {
             <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#f8fafc', margin: '0 0 6px 0' }}>
               تقارير الربط الذكي والرادار الرقابي الموحد
             </h2>
-            <p style={{ fontSize: '0.86rem', color: '#94a3b8', margin: 0, maxWidth: 680 }}>
+            <p style={{ fontSize: '0.86rem', color: 'var(--text-faint)', margin: 0, maxWidth: 680 }}>
               استخراج البيانات المتقاطعة بين ملفات الأرشيف، الكشف الطبي، شيت المناقضات، الحسابات البنكية، والتأمينات للكشف عن الثغرات بدون الحاجة لفحص كل ملف يدوياً.
             </p>
           </div>
@@ -267,14 +267,14 @@ export default function CrossSheetReportsView() {
           {/* Quick Metrics */}
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
             <div style={{ padding: '10px 16px', background: 'rgba(15, 23, 42, 0.6)', border: '1px solid rgba(148, 163, 184, 0.15)', borderRadius: 12, textAlign: 'center' }}>
-              <div style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600 }}>إجمالي السجلات المستدعاة</div>
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-faint)', fontWeight: 600 }}>إجمالي السجلات المستدعاة</div>
               <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#38bdf8' }}>
                 {reportResult?.total_count ? reportResult.total_count.toLocaleString('en-GB') : '0'}
               </div>
             </div>
 
             <div style={{ padding: '10px 16px', background: 'rgba(15, 23, 42, 0.6)', border: '1px solid rgba(148, 163, 184, 0.15)', borderRadius: 12, textAlign: 'center' }}>
-              <div style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600 }}>نتائج البحث الحالي</div>
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-faint)', fontWeight: 600 }}>نتائج البحث الحالي</div>
               <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#10b981' }}>
                 {filteredRows.length.toLocaleString('en-GB')}
               </div>
@@ -325,13 +325,13 @@ export default function CrossSheetReportsView() {
                     {icon}
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: '0.88rem', fontWeight: 800, color: isSelected ? '#38bdf8' : '#f1f5f9', marginBottom: 2 }}>
+                    <div style={{ fontSize: '0.88rem', fontWeight: 800, color: isSelected ? '#38bdf8' : 'var(--text-on-dark)', marginBottom: 2 }}>
                       {tpl.name}
                     </div>
                     <div
                       style={{
                         fontSize: '0.74rem',
-                        color: '#94a3b8',
+                        color: 'var(--text-faint)',
                         lineHeight: 1.35,
                         display: '-webkit-box',
                         WebkitLineClamp: 2,
@@ -368,7 +368,7 @@ export default function CrossSheetReportsView() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', flex: 1 }}>
           {/* Account Selector */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Building2 style={{ width: 16, height: 16, color: '#94a3b8' }} />
+            <Building2 style={{ width: 16, height: 16, color: 'var(--text-faint)' }} />
             <select
               value={account}
               onChange={(e) => setAccount(e.target.value as 'E.G' | 'm.g' | 'ALL')}
@@ -377,7 +377,7 @@ export default function CrossSheetReportsView() {
                 borderRadius: 10,
                 background: '#1e293b',
                 border: '1px solid rgba(148, 163, 184, 0.25)',
-                color: '#fff',
+                color: 'var(--white)',
                 fontSize: '0.85rem',
                 fontWeight: 700,
                 outline: 'none',
@@ -400,7 +400,7 @@ export default function CrossSheetReportsView() {
                 transform: 'translateY(-50%)',
                 width: 16,
                 height: 16,
-                color: '#64748b',
+                color: 'var(--text-muted)',
               }}
             />
             <input
@@ -417,7 +417,7 @@ export default function CrossSheetReportsView() {
                 borderRadius: 10,
                 background: '#1e293b',
                 border: '1px solid rgba(148, 163, 184, 0.25)',
-                color: '#fff',
+                color: 'var(--white)',
                 fontSize: '0.85rem',
                 outline: 'none',
               }}
@@ -459,7 +459,7 @@ export default function CrossSheetReportsView() {
               borderRadius: 10,
               background: '#10b981',
               border: 'none',
-              color: '#fff',
+              color: 'var(--white)',
               fontSize: '0.85rem',
               fontWeight: 800,
               cursor: exporting || !reportResult?.data?.length ? 'not-allowed' : 'pointer',
@@ -529,13 +529,13 @@ export default function CrossSheetReportsView() {
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'right', fontSize: '0.85rem' }}>
             <thead>
               <tr style={{ background: 'rgba(30, 41, 59, 0.95)', borderBottom: '2px solid rgba(148, 163, 184, 0.2)', position: 'sticky', top: 0, zIndex: 10 }}>
-                <th style={{ padding: '12px 14px', color: '#94a3b8', fontWeight: 800, width: 60, textAlign: 'center' }}>#</th>
+                <th style={{ padding: '12px 14px', color: 'var(--text-faint)', fontWeight: 800, width: 60, textAlign: 'center' }}>#</th>
                 {reportResult?.columns.map((col) => (
                   <th
                     key={col}
                     style={{
                       padding: '12px 14px',
-                      color: '#f1f5f9',
+                      color: 'var(--text-on-dark)',
                       fontWeight: 800,
                       whiteSpace: 'nowrap',
                     }}
@@ -551,7 +551,7 @@ export default function CrossSheetReportsView() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={(reportResult?.columns.length || 0) + 2} style={{ padding: '3rem', textAlign: 'center', color: '#94a3b8' }}>
+                  <td colSpan={(reportResult?.columns.length || 0) + 2} style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-faint)' }}>
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
                       <RefreshCw style={{ width: 28, height: 28, color: '#38bdf8', animation: 'spin 1s linear infinite' }} />
                       <span>جاري تشغيل استعلام الربط الذكي واستخراج السجلات...</span>
@@ -560,10 +560,10 @@ export default function CrossSheetReportsView() {
                 </tr>
               ) : paginatedRows.length === 0 ? (
                 <tr>
-                  <td colSpan={(reportResult?.columns.length || 0) + 2} style={{ padding: '3rem', textAlign: 'center', color: '#94a3b8' }}>
+                  <td colSpan={(reportResult?.columns.length || 0) + 2} style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-faint)' }}>
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
                       <CheckCircle2 style={{ width: 32, height: 32, color: '#10b981' }} />
-                      <span style={{ fontWeight: 700, color: '#f1f5f9' }}>لا توجد سجلات مطابقة للمعايير المحددة</span>
+                      <span style={{ fontWeight: 700, color: 'var(--text-on-dark)' }}>لا توجد سجلات مطابقة للمعايير المحددة</span>
                       <span style={{ fontSize: '0.78rem' }}>قد يعني ذلك اكتمال البيانات أو عدم وجود مخالفات في هذا الرادار</span>
                     </div>
                   </td>
@@ -582,7 +582,7 @@ export default function CrossSheetReportsView() {
                         transition: 'background 0.15s ease',
                       }}
                     >
-                      <td style={{ padding: '10px 14px', color: '#64748b', textAlign: 'center', fontSize: '0.78rem' }}>
+                      <td style={{ padding: '10px 14px', color: 'var(--text-muted)', textAlign: 'center', fontSize: '0.78rem' }}>
                         {rowNumber}
                       </td>
 
@@ -702,7 +702,7 @@ export default function CrossSheetReportsView() {
             flexWrap: 'wrap',
             gap: '0.75rem',
             fontSize: '0.82rem',
-            color: '#94a3b8',
+            color: 'var(--text-faint)',
           }}
         >
           <div>
@@ -721,7 +721,7 @@ export default function CrossSheetReportsView() {
                 borderRadius: 8,
                 background: 'rgba(15, 23, 42, 0.6)',
                 border: '1px solid rgba(148, 163, 184, 0.2)',
-                color: currentPage === 1 ? '#64748b' : '#f1f5f9',
+                color: currentPage === 1 ? 'var(--text-muted)' : 'var(--text-on-dark)',
                 cursor: currentPage === 1 ? 'not-allowed' : 'pointer',
                 fontSize: '0.8rem',
               }}
@@ -730,7 +730,7 @@ export default function CrossSheetReportsView() {
               السابق
             </button>
 
-            <span style={{ fontWeight: 700, color: '#f1f5f9', padding: '0 6px' }}>
+            <span style={{ fontWeight: 700, color: 'var(--text-on-dark)', padding: '0 6px' }}>
               صفحة {currentPage} من {totalPages}
             </span>
 
@@ -745,7 +745,7 @@ export default function CrossSheetReportsView() {
                 borderRadius: 8,
                 background: 'rgba(15, 23, 42, 0.6)',
                 border: '1px solid rgba(148, 163, 184, 0.2)',
-                color: currentPage === totalPages ? '#64748b' : '#f1f5f9',
+                color: currentPage === totalPages ? 'var(--text-muted)' : 'var(--text-on-dark)',
                 cursor: currentPage === totalPages ? 'not-allowed' : 'pointer',
                 fontSize: '0.8rem',
               }}

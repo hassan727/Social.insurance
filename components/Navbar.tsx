@@ -323,7 +323,7 @@ export default function Navbar() {
                   justifyContent: 'center',
                   boxShadow: '0 6px 24px rgba(99,102,241,0.4)'
                 }}>
-                  <ShieldCheck style={{ width: 20, height: 20, color: '#fff' }} />
+                  <ShieldCheck style={{ width: 20, height: 20, color: 'var(--white)' }} />
                 </div>
                 {/* Status pulse dot */}
                 <span style={{
@@ -353,7 +353,7 @@ export default function Navbar() {
                   <span style={{ 
                     fontSize: '15px', 
                     fontWeight: 800, 
-                    color: '#f1f5f9',
+                    color: 'var(--text-on-dark)',
                     letterSpacing: '-0.02em'
                   }}>
                     فتح الموظفين
@@ -361,7 +361,7 @@ export default function Navbar() {
                 </div>
                 <span 
                   className="hide-mobile" 
-                  style={{ fontSize: '11px', color: '#64748b', fontWeight: 600, display: 'block' }}
+                  style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600, display: 'block' }}
                 >
                   منظومة استدعاء وتدقيق الموظفين الموحدة
                 </span>
@@ -378,7 +378,7 @@ export default function Navbar() {
                 padding: '5px 8px',
                 borderRadius: '16px',
                 background: 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(148,163,184,0.1)',
+                border: '1px solid var(--slate-wash-2)',
                 position: 'relative'
               }}
             >
@@ -404,7 +404,7 @@ export default function Navbar() {
                         fontSize: '13px',
                         fontWeight: 700,
                         textDecoration: 'none',
-                        color: active ? group.color : '#94a3b8',
+                        color: active ? group.color : 'var(--text-faint)',
                         background: active ? `${group.color}15` : 'transparent',
                         border: active ? `1px solid ${group.color}35` : '1px solid transparent',
                         transition: 'all 0.2s ease',
@@ -440,7 +440,7 @@ export default function Navbar() {
                         borderRadius: '12px',
                         fontSize: '13px',
                         fontWeight: 700,
-                        color: active ? group.color : '#94a3b8',
+                        color: active ? group.color : 'var(--text-faint)',
                         background: active 
                           ? `${group.color}15` 
                           : isDropdownOpen ? 'rgba(255,255,255,0.06)' : 'transparent',
@@ -498,7 +498,7 @@ export default function Navbar() {
                             fontWeight: 800,
                             color: group.color,
                             letterSpacing: '0.04em',
-                            borderBottom: '1px solid rgba(15,23,42,0.06)',
+                            borderBottom: '1px solid var(--ink-wash-5)',
                             marginBottom: '6px',
                             display: 'flex',
                             alignItems: 'center',
@@ -530,7 +530,7 @@ export default function Navbar() {
                                   }}
                                   onMouseEnter={(e) => {
                                     if (!isSubActive) {
-                                      e.currentTarget.style.background = 'rgba(15,23,42,0.04)';
+                                      e.currentTarget.style.background = 'var(--ink-wash-3)';
                                       e.currentTarget.style.borderColor = 'rgba(148,163,184,0.12)';
                                     }
                                   }}
@@ -545,8 +545,8 @@ export default function Navbar() {
                                     width: '34px',
                                     height: '34px',
                                     borderRadius: '10px',
-                                    background: isSubActive ? `${group.color}25` : 'rgba(15,23,42,0.05)',
-                                    border: `1px solid ${isSubActive ? `${group.color}40` : 'rgba(15,23,42,0.08)'}`,
+                                    background: isSubActive ? `${group.color}25` : 'var(--ink-wash-4)',
+                                    border: `1px solid ${isSubActive ? `${group.color}40` : 'var(--ink-wash-6)'}`,
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
@@ -618,9 +618,9 @@ export default function Navbar() {
                 height: '40px',
                 borderRadius: '10px',
                 background: mobileOpen ? 'rgba(99,102,241,0.15)' : 'rgba(255,255,255,0.05)',
-                border: '1px solid rgba(148,163,184,0.1)',
+                border: '1px solid var(--slate-wash-2)',
                 cursor: 'pointer',
-                color: mobileOpen ? '#4338ca' : '#94a3b8',
+                color: mobileOpen ? '#4338ca' : 'var(--text-faint)',
                 transition: 'all 0.2s ease',
                 flexShrink: 0
               }}
@@ -684,7 +684,7 @@ export default function Navbar() {
                 justifyContent: 'space-between',
                 marginBottom: '1.25rem',
                 paddingBottom: '0.875rem',
-                borderBottom: '1px solid rgba(15,23,42,0.08)'
+                borderBottom: '1px solid var(--ink-wash-6)'
               }}>
                 <span style={{
                   fontSize: '14px',
@@ -700,8 +700,8 @@ export default function Navbar() {
                 <button
                   onClick={() => setMobileOpen(false)}
                   style={{
-                    background: 'rgba(15,23,42,0.05)',
-                    border: '1px solid rgba(15,23,42,0.1)',
+                    background: 'var(--ink-wash-4)',
+                    border: '1px solid var(--ink-wash-7)',
                     borderRadius: '8px',
                     padding: '6px',
                     cursor: 'pointer',
@@ -737,8 +737,8 @@ export default function Navbar() {
                           fontWeight: 700,
                           textDecoration: 'none',
                           color: active ? group.color : 'var(--ink-3)',
-                          background: active ? `${group.color}15` : 'rgba(15,23,42,0.03)',
-                          border: active ? `1px solid ${group.color}35` : '1px solid rgba(148,163,184,0.08)',
+                          background: active ? `${group.color}15` : 'var(--ink-wash-2)',
+                          border: active ? `1px solid ${group.color}35` : '1px solid var(--slate-wash)',
                           transition: 'all 0.15s ease'
                         }}
                       >
@@ -746,7 +746,7 @@ export default function Navbar() {
                           width: '36px',
                           height: '36px',
                           borderRadius: '10px',
-                          background: active ? `${group.color}20` : 'rgba(15,23,42,0.05)',
+                          background: active ? `${group.color}20` : 'var(--ink-wash-4)',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
@@ -765,10 +765,10 @@ export default function Navbar() {
                       key={group.id}
                       style={{
                         borderRadius: '14px',
-                        background: 'rgba(15,23,42,0.02)',
+                        background: 'var(--ink-wash-1)',
                         border: active 
                           ? `1px solid ${group.color}35` 
-                          : '1px solid rgba(148,163,184,0.08)',
+                          : '1px solid var(--slate-wash)',
                         overflow: 'hidden'
                       }}
                     >
@@ -791,7 +791,7 @@ export default function Navbar() {
                           width: '36px',
                           height: '36px',
                           borderRadius: '10px',
-                          background: active ? `${group.color}20` : 'rgba(15,23,42,0.05)',
+                          background: active ? `${group.color}20` : 'var(--ink-wash-4)',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
@@ -820,7 +820,7 @@ export default function Navbar() {
                             exit={{ height: 0, opacity: 0 }}
                             transition={{ duration: 0.2 }}
                             style={{
-                              borderTop: '1px solid rgba(15,23,42,0.06)',
+                              borderTop: '1px solid var(--ink-wash-5)',
                               padding: '6px 8px 10px',
                               display: 'flex',
                               flexDirection: 'column',
@@ -883,7 +883,7 @@ export default function Navbar() {
               <div style={{
                 marginTop: '1.5rem',
                 paddingTop: '1rem',
-                borderTop: '1px solid rgba(15,23,42,0.08)',
+                borderTop: '1px solid var(--ink-wash-6)',
                 textAlign: 'center'
               }}>
                 <span style={{

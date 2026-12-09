@@ -113,7 +113,7 @@ function SummaryCard({
       style={{
         background: 'var(--surface)',
         border: isActive ? `2px solid ${color}` : '1px solid var(--border)',
-        boxShadow: isActive ? '0 4px 14px rgba(15,23,42,0.12)' : '0 1px 3px rgba(15,23,42,0.06)',
+        boxShadow: isActive ? '0 4px 14px var(--ink-wash-8)' : '0 1px 3px var(--ink-wash-5)',
         borderRadius: 14,
         padding: '1.1rem 1.25rem',
         display: 'flex',
@@ -132,7 +132,7 @@ function SummaryCard({
           <span style={{ fontSize: '0.82rem', fontWeight: 700, lineHeight: 1.5 }}>{label}</span>
         </div>
         {isActive && (
-          <span style={{ fontSize: '0.65rem', background: color, color: '#ffffff', padding: '1px 6px', borderRadius: 6, fontWeight: 900 }}>
+          <span style={{ fontSize: '0.65rem', background: color, color: 'var(--white)', padding: '1px 6px', borderRadius: 6, fontWeight: 900 }}>
             نشط
           </span>
         )}
@@ -365,7 +365,7 @@ export default function OfficialPrintAuditPanel() {
         border: '1px solid var(--border)',
         borderRadius: 18,
         padding: '1.5rem 2rem',
-        boxShadow: '0 1px 3px rgba(15,23,42,0.06)',
+        boxShadow: '0 1px 3px var(--ink-wash-5)',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
           {/* Title */}
@@ -376,7 +376,7 @@ export default function OfficialPrintAuditPanel() {
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               boxShadow: '0 8px 24px rgba(220,38,38,0.4)',
             }}>
-              <ShieldCheck size={26} color="#fff" />
+              <ShieldCheck size={26} color="var(--white)" />
             </div>
             <div>
               <h2 style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--ink-0)', margin: 0 }}>
@@ -452,7 +452,7 @@ export default function OfficialPrintAuditPanel() {
                     fontSize: '0.82rem',
                     transition: 'all 0.2s',
                     background: account === acc ? '#dc2626' : 'var(--surface-2)',
-                    color: account === acc ? '#fff' : 'var(--ink-4)',
+                    color: account === acc ? 'var(--white)' : 'var(--ink-4)',
                   }}
                 >
                   {acc === 'ALL' ? '🏢 الكل' : `🏭 ${acc}`}
@@ -485,7 +485,7 @@ export default function OfficialPrintAuditPanel() {
                     display: 'flex', alignItems: 'center', gap: 6,
                     padding: '8px 16px', border: 'none',
                     background: exporting || !summary ? 'rgba(100,116,139,0.3)' : '#16a34a',
-                    color: exporting || !summary ? 'var(--ink-4)' : '#fff',
+                    color: exporting || !summary ? 'var(--ink-4)' : 'var(--white)',
                     fontWeight: 800, fontSize: '0.82rem',
                     cursor: exporting || loading || !summary ? 'not-allowed' : 'pointer',
                     transition: 'all 0.2s',
@@ -500,7 +500,7 @@ export default function OfficialPrintAuditPanel() {
                   style={{
                     padding: '8px 10px', border: 'none', borderRight: '1px solid rgba(255,255,255,0.2)',
                     background: exporting || !summary ? 'rgba(100,116,139,0.3)' : '#15803d',
-                    color: '#fff', cursor: exporting || loading || !summary ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center',
+                    color: 'var(--white)', cursor: exporting || loading || !summary ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center',
                   }}
                   title="خيارات تصدير التقارير الفردية"
                 >
@@ -516,7 +516,7 @@ export default function OfficialPrintAuditPanel() {
                   border: '1px solid rgba(148,163,184,0.25)', borderRadius: 12, padding: '6px',
                   boxShadow: '0 12px 32px rgba(15,23,42,0.18)', display: 'flex', flexDirection: 'column', gap: 4,
                 }}>
-                  <div style={{ padding: '6px 10px', fontSize: '0.72rem', color: 'var(--ink-3)', fontWeight: 700, borderBottom: '1px solid rgba(148,163,184,0.1)' }}>
+                  <div style={{ padding: '6px 10px', fontSize: '0.72rem', color: 'var(--ink-3)', fontWeight: 700, borderBottom: '1px solid var(--slate-wash-2)' }}>
                     تصدير كل تقرير على حدة (Excel):
                   </div>
                   {[
@@ -539,7 +539,7 @@ export default function OfficialPrintAuditPanel() {
                         cursor: 'pointer', textAlign: 'right', width: '100%',
                         transition: 'background 0.15s',
                       }}
-                      onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.08)')}
+                      onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--on-dark-wash)')}
                       onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
                     >
                       <item.icon size={14} style={{ color: item.color }} />
@@ -582,7 +582,7 @@ export default function OfficialPrintAuditPanel() {
       {loading && (
         <div style={{
           background: 'var(--surface)', borderRadius: 16,
-          border: '1px solid rgba(148,163,184,0.1)',
+          border: '1px solid var(--slate-wash-2)',
           padding: '3rem', textAlign: 'center', color: 'var(--ink-3)',
         }}>
           <div style={{ fontSize: '2rem', marginBottom: 10 }}>⚙️</div>
@@ -683,7 +683,7 @@ export default function OfficialPrintAuditPanel() {
           {/* ── Audit Meta Info ──────────────────────────────────────────── */}
           <div style={{
             background: 'var(--surface-2)',
-            border: '1px solid rgba(148,163,184,0.1)',
+            border: '1px solid var(--slate-wash-2)',
             borderRadius: 12,
             padding: '0.85rem 1.25rem',
             display: 'flex', flexWrap: 'wrap', gap: '1.5rem',
@@ -709,7 +709,7 @@ export default function OfficialPrintAuditPanel() {
           }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <FileText size={14} />
-              ملف البرنت: <strong style={{ color: '#e2e8f0' }}>{printSource?.fileName || printRecord?.file_name || '—'}</strong>
+              ملف البرنت: <strong style={{ color: 'var(--line)' }}>{printSource?.fileName || printRecord?.file_name || '—'}</strong>
               {printSource?.fileName && printRecord?.file_name && printSource.fileName !== printRecord.file_name && (
                 <span style={{ fontSize: '0.72rem', color: 'var(--ink-4)' }}>
                   (تاريخ البرنت مسجل على ملف: {printRecord.file_name})
@@ -723,7 +723,7 @@ export default function OfficialPrintAuditPanel() {
                 value={printDateDraft}
                 onChange={(e) => setPrintDateDraft(e.target.value)}
                 aria-label="تاريخ البرنت"
-                style={{ padding: '4px 8px', borderRadius: 8, background: 'var(--surface)', border: '1px solid rgba(148,163,184,0.25)', color: '#e2e8f0', fontSize: '0.8rem' }}
+                style={{ padding: '4px 8px', borderRadius: 8, background: 'var(--surface)', border: '1px solid rgba(148,163,184,0.25)', color: 'var(--line)', fontSize: '0.8rem' }}
               />
             </span>
             <button
@@ -732,7 +732,7 @@ export default function OfficialPrintAuditPanel() {
               style={{
                 padding: '5px 14px', borderRadius: 8, border: 'none', cursor: 'pointer',
                 background: savingPrintDate || !printDateDraft || printDateDraft === (printRecord?.print_date || '') ? 'var(--border)' : '#6366f1',
-                color: '#fff', fontSize: '0.78rem', fontWeight: 800,
+                color: 'var(--white)', fontSize: '0.78rem', fontWeight: 800,
               }}
             >
               {savingPrintDate ? 'جارٍ الحفظ…' : 'حفظ تاريخ البرنت'}
@@ -766,7 +766,7 @@ export default function OfficialPrintAuditPanel() {
           <div style={{
             background: 'var(--surface)',
             backdropFilter: 'blur(16px)',
-            border: '1px solid rgba(148,163,184,0.1)',
+            border: '1px solid var(--slate-wash-2)',
             borderRadius: 16,
             overflow: 'hidden',
           }}>
@@ -774,7 +774,7 @@ export default function OfficialPrintAuditPanel() {
             <div style={{
               padding: '1rem 1.5rem',
               display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10,
-              borderBottom: '1px solid rgba(148,163,184,0.1)',
+              borderBottom: '1px solid var(--slate-wash-2)',
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                 <div style={{ fontWeight: 800, color: 'var(--ink-0)', fontSize: '0.95rem' }}>
@@ -835,7 +835,7 @@ export default function OfficialPrintAuditPanel() {
                         position: 'sticky', top: 0, zIndex: 2, background: 'var(--surface)',
                         padding: '10px 12px', textAlign: 'right',
                         color: 'var(--ink-3)', fontWeight: 700, fontSize: '0.75rem',
-                        borderBottom: '1px solid rgba(148,163,184,0.1)',
+                        borderBottom: '1px solid var(--slate-wash-2)',
                         whiteSpace: 'nowrap',
                       }}>
                         {col}
@@ -893,7 +893,7 @@ export default function OfficialPrintAuditPanel() {
                           <td style={{ padding: '8px 12px', borderBottom: '1px solid rgba(148,163,184,0.06)' }}>
                             <span style={{
                               fontFamily: 'IBM Plex Mono, monospace',
-                              fontSize: '0.75rem', color: '#e2e8f0',
+                              fontSize: '0.75rem', color: 'var(--line)',
                               fontVariantNumeric: 'tabular-nums slashed-zero',
                               letterSpacing: '0.03em',
                             }}>
@@ -1010,7 +1010,7 @@ export default function OfficialPrintAuditPanel() {
               <div style={{
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 gap: 10, padding: '1rem',
-                borderTop: '1px solid rgba(148,163,184,0.1)',
+                borderTop: '1px solid var(--slate-wash-2)',
               }}>
                 <button
                   onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
@@ -1045,7 +1045,7 @@ export default function OfficialPrintAuditPanel() {
           {paginatedRecords.some((r) => r.actionRequired) && (
             <div style={{
               background: 'var(--surface-2)',
-              border: '1px solid rgba(148,163,184,0.1)',
+              border: '1px solid var(--slate-wash-2)',
               borderRadius: 14,
               padding: '1.25rem 1.5rem',
             }}>
@@ -1145,7 +1145,7 @@ export default function OfficialPrintAuditPanel() {
                     style={{
                       padding: '6px 12px', borderRadius: 10, fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer',
                       border: editField === opt.key ? '2px solid var(--primary)' : '1px solid var(--border)',
-                      background: editField === opt.key ? 'rgba(79,70,229,0.08)' : 'var(--surface)',
+                      background: editField === opt.key ? 'var(--brand-wash-3)' : 'var(--surface)',
                       color: editField === opt.key ? 'var(--primary)' : 'var(--ink-2)',
                     }}
                   >
@@ -1206,7 +1206,7 @@ export default function OfficialPrintAuditPanel() {
                 disabled={savingEdit}
                 style={{
                   padding: '9px 18px', borderRadius: 10, border: 'none',
-                  background: savingEdit ? 'var(--border-2)' : 'var(--primary)', color: '#fff',
+                  background: savingEdit ? 'var(--border-2)' : 'var(--primary)', color: 'var(--white)',
                   fontSize: '0.85rem', fontWeight: 800, cursor: savingEdit ? 'wait' : 'pointer',
                 }}
               >

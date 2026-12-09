@@ -85,7 +85,7 @@ export default function LoginPage() {
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   boxShadow: '0 12px 40px rgba(99,102,241,0.5), 0 0 0 1px rgba(255,255,255,0.1)',
                 }}>
-                  <ShieldCheck style={{ width: 42, height: 42, color: '#fff' }} />
+                  <ShieldCheck style={{ width: 42, height: 42, color: 'var(--white)' }} />
                 </div>
               </motion.div>
 
@@ -106,7 +106,7 @@ export default function LoginPage() {
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.3 }}
-                style={{ fontSize: 26, fontWeight: 900, color: '#fff', margin: '0 0 6px', letterSpacing: '-0.3px' }}
+                style={{ fontSize: 26, fontWeight: 900, color: 'var(--white)', margin: '0 0 6px', letterSpacing: '-0.3px' }}
               >
                 استدعاء وفحص الموظفين
               </motion.h1>
@@ -115,7 +115,7 @@ export default function LoginPage() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ delay: 0.35 }}
-                style={{ fontSize: 13, color: '#64748b', margin: 0 }}
+                style={{ fontSize: 13, color: 'var(--text-muted)', margin: 0 }}
               >
                 تسجيل الدخول الآمن للمستخدم المصرح له
               </motion.p>
@@ -134,7 +134,7 @@ export default function LoginPage() {
                 transition={{ delay: 0.38 }}
                 style={{ marginBottom: 16 }}
               >
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#94a3b8', marginBottom: 6 }}>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--text-faint)', marginBottom: 6 }}>
                   اسم المستخدم
                 </label>
                 <div className="search-glow" style={{ position: 'relative', borderRadius: 14 }}>
@@ -158,7 +158,7 @@ export default function LoginPage() {
                 transition={{ delay: 0.44 }}
                 style={{ marginBottom: 24 }}
               >
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: '#94a3b8', marginBottom: 6 }}>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--text-faint)', marginBottom: 6 }}>
                   كلمة المرور
                 </label>
                 <div className="search-glow" style={{ position: 'relative', borderRadius: 14 }}>
@@ -221,7 +221,7 @@ export default function LoginPage() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.65 }}
-              style={{ marginTop: 28, paddingTop: 20, borderTop: '1px solid rgba(148,163,184,0.08)', textAlign: 'center' }}
+              style={{ marginTop: 28, paddingTop: 20, borderTop: '1px solid var(--slate-wash)', textAlign: 'center' }}
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 10 }}>
                 <KeyRound style={{ width: 14, height: 14, color: '#6366f1' }} />

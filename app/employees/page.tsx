@@ -91,7 +91,7 @@ function statusBadge(status: string | null) {
   if (l.includes('new') || l.includes('جديد')) {
     return { text: s, bg: 'rgba(245,158,11,0.12)', color: 'var(--warn)', border: 'rgba(245,158,11,0.3)' };
   }
-  return { text: s, bg: 'rgba(15,23,42,0.06)', color: 'var(--ink-2)', border: 'rgba(100,116,139,0.35)' };
+  return { text: s, bg: 'var(--ink-wash-5)', color: 'var(--ink-2)', border: 'rgba(100,116,139,0.35)' };
 }
 
 function completenessColor(score: number | null) {
@@ -128,8 +128,8 @@ function CopyPill({ text, label }: { text: string; label?: string }) {
         gap: 5,
         padding: '3px 8px',
         borderRadius: 6,
-        background: copied ? 'rgba(52,211,153,0.2)' : 'rgba(15,23,42,0.05)',
-        border: `1px solid ${copied ? 'rgba(52,211,153,0.5)' : 'rgba(15,23,42,0.08)'}`,
+        background: copied ? 'rgba(52,211,153,0.2)' : 'var(--ink-wash-4)',
+        border: `1px solid ${copied ? 'rgba(52,211,153,0.5)' : 'var(--ink-wash-6)'}`,
         color: copied ? 'var(--success)' : 'var(--ink-1)',
         fontFamily: "'JetBrains Mono', monospace",
         fontSize: 12,
@@ -246,7 +246,7 @@ export default function EmployeesListPage() {
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <h1 style={{ fontSize: 22, fontWeight: 900, color: 'var(--ink-0)', margin: 0 }}>الدليل الموحد للموظفين</h1>
-            <span style={{ padding: '3px 10px', borderRadius: 9999, fontSize: 12, fontFamily: "'JetBrains Mono', monospace", fontWeight: 700, background: 'rgba(79,70,229,0.08)', color: 'var(--primary)', border: '1px solid rgba(79,70,229,0.22)' }}>
+            <span style={{ padding: '3px 10px', borderRadius: 9999, fontSize: 12, fontFamily: "'JetBrains Mono', monospace", fontWeight: 700, background: 'var(--brand-wash-3)', color: 'var(--primary)', border: '1px solid var(--brand-wash-4)' }}>
               {loading && total === 0 ? 'جارٍ التحميل…' : loadError ? '—' : total.toLocaleString('en-US')} سجل موحد
             </span>
           </div>
@@ -261,9 +261,9 @@ export default function EmployeesListPage() {
             onClick={() => { setAccount('ALL'); setOffset(0); }}
             style={{
               padding: '6px 14px', borderRadius: 10,
-              background: account === 'ALL' ? '#4f46e5' : 'rgba(15,23,42,0.04)',
-              border: `1px solid ${account === 'ALL' ? '#6366f1' : 'rgba(15,23,42,0.08)'}`,
-              color: account === 'ALL' ? '#ffffff' : 'var(--ink-3)',
+              background: account === 'ALL' ? '#4f46e5' : 'var(--ink-wash-3)',
+              border: `1px solid ${account === 'ALL' ? '#6366f1' : 'var(--ink-wash-6)'}`,
+              color: account === 'ALL' ? 'var(--white)' : 'var(--ink-3)',
               fontSize: 12, fontWeight: 800, cursor: 'pointer',
               transition: 'all 0.15s ease',
             }}
@@ -276,9 +276,9 @@ export default function EmployeesListPage() {
               onClick={() => { setAccount(account === acc ? 'ALL' : acc); setOffset(0); }}
               style={{
                 padding: '6px 14px', borderRadius: 10,
-                background: account === acc ? '#4f46e5' : 'rgba(15,23,42,0.04)',
-                border: `1px solid ${account === acc ? '#6366f1' : 'rgba(15,23,42,0.08)'}`,
-                color: account === acc ? '#ffffff' : 'var(--ink-3)',
+                background: account === acc ? '#4f46e5' : 'var(--ink-wash-3)',
+                border: `1px solid ${account === acc ? '#6366f1' : 'var(--ink-wash-6)'}`,
+                color: account === acc ? 'var(--white)' : 'var(--ink-3)',
                 fontSize: 12, fontWeight: 800, cursor: 'pointer',
                 transition: 'all 0.15s ease',
               }}
@@ -303,8 +303,8 @@ export default function EmployeesListPage() {
               width: '100%',
               padding: '11px 40px 11px 36px',
               borderRadius: 12,
-              background: 'rgba(15,23,42,0.04)',
-              border: '1px solid rgba(15,23,42,0.08)',
+              background: 'var(--ink-wash-3)',
+              border: '1px solid var(--ink-wash-6)',
               color: 'var(--ink-0)',
               fontSize: 13,
               fontFamily: 'inherit',
@@ -328,8 +328,8 @@ export default function EmployeesListPage() {
           style={{
             display: 'flex', alignItems: 'center', gap: 6,
             padding: '11px 16px', borderRadius: 12,
-            background: (showFilters || status || activityF || hasInsurance || completeness) ? 'rgba(99,102,241,0.2)' : 'rgba(15,23,42,0.04)',
-            border: `1px solid ${(showFilters || status || activityF || hasInsurance || completeness) ? 'rgba(99,102,241,0.4)' : 'rgba(15,23,42,0.08)'}`,
+            background: (showFilters || status || activityF || hasInsurance || completeness) ? 'rgba(99,102,241,0.2)' : 'var(--ink-wash-3)',
+            border: `1px solid ${(showFilters || status || activityF || hasInsurance || completeness) ? 'rgba(99,102,241,0.4)' : 'var(--ink-wash-6)'}`,
             color: (showFilters || status || activityF || hasInsurance || completeness) ? 'var(--primary)' : 'var(--ink-3)',
             fontSize: 12, fontWeight: 800, cursor: 'pointer',
           }}
@@ -349,8 +349,8 @@ export default function EmployeesListPage() {
           style={{
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             padding: '11px 14px', borderRadius: 12,
-            background: 'rgba(15,23,42,0.04)',
-            border: '1px solid rgba(15,23,42,0.08)',
+            background: 'var(--ink-wash-3)',
+            border: '1px solid var(--ink-wash-6)',
             color: 'var(--ink-3)', cursor: loading ? 'default' : 'pointer',
           }}
         >
@@ -368,7 +368,7 @@ export default function EmployeesListPage() {
               id="f-activity"
               value={activityF}
               onChange={(e) => { setActivityF(e.target.value); setOffset(0); }}
-              style={{ width: '100%', padding: '8px 10px', borderRadius: 8, background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.08)', color: 'var(--ink-0)', fontSize: 12, fontFamily: 'inherit' }}
+              style={{ width: '100%', padding: '8px 10px', borderRadius: 8, background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-6)', color: 'var(--ink-0)', fontSize: 12, fontFamily: 'inherit' }}
             >
               <option value="">كل الحالات</option>
               {([['active', 'Active'], ['not_active', 'Not active'], ['resigned', 'استقالة'], ['no_data', 'لا توجد بيانات مرتبات للـ Account']] as const).map(([k, label]) => (
@@ -383,7 +383,7 @@ export default function EmployeesListPage() {
             <select
               value={status}
               onChange={(e) => { setStatus(e.target.value); setOffset(0); }}
-              style={{ width: '100%', padding: '8px 10px', borderRadius: 8, background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.08)', color: 'var(--ink-0)', fontSize: 12, fontFamily: 'inherit' }}
+              style={{ width: '100%', padding: '8px 10px', borderRadius: 8, background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-6)', color: 'var(--ink-0)', fontSize: 12, fontFamily: 'inherit' }}
             >
               <option value="" style={{ background: 'var(--surface)' }}>جميع الحالات</option>
               {Object.keys(aggregates.by_status).map((s) => (
@@ -398,7 +398,7 @@ export default function EmployeesListPage() {
             <select
               value={hasInsurance}
               onChange={(e) => { setHasInsurance(e.target.value); setOffset(0); }}
-              style={{ width: '100%', padding: '8px 10px', borderRadius: 8, background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.08)', color: 'var(--ink-0)', fontSize: 12, fontFamily: 'inherit' }}
+              style={{ width: '100%', padding: '8px 10px', borderRadius: 8, background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-6)', color: 'var(--ink-0)', fontSize: 12, fontFamily: 'inherit' }}
             >
               <option value="" style={{ background: 'var(--surface)' }}>الكل</option>
               <option value="yes" style={{ background: 'var(--surface)' }}>مؤمن عليه (له رقم تأميني)</option>
@@ -412,7 +412,7 @@ export default function EmployeesListPage() {
             <select
               value={completeness}
               onChange={(e) => { setCompleteness(e.target.value); setOffset(0); }}
-              style={{ width: '100%', padding: '8px 10px', borderRadius: 8, background: 'rgba(15,23,42,0.05)', border: '1px solid rgba(15,23,42,0.08)', color: 'var(--ink-0)', fontSize: 12, fontFamily: 'inherit' }}
+              style={{ width: '100%', padding: '8px 10px', borderRadius: 8, background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-6)', color: 'var(--ink-0)', fontSize: 12, fontFamily: 'inherit' }}
             >
               <option value="" style={{ background: 'var(--surface)' }}>جميع النسب</option>
               <option value="high" style={{ background: 'var(--surface)' }}>مرتفع (&gt;= 75%) — جاهز للاستمارات</option>
@@ -625,8 +625,8 @@ export default function EmployeesListPage() {
       {/* ── MOBILE VIEW (RESPONSIVE CARDS) ── */}
       <div className="show-mobile" style={{ marginTop: 12 }}>
         {loading ? (
-          <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--ink-4)', background: 'var(--surface-2)', borderRadius: 14, border: '1px solid rgba(15,23,42,0.06)' }}>
-            <div style={{ width: 28, height: 28, border: '3px solid rgba(79,70,229,0.22)', borderTop: '3px solid #6366f1', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto 10px' }} />
+          <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--ink-4)', background: 'var(--surface-2)', borderRadius: 14, border: '1px solid var(--ink-wash-5)' }}>
+            <div style={{ width: 28, height: 28, border: '3px solid var(--brand-wash-4)', borderTop: '3px solid #6366f1', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto 10px' }} />
             <span style={{ fontSize: 12 }}>جارٍ تحميل سجلات الموظفين...</span>
           </div>
         ) : loadError ? (
@@ -634,10 +634,10 @@ export default function EmployeesListPage() {
             <AlertTriangle style={{ width: 32, height: 32, color: 'var(--danger)', margin: '0 auto 10px' }} />
             <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-0)', marginBottom: 6 }}>تعذّر تحميل سجلات الموظفين</div>
             <div style={{ fontSize: 12, color: 'var(--ink-3)', marginBottom: 14 }}>تعذر الاتصال بالسيرفر، ولا علاقة لذلك بالبيانات.</div>
-            <button onClick={() => load()} style={{ padding: '9px 22px', borderRadius: 12, border: 'none', background: 'var(--primary)', color: '#fff', fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>إعادة المحاولة</button>
+            <button onClick={() => load()} style={{ padding: '9px 22px', borderRadius: 12, border: 'none', background: 'var(--primary)', color: 'var(--white)', fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>إعادة المحاولة</button>
           </div>
         ) : employees.length === 0 ? (
-          <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--ink-4)', background: 'var(--surface-2)', borderRadius: 14, border: '1px solid rgba(15,23,42,0.06)' }}>
+          <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--ink-4)', background: 'var(--surface-2)', borderRadius: 14, border: '1px solid var(--ink-wash-5)' }}>
             <UserX style={{ width: 36, height: 36, opacity: 0.35, margin: '0 auto 10px' }} />
             <div style={{ fontSize: 13, fontWeight: 700 }}>{loading ? 'جارٍ تحميل الموظفين…' : 'لا يوجد موظفون مطابقون لهذا البحث'}</div>
           </div>
@@ -652,7 +652,7 @@ export default function EmployeesListPage() {
                 key={emp.id}
                 style={{
                   background: 'var(--surface-2)',
-                  border: '1px solid rgba(15,23,42,0.06)',
+                  border: '1px solid var(--ink-wash-5)',
                   borderRadius: 14,
                   padding: 14,
                   marginBottom: 12,
@@ -663,7 +663,7 @@ export default function EmployeesListPage() {
                 }}
               >
                 {/* Card Top: Name & Badges */}
-                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, borderBottom: '1px solid rgba(148,163,184,0.08)', paddingBottom: 10 }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, borderBottom: '1px solid var(--slate-wash)', paddingBottom: 10 }}>
                   <div>
                     <Link
                       href={`/employee/${emp.id}`}
@@ -675,7 +675,7 @@ export default function EmployeesListPage() {
                       <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 12, fontWeight: 800, color: 'var(--primary)' }}>
                         كود: <CopyValue value={emp.employee_code} label={`كود ${emp.employee_name}`} stack />
                       </span>
-                      <span style={{ padding: '1px 6px', borderRadius: 4, fontSize: 10, fontWeight: 800, background: 'rgba(15,23,42,0.05)', color: 'var(--ink-2)' }}>
+                      <span style={{ padding: '1px 6px', borderRadius: 4, fontSize: 10, fontWeight: 800, background: 'var(--ink-wash-4)', color: 'var(--ink-2)' }}>
                         {emp.company_account}
                       </span>
                     </div>
@@ -696,7 +696,7 @@ export default function EmployeesListPage() {
                 {/* Card Mid: National ID & Insurance */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8, fontSize: 12 }}>
                   {/* National ID */}
-                  <div style={{ padding: '8px 10px', borderRadius: 8, background: 'rgba(0,0,0,0.25)', border: '1px solid rgba(148,163,184,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div style={{ padding: '8px 10px', borderRadius: 8, background: 'rgba(0,0,0,0.25)', border: '1px solid var(--slate-wash)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <span style={{ fontSize: 11, color: 'var(--ink-3)', fontWeight: 700 }}>الرقم القومي:</span>
                     {emp.national_id ? (
                       <CopyPill text={emp.national_id} label="الرقم القومي" />
@@ -706,7 +706,7 @@ export default function EmployeesListPage() {
                   </div>
 
                   {/* Insurance Number */}
-                  <div style={{ padding: '8px 10px', borderRadius: 8, background: 'rgba(0,0,0,0.25)', border: '1px solid rgba(148,163,184,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div style={{ padding: '8px 10px', borderRadius: 8, background: 'rgba(0,0,0,0.25)', border: '1px solid var(--slate-wash)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <span style={{ fontSize: 11, color: 'var(--ink-3)', fontWeight: 700 }}>رقم التأمين:</span>
                     {emp.insurance_number ? (
                       <CopyPill text={emp.insurance_number} label="الرقم التأميني" />
@@ -731,33 +731,33 @@ export default function EmployeesListPage() {
                 </div>
 
                 {/* Card Job & Contact Strip */}
-                <div style={{ padding: '8px 10px', borderRadius: 8, background: 'rgba(0,0,0,0.15)', border: '1px solid rgba(15,23,42,0.04)', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 }}>
+                <div style={{ padding: '8px 10px', borderRadius: 8, background: 'rgba(0,0,0,0.15)', border: '1px solid var(--ink-wash-3)', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, color: 'var(--ink-1)' }}>
                       <Briefcase style={{ width: 13, height: 13, color: 'var(--ink-4)' }} />
                       <span>{emp.current_job_title ?? 'بدون مسمى'}</span>
                     </div>
                     {emp.current_region && (
-                      <span style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, background: 'rgba(15,23,42,0.05)', color: 'var(--ink-3)' }}>
+                      <span style={{ fontSize: 10, padding: '1px 6px', borderRadius: 4, background: 'var(--ink-wash-4)', color: 'var(--ink-3)' }}>
                         {emp.current_region}
                       </span>
                     )}
                   </div>
 
                   {emp.phone_number && (
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4, borderTop: '1px solid rgba(15,23,42,0.04)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4, borderTop: '1px solid var(--ink-wash-3)' }}>
                       <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>الهاتف:</span>
                       <CopyPill text={emp.phone_number} label="الهاتف" />
                     </div>
                   )}
 
                   {emp.resignation_date ? (
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4, borderTop: '1px solid rgba(15,23,42,0.04)', color: 'var(--danger)', fontSize: 11 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4, borderTop: '1px solid var(--ink-wash-3)', color: 'var(--danger)', fontSize: 11 }}>
                       <span>تاريخ الاستقالة (س6):</span>
                       <span style={{ fontFamily: 'monospace' }}>{dmy(emp.resignation_date)}</span>
                     </div>
                   ) : emp.hire_date ? (
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4, borderTop: '1px solid rgba(15,23,42,0.04)', color: 'var(--ink-3)', fontSize: 11 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4, borderTop: '1px solid var(--ink-wash-3)', color: 'var(--ink-3)', fontSize: 11 }}>
                       <span>تاريخ التعيين (س1):</span>
                       <span style={{ fontFamily: 'monospace', color: 'var(--ink-1)' }}>{dmy(emp.hire_date)}</span>
                     </div>
@@ -770,7 +770,7 @@ export default function EmployeesListPage() {
                     href={`/employee/${emp.id}`}
                     style={{
                       padding: '6px 12px', borderRadius: 8,
-                      background: '#4f46e5', color: '#ffffff',
+                      background: '#4f46e5', color: 'var(--white)',
                       fontSize: 12, fontWeight: 800,
                       textDecoration: 'none',
                       display: 'inline-flex', alignItems: 'center', gap: 4,
@@ -794,8 +794,8 @@ export default function EmployeesListPage() {
             disabled={currentPage === 1}
             style={{
               padding: '8px 16px', borderRadius: 10,
-              background: 'rgba(15,23,42,0.04)',
-              border: '1px solid rgba(15,23,42,0.08)',
+              background: 'var(--ink-wash-3)',
+              border: '1px solid var(--ink-wash-6)',
               color: currentPage === 1 ? 'var(--ink-3)' : 'var(--ink-2)',
               cursor: currentPage === 1 ? 'default' : 'pointer',
               fontSize: 12, fontWeight: 800,
@@ -813,8 +813,8 @@ export default function EmployeesListPage() {
             disabled={currentPage === totalPages}
             style={{
               padding: '8px 16px', borderRadius: 10,
-              background: 'rgba(15,23,42,0.04)',
-              border: '1px solid rgba(15,23,42,0.08)',
+              background: 'var(--ink-wash-3)',
+              border: '1px solid var(--ink-wash-6)',
               color: currentPage === totalPages ? 'var(--ink-3)' : 'var(--ink-2)',
               cursor: currentPage === totalPages ? 'default' : 'pointer',
               fontSize: 12, fontWeight: 800,
@@ -860,7 +860,7 @@ export default function EmployeesListPage() {
             onClick={(e) => e.stopPropagation()}
             dir="rtl"
           >
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', borderBottom: '1px solid rgba(15,23,42,0.06)', paddingBottom: 12, marginBottom: 16 }}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', borderBottom: '1px solid var(--ink-wash-5)', paddingBottom: 12, marginBottom: 16 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <HelpCircle style={{ width: 20, height: 20, color: 'var(--primary)' }} />
                 <h3 style={{ fontSize: 16, fontWeight: 900, color: 'var(--ink-0)', margin: 0 }}>
@@ -882,7 +882,7 @@ export default function EmployeesListPage() {
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
                 {/* Category 1 */}
-                <div style={{ padding: 12, borderRadius: 12, background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(15,23,42,0.06)' }}>
+                <div style={{ padding: 12, borderRadius: 12, background: 'rgba(0,0,0,0.3)', border: '1px solid var(--ink-wash-5)' }}>
                   <div style={{ fontWeight: 800, color: 'var(--primary)', marginBottom: 6, fontSize: 12 }}>1. الهوية الأساسية (3 حقول = 21.4%)</div>
                   <ul style={{ margin: 0, paddingRight: 16, fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.6 }}>
                     <li>كود الأداء (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>employee_code</code>)</li>
@@ -892,7 +892,7 @@ export default function EmployeesListPage() {
                 </div>
 
                 {/* Category 2 */}
-                <div style={{ padding: 12, borderRadius: 12, background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(15,23,42,0.06)' }}>
+                <div style={{ padding: 12, borderRadius: 12, background: 'rgba(0,0,0,0.3)', border: '1px solid var(--ink-wash-5)' }}>
                   <div style={{ fontWeight: 800, color: 'var(--info)', marginBottom: 6, fontSize: 12 }}>2. البيانات الوظيفية (5 حقول = 35.7%)</div>
                   <ul style={{ margin: 0, paddingRight: 16, fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.6 }}>
                     <li>الحالة الوظيفية (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>current_status</code>)</li>
@@ -904,7 +904,7 @@ export default function EmployeesListPage() {
                 </div>
 
                 {/* Category 3 */}
-                <div style={{ padding: 12, borderRadius: 12, background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(15,23,42,0.06)' }}>
+                <div style={{ padding: 12, borderRadius: 12, background: 'rgba(0,0,0,0.3)', border: '1px solid var(--ink-wash-5)' }}>
                   <div style={{ fontWeight: 800, color: 'var(--success)', marginBottom: 6, fontSize: 12 }}>3. البيانات التأمينية للاستمارات (4 حقول = 28.6%)</div>
                   <ul style={{ margin: 0, paddingRight: 16, fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.6 }}>
                     <li>الرقم التأميني (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>insurance_number</code>)</li>
@@ -915,7 +915,7 @@ export default function EmployeesListPage() {
                 </div>
 
                 {/* Category 4 */}
-                <div style={{ padding: 12, borderRadius: 12, background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(15,23,42,0.06)' }}>
+                <div style={{ padding: 12, borderRadius: 12, background: 'rgba(0,0,0,0.3)', border: '1px solid var(--ink-wash-5)' }}>
                   <div style={{ fontWeight: 800, color: 'var(--warn)', marginBottom: 6, fontSize: 12 }}>4. التواصل والعنوان (2 حقل = 14.3%)</div>
                   <ul style={{ margin: 0, paddingRight: 16, fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.6 }}>
                     <li>رقم الهاتف المحمول (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>phone_number</code>)</li>
@@ -929,7 +929,7 @@ export default function EmployeesListPage() {
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 18 }}>
               <button
                 onClick={() => setShowCompletenessModal(false)}
-                style={{ padding: '8px 18px', borderRadius: 10, background: '#4f46e5', color: '#ffffff', fontSize: 12, fontWeight: 800, border: 'none', cursor: 'pointer' }}
+                style={{ padding: '8px 18px', borderRadius: 10, background: '#4f46e5', color: 'var(--white)', fontSize: 12, fontWeight: 800, border: 'none', cursor: 'pointer' }}
               >
                 إغلاق
               </button>

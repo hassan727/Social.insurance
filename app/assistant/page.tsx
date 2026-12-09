@@ -195,7 +195,7 @@ export default function AssistantPage() {
               height: 44,
               borderRadius: 12,
               background: '#4338ca',
-              color: '#fff',
+              color: 'var(--white)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -205,10 +205,10 @@ export default function AssistantPage() {
             <Bot size={22} />
           </span>
           <div>
-            <h1 style={{ margin: 0, fontSize: '1.35rem', fontWeight: 800, color: '#f1f5f9' }}>
+            <h1 style={{ margin: 0, fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-on-dark)' }}>
               Ask the system
             </h1>
-            <p style={{ margin: '4px 0 0', fontSize: '0.9rem', color: '#94a3b8' }}>
+            <p style={{ margin: '4px 0 0', fontSize: '0.9rem', color: 'var(--text-faint)' }}>
               اسأل بالعامية عن بيانات الموظفين والتأمينات.
             </p>
           </div>
@@ -251,7 +251,7 @@ export default function AssistantPage() {
         role="status"
         aria-live="polite"
         className="glass-card"
-        style={{ ...card, margin: '0 0 1rem', fontSize: '1rem', fontWeight: 700, color: quota && quota.remaining === 0 ? '#fb7185' : '#e2e8f0' }}
+        style={{ ...card, margin: '0 0 1rem', fontSize: '1rem', fontWeight: 700, color: quota && quota.remaining === 0 ? '#fb7185' : 'var(--line)' }}
       >
         {quota === null
           ? 'عدد الأسئلة المتبقية اليوم غير متاح الآن.'
@@ -352,7 +352,7 @@ export default function AssistantPage() {
           const shown = rows.slice(0, 100);
           return (
             <article key={`${turn.question}-${index}`} className="glass-card" style={card}>
-              <p style={{ margin: 0, fontWeight: 700, color: '#e2e8f0' }}>{turn.question}</p>
+              <p style={{ margin: 0, fontWeight: 700, color: 'var(--line)' }}>{turn.question}</p>
 
               {!turn.answer.ok && (
                 <p
@@ -385,7 +385,7 @@ export default function AssistantPage() {
                   style={{
                     margin: '0.6rem 0 0',
                     fontSize: '0.9rem',
-                    color: '#94a3b8',
+                    color: 'var(--text-faint)',
                     display: 'flex',
                     alignItems: 'center',
                     gap: '0.5rem',
@@ -398,7 +398,7 @@ export default function AssistantPage() {
 
               {turn.answer.ok && rows.length > 0 && (
                 <>
-                  <p style={{ margin: '0.6rem 0 0', fontSize: '0.9rem', color: '#94a3b8' }}>
+                  <p style={{ margin: '0.6rem 0 0', fontSize: '0.9rem', color: 'var(--text-faint)' }}>
                     {turn.answer.total ?? turn.answer.count} نتيجة
                     {(turn.answer.total ?? rows.length) > shown.length
                       ? ` (معروض أول ${shown.length})`
@@ -432,7 +432,7 @@ export default function AssistantPage() {
               )}
 
               {turn.answer.query_id && (
-                <details style={{ marginTop: '0.75rem', fontSize: '0.78rem', color: '#94a3b8' }}>
+                <details style={{ marginTop: '0.75rem', fontSize: '0.78rem', color: 'var(--text-faint)' }}>
                   <summary style={{ cursor: 'pointer' }}>الاستعلام المستخدم</summary>
                   <p style={{ margin: '0.35rem 0 0' }}>
                     {turn.answer.query_id} · {JSON.stringify(turn.answer.params ?? {})}

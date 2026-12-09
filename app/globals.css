@@ -1086,3 +1086,30 @@ body:has(.theme-pro) .app-header [style*="position: fixed"]:not([style*="rgba(0,
   color: var(--ink-4);
 }
 .ui-field-msg[data-tone='error'] { color: var(--danger); }
+
+/* ── Palette tokens: every colour the UI uses resolves here ─────────────── */
+:root {
+  --ink-wash-1: rgba(15, 23, 42, 0.02);
+  --ink-wash-2: rgba(15, 23, 42, 0.03);
+  --ink-wash-3: rgba(15, 23, 42, 0.04);
+  --ink-wash-4: rgba(15, 23, 42, 0.05);
+  --ink-wash-5: rgba(15, 23, 42, 0.06);
+  --ink-wash-6: rgba(15, 23, 42, 0.08);
+  --ink-wash-7: rgba(15, 23, 42, 0.10);
+  --ink-wash-8: rgba(15, 23, 42, 0.12);
+  --brand-wash-1: rgba(79, 70, 229, 0.06);
+  --brand-wash-2: rgba(79, 70, 229, 0.07);
+  --brand-wash-3: rgba(79, 70, 229, 0.08);
+  --brand-wash-4: rgba(79, 70, 229, 0.22);
+  --brand-wash-5: rgba(79, 70, 229, 0.28);
+  --success-wash: rgba(5, 150, 105, 0.08);
+  --success-line: rgba(5, 150, 105, 0.25);
+  --slate-wash: rgba(148, 163, 184, 0.08);
+  --slate-wash-2: rgba(148, 163, 184, 0.10);
+  --on-dark-wash: rgba(255, 255, 255, 0.08);
+  --text-muted: #64748b;
+  --text-faint: #94a3b8;
+  --text-on-dark: #f1f5f9;
+  --line: #e2e8f0;
+  --white: #ffffff;
+}
