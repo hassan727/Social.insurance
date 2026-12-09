@@ -40,7 +40,9 @@ function tabReport(sheetName: string, result: ImportResult) {
   };
 }
 
-export async function runWorkbookImport(formData: FormData): Promise<ImportRunOutcome> {
+export type TabEvent = NonNullable<import('@/lib/smartImportService').ImportRunOptions['onTab']> extends (e: infer E) => void ? E : never;
+
+export async function runWorkbookImport(formData: FormData, onTab?: (e: TabEvent) => void): Promise<ImportRunOutcome> {
   const hasFile = !!formData.get('file') || !!formData.get('storage_path');
   const fileName = String(formData.get('file_name') || (formData.get('file') as File | null)?.name || 'file.xlsx');
   const rawAccount = (formData.get('company_account') as string | null) || '';
@@ -109,7 +111,7 @@ export async function runWorkbookImport(formData: FormData): Promise<ImportRunOu
 
   const tally: WriteTally = {};
   const db = dryRun ? createDryRunClient(tally) : undefined;
-  const results = await importMultiSheetExcel(companyAccount, workbook, selectedSheets, fileName, accountId, overrides, { db, dryRun, tally });
+  const results = await importMultiSheetExcel(companyAccount, workbook, selectedSheets, fileName, accountId, overrides, { db, dryRun, tally, onTab });
 
   const summary = {
     total_sheets_imported: selectedSheets.length,

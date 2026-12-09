@@ -40,6 +40,7 @@ export default function ImportPage() {
   const [account, setAccount] = useState('');
   const [busy, setBusy] = useState<'' | 'dry' | 'real'>('');
   const [stage, setStage] = useState('');
+  const [tabsDone, setTabsDone] = useState<{ tab: string; rows: number }[]>([]);
   const [dry, setDry] = useState<{ key: string; data: RunPayload } | null>(null);
   const [done, setDone] = useState<RunPayload | null>(null);
   const uploaded = useRef<{ key: string; path: string } | null>(null);
@@ -75,7 +76,7 @@ export default function ImportPage() {
   const run = async (mode: 'dry' | 'real') => {
     if (!file) { toast.warning('اختر ملف Excel أولاً'); return; }
     if (!account) { toast.warning('اختر الحساب (الشركة) أولاً — لا يوجد حساب افتراضي'); return; }
-    setBusy(mode); setDone(null);
+    setBusy(mode); setDone(null); setTabsDone([]);
     setStage(mode === 'dry' ? 'رفع الملف وقراءة كل الأوراق...' : 'جارٍ الاستيراد...');
     try {
       const fd = new FormData();
@@ -84,12 +85,32 @@ export default function ImportPage() {
       fd.append('company_account', account);
       if (mode === 'dry') fd.append('dry_run', 'true');
       const res = await fetch('/api/import/execute', { method: 'POST', body: fd, headers: { 'x-progress': '1' } });
-      const text = await res.text();
-      let final: { result: RunPayload; status: number } | null = null;
-      for (const line of text.split('\n')) {
-        if (!line.trim()) continue;
-        try { const o = JSON.parse(line); if (o.result) final = o; } catch { /* partial line */ }
+      const out: { final: { result: RunPayload; status: number } | null } = { final: null };
+      if (!res.body) throw new Error('الخادم لم يرسل ردًا');
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = '';
+      const handle = (line: string) => {
+        if (!line.trim()) return;
+        try {
+          const o = JSON.parse(line);
+          if (o.progress?.stage === 'tab') {
+            const e = o.progress as { phase: string; tab: string; index: number; total: number; rows_read?: number };
+            setStage(`الورقة ${e.index + (e.phase === 'done' ? 1 : 0)} من ${e.total}: ${String(e.tab).trim()}${e.phase === 'done' ? ` — ${(e.rows_read ?? 0).toLocaleString('en-US')} صف` : ' ...'}`);
+            if (e.phase === 'done') setTabsDone((d) => [...d, { tab: String(e.tab).trim(), rows: e.rows_read ?? 0 }]);
+          }
+          if (o.result) out.final = o;
+        } catch { /* partial line */ }
+      };
+      for (;;) {
+        const { value, done: fin } = await reader.read();
+        if (value) buf += dec.decode(value, { stream: !fin });
+        let nl: number;
+        while ((nl = buf.indexOf('\n')) >= 0) { handle(buf.slice(0, nl)); buf = buf.slice(nl + 1); }
+        if (fin) break;
       }
+      handle(buf);
+      const final = out.final;
       if (!final) throw new Error('انقطع الاتصال بالسيرفر قبل انتهاء العملية. راجع سجل العمليات قبل إعادة المحاولة.');
       if (final.status < 200 || final.status >= 300) throw new Error(final.result.error || 'فشلت العملية');
       if (mode === 'dry') setDry({ key, data: final.result });
@@ -150,6 +171,11 @@ export default function ImportPage() {
           {busy && (<span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--ink-3)' }}>
             <RefreshCw style={{ width: 14, height: 14, animation: 'spin-dual 0.9s linear infinite' }} /> {stage}
           </span>)}
+          {busy && tabsDone.length > 0 && (
+            <ul style={{ width: '100%', margin: 0, paddingInlineStart: 18, fontSize: 12, color: 'var(--ink-3)' }}>
+              {tabsDone.map((t) => <li key={t.tab}>{t.tab}: {t.rows.toLocaleString('en-US')} صف</li>)}
+            </ul>
+          )}
           {!dryOk && file && !busy && <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>التأكيد يُفتح بعد الفحص</span>}
         </div>
       </div>

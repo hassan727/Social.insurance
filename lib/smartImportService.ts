@@ -624,6 +624,8 @@ export interface ImportRunOptions {
   db?: typeof supabaseService;
   tally?: WriteTally;
   dryRun?: boolean;
+  /** Called when a tab starts and when it finishes, so callers can stream progress. */
+  onTab?: (e: { phase: 'start' | 'done'; tab: string; index: number; total: number; rows_read?: number }) => void;
 }
 
 export async function importSheet(
@@ -1868,7 +1870,8 @@ export async function importMultiSheetExcel(
     }
 
     // Import each selected sheet
-    for (const sheetName of selectedSheets) {
+    for (const [tabIndex, sheetName] of selectedSheets.entries()) {
+      options.onTab?.({ phase: 'start', tab: sheetName, index: tabIndex, total: selectedSheets.length });
       // The tally is shared by the whole run (the dry client writes into it), so
       // each tab's own numbers are the difference it made.
       const before = options.tally ? snapshotTally(options.tally) : null;
@@ -1879,6 +1882,7 @@ export async function importMultiSheetExcel(
       if (options.dryRun && options.tally) {
         results[sheetName].write_tally = diffTally(before ?? {}, options.tally);
       }
+      options.onTab?.({ phase: 'done', tab: sheetName, index: tabIndex, total: selectedSheets.length, rows_read: results[sheetName].total_rows });
     }
 
     // Update import log with summary
