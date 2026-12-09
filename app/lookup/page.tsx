@@ -25,7 +25,6 @@ function headerStateOf(details: EmployeeDetailsResult) {
     resigned: details.resignation?.found,
     resignationDate: details.resignation?.resignation_date ?? null,
     insuranceStatus: (details.incomingInsurance?.record?.insurance_status as string | undefined) || (details.masterStatus?.insuranceValue as string | undefined),
-    inBothSelectedMonth: details.selectedMonthStatus?.inBoth,
     insurance: details.insurance,
     activity: details.activity?.state,
   });

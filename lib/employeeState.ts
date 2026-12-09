@@ -41,7 +41,9 @@ export interface InsuranceInput {
 export function resolveChips(input: {
   resigned?: boolean | null;
   insuranceStatus?: string | null;
-  inBothSelectedMonth?: boolean | null;
+  // A monthly insurance row is not evidence of insurance (Hassan, 2026-12-09):
+  // the status comes from the official status and the برنت only. There is
+  // deliberately no field here for "he has a row this month".
   /** resolved from the print, then وارد التأمين — wins when present */
   insurance?: InsuranceInput | null;
   activity?: Activity | null;
@@ -55,7 +57,8 @@ export function resolveChips(input: {
     // No print row and nothing in وارد التأمين: never a verdict.
     else insurance = input.insurance.printAvailable === false ? { label: 'مش موجود في البرنت', tone: 'neutral' } : null;
   } else {
-    const insured = input.inBothSelectedMonth ? true : insuredFromText(input.insuranceStatus);
+    // From the sheet's own words only. Absence of words is not a verdict.
+    const insured = insuredFromText(input.insuranceStatus);
     insurance = insured === null ? null : insured ? { label: 'مؤمن عليه', tone: 'success' } : { label: 'غير مؤمن', tone: 'danger' };
   }
   let activity: Chip | null = null;

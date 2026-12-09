@@ -300,7 +300,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
               </p>
             </div>
           </div>
-          <StatusChips chips={resolveChips({ resigned: details.resignation?.found, insurance: details.insurance, insuranceStatus: soc?.insuranceStatus || (details.incomingInsurance.record?.insurance_status as string | undefined), inBothSelectedMonth: details.selectedMonthStatus?.inBoth, activity: details.activity?.state })} />
+          <StatusChips chips={resolveChips({ resigned: details.resignation?.found, insurance: details.insurance, insuranceStatus: soc?.insuranceStatus || (details.incomingInsurance.record?.insurance_status as string | undefined), activity: details.activity?.state })} />
           {details.insurance?.sourceLabel ? (
             <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>مصدر التأمين: {details.insurance.sourceLabel}</span>
           ) : null}
