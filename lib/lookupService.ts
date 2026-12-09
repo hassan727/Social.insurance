@@ -6,6 +6,7 @@ import { canonicalizeRow, baseSheetName, buildEmployeeSheetViews, displayPhone, 
 import { resolveAccountRecord } from '@/lib/accountResolver';
 import { addAccountToPersonContext, computeActivity, loadActivityContext, loadActivityContextForPeople, type ActivityInput } from '@/lib/activityStatus';
 import { resignationDateOf } from '@/lib/sheetDates';
+import { checkNationalId } from '@/lib/nationalId';
 import { buildLitMonths, monthKey, monthSourceLabel, normCode, normNid, type MonthRow } from '@/lib/monthLighting';
 import { resolveEmployeeState, type ResolvedEmployeeState } from '@/lib/employeeReconciliation';
 import { parseAnyDate } from '@/lib/dates';
@@ -926,6 +927,8 @@ export interface EmployeeDetailsResult {
     record: Record<string, unknown> | null;
     company_account: string | null; // Account
   };
+  /** the formal check on the digits themselves — a flag for review, never a corrected value */
+  national_id_check: { ok: boolean; issue: string | null; reason: string | null };
   resignation: {
     found: boolean;
     records: Record<string, unknown>[];
@@ -2039,6 +2042,7 @@ export async function getEmployeeFullDetails(params: {
       insuranceValue: (masterEmp?.insurance_status as string) || null,
       source: 'employees_master',
     },
+    national_id_check: checkNationalId(hasValidNid ? cleanNid : (national_id || null)),
     resignation: {
       found: resignationRecords.length > 0,
       records: resignationRecords,

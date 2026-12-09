@@ -255,6 +255,11 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10 }}>
             <CopyableBadge label="الاسم" value={details.identifiers.employee_name} accent="var(--ink-0)" />
             <CopyableBadge label="الرقم القومي" value={details.identifiers.national_id} mono accent="var(--info)" />
+            {details.national_id_check && !details.national_id_check.ok && details.national_id_check.issue !== 'empty' && (
+              <div style={{ gridColumn: '1 / -1', fontSize: 11, fontWeight: 700, color: 'var(--danger)', background: 'rgba(244,63,94,0.08)', border: '1px solid rgba(244,63,94,0.35)', borderRadius: 8, padding: '6px 10px' }}>
+                ⚠ الرقم القومي لا يجتاز الفحص: {details.national_id_check.reason} — الرقم معروض كما هو في الماستر، وللمراجعة
+              </div>
+            )}
             <CopyableBadge label="كود الموظف" value={details.identifiers.employee_code} mono accent="var(--primary)" />
             <CopyableBadge label="الرقم التأميني الموحد" value={soc?.insuranceNumber || (details.incomingInsurance.record?.insurance_number as string)} mono accent="var(--success)" />
             <CopyableBadge label="الوظيفة الفعلية (بالشركة)" value={u?.jobTitle || (details.incomingInsurance.record?.job_title as string)} />

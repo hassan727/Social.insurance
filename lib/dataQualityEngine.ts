@@ -9,6 +9,8 @@
 
 import { supabaseService } from './supabaseServer';
 import { getSnapshot } from './employeeSnapshot';
+import { fetchAllRows } from './pagedSelect';
+import { checkNationalId } from './nationalId';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -31,7 +33,8 @@ export type DiscrepancyType =
   | 'missing_hire_date'
   | 'missing_insurance_number'
   | 'name_variation_same_code'
-  | 'code_in_insurance_not_in_master';
+  | 'code_in_insurance_not_in_master'
+  | 'invalid_national_id';
 
 export type DiscrepancySeverity = 'critical' | 'warning' | 'info';
 
@@ -95,6 +98,8 @@ const SEVERITY_MAP: Record<DiscrepancyType, DiscrepancySeverity> = {
   missing_phone: 'info',
   missing_hire_date: 'info',
   missing_insurance_number: 'warning',
+  // A flag for review, never a verdict on the person: the id is reported as read.
+  invalid_national_id: 'warning',
 };
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -515,6 +520,53 @@ async function checkInInsuranceNotInMaster(): Promise<DiscrepancyRecord[]> {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+// CHECK: الرقم القومي لا يجتاز الفحص — يُعلَّم للمراجعة، ولا يُصحَّح أبداً
+// ═══════════════════════════════════════════════════════════════════════════
+
+/**
+ * The digits are reported exactly as the master holds them. Nothing is corrected
+ * and nothing is taken from another sheet: a person whose id does not hold
+ * together on its own terms is flagged so a human looks at it (Hassan, 2026-12-08).
+ * A missing id is not this check's business — «بلا رقم قومي» already covers it.
+ */
+async function checkInvalidNationalId(): Promise<DiscrepancyRecord[]> {
+  const rows = await fetchAllRows<{
+    id: string;
+    employee_code: string | null;
+    employee_name: string | null;
+    company_account: string | null;
+    national_id: string | null;
+  }>((from, to) =>
+    supabaseService
+      .from('employees_master')
+      .select('id, employee_code, employee_name, company_account, national_id')
+      .order('id', { ascending: true })
+      .range(from, to)
+  );
+
+  const out: DiscrepancyRecord[] = [];
+  for (const emp of rows) {
+    const check = checkNationalId(emp.national_id);
+    if (check.ok || check.issue === 'empty') continue;
+    out.push({
+      employee_id: emp.id,
+      raw_employee_code: emp.employee_code,
+      raw_national_id: emp.national_id,
+      raw_employee_name: emp.employee_name,
+      discrepancy_type: 'invalid_national_id',
+      severity: SEVERITY_MAP.invalid_national_id,
+      source_a: 'employees_master',
+      source_b: null,
+      field_name: 'national_id',
+      value_a: emp.national_id,
+      value_b: null,
+      description: `${emp.employee_name} (${emp.employee_code} - ${emp.company_account}): ${check.reason} — الرقم معروض كما هو في الماستر، وللمراجعة`,
+    });
+  }
+  return out;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 // HELPER: Normalize Arabic text for comparison
 // ═══════════════════════════════════════════════════════════════════════════
 
@@ -561,6 +613,7 @@ export async function runDataQualityCheck(options?: {
     { type: 'active_in_db_resigned_in_res', fn: checkActiveResignedConflict },
     { type: 'job_title_mismatch_insurance', fn: checkJobTitleMismatch },
     { type: 'in_insurance_not_in_db', fn: checkInInsuranceNotInMaster },
+    { type: 'invalid_national_id', fn: checkInvalidNationalId },
   ];
 
   for (const check of checks) {

@@ -84,6 +84,7 @@ const TYPE_LABELS: Record<string, string> = {
   missing_insurance_number: 'بلا رقم تأميني',
   name_variation_same_code: 'تغيير اسم لنفس الكود',
   code_in_insurance_not_in_master: 'كود في التأمينات غير موجود في الماستر',
+  invalid_national_id: 'رقم قومي لا يجتاز الفحص',
 };
 
 // ═══════════════════════════════════════════════════════════════════════════
