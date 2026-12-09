@@ -126,7 +126,7 @@ const REPORT_CONFIGS: Record<string, {
     periodPreset: 'current_quarter',
   },
   insurance_invoice: {
-    label: '🧾 الفاتورة التأمينية والمطالبة الشهرية (الماتشينج والرقابة)',
+    label: '🧾 الفاتورة التأمينية والمطالبة الشهرية (المطابقة والرقابة)',
     description: 'مطابقة حصة العامل وحصة صاحب العمل شهرياً ورصد الفروقات',
     periodType: 'month',
     showMethod: false,
@@ -516,7 +516,7 @@ export default function ReportsPage() {
                     مركز التقارير والاستدعاء وقوالب الشيتات الذكية
                   </h1>
                   <span style={{ fontSize: '0.85rem', color: 'var(--ink-3)' }}>
-                    استخراج وتحليل وتصدير تقارير الأجور والـ خطاب الموارد البشرية والماتشينج القانوني
+                    استخراج وتحليل وتصدير تقارير الأجور والـ خطاب الموارد البشرية والمطابقة القانونية
                   </span>
                 </div>
               </div>

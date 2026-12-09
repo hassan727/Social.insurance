@@ -773,7 +773,7 @@ export async function generateReportData(
       });
     }
   } else if (reportType === 'compliance_2026') {
-    reportTitle = `تقرير الماتشينج القانوني والتأميني لعام ${period.year} - ${account}`;
+    reportTitle = `تقرير المطابقة القانونية والتأمينية لعام ${period.year} - ${account}`;
     columns = [
       { key: 'code', label: 'الكود', width: 10 },
       { key: 'name', label: 'الاسم', width: 34 },

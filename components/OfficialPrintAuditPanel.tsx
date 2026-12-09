@@ -383,7 +383,7 @@ export default function OfficialPrintAuditPanel() {
                 التدقيق الجنائي لبرنت التأمينات الاجتماعية
               </h2>
               <span style={{ fontSize: '0.82rem', color: 'var(--ink-3)' }}>
-                ماتشينج شامل بجميع الشيتات
+                مطابقة شاملة بجميع الشيتات
               </span>
             </div>
           </div>
@@ -522,7 +522,7 @@ export default function OfficialPrintAuditPanel() {
                   {[
                     { id: 'all', label: '📑 المصنف الشامل الكامل (7 شيتات)', icon: FileSpreadsheet, color: 'var(--primary)' },
                     { id: 'job_conflicts', label: '💼 تقرير التعارض الوظيفي وتعديل المهن', icon: Briefcase, color: 'var(--warn)' },
-                    { id: 'matched', label: '👥 تقرير الماتشينج التام بين البرنت والمرتبات', icon: CheckCircle2, color: 'var(--success)' },
+                    { id: 'matched', label: '👥 تقرير المطابقة التامة بين البرنت والمرتبات', icon: CheckCircle2, color: 'var(--success)' },
                     { id: 'missing_in_print', label: '⚠️ تقرير غير المسجلين بالبرنت والمخالفات وس1', icon: AlertTriangle, color: 'var(--danger)' },
                     { id: 'missing_in_payroll', label: '🚪 تقرير المسجلين بلا مرتبات واستمارة 6', icon: UserX, color: 'var(--violet)' },
                     { id: 'discrepancies', label: '🔄 تقرير تناقض البيانات والأجور والشركات', icon: XCircle, color: 'var(--danger)' },

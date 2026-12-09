@@ -500,7 +500,7 @@ export default function HistoryPage() {
                 </div>
 
                 <div style={{ padding: '12px 16px', borderRadius: 10, background: 'rgba(15,23,42,0.03)', border: '1px dashed rgba(15,23,42,0.08)', color: 'var(--ink-3)', fontSize: 12, textAlign: 'center' }}>
-                  هذا الجدول هو المرجع النهائي الذي تُبنى عليه كافة تقارير HR Letter والماتشينج واستدعاء الموظف 360°.
+                  هذا الجدول هو المرجع النهائي الذي تُبنى عليه كافة تقارير HR Letter والمطابقة واستدعاء الموظف 360°.
                 </div>
               </div>
 

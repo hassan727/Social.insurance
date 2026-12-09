@@ -97,7 +97,7 @@ export default function MatchingReviewPage() {
               </div>
               <div>
                 <h1 style={{ fontSize: 24, fontWeight: 900, margin: 0, color: 'var(--ink-0)' }}>
-                  مركز مراجعة الماتشينج والربط
+                  مركز مراجعة المطابقة والربط
                 </h1>
                 <p style={{ fontSize: 13, color: 'var(--ink-3)', margin: '4px 0 0' }}>
                   ماتشينج هرمي بالبيانات الحقيقية: رقم قومي → كود+حساب → تأمين → اسم — بدون أي ذكاء اصطناعي
