@@ -1740,7 +1740,8 @@ export default function LookupPage() {
                                 </span>
                               )}
                             </FieldCard>
-                            <FieldCard label="أيام الحضور">
+                            <div className="s1s6-row">
+<FieldCard label="أيام الحضور">
                               <span className="font-mono-pro" style={{ fontSize: 14, fontWeight: 900, color: 'var(--ink-0)' }}>
                                 {isTargetMode
                                   ? (c.target_month_status!.attendance_days ? <CopyableCellNumber value={`${c.target_month_status!.attendance_days} يوم`} label="أيام الحضور" /> : null)
@@ -1784,6 +1785,8 @@ export default function LookupPage() {
                                 ) : null}
                               </div>
                             </FieldCard>
+
+                            </div>
 
                             {/* بيانات أرقام وارد التأمين: كارت لكل عامود، كله على نتيجة البحث
                                 نفسها من غير ما يفتح بروفايل الموظف. العمود اللي مفيش فيه
