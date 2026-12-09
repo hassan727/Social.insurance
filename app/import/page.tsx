@@ -1,6 +1,7 @@
 'use client';
 
 import { StatCards, NoteList } from '@/components/ImportReport';
+import SelectField from '@/components/ui/SelectField';
 import { useEffect, useRef, useState } from 'react';
 import { createClient as createBrowserClient } from '@supabase/supabase-js';
 import {
@@ -512,21 +513,19 @@ export default function ImportPage() {
                       <p style={{ fontSize: 11, color: 'var(--ink-4)', margin: 0 }}>{isMonthly ? 'اختر الـ Account والسنة والشهر الذين ينتمي لهم هذا الملف' : 'اختر الـ Account الذي ينتمي له هذا الملف'} — بلا أي افتراض تلقائي</p>
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', borderRadius: 12, background: 'rgba(15,23,42,0.05)', border: `1px solid ${!selectedAccount ? 'rgba(251,113,133,0.4)' : 'rgba(5,150,105,0.25)'}` }}>
-                      <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-4)' }}>Account:</label>
-                      <select
-                        value={selectedAccount}
-                        onChange={(e) => setSelectedAccount(e.target.value)}
-                        style={{ background: 'transparent', border: 'none', color: 'var(--ink-0)', fontSize: 13, fontWeight: 700, cursor: 'pointer', outline: 'none', maxWidth: 220 }}
-                      >
-                        <option value="" style={{ background: 'var(--surface)' }}>اختر Account…</option>
-                        {accounts.map((a) => (
-                          <option key={a.id} value={a.account_code} style={{ background: 'var(--surface)' }}>{a.account_name}</option>
-                        ))}
-                      </select>
-                      {accountsError && <span style={{ fontSize: 10, color: 'var(--danger)' }}>تعذر تحميل الـ Accounts</span>}
-                    </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-start', width: '100%' }}>
+                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', width: '100%' }}>
+                    <SelectField
+                      id="import-account"
+                      label="Account"
+                      value={selectedAccount}
+                      onChange={setSelectedAccount}
+                      options={accounts.map((a) => ({ value: a.account_code, label: a.account_name }))}
+                      placeholder="اختر Account…"
+                      error={accountsError ? 'تعذر تحميل الـ Accounts — أعد تحميل الصفحة.' : null}
+                      hint="لا يوجد Account افتراضي — اختر صريحًا"
+                      required
+                    />
                     {isMonthly && [
                       { label: 'الشهر', value: periodMonth, onChange: setPeriodMonth, options: Array.from({ length: 12 }, (_, i) => ({ v: i + 1, l: `${i + 1} · ${new Date(2026, i).toLocaleString('ar-EG', { month: 'long' })}` })) },
                       { label: 'السنة',  value: periodYear,  onChange: setPeriodYear,  options: Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - 3 + i).map((y) => ({ v: y, l: String(y) })) },
@@ -545,9 +544,12 @@ export default function ImportPage() {
                         </select>
                       </div>
                     ))}
-                    {monthlyContextMissing && (
-                      <span style={{ fontSize: 11, color: 'var(--danger)', alignSelf: 'center' }}>{isMonthly ? 'Account والشهر والسنة مطلوبون قبل الاستيراد' : 'Account مطلوب قبل الاستيراد'}</span>
-                    )}
+                  </div>
+                  {isMonthly && (!periodYear || !periodMonth) && (
+                    <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--danger)', minHeight: 16 }}>
+                      الشهر والسنة مطلوبان قبل الاستيراد
+                    </div>
+                  )}
                   </div>
                 </div>
               </motion.div>

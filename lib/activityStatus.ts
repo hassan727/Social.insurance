@@ -192,7 +192,7 @@ export function computeActivity(p: ActivityInput, ctx: ActivityContext): Activit
     if (inRezain) {
       return {
         state: 'active',
-        reason: `لا يوجد مرتب في ${lastTwo.map((m) => `شهر ${m}`).join(' ولا ')}، لكنه مسجل في ${REZAIN_LABEL} — تمت مراجعة ${PAYROLL_LABEL} و${REZAIN_LABEL}`,
+        reason: `لا يوجد مرتب في ${lastTwo.map((m) => `شهر ${m}`).join(' ولا ')}، لكنه مسجل في ${REZAIN_LABEL}`,
         matched_by: matchedBy,
         months: lastTwo,
         sources,
@@ -200,7 +200,7 @@ export function computeActivity(p: ActivityInput, ctx: ActivityContext): Activit
     }
     return {
       state: 'not_active',
-      reason: `لا يوجد مرتب في ${lastTwo.map((m) => `شهر ${m}`).join(' ولا ')}، وغير مسجل في ${REZAIN_LABEL} — تمت مراجعة ${PAYROLL_LABEL} و${REZAIN_LABEL}`,
+      reason: `لا يوجد مرتب في ${lastTwo.map((m) => `شهر ${m}`).join(' ولا ')}، وغير مسجل في ${REZAIN_LABEL}`,
       matched_by: matchedBy,
       months: lastTwo,
       sources,
@@ -209,7 +209,7 @@ export function computeActivity(p: ActivityInput, ctx: ActivityContext): Activit
 
   return {
     state: 'active',
-    reason: `ظاهر في ${PAYROLL_LABEL} في ${lastTwo.map((m) => `شهر ${m}`).join(' و ')} — راجعنا ${PAYROLL_LABEL}`,
+    reason: `ظاهر في ${PAYROLL_LABEL} في ${lastTwo.map((m) => `شهر ${m}`).join(' و ')}`,
     matched_by: matchedBy,
     months: lastTwo,
     sources,

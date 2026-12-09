@@ -1,5 +1,6 @@
 'use client';
 import { dmy } from '@/lib/dates';
+import DataTable from '@/components/ui/DataTable';
 import ActivityBadge, { type ActivityInfo } from '@/components/ActivityBadge';
 import CopyValue from '@/components/CopyValue';
 
@@ -435,239 +436,190 @@ export default function EmployeesListPage() {
       )}
 
       {/* ── DESKTOP & TABLET VIEW (TABLE) ── */}
-      <div className="hide-mobile" style={{ background: 'var(--surface)', border: '1px solid rgba(15,23,42,0.06)', borderRadius: 16, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.5)' }}>
-        <div style={{ width: '100%', overflowX: 'auto' }}>
-          <div style={{ minWidth: 1100 }}>
-            {/* Table Header */}
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: '120px 2.2fr 2fr 1.7fr 1.6fr 210px 55px',
-              padding: '12px 16px',
-              background: 'var(--surface)',
-              borderBottom: '1px solid rgba(15,23,42,0.06)',
-              gap: 12,
-              alignItems: 'center',
-            }}>
-              {[
-                { label: 'كود الأداء / Account', field: 'employee_code' },
-                { label: 'الموظف والرقم القومي', field: 'employee_name' },
-                { label: 'بيانات التأمين (س1/س6)', field: 'insurance_number' },
-                { label: 'الوظيفة والإدارة', field: 'current_job_title' },
-                { label: 'التواصل والتواريخ', field: '' },
-                { label: 'الحالة', field: 'current_status', center: true },
-                { label: 'فتح', field: '', center: true },
-              ].map(({ label, field, center }) => (
-                <button
-                  key={label}
-                  onClick={() => field && toggleSort(field)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: center ? 'center' : 'flex-start',
-                    gap: 5,
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--ink-3)',
-                    fontSize: 12,
-                    fontWeight: 800,
-                    cursor: field ? 'pointer' : 'default',
-                    padding: 0,
-                    textAlign: center ? 'center' : 'right',
-                  }}
-                >
-                  <span>{label}</span>
-                  {field && <SortIcon field={field} />}
-                </button>
-              ))}
-            </div>
-
-            {/* Table Rows */}
-            {loading ? (
-              <div style={{ padding: '60px 20px', textAlign: 'center', color: 'var(--ink-4)' }}>
-                <div style={{ width: 32, height: 32, border: '3px solid rgba(79,70,229,0.22)', borderTop: '3px solid #6366f1', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto 12px' }} />
-                <span style={{ fontSize: 13, fontWeight: 600 }}>جارٍ تحميل سجلات الموظفين...</span>
-              </div>
-            ) : loadError ? (
-              <div style={{ padding: '50px 20px', textAlign: 'center', background: 'var(--surface)', borderRadius: 16, border: '1px solid rgba(220,38,38,0.25)' }}>
-                <AlertTriangle style={{ width: 36, height: 36, color: 'var(--danger)', margin: '0 auto 12px' }} />
-                <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--ink-0)', marginBottom: 6 }}>تعذّر تحميل سجلات الموظفين</div>
-                <div style={{ fontSize: 12, color: 'var(--ink-3)', marginBottom: 16 }}>تعذر الاتصال بالسيرفر، ولا علاقة لذلك بالبيانات. أعد تحميل الصفحة.</div>
-                <button onClick={() => load()} style={{ padding: '10px 24px', borderRadius: 12, border: 'none', background: 'var(--primary)', color: '#fff', fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>إعادة المحاولة</button>
-              </div>
-            ) : employees.length === 0 ? (
-              <div style={{ padding: '60px 20px', textAlign: 'center', color: 'var(--ink-4)' }}>
-                <UserX style={{ width: 40, height: 40, opacity: 0.35, margin: '0 auto 12px' }} />
-                <div style={{ fontSize: 14, fontWeight: 700 }}>{loading ? 'جارٍ تحميل الموظفين…' : 'لا يوجد موظفون مطابقون لهذا البحث'}</div>
-              </div>
-            ) : (
-              employees.map((emp, idx) => {
-                const sb = activityBadge(emp.activity);
-
-                return (
-                  <div
-                    key={emp.id}
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '120px 2.2fr 2fr 1.7fr 1.6fr 210px 55px',
-                      padding: '14px 16px',
-                      borderBottom: idx < employees.length - 1 ? '1px solid rgba(15,23,42,0.04)' : 'none',
-                      gap: 12,
-                      alignItems: 'center',
-                      transition: 'background 0.15s ease',
-                    }}
-                    onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(99,102,241,0.08)'; }}
-                    onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+      <div className="hide-mobile">
+        <DataTable
+          ariaLabel="الدليل الموحد للموظفين"
+          columns={[
+            {
+              key: 'employee_code',
+              label: 'كود الأداء / Account',
+              width: '15%',
+              sortable: true,
+              render: (emp) => (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-start', minWidth: 0 }}>
+                  <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 13, fontWeight: 900, color: 'var(--primary)' }}>
+                    <CopyValue value={emp.employee_code} label={`كود ${emp.employee_name}`} stack />
+                  </span>
+                  <span style={{ padding: '2px 7px', borderRadius: 6, fontSize: 11, fontWeight: 800, background: 'var(--field-bg)', color: 'var(--ink-2)', border: '1px solid var(--border)', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {emp.company_account}
+                  </span>
+                </div>
+              ),
+            },
+            {
+              key: 'employee_name',
+              label: 'الموظف والرقم القومي',
+              width: '19%',
+              sortable: true,
+              render: (emp) => (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 5, minWidth: 0 }}>
+                  <Link
+                    href={`/employee/${emp.id}`}
+                    style={{ fontSize: 14, fontWeight: 800, color: 'var(--ink-0)', textDecoration: 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
                   >
-                    {/* Code & Account */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-start' }}>
-                      <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 13, fontWeight: 900, color: 'var(--primary)' }}>
-                        <CopyValue value={emp.employee_code} label={`كود ${emp.employee_name}`} stack />
+                    {emp.employee_name}
+                  </Link>
+                  {emp.national_id ? (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                      <span style={{ fontSize: 11, color: 'var(--ink-4)', fontWeight: 700 }}>الرقم القومي:</span>
+                      <CopyPill text={emp.national_id} label="الرقم القومي" />
+                    </div>
+                  ) : (
+                    <span style={{ fontSize: 11, color: 'var(--danger)', display: 'flex', alignItems: 'center', gap: 4 }}>
+                      <AlertTriangle style={{ width: 12, height: 12 }} />
+                      بدون رقم قومي
+                    </span>
+                  )}
+                </div>
+              ),
+            },
+            {
+              key: 'insurance_number',
+              label: 'بيانات التأمين (س1/س6)',
+              width: '17%',
+              sortable: true,
+              render: (emp) => (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+                  <span style={{
+                    alignSelf: 'flex-start',
+                    display: 'inline-flex', alignItems: 'center', gap: 3, padding: '2px 8px', borderRadius: 5, fontSize: 11, fontWeight: 800,
+                    background: emp.insurance_state === 'insured' ? 'var(--field-bg)' : 'var(--danger-soft)',
+                    color: emp.insurance_state === 'insured' ? 'var(--success)' : 'var(--danger)',
+                    border: `1px solid ${emp.insurance_state === 'insured' ? 'var(--border)' : 'var(--field-border-invalid)'}`,
+                  }}>
+                    {emp.insurance_state === 'insured' ? <CheckCircle2 style={{ width: 11, height: 11 }} /> : <AlertTriangle style={{ width: 11, height: 11 }} />}
+                    {emp.insurance_state === 'insured' ? 'مؤمن عليه' : emp.insurance_state === 'not_insured' ? 'غير مؤمن عليه' : 'الحالة التأمينية غير محددة'}
+                  </span>
+                  {emp.s1_date ? (
+                    <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>
+                      بداية الاشتراك: <strong style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>{dmy(emp.s1_date)}</strong>
+                    </div>
+                  ) : null}
+                  {emp.insurance_number ? (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, minWidth: 0 }}>
+                      <span style={{ color: 'var(--ink-4)', fontWeight: 700 }}>رقم التأمين:</span>
+                      <CopyPill text={emp.insurance_number} label="الرقم التأميني" />
+                    </div>
+                  ) : null}
+                </div>
+              ),
+            },
+            {
+              key: 'current_job_title',
+              label: 'الوظيفة والإدارة',
+              width: '15%',
+              sortable: true,
+              render: (emp) => (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
+                  <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {emp.job_title_resolved ?? emp.current_job_title ?? '—'}
+                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--ink-4)', minWidth: 0 }}>
+                    {emp.current_department && (
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={emp.current_department}>
+                        {emp.current_department}
                       </span>
-                      <span style={{ padding: '2px 7px', borderRadius: 6, fontSize: 11, fontWeight: 800, background: 'rgba(15,23,42,0.05)', color: 'var(--ink-2)', border: '1px solid rgba(15,23,42,0.08)' }}>
-                        {emp.company_account}
+                    )}
+                    {emp.current_region && (
+                      <span style={{ padding: '1px 5px', borderRadius: 4, background: 'var(--field-bg)', color: 'var(--ink-3)', flexShrink: 0 }}>
+                        {emp.current_region}
                       </span>
-                    </div>
-
-                    {/* Name & National ID */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <Link
-                          href={`/employee/${emp.id}`}
-                          style={{ fontSize: 14, fontWeight: 800, color: 'var(--ink-0)', textDecoration: 'none' }}
-                          onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--primary)'; }}
-                          onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--ink-0)'; }}
-                        >
-                          {emp.employee_name}
-                        </Link>
-                      </div>
-                      {emp.national_id ? (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <span style={{ fontSize: 11, color: 'var(--ink-4)', fontWeight: 700 }}>الرقم القومي:</span>
-                          <CopyPill text={emp.national_id} label="الرقم القومي" />
-                        </div>
-                      ) : (
-                        <span style={{ fontSize: 11, color: 'var(--danger)', display: 'flex', alignItems: 'center', gap: 4 }}>
-                          <AlertTriangle style={{ width: 12, height: 12 }} />
-                          بدون رقم قومي
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Insurance — resolved state only (no stored verdict, no raw dates) */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                      <span style={{
-                        alignSelf: 'flex-start',
-                        display: 'inline-flex', alignItems: 'center', gap: 3, padding: '2px 8px', borderRadius: 5, fontSize: 11, fontWeight: 800,
-                        background: emp.insurance_state === 'insured' ? 'rgba(52,211,153,0.12)' : 'rgba(251,113,133,0.12)',
-                        color: emp.insurance_state === 'insured' ? 'var(--success)' : 'var(--danger)',
-                        border: `1px solid ${emp.insurance_state === 'insured' ? 'rgba(52,211,153,0.3)' : 'rgba(251,113,133,0.3)'}`,
-                      }}>
-                        {emp.insurance_state === 'insured' ? <CheckCircle2 style={{ width: 11, height: 11 }} /> : <AlertTriangle style={{ width: 11, height: 11 }} />}
-                        {emp.insurance_state === 'insured' ? 'مؤمن عليه' : emp.insurance_state === 'not_insured' ? 'غير مؤمن عليه' : 'الحالة التأمينية غير محددة'}
-                      </span>
-                      {emp.s1_date ? (
-                        <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>
-                          بداية الاشتراك: <strong style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>{dmy(emp.s1_date)}</strong>
-                        </div>
-                      ) : null}
-                      {emp.insurance_number ? (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11 }}>
-                          <span style={{ color: 'var(--ink-4)', fontWeight: 700 }}>رقم التأمين:</span>
-                          <CopyPill text={emp.insurance_number} label="الرقم التأميني" />
-                        </div>
-                      ) : null}
-                    </div>
-
-                    {/* Job & Location */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                      <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {emp.job_title_resolved ?? emp.current_job_title ?? '—'}
-                      </span>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--ink-4)' }}>
-                        {emp.current_department && (
-                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 120 }} title={emp.current_department}>
-                            {emp.current_department}
-                          </span>
-                        )}
-                        {emp.current_region && (
-                          <span style={{ padding: '1px 5px', borderRadius: 4, background: 'rgba(15,23,42,0.05)', color: 'var(--ink-3)' }}>
-                            {emp.current_region}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Contact & Dates */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                      {emp.phone_number ? (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                          <Phone style={{ width: 12, height: 12, color: 'var(--ink-4)' }} />
-                          <CopyPill text={emp.phone_number} label="رقم الهاتف" />
-                        </div>
-                      ) : (
-                        <span style={{ fontSize: 11, color: 'var(--ink-3)' }}>لا يوجد هاتف</span>
-                      )}
-
-                      {emp.resignation_date ? (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--danger)', fontFamily: 'monospace' }} title="تاريخ الاستقالة (س6)">
-                          <Calendar style={{ width: 12, height: 12 }} />
-                          <span>استقالة: {dmy(emp.resignation_date)}</span>
-                        </div>
-                      ) : emp.hire_date ? (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--ink-3)', fontFamily: 'monospace' }} title="تاريخ التعيين (س1)">
-                          <Calendar style={{ width: 12, height: 12, color: 'var(--ink-4)' }} />
-                          <span>تعيين: {dmy(emp.hire_date)}</span>
-                        </div>
-                      ) : null}
-                      {emp.status_line ? (
-                        <div style={{ fontSize: 11, color: 'var(--ink-3)', marginTop: 2 }}>{emp.status_line}</div>
-                      ) : null}
-                      {emp.gap_line ? (
-                        <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>{emp.gap_line}</div>
-                      ) : null}
-                    </div>
-
-                    {/* Status */}
-                    <div style={{ display: 'flex', justifyContent: 'center' }}>
-                      {emp.activity ? <ActivityBadge activity={emp.activity} stored={emp.current_status} /> : (
-                      <span style={{
-                        display: 'inline-flex', alignItems: 'center',
-                        padding: '3px 8px', borderRadius: 9999,
-                        fontSize: 11, fontWeight: 800,
-                        background: sb.bg, color: sb.color,
-                        border: `1px solid ${sb.border}`,
-                        whiteSpace: 'nowrap',
-                      }}>
-                        {sb.text}
-                      </span>)}
-                    </div>
-
-                    {/* Actions */}
-                    <div style={{ display: 'flex', justifyContent: 'center' }}>
-                      <Link
-                        href={`/employee/${emp.id}`}
-                        title="عرض ملف الموظف"
-                        style={{
-                          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                          padding: 6, borderRadius: 8,
-                          background: 'rgba(15,23,42,0.05)',
-                          color: 'var(--ink-2)',
-                          textDecoration: 'none',
-                          border: '1px solid rgba(15,23,42,0.08)',
-                          transition: 'all 0.15s ease',
-                        }}
-                        onMouseEnter={(e) => { e.currentTarget.style.background = '#4f46e5'; e.currentTarget.style.color = '#ffffff'; }}
-                        onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(15,23,42,0.05)'; e.currentTarget.style.color = 'var(--ink-2)'; }}
-                      >
-                        <ExternalLink style={{ width: 14, height: 14 }} />
-                      </Link>
-                    </div>
+                    )}
                   </div>
+                </div>
+              ),
+            },
+            {
+              key: 'contact',
+              label: 'التواصل والتواريخ',
+              width: '16%',
+              render: (emp) => (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+                  {emp.phone_number ? (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
+                      <Phone style={{ width: 12, height: 12, color: 'var(--ink-4)', flexShrink: 0 }} />
+                      <CopyPill text={emp.phone_number} label="رقم الهاتف" />
+                    </div>
+                  ) : (
+                    <span style={{ fontSize: 11, color: 'var(--ink-3)' }}>لا يوجد هاتف</span>
+                  )}
+                  {emp.resignation_date ? (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--danger)', fontFamily: 'monospace' }} title="تاريخ الاستقالة (س6)">
+                      <Calendar style={{ width: 12, height: 12, flexShrink: 0 }} />
+                      <span>استقالة: {dmy(emp.resignation_date)}</span>
+                    </div>
+                  ) : emp.hire_date ? (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--ink-3)', fontFamily: 'monospace' }} title="تاريخ التعيين (س1)">
+                      <Calendar style={{ width: 12, height: 12, color: 'var(--ink-4)', flexShrink: 0 }} />
+                      <span>تعيين: {dmy(emp.hire_date)}</span>
+                    </div>
+                  ) : null}
+                  {emp.status_line ? (
+                    <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>{emp.status_line}</div>
+                  ) : null}
+                  {emp.gap_line ? (
+                    <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>{emp.gap_line}</div>
+                  ) : null}
+                </div>
+              ),
+            },
+            {
+              key: 'current_status',
+              label: 'الحالة',
+              width: '11%',
+              align: 'center',
+              sortable: true,
+              render: (emp) => {
+                const sb = activityBadge(emp.activity);
+                return emp.activity ? <ActivityBadge activity={emp.activity} stored={emp.current_status} /> : (
+                  <span style={{
+                    display: 'inline-flex', alignItems: 'center',
+                    padding: '3px 8px', borderRadius: 9999,
+                    fontSize: 11, fontWeight: 800,
+                    background: sb.bg, color: sb.color,
+                    border: `1px solid ${sb.border}`,
+                    whiteSpace: 'nowrap',
+                  }}>
+                    {sb.text}
+                  </span>
                 );
-              })
-            )}
-          </div>
-        </div>
+              },
+            },
+            {
+              key: 'open',
+              label: 'فتح',
+              width: '7%',
+              align: 'center',
+              render: (emp) => (
+                <Link
+                  href={`/employee/${emp.id}`}
+                  title="عرض ملف الموظف"
+                  className="ui-row-action"
+                >
+                  <ExternalLink style={{ width: 14, height: 14 }} />
+                </Link>
+              ),
+            },
+          ]}
+          rows={employees}
+          rowKey={(emp) => emp.id}
+          sort={sortBy ? { field: sortBy, dir: sortOrder } : null}
+          onSort={toggleSort}
+          loading={loading}
+          loadingText="جارٍ تحميل سجلات الموظفين..."
+          errorText={loadError ? 'تعذّر تحميل سجلات الموظفين — تعذر الاتصال بالسيرفر. أعد تحميل الصفحة.' : null}
+          emptyText="لا يوجد موظفون مطابقون لهذا البحث"
+        />
       </div>
 
       {/* ── MOBILE VIEW (RESPONSIVE CARDS) ── */}

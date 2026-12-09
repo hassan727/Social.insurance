@@ -954,3 +954,135 @@ body:has(.theme-pro) .app-header [style*="position: fixed"]:not([style*="rgba(0,
 .theme-pro [style*="backgroundColor: rgba(0, 0, 0, 0.25)"] {
   background: rgba(15,23,42,0.05) !important;
 }
+
+/* ─────────────────────────────────────────────────────────────────────────
+   Shared UI primitives — one table, one field, one set of tokens.
+   Screens import components/ui/DataTable and components/ui/SelectField and
+   stop declaring their own paddings, borders and colours for these patterns.
+   ───────────────────────────────────────────────────────────────────────── */
+:root {
+  --field-bg: rgba(15, 23, 42, 0.04);
+  --field-border: var(--border);
+  --field-border-invalid: #fda4af;
+  --danger-soft: rgba(220, 38, 38, 0.12);
+  --row-hover: rgba(99, 102, 241, 0.08);
+  --radius-field: 12px;
+  --radius-table: 16px;
+}
+
+.ui-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-table);
+}
+
+.ui-table {
+  width: 100%;
+  max-width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.ui-table thead th {
+  padding: 10px 12px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink-3);
+  text-align: right;
+  vertical-align: middle;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+.ui-table thead th[data-align='center'] { text-align: center; }
+.ui-table thead th[data-align='end'] { text-align: left; }
+
+.ui-th-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.ui-th-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-th-sort {
+  flex: 0 0 auto;
+  font-size: 10px;
+  line-height: 1;
+  color: var(--ink-4);
+  opacity: 0.65;
+}
+.ui-th-sort.is-active { color: var(--primary); opacity: 1; }
+
+.ui-table tbody td {
+  padding: 12px;
+  font-size: 13px;
+  color: var(--ink-1);
+  text-align: right;
+  vertical-align: middle;
+  overflow: hidden;
+}
+.ui-table tbody td[data-align='center'] { text-align: center; }
+.ui-table tbody td[data-align='end'] { text-align: left; }
+.ui-table tbody tr + tr td { border-top: 1px solid var(--border); }
+.ui-table tbody tr:hover td { background: var(--row-hover); }
+.ui-table tbody tr.is-clickable { cursor: pointer; }
+
+.ui-table-message td { padding: 40px 16px; }
+.ui-table-msg { font-size: 13px; font-weight: 700; color: var(--ink-4); }
+.ui-table-msg.is-error { color: var(--danger); }
+
+.ui-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 220px;
+  max-width: 320px;
+}
+.ui-field-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-4);
+}
+.ui-field-req { color: var(--danger); }
+.ui-field-control {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-field);
+  background: var(--field-bg);
+  border: 1px solid var(--field-border);
+}
+.ui-field[data-invalid='true'] .ui-field-control { border-color: var(--field-border-invalid); }
+.ui-field-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--ink-0);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ui-field-select:disabled { cursor: progress; color: var(--ink-3); }
+.ui-field-msg {
+  margin: 0;
+  min-height: 15px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-4);
+}
+.ui-field-msg[data-tone='error'] { color: var(--danger); }
