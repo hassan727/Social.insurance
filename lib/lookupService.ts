@@ -7,7 +7,7 @@ import { resolveAccountRecord } from '@/lib/accountResolver';
 import { addAccountToPersonContext, computeActivity, loadActivityContext, loadActivityContextForPeople, type ActivityInput } from '@/lib/activityStatus';
 import { resignationDateOf } from '@/lib/sheetDates';
 import { checkNationalId } from '@/lib/nationalId';
-import { buildLitMonths, monthKey, monthSourceLabel, normCode, normNid, type MonthRow } from '@/lib/monthLighting';
+import { buildLitMonths, monthKey, monthSource, monthSourceLabel, monthStatusPhrase, normCode, normNid, type MonthRow } from '@/lib/monthLighting';
 import {
   buildResolvedState,
   jobTitleFromRows,
@@ -444,7 +444,7 @@ async function enrichPersonDrafts(
         // بتاعه وكود أداؤه موجود في الشهر… مع الفصل ما بين الأكونتين». One key
         // alone never lights a month, and Gas and Modern never light each
         // other's months. What the month holds decides the label:
-        // مرتبات وتأمينات / مرتبات بس / تأمينات بس.
+        // مرتبات وتأمينات / مرتبات / تأمينات (lib/monthLighting.ts).
         const personNid = normNid(p.national_id);
         const personCode = String(
           p.employee_code || (masterData.data?.employee_code as string) || (incomingData.data?.employee_code as string) || ''
@@ -486,9 +486,9 @@ async function enrichPersonDrafts(
           firstBothYear = bothMonths[0].year;
           firstBothM = bothMonths[0].month;
         } else if (litMonths.some((m) => m.source === 'payroll')) {
-          firstBothMonth = 'مرتبات بس (لم يظهر في التأمينات معاً)';
+          firstBothMonth = 'مرتبات (لم يظهر في التأمينات معاً)';
         } else if (litMonths.length) {
-          firstBothMonth = 'تأمينات بس (لم يظهر في المرتبات معاً)';
+          firstBothMonth = 'تأمينات (لم يظهر في المرتبات معاً)';
         } else {
           firstBothMonth = 'لم يظهر في الملفات الشهرية بعد';
         }
@@ -1016,9 +1016,10 @@ export interface EmployeeDetailsResult {
 
 
 export function plainMonthState(hasPayFile: boolean, hasInsFile: boolean, inPay: boolean, inIns: boolean): string {
-  if (inPay && inIns) return 'مرتبات وتأمينات';
-  if (inPay) return 'مرتبات بس';
-  if (inIns) return 'تأمينات بس';
+  // The month's own words come from one formatter (lib/monthLighting.ts); this
+  // function only adds the two cases that are about the files, not the person.
+  const phrase = monthStatusPhrase(monthSource(inPay, inIns));
+  if (phrase !== 'غير مسجل') return phrase;
   if (!hasPayFile && !hasInsFile) return 'ملفات الشهر غير مستوردة';
   return 'مش موجود';
 }

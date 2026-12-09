@@ -18,20 +18,21 @@ export function monthSource(inPayroll: boolean, inInsurance: boolean): MonthSour
   return null;
 }
 
-/** The phrase the card badge and the monthly panel both use for one month. */
-export function monthStatusPhrase(src: MonthSource | null | undefined): string {
-  if (src === 'both') return 'مرتبات وتأمينات';
-  if (src === 'payroll') return 'مرتبات بس';
-  if (src === 'insurance') return 'تأمينات بس';
-  return 'غير مسجل';
-}
-
 /** Arabic label for a lit month, the words the owner asked for. */
 export function monthSourceLabel(src: MonthSource | null | undefined): string {
   if (src === 'both') return 'مرتبات وتأمينات';
   if (src === 'payroll') return 'مرتبات';
   if (src === 'insurance') return 'تأمينات';
   return '';
+}
+
+/**
+ * The phrase the card badge, the search row and the monthly panel all use for
+ * one month. One formatter, one set of words: «مرتبات» / «تأمينات» /
+ * «مرتبات وتأمينات», with nothing appended (Hassan, 2026-12-09: «إيه كلمة بس دي؟»).
+ */
+export function monthStatusPhrase(src: MonthSource | null | undefined): string {
+  return monthSourceLabel(src) || 'غير مسجل';
 }
 
 /**
