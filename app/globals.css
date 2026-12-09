@@ -1404,3 +1404,7 @@ body:has(.theme-pro) .app-header [style*="position: fixed"]:not([style*="rgba(0,
   --white-tone-5: #fde68a;
   --white-tone-6: #c4b5fd;
 }
+
+/* Text inputs: placeholder and value stay on one line and truncate, never wrap */
+.input-dark, .ui-field input { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; min-width: 0; }
+.input-dark::placeholder { white-space: nowrap; text-overflow: ellipsis; }

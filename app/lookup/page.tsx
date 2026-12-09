@@ -1110,7 +1110,7 @@ export default function LookupPage() {
                 </div>
 
                 {/* --- Toolbar row: search box + compact month / purpose / log controls --- */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', flexWrap: 'wrap' }}>
                   {compactSearch && (
                     <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-1)', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
                       <Search style={{ width: 15, height: 15, color: 'var(--primary)' }} />
@@ -1158,7 +1158,7 @@ export default function LookupPage() {
                 <div
                   ref={searchContainerRef}
                   className="search-glow"
-                  style={{ position: 'relative', maxWidth: compactSearch ? 'none' : 780, flex: compactSearch ? '1 1 auto' : undefined, minWidth: 0, borderRadius: 18 }}
+                  style={{ position: 'relative', maxWidth: compactSearch ? 'none' : 780, flex: '1 1 460px', minWidth: 300, borderRadius: 18 }}
                 >
                   <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
                     <Search
@@ -1190,14 +1190,15 @@ export default function LookupPage() {
                       }}
                       placeholder={
                         searchMode === 'code'
-                          ? "اكتب كود الأداء ثم اضغط بحث أو Enter..."
+                          ? "اكتب كود الأداء ثم اضغط بحث"
                           : searchMode === 'name'
-                            ? "اكتب اسم الموظف ثم اضغط بحث أو Enter..."
+                            ? "اكتب اسم الموظف ثم اضغط بحث"
                             : searchTargetPeriod === 'auto'
-                              ? "اكتب الرقم القومي (14 رقماً) ثم اضغط بحث أو Enter..."
+                              ? "اكتب الرقم القومي (14 رقماً) ثم اضغط بحث"
                               : `فحص شهر ${searchTargetPeriod.split('-')[1]}/${searchTargetPeriod.split('-')[0]}: اكتب الرقم القومي...`
                       }
                       className="input-dark font-mono-pro"
+                      dir="rtl"
                       style={{
                         paddingRight: 52,
                         paddingLeft: 125,
