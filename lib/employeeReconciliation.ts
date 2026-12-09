@@ -2,6 +2,7 @@ import { supabaseService } from '@/lib/supabaseServer';
 import { getOfficialPrintDate } from '@/lib/officialPrintRecord';
 import type { Activity } from '@/lib/employeeState';
 import { parseAnyDate } from '@/lib/dates';
+import { resignationChipLabel } from '@/lib/sheetDates';
 
 /**
  * One place that resolves a person's insurance, activity, س6 and resignation facts
@@ -504,7 +505,7 @@ export function buildResolvedState(
     s1,
     jobTitle: resolveJobTitle(input, rows),
     activityLabel: resignationFound || input.activity.state === 'resigned'
-      ? 'استقالة'
+      ? resignationChipLabel(input.resignation?.date)
       : input.activity.state === 'active'
         ? 'Active'
         : input.activity.state === 'not_active'

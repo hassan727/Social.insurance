@@ -7,6 +7,7 @@ import {
   User, Clock, Phone, MapPin, FileCheck, Calendar, Sparkles, Building2, HelpCircle
 } from 'lucide-react';
 import { resolveChips } from '@/lib/employeeState';
+import { resignationChipLabel, resignationDateOf } from '@/lib/sheetDates';
 import { formatEgp } from '@/lib/money';
 import { dmy } from '@/lib/dates';
 import StatusChips from '@/components/StatusChips';
@@ -270,8 +271,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             {(() => {
               const res = details.resignation?.records?.[0];
               const term = (details.incomingInsurance.record?.termination_reason as string) || '';
-              const resDate = res ? String(res.resignation_date ?? '') : '';
-              const value = res ? `استقالة${resDate ? ` (${resDate})` : ''}` : term || 'مستمر بالخدمة';
+              const value = res ? resignationChipLabel(resignationDateOf(details.resignation?.records)) : term || 'مستمر بالخدمة';
               return <CopyableBadge label="سبب انتهاء الخدمة (س6)" value={value} accent={res || term ? 'var(--danger)' : 'var(--success)'} />;
             })()}
           </div>

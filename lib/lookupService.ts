@@ -5,6 +5,7 @@ import { supabaseService } from '@/lib/supabaseServer';
 import { canonicalizeRow, baseSheetName, buildEmployeeSheetViews, displayPhone, type EmployeeSheetView } from './sheetFields';
 import { resolveAccountRecord } from '@/lib/accountResolver';
 import { addAccountToPersonContext, computeActivity, loadActivityContext, loadActivityContextForPeople, type ActivityInput } from '@/lib/activityStatus';
+import { resignationDateOf } from '@/lib/sheetDates';
 import { buildLitMonths, monthKey, monthSourceLabel, normCode, normNid, type MonthRow } from '@/lib/monthLighting';
 import { resolveEmployeeState, type ResolvedEmployeeState } from '@/lib/employeeReconciliation';
 import { parseAnyDate } from '@/lib/dates';
@@ -67,6 +68,8 @@ export interface SearchCandidate {
   status?: string | null;
   has_resignation?: boolean;
   resignation_summary?: string;
+  /** the resignation date the resignation sheet records (ISO), only when its rows agree on one */
+  resignation_date?: string | null;
   /** الحالة المحسوبة بقاعدة 4 ديسمبر: مستقيل / أكتيف / نوت أكتيف — لا تُقرأ من نص الحالة المخزن */
   activity_state?: 'active' | 'not_active' | 'resigned' | 'no_data';
   activity_reason?: string;
@@ -580,6 +583,7 @@ async function enrichPersonDrafts(
           status: status || '—',
           has_resignation: hasResignation,
           resignation_summary: resignationSummary,
+          resignation_date: act.resignation_date ?? null,
           activity_state: act.state,
           activity_reason: act.reason,
           activity_months: act.months,
@@ -618,6 +622,7 @@ async function enrichPersonDrafts(
         status: status || '—',
         has_resignation: hasResignation,
         resignation_summary: resignationSummary,
+        resignation_date: act.resignation_date ?? null,
         activity_state: act.state,
         activity_reason: act.reason,
         activity_months: act.months,
@@ -924,6 +929,8 @@ export interface EmployeeDetailsResult {
   resignation: {
     found: boolean;
     records: Record<string, unknown>[];
+    /** the sheet's own resignation date, only when its rows agree on one */
+    resignation_date: string | null;
     message: string;
   };
   firstAppearances: {
@@ -1003,7 +1010,7 @@ export function lastSalaryOf(rows: Record<string, unknown>[]): { amount: number;
 export type { InsuranceResolution, InsuranceState } from './employeeReconciliation';
 import type { InsuranceResolution as _InsuranceResolution } from './employeeReconciliation';
 
-async function activityOf(person: ActivityInput): Promise<{ state: 'active' | 'not_active' | 'resigned' | 'unknown'; months: string[]; reason?: string }> {
+async function activityOf(person: ActivityInput): Promise<{ state: 'active' | 'not_active' | 'resigned' | 'unknown'; months: string[]; reason?: string; resignation_date?: string | null }> {
   try {
     // One person's months, not every account's payroll table. The table-wide sweep
     // cost the first request after a restart tens of seconds (measured 2026-12-08).
@@ -1012,7 +1019,7 @@ async function activityOf(person: ActivityInput): Promise<{ state: 'active' | 'n
     // computeActivity already knows the four states. Flattening «مسجل باستقالة»
     // into «غير محدد» made a resigned card disagree with its own reason line
     // (2026-12-08): the state is passed through and only «no_data» becomes unknown.
-    return { state: r.state === 'no_data' ? 'unknown' : r.state, months: r.months, reason: r.reason };
+    return { state: r.state === 'no_data' ? 'unknown' : r.state, months: r.months, reason: r.reason, resignation_date: r.resignation_date ?? null };
   } catch {
     return { state: 'unknown', months: [], reason: '' };
   }
@@ -1880,7 +1887,8 @@ export async function getEmployeeFullDetails(params: {
     s1RecordedDate: s1_calculation?.recordedDate ?? null,
     resignation: {
       found: hasResignation,
-      date: resignationRow?.resignation_date ?? null,
+      // One date, and only when the sheet's own rows agree on it (Hassan, 2026-12-09).
+      date: resignationDateOf(resignationRecords as Array<{ resignation_date?: string | null }>),
       supplyDate: resignationRow?.supply_date ?? null,
       crm: (incomingRecord?.crm_number as string | undefined) ?? null,
     },
@@ -2034,6 +2042,7 @@ export async function getEmployeeFullDetails(params: {
     resignation: {
       found: resignationRecords.length > 0,
       records: resignationRecords,
+      resignation_date: resignationDateOf(resignationRecords as Array<{ resignation_date?: string | null }>),
       message: resignationRecords.length > 0
         ? `تم العثور على ${resignationRecords.length} سجل في ملف RES.`
         : 'لم يتم العثور على سجل مطابق في ملف RES المستورد',

@@ -23,6 +23,7 @@ import EmployeeChecklistPanel from '@/components/EmployeeChecklistPanel';
 function headerStateOf(details: EmployeeDetailsResult) {
   return resolveChips({
     resigned: details.resignation?.found,
+    resignationDate: details.resignation?.resignation_date ?? null,
     insuranceStatus: (details.incomingInsurance?.record?.insurance_status as string | undefined) || (details.masterStatus?.insuranceValue as string | undefined),
     inBothSelectedMonth: details.selectedMonthStatus?.inBoth,
     insurance: details.insurance,
@@ -681,8 +682,8 @@ export default function LookupPage() {
         'رقم الهاتف': c.phone_number || '—',
         'جاهزية س1': (s1OverrideFor(c) || c.s1_info?.status === 'calculated' || Boolean(c.s1_info?.recordedDate)) ? `جاهز ✓ (${s1OverrideFor(c)?.date || c.s1_info?.calculatedDate || c.s1_info?.recordedDate || ''})` : 'غير جاهز',
         'جاهزية س6': c.s6_info?.status === 'calculated' ? `جاهز س6 (${c.s6_info?.calculatedDate || ''})` : (c.s6_info?.status === 'active' ? 'مستمر' : '—'),
-        'حالة التأمين': resolveChips({ resigned: c.has_resignation, insuranceStatus: c.insurance_status, insurance: c.insurance_state ? { state: c.insurance_state } : null }).insurance?.label || '—',
-        'الحالة': resolveChips({ resigned: c.has_resignation, activity: (c.activity_state === 'active' || c.activity_state === 'not_active' || c.activity_state === 'resigned') ? c.activity_state : activityFromText(c.status) }).activity?.label || '—',
+        'حالة التأمين': resolveChips({ resigned: c.has_resignation, resignationDate: c.resignation_date, insuranceStatus: c.insurance_status, insurance: c.insurance_state ? { state: c.insurance_state } : null }).insurance?.label || '—',
+        'الحالة': resolveChips({ resigned: c.has_resignation, resignationDate: c.resignation_date, activity: (c.activity_state === 'active' || c.activity_state === 'not_active' || c.activity_state === 'resigned') ? c.activity_state : activityFromText(c.status) }).activity?.label || '—',
       };
     });
 
@@ -1834,7 +1835,7 @@ export default function LookupPage() {
                             )}
 
                             <FieldCard label="الموقف">
-                              <StatusChips chips={resolveChips({ resigned: c.has_resignation, insuranceStatus: c.insurance_status, insurance: c.insurance_state ? { state: c.insurance_state } : null, activity: (c.activity_state === 'active' || c.activity_state === 'not_active' || c.activity_state === 'resigned') ? c.activity_state : activityFromText(c.status) })} />
+                              <StatusChips chips={resolveChips({ resigned: c.has_resignation, resignationDate: c.resignation_date, insuranceStatus: c.insurance_status, insurance: c.insurance_state ? { state: c.insurance_state } : null, activity: (c.activity_state === 'active' || c.activity_state === 'not_active' || c.activity_state === 'resigned') ? c.activity_state : activityFromText(c.status) })} />
                             </FieldCard>
                           </div>
 

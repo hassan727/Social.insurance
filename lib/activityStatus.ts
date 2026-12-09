@@ -11,7 +11,13 @@
 //  6. Match by national ID. If that fails, match by employee code inside the same
 //     account AND the same four-part name. Both must match. Nothing else.
 //  7. Accounts with no payroll data are not judged ("no_data").
+//  8. Resignation and شيت الرزاين are matched by national ID only (Hassan,
+//     2026-12-09): no name match, no four-part-name fallback. A name that
+//     happens to look alike is not an identity.
+//  9. The resignation date shown on a card is the one the resignation sheet
+//     records for him, and only when its rows agree on a single date.
 import { supabaseService } from '@/lib/supabaseServer';
+import { resignationDateByNid } from '@/lib/sheetDates';
 import { fetchAllRows, fetchAllRowsParallel } from '@/lib/pagedSelect';
 
 export type ActivityState = 'active' | 'not_active' | 'resigned' | 'no_data';
@@ -21,6 +27,8 @@ export type Activity = {
   matched_by?: 'national_id' | 'code+name';
   months: string[]; // the months he is actually in, out of the account's last two, e.g. "9/2026"
   sources: string[]; // e.g. "مرتبات"
+  /** the resignation date the resignation sheet records for him, when its rows agree on one */
+  resignation_date?: string | null;
 };
 
 const PAYROLL_LABEL = 'شيت المرتبات';
@@ -38,8 +46,9 @@ type AccountCtx = {
 export type ActivityContext = {
   accounts: Map<number, AccountCtx>;
   resignedNids: Set<string>;
+  /** national id -> the single resignation date the sheet records, null when none or two */
+  resignedDates: Map<string, string | null>;
   rezainNids: Set<string>;
-  rezainNames: Set<string>;
   rezainLoaded: boolean;
   loadedAt: number;
 };
@@ -166,13 +175,13 @@ export async function loadActivityContextRecent(accountIds: number[]): Promise<A
     }
   }
 
-  const res = await fetchAllRows<{ national_id: string | null }>(
-    (from, to) => sb.from('resignation_records').select('national_id').not('national_id', 'is', null).order('id', { ascending: true }).range(from, to)
+  const res = await fetchAllRows<{ national_id: string | null; resignation_date: string | null }>(
+    (from, to) => sb.from('resignation_records').select('national_id, resignation_date').not('national_id', 'is', null).order('id', { ascending: true }).range(from, to)
   );
   const resignedNids = new Set(res.map((r) => String(r.national_id ?? '').trim()).filter(Boolean));
+  const resignedDates = resignationDateByNid(res);
 
   let rezainNids = new Set<string>();
-  let rezainNames = new Set<string>();
   let rezainLoaded = false;
   try {
     const rez = await fetchAllRows<{ national_id: string | null; person_name: string | null }>(
@@ -180,12 +189,11 @@ export async function loadActivityContextRecent(accountIds: number[]): Promise<A
     );
     rezainLoaded = true;
     rezainNids = new Set(rez.map((r) => String(r.national_id ?? '').trim()).filter(Boolean));
-    rezainNames = new Set(rez.map((r) => normName(r.person_name)).filter(Boolean));
   } catch {
     rezainLoaded = false;
   }
 
-  return { accounts, resignedNids, rezainNids, rezainNames, rezainLoaded, loadedAt: Date.now() };
+  return { accounts, resignedNids, resignedDates, rezainNids, rezainLoaded, loadedAt: Date.now() };
 }
 
 export async function loadActivityContext(): Promise<ActivityContext> {
@@ -248,15 +256,15 @@ async function buildActivityContext(): Promise<ActivityContext> {
   }
   await Promise.all(jobs);
 
-  const res = await fetchAllRows<{ national_id: string | null }>(
-    (from, to) => sb.from('resignation_records').select('national_id').not('national_id', 'is', null).order('id', { ascending: true }).range(from, to)
+  const res = await fetchAllRows<{ national_id: string | null; resignation_date: string | null }>(
+    (from, to) => sb.from('resignation_records').select('national_id, resignation_date').not('national_id', 'is', null).order('id', { ascending: true }).range(from, to)
   );
   const resignedNids = new Set(res.map((r) => String(r.national_id ?? '').trim()).filter(Boolean));
+  const resignedDates = resignationDateByNid(res);
 
   // شيت الرزاين: the tracker of insurance forms in hand / in progress. A person
   // registered there is not treated as a leaver by the payroll test alone.
   let rezainNids = new Set<string>();
-  let rezainNames = new Set<string>();
   let rezainLoaded = false;
   try {
     const rez = await fetchAllRows<{ national_id: string | null; person_name: string | null }>(
@@ -264,13 +272,12 @@ async function buildActivityContext(): Promise<ActivityContext> {
     );
     rezainLoaded = true;
     rezainNids = new Set(rez.map((r) => String(r.national_id ?? '').trim()).filter(Boolean));
-    rezainNames = new Set(rez.map((r) => normName(r.person_name)).filter(Boolean));
   } catch {
     // The source does not exist yet: the rule then says only what it could check.
     rezainLoaded = false;
   }
 
-  cache = { accounts, resignedNids, rezainNids, rezainNames, rezainLoaded, loadedAt: Date.now() };
+  cache = { accounts, resignedNids, resignedDates, rezainNids, rezainLoaded, loadedAt: Date.now() };
   return cache;
 }
 
@@ -279,7 +286,14 @@ export type ActivityInput = { company_account: string | null; employee_code: str
 export function computeActivity(p: ActivityInput, ctx: ActivityContext): Activity {
   const nid = String(p.national_id ?? '').trim();
   if (nid && ctx.resignedNids.has(nid)) {
-    return { state: 'resigned', reason: `مسجل باستقالة في ${RESIGNATION_LABEL}`, months: [], sources: [] };
+    return {
+      state: 'resigned',
+      reason: `مسجل باستقالة في ${RESIGNATION_LABEL}`,
+      months: [],
+      sources: [],
+      // The sheet's own date, and only when its rows agree on one (rule 9).
+      resignation_date: ctx.resignedDates?.get(nid) ?? null,
+    };
   }
   const accountId = accountIdOf(p.company_account);
   const a = accountId ? ctx.accounts.get(accountId) : undefined;
@@ -305,7 +319,9 @@ export function computeActivity(p: ActivityInput, ctx: ActivityContext): Activit
   const present = mine ? [...mine].sort(monthSort) : [];
   const inLastTwo = lastTwo.filter((m) => mine?.has(m));
 
-  const inRezain = (nid && ctx.rezainNids.has(nid)) || ctx.rezainNames.has(normName(p.employee_name));
+  // National id only (rule 8). A four-part name is not an identity: two of the
+  // six name matches here landed on a شيت الرزاين row belonging to neither man.
+  const inRezain = !!nid && ctx.rezainNids.has(nid);
 
   // Test 1: absent from the last two months of his account (and not in الرزاين).
   if (!inLastTwo.length) {
@@ -447,26 +463,27 @@ export async function loadActivityContextForPerson(p: ActivityInput): Promise<Ac
   const accountId = accountIdOf(p.company_account);
   const accounts = new Map<number, AccountCtx>();
 
-  const resignationP = (async (): Promise<Set<string>> => {
-    if (!nid) return new Set<string>();
-    const { data } = await sb.from('resignation_records').select('national_id').eq('national_id', nid).limit(1);
-    return new Set<string>(((data || []) as Array<{ national_id: string | null }>)
-      .map((r) => String(r.national_id ?? '').trim())
-      .filter(Boolean));
+  const resignationP = (async (): Promise<{ nids: Set<string>; dates: Map<string, string | null> }> => {
+    if (!nid) return { nids: new Set<string>(), dates: new Map<string, string | null>() };
+    const { data } = await sb.from('resignation_records').select('national_id, resignation_date').eq('national_id', nid).limit(10);
+    const rows = (data || []) as Array<{ national_id: string | null; resignation_date: string | null }>;
+    return {
+      nids: new Set<string>(rows.map((r) => String(r.national_id ?? '').trim()).filter(Boolean)),
+      dates: resignationDateByNid(rows),
+    };
   })();
 
-  const rezainP = (async (): Promise<{ nids: Set<string>; names: Set<string>; loaded: boolean }> => {
+  const rezainP = (async (): Promise<{ nids: Set<string>; loaded: boolean }> => {
     try {
-      const { data, error } = await sb.from('rezain_records').select('national_id, person_name').limit(1000);
-      if (error) return { nids: new Set<string>(), names: new Set<string>(), loaded: false };
-      const rows = (data || []) as Array<{ national_id: string | null; person_name: string | null }>;
+      const { data, error } = await sb.from('rezain_records').select('national_id').limit(1000);
+      if (error) return { nids: new Set<string>(), loaded: false };
+      const rows = (data || []) as Array<{ national_id: string | null }>;
       return {
         nids: new Set(rows.map((r) => String(r.national_id ?? '').trim()).filter(Boolean)),
-        names: new Set(rows.map((r) => normName(r.person_name)).filter(Boolean)),
         loaded: true,
       };
     } catch {
-      return { nids: new Set<string>(), names: new Set<string>(), loaded: false };
+      return { nids: new Set<string>(), loaded: false };
     }
   })();
 
@@ -475,13 +492,13 @@ export async function loadActivityContextForPerson(p: ActivityInput): Promise<Ac
     accounts.set(accountId, await personAccountCtx(sb, accountId, nid, rawCode));
   })();
 
-  const [resignedNids, rez] = await Promise.all([resignationP, rezainP, accountP]);
+  const [resignation, rez] = await Promise.all([resignationP, rezainP, accountP]);
 
   return {
     accounts,
-    resignedNids,
+    resignedNids: resignation.nids,
+    resignedDates: resignation.dates,
     rezainNids: rez.nids,
-    rezainNames: rez.names,
     rezainLoaded: rez.loaded,
     loadedAt: Date.now(),
   };
@@ -495,13 +512,13 @@ export async function loadActivityContextForPeople(people: ActivityInput[]): Pro
   const ctxs = await Promise.all(people.map((p) => loadActivityContextForPerson(p)));
   const accounts = new Map<number, AccountCtx>();
   const resignedNids = new Set<string>();
+  const resignedDates = new Map<string, string | null>();
   const rezainNids = new Set<string>();
-  const rezainNames = new Set<string>();
   let rezainLoaded = false;
   for (const ctx of ctxs) {
     ctx.resignedNids.forEach((n) => resignedNids.add(n));
+    ctx.resignedDates?.forEach((d, n) => resignedDates.set(n, d));
     ctx.rezainNids.forEach((n) => rezainNids.add(n));
-    ctx.rezainNames.forEach((n) => rezainNames.add(n));
     if (ctx.rezainLoaded) rezainLoaded = true;
     ctx.accounts.forEach((a, id) => {
       const cur = accounts.get(id);
@@ -524,7 +541,7 @@ export async function loadActivityContextForPeople(people: ActivityInput[]): Pro
       });
     });
   }
-  return { accounts, resignedNids, rezainNids, rezainNames, rezainLoaded, loadedAt: Date.now() };
+  return { accounts, resignedNids, resignedDates, rezainNids, rezainLoaded, loadedAt: Date.now() };
 }
 
 /**

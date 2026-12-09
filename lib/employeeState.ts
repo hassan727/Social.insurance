@@ -2,6 +2,8 @@
 //   insurance chip: مؤمن عليه (green) / غير مؤمن (red) / مش موجود في البرنت (neutral)
 //   The words echo the sheet's «الحاله التامينية» cell, which says «غير مؤمن» (2026-12-08).
 //   activity chip : أكتيف (green) / نوت أكتيف (red) / استقالة (red)
+import { resignationChipLabel } from './sheetDates';
+
 export type Tone = 'danger' | 'success' | 'neutral';
 export interface Chip { label: string; tone: Tone }
 export interface EmployeeChips { insurance: Chip | null; activity: Chip | null; resigned: boolean }
@@ -43,6 +45,8 @@ export function resolveChips(input: {
   /** resolved from the print, then وارد التأمين — wins when present */
   insurance?: InsuranceInput | null;
   activity?: Activity | null;
+  /** the resignation date the resignation sheet records for him (ISO), when it records one */
+  resignationDate?: string | null;
 }): EmployeeChips {
   let insurance: Chip | null;
   if (input.insurance) {
@@ -55,8 +59,9 @@ export function resolveChips(input: {
     insurance = insured === null ? null : insured ? { label: 'مؤمن عليه', tone: 'success' } : { label: 'غير مؤمن', tone: 'danger' };
   }
   let activity: Chip | null = null;
-  if (input.resigned) activity = { label: 'استقالة', tone: 'danger' };
-  else if (input.activity === 'resigned') activity = { label: 'استقالة', tone: 'danger' };
+  // «استقالة» alone when the sheet records no date, and «استقالة dd/mm/yyyy»
+  // when it records exactly one (Hassan, 2026-12-09).
+  if (input.resigned || input.activity === 'resigned') activity = { label: resignationChipLabel(input.resignationDate), tone: 'danger' };
   else if (input.activity === 'active') activity = { label: 'Active', tone: 'success' };
   else if (input.activity === 'not_active') activity = { label: 'Not active', tone: 'danger' };
   return { insurance, activity, resigned: !!input.resigned };

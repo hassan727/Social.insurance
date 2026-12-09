@@ -81,7 +81,10 @@ export async function searchRecords(term: string, scope?: string | null, mode?: 
   const mConds: string[] = [];
   if (wantName) mConds.push(`employee_name.ilike.${namePattern(safe)}`);
   if (wantCode && codeLike) { mConds.push(`employee_code.eq.${safe}`, `operating_no.ilike.${safe}%`); }
-  if (wantNid && /^[0-9]{3,13}$/.test(digitsRun)) mConds.push(`national_id.like.%${digitsRun}%`);
+  // The national id is the exact 14-digit id and nothing else (Hassan, 2026-12-09).
+  // A partial id finds nobody: a substring match answered «15 موظف» for five
+  // digits and put 15 strangers in front of the operator.
+  if (wantNid && /^[0-9]{14}$/.test(digitsRun)) mConds.push(`national_id.eq.${digitsRun}`);
   if (!mode && isUuid) { mConds.push(`person_uid.eq.${safe}`, `person_id.eq.${safe}`, `id.eq.${safe}`); }
   const mSel = 'id, account_id, employee_code, national_id, employee_name, operating_no, person_id, person_uid, current_status, insurance_status, current_job_title, insurance_number, hire_date, phone_number';
   let mq = supabaseService.from('employees_master').select(mSel).or(mConds.join(',')).limit(200);
@@ -91,7 +94,7 @@ export async function searchRecords(term: string, scope?: string | null, mode?: 
   const pConds: string[] = [];
   if (wantName) pConds.push(`employee_name.ilike.${namePattern(safe)}`);
   if (wantCode && codeLike) { pConds.push(`employee_code.eq.${safe}`, `sap_code.eq.${safe}`); }
-  if (wantNid && /^[0-9]{3,13}$/.test(digitsRun)) pConds.push(`national_id.like.%${digitsRun}%`);
+  if (wantNid && /^[0-9]{14}$/.test(digitsRun)) pConds.push(`national_id.eq.${digitsRun}`);
   if (mConds.length === 0 && pConds.length === 0) return [];
   const pSel = 'account_id, employee_code, employee_name, national_id, person_id, period_year, period_month, sap_code, review_status, note';
   let pq = supabaseService.from('monthly_payroll_records').select(pSel).or(pConds.join(',')).limit(1500);
