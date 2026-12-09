@@ -391,7 +391,7 @@ export async function POST(request: NextRequest) {
           'تاريخ التوريد':       res_supply_date || now.split('T')[0],
           'تم الادخال بواسطه':   'نظام فحص غاز مصر',
           ...(existingRes ? (existingRes.row_data as Record<string, unknown>) : {}),
-          'حالة استمارة س6':     resStateLabel,
+          'حالة س6':     resStateLabel,
           _s6_status:            resStateLabel,
           _action_date:          now,
         };
@@ -432,7 +432,7 @@ export async function POST(request: NextRequest) {
       }
 
       if (employeeAccountId !== null) {
-        sideEffects.push(`تم تأشير استمارة س6 كـ "${resStateLabel}" للموظف في شيت RES.`);
+        sideEffects.push(`تم تأشير س6 كـ "${resStateLabel}" للموظف في شيت RES.`);
       }
     }
 

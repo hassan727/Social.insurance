@@ -430,7 +430,7 @@ export default function OfficialPrintAuditPanel() {
                 </>
               ) : (
                 <span style={{ fontSize: '0.84rem', color: 'var(--warn)', fontWeight: 700 }}>
-                  مفيش برنت تأمينات مرفوع لسه. ارفع ملف البرنت الأول عشان الأرقام تتحسب عليه.
+                  لا يوجد برنت تأمينات مرفوع بعد. ارفع ملف البرنت أولًا ليتم احتساب الأرقام عليه.
                 </span>
               )}
             </div>
@@ -524,7 +524,7 @@ export default function OfficialPrintAuditPanel() {
                     { id: 'job_conflicts', label: '💼 تقرير التعارض الوظيفي وتعديل المهن', icon: Briefcase, color: 'var(--warn)' },
                     { id: 'matched', label: '👥 تقرير المطابقة التامة بين البرنت والمرتبات', icon: CheckCircle2, color: 'var(--success)' },
                     { id: 'missing_in_print', label: '⚠️ تقرير غير المسجلين بالبرنت والمخالفات وس1', icon: AlertTriangle, color: 'var(--danger)' },
-                    { id: 'missing_in_payroll', label: '🚪 تقرير المسجلين بلا مرتبات واستمارة 6', icon: UserX, color: 'var(--violet)' },
+                    { id: 'missing_in_payroll', label: '🚪 تقرير المسجلين بلا مرتبات وس6', icon: UserX, color: 'var(--violet)' },
                     { id: 'discrepancies', label: '🔄 تقرير تناقض البيانات والأجور والشركات', icon: XCircle, color: 'var(--danger)' },
                     { id: 'actions', label: '📋 تقرير الإجراءات التنفيذية ونماذج التعديل', icon: FileText, color: '#a78bfa' },
                   ].map((item) => (
@@ -620,7 +620,7 @@ export default function OfficialPrintAuditPanel() {
               value={summary.resignedCount}
               color="#94a3b8" bg="rgba(148,163,184,0.12)" border="rgba(148,163,184,0.4)"
               icon={<UserX size={16} />}
-              subtitle="مسجلين في شيت الاستقالات — مش مخالفة"
+              subtitle="مسجلون في شيت الاستقالات — ليست مخالفة"
               onClick={() => handleFilterClick('resigned')}
               isActive={selectedFilter === 'resigned'}
             />
@@ -756,7 +756,7 @@ export default function OfficialPrintAuditPanel() {
                 </div>
                 <div style={{ fontSize: '0.8rem', color: 'var(--ink-3)', marginTop: 3 }}>
                   هؤلاء الموظفون يتقاضون مرتبات وليس لهم أي سجل بالبرنت أو وارد التأمين أو استقالة.
-                  يستلزم الأمر تقديم استمارة س1 لكل منهم فوراً.
+                  يستلزم الأمر تقديم س1 لكل منهم فوراً.
                 </div>
               </div>
             </div>
@@ -974,7 +974,7 @@ export default function OfficialPrintAuditPanel() {
                                 افتح الملف وحل التعارض
                               </a>
                             ) : (
-                              <span style={{ color: 'var(--ink-4)', fontSize: '0.78rem' }}>مفيش ملف</span>
+                              <span style={{ color: 'var(--ink-4)', fontSize: '0.78rem' }}>لا يوجد ملف</span>
                             )}
                             {rec.employeeId && (
                               <button
@@ -1189,7 +1189,7 @@ export default function OfficialPrintAuditPanel() {
               <input
                 value={editorName}
                 onChange={(e) => setEditorName(e.target.value)}
-                placeholder="اسم الشخص اللي بيعدّل"
+                placeholder="اسم الشخص الذي يعدّل"
                 style={{
                   padding: '10px 12px', borderRadius: 10, border: '1px solid var(--border)',
                   background: 'var(--surface)', color: 'var(--ink-0)', fontSize: '0.9rem',
@@ -1227,7 +1227,7 @@ export default function OfficialPrintAuditPanel() {
             </div>
             <span style={{ fontSize: '0.72rem', color: 'var(--ink-4)' }}>
               الحفظ بيمشي على نفس مسار تعديل الماستر (فحص القيمة، منع التكرار، وسجل باسم من عدّل).
-              في قاعدة بيانات البرنامج فقط — شيتات جوجل مش بتتكتب من هنا.
+              في قاعدة بيانات البرنامج فقط — شيتات جوجل لا تُكتب من هنا.
             </span>
           </div>
         </div>

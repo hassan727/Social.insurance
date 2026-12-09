@@ -64,7 +64,7 @@ export function EmployeeCoreEditor({ id, employee, onSaved }: { id: string; empl
     <details style={{ ...box, marginBottom: 16 }} dir="rtl">
       <summary style={{ cursor: 'pointer', fontWeight: 800, fontSize: 13, color: 'var(--ink-2)' }}>سجل الماستر المخزن — للمراجعة فقط، ليس مصدر الحقيقة</summary>
       <div style={{ fontSize: 12, color: 'var(--ink-3)', margin: '8px 0' }}>
-        الحالة المخزنة: {statusAr(employee.current_status)} · القيم هنا كما هي في الماستر، والحالة المعتمدة هي اللي في البطاقات تحت.
+        الحالة المخزنة: {statusAr(employee.current_status)} · القيم هنا كما هي في الماستر، والحالة المعتمدة هي الظاهرة في البطاقات أدناه.
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
         <label style={{ fontSize: 12 }}>الرقم الموحد (ثابت)<input style={{ ...inp, opacity: 0.7 }} value={String(employee.operating_no || employee.person_uid || '')} readOnly /></label>

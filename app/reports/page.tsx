@@ -148,7 +148,7 @@ const REPORT_CONFIGS: Record<string, {
   },
   resignation_audit: {
     label: 'حركة الاستقالات وتوريد س6',
-    description: 'تدقيق تواريخ الاستقالة ونهاية الخدمة وتوريد استمارة 6 ومنع الصرف غير القانوني',
+    description: 'تدقيق تواريخ الاستقالة ونهاية الخدمة وتوريد س6 ومنع الصرف غير القانوني',
     periodType: 'none',
     showMethod: false,
   },
@@ -1111,7 +1111,7 @@ export default function ReportsPage() {
                   🎯 نطاق الاستدعاء التلقائي
                 </span>
                 <span style={{ fontSize: '0.74rem', color: 'var(--ink-3)', marginTop: 2 }}>
-                  يتم مسح ومطابقة كافة سجلات الاستقالة المسجلة وتوريد استمارة 6 تلقائياً للحساب
+                  يتم مسح ومطابقة كافة سجلات الاستقالة المسجلة وتوريد س6 تلقائياً للحساب
                 </span>
               </div>
             )}

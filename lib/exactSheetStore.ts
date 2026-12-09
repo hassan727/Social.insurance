@@ -73,7 +73,7 @@ export async function storeExactTab(
       rows_stored: r?.rows_stored ?? 0,
       columns_stored: r?.columns_stored ?? 0,
       report,
-      warning: link.error ? `الربط بالرقم القومي ما اتعملش: ${link.error.message}` : undefined,
+      warning: link.error ? `لم يتم الربط بالرقم القومي: ${link.error.message}` : undefined,
     };
   } catch (e) {
     return { ...empty, warning: `النسخة الحرفية ما اتحفظتش: ${e instanceof Error ? e.message : 'خطأ غير معروف'}` };

@@ -84,7 +84,7 @@ export default function PersonSearchPage() {
 
           {data.people.length === 0 && (
             <div style={{ padding: 14, borderRadius: 10, background: 'rgba(148,163,184,0.08)', border: '1px dashed rgba(148,163,184,0.25)', fontSize: '0.85rem', color: '#cbd5e1' }}>
-              مفيش أي مصدر فيه الاسم أو الرقم ده. جرّب الرقم القومي كامل، أو اسم أقصر.
+              لا يوجد مصدر يحتوي على هذا الاسم أو الرقم. جرّب الرقم القومي كاملًا، أو اسمًا أقصر.
             </div>
           )}
 

@@ -932,7 +932,7 @@ export async function generateReportData(
       { key: 'resDate', label: 'تاريخ الاستقالة', width: 18 },
       { key: 'lastDay', label: 'آخر يوم عمل', width: 18 },
       { key: 'resType', label: 'نوع الاستقالة', width: 18 },
-      { key: 'supplyDate', label: 'تاريخ توريد استمارة 6', width: 20 },
+      { key: 'supplyDate', label: 'تاريخ توريد س6', width: 20 },
       { key: 'postResignPayrollCheck', label: 'مطابقة صرف المرتب بعد الاستقالة', width: 28 },
     ];
 
@@ -1370,8 +1370,8 @@ export function generateBlankTemplate(reportType: ReportType, account: CompanyAc
       'تاريخ الاستقالة (YYYY-MM-DD)',
       'آخر يوم عمل',
       'نوع الاستقالة',
-      'تاريخ توريد استمارة 6',
-      'رقم استمارة 6',
+      'تاريخ توريد س6',
+      'رقم س6',
       'ملاحظات الشؤون القانونية',
     ];
     sampleRow = {
@@ -1381,8 +1381,8 @@ export function generateBlankTemplate(reportType: ReportType, account: CompanyAc
       'تاريخ الاستقالة (YYYY-MM-DD)': '',
       'آخر يوم عمل': '',
       'نوع الاستقالة': '',
-      'تاريخ توريد استمارة 6': '',
-      'رقم استمارة 6': '',
+      'تاريخ توريد س6': '',
+      'رقم س6': '',
       'ملاحظات الشؤون القانونية': '',
     };
   } else {

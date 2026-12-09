@@ -106,7 +106,7 @@ export default function MonthlyStatementPage() {
       <div>
         <h1 style={{ margin: 0, fontSize: '1.4rem' }}>الكشف الشهري</h1>
         <p style={{ margin: '6px 0 0', fontSize: '0.9rem', color: 'var(--ink-3)' }}>
-          حساب واحد، شهر واحد، وكل رقم محسوب من قاعدة البيانات. مفيش حساب افتراضي ومفيش شهر افتراضي غير النهارده.
+          حساب واحد، شهر واحد، وكل رقم محسوب من قاعدة البيانات. لا يوجد حساب افتراضي ولا شهر افتراضي غير الشهر الحالي.
         </p>
       </div>
 
@@ -184,7 +184,7 @@ export default function MonthlyStatementPage() {
 
       {data && data.empty && (
         <div style={{ ...card }}>
-          مفيش أي بيانات للحساب {accountLabel} في {MONTHS[data.period.month - 1]} {data.period.year}. مش معناها صفر، معناها مفيش رفع للشهر ده.
+          لا توجد أي بيانات للـ Account {accountLabel} في {MONTHS[data.period.month - 1]} {data.period.year}. مش معناها صفر، معناها مفيش رفع للشهر ده.
         </div>
       )}
 

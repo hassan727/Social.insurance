@@ -925,7 +925,7 @@ export default function EmployeesListPage() {
 
             <div style={{ fontSize: 12, color: 'var(--ink-2)', lineHeight: '1.7', display: 'flex', flexDirection: 'column', gap: 14 }}>
               <p style={{ margin: 0 }}>
-                تُحسب نسبة الاكتمال برمجياً في قاعدة البيانات (دالة <code style={{ color: 'var(--primary)', fontFamily: 'monospace' }}>calculate_employee_completeness</code>) بناءً على <strong style={{ color: 'var(--warn)' }}>14 حقلاً تشغيلياً وتأمينياً أساسياً</strong> مطلوبة لمعاملات التأمينات الاجتماعية (استمارة 1 و 6) وشؤون العاملين:
+                تُحسب نسبة الاكتمال برمجياً في قاعدة البيانات (دالة <code style={{ color: 'var(--primary)', fontFamily: 'monospace' }}>calculate_employee_completeness</code>) بناءً على <strong style={{ color: 'var(--warn)' }}>14 حقلاً تشغيلياً وتأمينياً أساسياً</strong> مطلوبة لمعاملات التأمينات الاجتماعية (س1 وس6) وشؤون العاملين:
               </p>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>

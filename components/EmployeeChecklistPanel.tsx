@@ -586,7 +586,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
       <div style={{ borderRadius: 14, overflow: 'hidden', border: `1px solid ${hasResignation ? 'rgba(251,113,133,0.4)' : 'rgba(15,23,42,0.06)'}` }}>
         <SectionHeader
           icon={FileCheck}
-          title="شيت الاستقالات — استمارة س6 والتوريد"
+          title="شيت الاستقالات — س6 والتوريد"
           badge={hasResignation ? 'مسجل في RES' : state.res_ready_for_s6 ? 'جاهز للتوريد' : 'مستمر'}
           badgeColor={hasResignation || state.res_ready_for_s6 ? 'var(--danger)' : 'var(--success)'}
           expanded={openSections.res}

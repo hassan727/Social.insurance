@@ -157,7 +157,7 @@ export function computeS6Date(
       daysInMonth: lastCommon ? getDaysInMonth(lastCommon.year, lastCommon.month) : null,
       workDays: null,
       status: 'active',
-      message: 'الموظف مستمر بالخدمة (Active) — لا تنطبق استمارة س6 حالياً',
+      message: 'الموظف مستمر بالخدمة (Active) — لا تنطبق س6 حالياً',
     };
   }
 
@@ -170,7 +170,7 @@ export function computeS6Date(
       workDays: null,
       status: 'insufficient_data',
       formula: 'لا يوجد شهر مشترك بين المرتبات والتأمين الشهري للموظف',
-      message: 'مفيش شهر مشترك بين المرتبات والتأمين',
+      message: 'لا يوجد شهر مشترك بين المرتبات والتأمين',
     };
   }
 
@@ -1088,7 +1088,7 @@ export function plainMonthState(hasPayFile: boolean, hasInsFile: boolean, inPay:
   if (inPay) return 'في المرتبات';
   if (inIns) return 'في التأمينات';
   if (!hasPayFile && !hasInsFile) return 'ملفات الشهر غير مستوردة';
-  return 'مش موجود';
+  return 'غير موجود';
 }
 
 export function lastSalaryOf(rows: Record<string, unknown>[]): { amount: number; month: number; year: number } | null {
@@ -1806,12 +1806,12 @@ export async function getEmployeeFullDetails(params: {
   const masterStatusStr = String(masterEmp?.current_status || '');
   const masterLooksInactive = /غير|not active|منته|ملغ/i.test(masterStatusStr);
   const masterLooksActive = /مستمر|active|نشط/i.test(masterStatusStr) && !/غير|not/i.test(masterStatusStr);
-  // ── S1 Calculation (استمارة س1 - بداية الاشتراك) ──
+  // ── S1 Calculation (س1 - بداية الاشتراك) ──
   const s1Common = findCommonMonth(payrollRecords, monthlyInsRecords, 'first');
   const recordedS1Date = (incomingRecord?.subscription_start_date as string) || (masterEmp?.insurance_start_date as string) || (socialInsData?.subscriptionStartDate as string) || null;
   const s1_calculation = computeS1Date(s1Common?.year, s1Common?.month, s1Common?.attendance_days, recordedS1Date);
 
-  // ── S6 Calculation (استمارة س6 - نهاية الاشتراك): last month in both payroll and insurance ──
+  // ── S6 Calculation (س6 - نهاية الاشتراك): last month in both payroll and insurance ──
   const hasResignation = resignationRecords.length > 0;
   // The status is computed from the data, never read from the stored status text
   // (Hassan, 2026-12-07: nothing stored may contradict the rule).

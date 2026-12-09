@@ -48,7 +48,7 @@ export function resolveChips(input: {
     if (input.insurance.state === 'insured') insurance = { label: 'مؤمن عليه', tone: 'success' };
     else if (input.insurance.state === 'not_insured') insurance = { label: 'غير مؤمن عليه', tone: 'danger' };
     // No print row and nothing in وارد التأمين: never a verdict.
-    else insurance = input.insurance.printAvailable === false ? { label: 'مش موجود في البرنت', tone: 'neutral' } : null;
+    else insurance = input.insurance.printAvailable === false ? { label: 'غير موجود في برنت التأمينات', tone: 'neutral' } : null;
   } else {
     const insured = input.inBothSelectedMonth ? true : insuredFromText(input.insuranceStatus);
     insurance = insured === null ? null : insured ? { label: 'مؤمن عليه', tone: 'success' } : { label: 'غير مؤمن عليه', tone: 'danger' };

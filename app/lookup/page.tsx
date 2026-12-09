@@ -1443,7 +1443,7 @@ export default function LookupPage() {
                                 type="button"
                                 onClick={(e) => { e.stopPropagation(); setS1EmpSel(s1EmpSel === c.id ? null : c.id); }}
                                 aria-label={`تحديد الموظف ${c.employee_name || ''} لـ Account شهر س1`}
-                                title={isEmpPicked ? 'الموظف محدد — الشهر اللي تضغطه من الشهور بالأعلى هيتحسب له' : 'اضغط لتحديد الموظف لاختيار شهر س1 من الشهور بالأعلى'}
+                                title={isEmpPicked ? 'الموظف محدد — الشهر الذي تضغط عليه من الشهور أعلاه سيُحتسب له' : 'اضغط لتحديد الموظف لاختيار شهر س1 من الشهور بالأعلى'}
                                 style={{
                                   width: 20,
                                   height: 20,
@@ -1550,7 +1550,7 @@ export default function LookupPage() {
                                     {nid0 && (
                                       <button
                                         onClick={(e) => { e.stopPropagation(); setInsJobEditing(nid0); setInsJobDraft(c.insurance_job_title || ''); }}
-                                        title="تعديل مهنة التأمينات للموظف ده — بتتحفظ في ملف الموظف الأساسي"
+                                        title="تعديل مهنة التأمينات لهذا الموظف — تُحفظ في ملف الموظف الأساسي"
                                         aria-label="تعديل مهنة التأمينات"
                                         style={{ background: 'none', border: '1px solid rgba(251,191,36,0.35)', borderRadius: 8, cursor: 'pointer', fontSize: 11, padding: '3px 7px', color: 'var(--warn)', flexShrink: 0 }}
                                       >تعديل</button>
@@ -2102,7 +2102,7 @@ export default function LookupPage() {
                                     className={inPay ? 'badge-emerald font-mono-pro' : details.selectedMonthStatus.payrollImported ? 'badge-rose font-mono-pro' : 'badge-slate font-mono-pro'}
                                     style={{ fontSize: 11, padding: '4px 10px', borderRadius: 8, fontWeight: 700 }}
                                   >
-                                    مرتبات: {inPay ? 'موجود' : details.selectedMonthStatus.payrollImported ? 'مش موجود' : 'ملف غير مستورد'}
+                                    مرتبات: {inPay ? 'موجود' : details.selectedMonthStatus.payrollImported ? 'غير موجود' : 'ملف غير مستورد'}
                                   </span>
 
                                   {/* Insurance status */}
@@ -2110,7 +2110,7 @@ export default function LookupPage() {
                                     className={inIns ? 'badge-emerald font-mono-pro' : details.selectedMonthStatus.insuranceImported ? 'badge-rose font-mono-pro' : 'badge-slate font-mono-pro'}
                                     style={{ fontSize: 11, padding: '4px 10px', borderRadius: 8, fontWeight: 700 }}
                                   >
-                                    تأمينات: {inIns ? 'موجود' : details.selectedMonthStatus.insuranceImported ? 'مش موجود' : 'ملف غير مستورد'}
+                                    تأمينات: {inIns ? 'موجود' : details.selectedMonthStatus.insuranceImported ? 'غير موجود' : 'ملف غير مستورد'}
                                   </span>
 
                                   </div>

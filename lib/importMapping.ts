@@ -272,7 +272,7 @@ export function mapColumns(headers: unknown[], sampleRows: unknown[][], options:
     field: null,
     method: 'none' as MatchMethod,
     confidence: 0,
-    reason: 'مش معروف',
+    reason: 'غير معروف',
   }));
   const stats = headers.map((_, i) => columnStats(rows.map((r) => r[i])));
 

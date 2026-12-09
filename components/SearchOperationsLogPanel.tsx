@@ -917,7 +917,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                   </>
                 ) : activeTab === 's6' ? (
                   <>
-                    <th style={{ padding: '12px 14px', color: 'var(--danger)', fontWeight: 800 }}>حالة استمارة س6</th>
+                    <th style={{ padding: '12px 14px', color: 'var(--danger)', fontWeight: 800 }}>حالة س6</th>
                     <th style={{ padding: '12px 12px', color: 'var(--ink-0)', fontWeight: 800 }}>تاريخ الاستقالة</th>
                     <th style={{ padding: '12px 12px', color: 'var(--ink-0)', fontWeight: 800 }}>آخر يوم عمل</th>
                     <th style={{ padding: '12px 12px', color: 'var(--danger)', fontWeight: 800 }}>نهاية الاشتراك</th>

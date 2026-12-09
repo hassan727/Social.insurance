@@ -114,17 +114,17 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <h3 style={{ fontSize: 18, fontWeight: 900, color: 'var(--ink-0)', margin: 0 }}>
-                  بيانات استمارات التأمينات الاجتماعية (استمارة س1 واستمارة س6)
+                  بيانات استمارات التأمينات الاجتماعية (س1 وس6)
                 </h3>
               </div>
             </div>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
             <span style={{ fontSize: 11, fontWeight: 800, padding: '4px 10px', borderRadius: 8, background: 'rgba(56,189,248,0.15)', color: 'var(--info)', border: '1px solid rgba(2,132,199,0.22)' }}>
-              استمارة س1 (التحاق)
+              س1 (التحاق)
             </span>
             <span style={{ fontSize: 11, fontWeight: 800, padding: '4px 10px', borderRadius: 8, background: 'rgba(244,63,94,0.15)', color: 'var(--danger)', border: '1px solid rgba(244,63,94,0.3)' }}>
-              استمارة س6 (نهاية خدمة)
+              س6 (نهاية خدمة)
             </span>
           </div>
         </div>
@@ -146,7 +146,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
               <div>
                 <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--info)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  استمارة س1 · تاريخ بداية الاشتراك
+                  س1 · تاريخ بداية الاشتراك
                 </span>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 4 }}>
                   <span className="font-mono-pro" style={{ fontSize: 24, fontWeight: 900, color: s1?.calculatedDate ? 'var(--info)' : s1?.recordedDate ? 'var(--ink-0)' : 'var(--warn)' }}>
@@ -196,7 +196,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
               <div>
                 <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--danger)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  استمارة س6 · تاريخ نهاية الاشتراك
+                  س6 · تاريخ نهاية الاشتراك
                 </span>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 4 }}>
                   <span className="font-mono-pro" style={{ fontSize: 24, fontWeight: 900, color: s6?.calculatedDate || details.resignation?.found ? 'var(--danger)' : s6?.status === 'active' ? 'var(--success)' : 'var(--ink-3)' }}>
@@ -670,7 +670,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
             <FileText style={{ width: 18, height: 18, color: 'var(--info)' }} />
             <h3 style={{ fontSize: 15, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>
-              كل الشيتات اللي الموظف موجود فيها ({(u?.allSheets || []).length})
+              كل الشيتات التي يظهر فيها الموظف ({(u?.allSheets || []).length})
             </h3>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

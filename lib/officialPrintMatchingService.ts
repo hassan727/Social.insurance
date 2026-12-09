@@ -145,7 +145,7 @@ export function normalizeJobText(text: string): string {
 
 /**
  * دليل المواءمة والتكافؤ المهني وفقاً لمعايير التأمينات الاجتماعية وقانون العمل المصري
- * يمنع التعارضات الوهمية بين التوصيف الداخلي وتوصيف استمارة 1 النمطية
+ * يمنع التعارضات الوهمية بين التوصيف الداخلي وتوصيف س1 النمطية
  */
 export function evaluateJobEquivalence(actualJob: string, insJob: string): {
   status: 'متطابق' | 'تعارض مسميات' | 'غير محدد';
@@ -866,7 +866,7 @@ export async function runOfficialPrintForensicAudit(
       finalStatus = 'مستقيل في شيت الاستقالات (RES)';
       actionRequired = inPay
         ? 'الموظف مستقيل — مراجعة عدم صرف مرتبات بعد الاستقالة'
-        : 'الموظف مستقيل - يلزم توريد استمارة 6 لغلق مدته التأمينية';
+        : 'الموظف مستقيل - يلزم توريد س6 لغلق مدته التأمينية';
       resignedCount++;
     } else if (inPrint && inPay) {
       if (jobConflictStatus === 'تعارض مسميات') {
@@ -910,7 +910,7 @@ export async function runOfficialPrintForensicAudit(
         suppliedS1AfterPrintCount++;
       } else {
         finalStatus = 'تم توريد س1 بوارد التأمين وجارٍ الاعتماد';
-        actionRequired = `استمارة س1 موردة بوارد التأمين (CRM: ${incDetails?.crmNumber || '—'}) في انتظار صدور الرقم`;
+        actionRequired = `س1 موردة بوارد التأمين (CRM: ${incDetails?.crmNumber || '—'}) في انتظار صدور الرقم`;
       }
     } else if (!inPrint && !inPay && !hasIncomingS1) {
       // مفيش برنت، مفيش مرتبات، مفيش وارد تأمين: إما مسجل في New ولسه ما بدأش،
@@ -922,7 +922,7 @@ export async function runOfficialPrintForensicAudit(
         newSheetCount++;
       } else {
         finalStatus = 'لا يوجد سجل في أي مصدر';
-        actionRequired = 'مراجعة: مفيش سجل في البرنت ولا المرتبات ولا وارد التأمين ولا شيت New — تحقق من الكود والرقم القومي قبل أي إجراء';
+        actionRequired = 'مراجعة: لا يوجد سجل في البرنت ولا المرتبات ولا وارد التأمين ولا شيت New — تحقق من الكود والرقم القومي قبل أي إجراء';
         noRecordCount++;
       }
     }
@@ -1212,8 +1212,8 @@ export async function generateOfficialPrintForensicWorkbook(
       'الحالة الحالية': r.finalForensicStatus,
       'الإجراء المطلوب للتصحيح': r.actionRequired,
       'النموذج التأميني المطلوب': 
-        r.finalForensicStatus.includes('س1') ? 'استمارة 1'
-        : r.finalForensicStatus.includes('س6') || r.finalForensicStatus.includes('مستقيل') ? 'استمارة 6'
+        r.finalForensicStatus.includes('س1') ? 'س1'
+        : r.finalForensicStatus.includes('س6') || r.finalForensicStatus.includes('مستقيل') ? 'س6'
         : r.finalForensicStatus.includes('مهنة') ? 'طلب تعديل مهنة (س2)'
         : 'مراجعة وتدقيق بطاقة',
       'حالة الاعتماد': 'في انتظار اعتماد مدير التأمينات',
