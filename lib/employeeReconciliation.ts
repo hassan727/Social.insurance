@@ -486,7 +486,14 @@ export function buildResolvedState(
     (s1Typed.length ? s1Typed : s1Rows).map((r) => ({ value: 'س1', date: ymd(r.subscription_start_date), source: 'وارد التأمين' }))
   );
   const waradS1Date = waradS1 ? ymd(waradS1.date) : null;
-  const s1 = resolveS1(input.s1 ?? null, waradS1Date);
+  const otherStart = ymd(input.s1SocialDate);
+  const s1Base = resolveS1(input.s1 ?? null, waradS1Date);
+  // A start date another sheet carries is never the س1 date. It is not hidden either:
+  // when there is no س1 date at all, the reason says the other sheet has one, so a
+  // real date the system already holds is not lost to the person reading the card.
+  const s1: S1Resolution = !s1Base.date && otherStart
+    ? { ...s1Base, message: `${s1Base.message} — شيت التأمينات فيه تاريخ ${fmtDMY(otherStart)}، ومش س1 متورد` }
+    : s1Base;
   if (s1.date) {
     dateNotes.push(
       s1.basis === 'supplied'
@@ -496,7 +503,6 @@ export function buildResolvedState(
   } else {
     dateNotes.push(`بداية الاشتراك (س1): مفيش تاريخ — ${s1.message}`);
   }
-  const otherStart = ymd(input.s1SocialDate);
   if (otherStart && otherStart !== s1.date) {
     dateNotes.push(`شيت التأمينات فيه تاريخ بداية اشتراك ${fmtDMY(otherStart)} — مش مصدر س1، معروض للتأكيد فقط`);
   }
