@@ -40,7 +40,7 @@ export type S6CalculationInfo = {
   sourceYear: number | null;
   daysInMonth: number | null;
   workDays: number | null;
-  status: 'calculated' | 'active' | 'insufficient_data';
+  status: 'calculated' | 'active' | 'no_resignation' | 'insufficient_data';
   message: string;
 };
 
@@ -150,15 +150,18 @@ export function computeS6Date(
     daysInMonth,
     workDays: attended,
   };
-  // Still employed and no resignation: there is no end date to state, and the
-  // screens say «مستمر» rather than inventing one.
-  if (isActive && !hasResignation) {
+  // A س6 date is written only for a person who has a resignation recorded in the
+  // resignations sheet (Hassan, 2026-12-09): «الس1 والس6 بتتحسب لما الموظف يكون
+  // ماضي استقالة وبياناته ظاهرة في الاستقالات، غير كده ميكتبش تاريخ س6 في الكارت».
+  // Without a resignation there is no end date at all — not for someone still
+  // employed, and not for someone who is merely absent from the recent months.
+  if (!hasResignation) {
     return {
       ...base,
       calculatedDate: null,
       formula: '—',
-      status: 'active',
-      message: 'مستمر — مفيش نهاية اشتراك',
+      status: isActive ? 'active' : 'no_resignation',
+      message: isActive ? 'مستمر — مفيش نهاية اشتراك' : 'مفيش استقالة مسجلة — مفيش تاريخ س6',
     };
   }
   if (!month || !attended || !daysInMonth) {
@@ -171,12 +174,11 @@ export function computeS6Date(
     };
   }
   const day = Math.min(attended + 1, daysInMonth);
-  const state = hasResignation ? 'مسجل باستقالة' : isActive ? 'على رأس العمل' : 'مش ظاهر في آخر شهرين';
   return {
     ...base,
     calculatedDate: isoDate(Number(month.year), Number(month.month), day),
     formula: `اليوم اللي بعد آخر يوم حضور (${attended}) في شهر ${Number(month.month)}/${Number(month.year)}`,
     status: 'calculated',
-    message: `س6 = يوم ${day} من شهر ${Number(month.month)}/${Number(month.year)} — ${state}`,
+    message: `س6 = يوم ${day} من شهر ${Number(month.month)}/${Number(month.year)} — مسجل باستقالة`,
   };
 }

@@ -1998,7 +1998,9 @@ export default function LookupPage() {
                               ? dmy(details.resolved.s6.date)
                               : details.s6_calculation?.status === 'active'
                                 ? 'مستمر بالخدمة'
-                                : 'مفيش بيانات',
+                                : details.s6_calculation?.status === 'no_resignation'
+                                  ? 'مفيش استقالة مسجلة'
+                                  : 'مفيش بيانات',
                             mono: true,
                             colorFn: (_v?: string) => details.resignation?.found || details.s6_calculation?.calculatedDate ? 'var(--danger)' : details.s6_calculation?.status === 'active' ? 'var(--success)' : 'var(--ink-3)',
                             copy: !!details.s6_calculation?.calculatedDate
