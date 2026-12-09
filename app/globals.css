@@ -1431,7 +1431,7 @@ body:has(.theme-pro) .app-header [style*="position: fixed"]:not([style*="rgba(0,
   }
 }
 
-/* أيام الحضور وبداية/نهاية الاشتراك: صف كامل العرض، 3 خانات متساوية على الشاشة
+/* أيام الحضور وبداية/نهاية الاشتراك والموقف: صف كامل العرض، 4 خانات متساوية على الشاشة
    الكبيرة عشان مفيش صف بيطلع نصه فاضي، وواحد تحت التاني على الموبايل
    (Hassan, 2026-12-09). */
 .s1s6-row {
@@ -1443,6 +1443,6 @@ body:has(.theme-pro) .app-header [style*="position: fixed"]:not([style*="rgba(0,
 }
 @media (min-width: 640px) {
   .s1s6-row {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }

@@ -1786,7 +1786,10 @@ export default function LookupPage() {
                               </div>
                             </FieldCard>
 
-                            </div>
+                                                        <FieldCard label="الموقف">
+                              <StatusChips chips={resolveChips({ resigned: c.has_resignation, resignationDate: c.resignation_date, insuranceStatus: c.insurance_status, insurance: c.insurance_state ? { state: c.insurance_state } : null, activity: (c.activity_state === 'active' || c.activity_state === 'not_active' || c.activity_state === 'resigned') ? c.activity_state : activityFromText(c.status) })} />
+                            </FieldCard>
+</div>
 
                             {/* بيانات أرقام وارد التأمين: كارت لكل عامود، كله على نتيجة البحث
                                 نفسها من غير ما يفتح بروفايل الموظف. العمود اللي مفيش فيه
@@ -1881,9 +1884,6 @@ export default function LookupPage() {
                               </FieldCard>
                             )}
 
-                            <FieldCard label="الموقف">
-                              <StatusChips chips={resolveChips({ resigned: c.has_resignation, resignationDate: c.resignation_date, insuranceStatus: c.insurance_status, insurance: c.insurance_state ? { state: c.insurance_state } : null, activity: (c.activity_state === 'active' || c.activity_state === 'not_active' || c.activity_state === 'resigned') ? c.activity_state : activityFromText(c.status) })} />
-                            </FieldCard>
                           </div>
 
                           {/* Action footer */}
