@@ -13,6 +13,7 @@ import { dmy } from '@/lib/dates';
 import { motion, AnimatePresence } from 'framer-motion';
 import * as XLSX from 'xlsx';
 import type { SearchCandidate, EmployeeDetailsResult, MonthAvailability } from '@/lib/lookupService';
+import { monthSourceLabel, monthStatusPhrase, type MonthSource } from '@/lib/monthLighting';
 import { resolveChips, activityFromText } from '@/lib/employeeState';
 import StatusChips from '@/components/StatusChips';
 import UnifiedEmployeeCard from '@/components/UnifiedEmployeeCard';
@@ -723,6 +724,54 @@ export default function LookupPage() {
     return false;
   };
 
+  // What a lit month actually holds for the person on screen: payroll, insurance
+  // or both (owner rule, 2026-12-07). Falls back to the month being lit when the
+  // source map is missing (older payloads).
+  const periodSource = (year: number, month: number): MonthSource | null => {
+    const key = `${year}-${month}`;
+    const fromCandidate = (c: SearchCandidate | null | undefined): MonthSource | null => {
+      if (!c) return null;
+      const src = c.joint_period_sources?.[key];
+      if (src === 'payroll' || src === 'insurance' || src === 'both') return src;
+      return c.joint_periods?.includes(key) ? 'both' : null;
+    };
+    if (selectedCandidate) return fromCandidate(selectedCandidate);
+    if (candidates.length > 0) {
+      for (const c of candidates) {
+        const src = fromCandidate(c);
+        if (src) return src;
+      }
+      return null;
+    }
+    if (details?.allMonthsHistory) {
+      const h = details.allMonthsHistory.find((m) => m.year === year && m.month === month);
+      if (h?.lit) return h.inPayroll && h.inInsurance ? 'both' : h.inPayroll ? 'payroll' : 'insurance';
+    }
+    return null;
+  };
+
+  // The month the card speaks about: the one he picked from the lit chips, or
+  // the latest lit month when nothing is picked. The badge is recomputed for
+  // that month, so two months can show two different answers for one person.
+  const monthKeyOf = (keys: string[] | undefined, target: string): string | null => {
+    if (target !== 'auto') return target;
+    const sorted = (keys ?? []).slice().sort((a, b) => {
+      const [ay, am] = a.split('-').map(Number);
+      const [by, bm] = b.split('-').map(Number);
+      return ay - by || am - bm;
+    });
+    return sorted.length ? sorted[sorted.length - 1] : null;
+  };
+
+  const monthStatusFor = (c: SearchCandidate): { y: number; m: number; src: MonthSource; phrase: string } | null => {
+    const key = monthKeyOf(c.joint_periods, searchTargetPeriod);
+    if (!key) return null;
+    const [y, m] = key.split('-').map(Number);
+    const src = periodSource(y, m);
+    if (!src) return null;
+    return { y, m, src, phrase: monthStatusPhrase(src) };
+  };
+
   const hasAnyJointPeriod = (): boolean => {
     if (selectedCandidate?.joint_periods) {
       return selectedCandidate.joint_periods.length > 0;
@@ -920,7 +969,7 @@ export default function LookupPage() {
                       أول شهر ظهور مشترك (تلقائي)
                       {hasAnyJointPeriod() && (
                         <span
-                          title="الموظف متوفر في كلا الشيتين (مرتبات + تأمينات)"
+                          title="الموظف ظاهر في شهر واحد على الأقل (مرتبات أو تأمينات أو كلاهما)"
                           className="online-dot-container"
                           style={{ marginRight: 2 }}
                         >
@@ -933,7 +982,8 @@ export default function LookupPage() {
                     {availablePeriods.map((p) => {
                       const val = `${p.year}-${p.month}`;
                       const isActive = effS1Ov ? (effS1Ov.year === p.year && effS1Ov.month === p.month) : searchTargetPeriod === val;
-                      const isBoth = isPeriodBothAvailable(p.year, p.month);
+                      const litSrc = periodSource(p.year, p.month);
+                      const isBoth = Boolean(litSrc) || isPeriodBothAvailable(p.year, p.month);
                       return (
                         <button
                           key={`hero_target_${val}`}
@@ -964,11 +1014,16 @@ export default function LookupPage() {
                           }}
                           title={
                             isBoth
-                              ? `متوفر في كلا الشيتين (مرتبات + تأمينات) لشهر ${p.month}/${p.year}`
+                              ? `${monthSourceLabel(litSrc) || 'متوفر'} في شهر ${p.month}/${p.year}`
                               : `فحص شهر ${p.month}/${p.year}`
                           }
                         >
                           <span className="font-mono-pro">شهر {p.month}/{p.year}</span>
+                          {litSrc && (
+                            <span style={{ fontSize: 9, fontWeight: 700, opacity: 0.9 }}>
+                              {monthSourceLabel(litSrc)}
+                            </span>
+                          )}
                           {isBoth && (
                             <span
                               className="online-dot-container"
@@ -1402,8 +1457,8 @@ export default function LookupPage() {
                         ? `حالة شهر (${searchTargetPeriod.split('-')[1]}/${searchTargetPeriod.split('-')[0]})`
                         : '';
                       const s1Ov = s1OverrideFor(c);
-                      const s1Date = s1Ov?.date || c.s1_info?.calculatedDate || c.s1_info?.recordedDate;
-                      const s6Date = c.s6_info?.calculatedDate || (c.s6_info?.status === 'active' ? 'مستمر' : (c.s6_info?.message || null));
+                      const s1Date = dmy(s1Ov?.date || c.s1_info?.calculatedDate || c.s1_info?.recordedDate || '');
+                      const s6Date = c.s6_info?.calculatedDate ? dmy(c.s6_info.calculatedDate) : (c.s6_info?.status === 'active' ? 'مستمر' : (c.s6_info?.message || null));
                       const isRowSelected = selectedCandidate && (
                         selectedCandidate.id === c.id ||
                         ((selectedCandidate.account_id ?? null) === (c.account_id ?? null) && (
@@ -1503,6 +1558,23 @@ export default function LookupPage() {
                             <FieldCard label="رقم الهاتف" accent="var(--success)">
                               <InsJobEditField value={c.phone_number} label="رقم الهاتف" saving={insJobSaving} placeholder="اكتب رقم الهاتف…" onSave={(v) => saveMasterField(c.id, c.national_id || '', 'phone_number', v)} />
                             </FieldCard>
+                            {(() => {
+                              const mb = monthStatusFor(c);
+                              if (!mb) return null;
+                              const tone = mb.src === 'both'
+                                ? { bg: 'rgba(16,185,129,0.10)', bd: 'rgba(16,185,129,0.45)', fg: 'var(--success)' }
+                                : mb.src === 'payroll'
+                                  ? { bg: 'rgba(79,70,229,0.10)', bd: 'rgba(79,70,229,0.40)', fg: 'var(--primary)' }
+                                  : { bg: 'rgba(245,158,11,0.12)', bd: 'rgba(245,158,11,0.45)', fg: 'var(--warn)' };
+                              return (
+                                <FieldCard label={`حالة الشهر ${mb.m}/${mb.y}`} accent={tone.fg}>
+                                  <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 800, background: tone.bg, border: `1px solid ${tone.bd}`, color: tone.fg }}>
+                                    {mb.phrase}
+                                  </span>
+                                </FieldCard>
+                              );
+                            })()}
+
                             <FieldCard label="الوظيفة">
                               <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-0)', overflowWrap: 'anywhere' }}>{c.job_title || '—'}</div>
                               {c.insurance_job_title && c.insurance_job_title !== c.job_title && (
@@ -1632,7 +1704,7 @@ export default function LookupPage() {
                                   const dt = s1Ov?.date || c.s1_info?.calculatedDate || c.s1_info?.recordedDate;
                                   if (s1Ov || st === 'calculated' || c.s1_info?.recordedDate) return (
                                     <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'rgba(56,189,248,0.15)', border: '1px solid rgba(56,189,248,0.4)', color: 'var(--info)' }}>
-                                      ✅ جاهز ({dt})
+                                      ✅ جاهز ({dt ? dmy(dt) : '—'})
                                     </span>
                                   );
                                   return (
@@ -1655,7 +1727,7 @@ export default function LookupPage() {
                                   );
                                   if (st === 'calculated') return (
                                     <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'rgba(253,164,175,0.15)', border: '1px solid rgba(253,164,175,0.4)', color: 'var(--danger)' }}>
-                                      ✅ جاهز ({dt})
+                                      ✅ جاهز ({dt ? dmy(dt) : '—'})
                                     </span>
                                   );
                                   return (
@@ -1765,7 +1837,23 @@ export default function LookupPage() {
                           </div>
                         </div>
                         {/* status chips */}
-                        <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0, gap: 8, flexWrap: 'wrap' }}>
+                          {(() => {
+                            const cardCand = selectedCandidate ?? candidates[0];
+                            const mb = cardCand ? monthStatusFor(cardCand) : null;
+                            if (!mb) return null;
+                            const tone = mb.src === 'both'
+                              ? { bg: 'rgba(16,185,129,0.12)', bd: 'rgba(16,185,129,0.5)', fg: 'var(--success)' }
+                              : mb.src === 'payroll'
+                                ? { bg: 'rgba(79,70,229,0.12)', bd: 'rgba(79,70,229,0.45)', fg: 'var(--primary)' }
+                                : { bg: 'rgba(245,158,11,0.14)', bd: 'rgba(245,158,11,0.5)', fg: 'var(--warn)' };
+                            return (
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '3px 10px', borderRadius: 9, background: tone.bg, border: `1px solid ${tone.bd}`, whiteSpace: 'nowrap' }}>
+                                <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--ink-2)' }}>حالة الشهر {mb.m}/{mb.y}</span>
+                                <span style={{ fontSize: 12, fontWeight: 900, color: tone.fg }}>{mb.phrase}</span>
+                              </span>
+                            );
+                          })()}
                           <StatusChips chips={headerStateOf(details)} size={14} />
                           {details.resolved?.statusLine ? (
                             <span style={{ fontSize: 12, color: 'var(--ink-3)', marginInlineStart: 8 }}>{details.resolved.statusLine}</span>
@@ -1796,7 +1884,11 @@ export default function LookupPage() {
                           {
                             icon: '📅',
                             label: 'بداية الاشتراك (س1)',
-                            value: details.s1_calculation?.calculatedDate || details.incomingInsurance.record?.subscription_start_date || (details.s1_calculation?.status === 'insufficient_data' ? '—' : null),
+                            value: (() => {
+                              const v = details.s1_calculation?.calculatedDate || details.incomingInsurance.record?.subscription_start_date;
+                              if (v) return dmy(v);
+                              return details.s1_calculation?.status === 'insufficient_data' ? '—' : null;
+                            })(),
                             mono: true,
                             colorFn: (_v?: string) => 'var(--info)',
                             copy: !!(details.s1_calculation?.calculatedDate || details.incomingInsurance.record?.subscription_start_date)
@@ -2194,8 +2286,8 @@ export default function LookupPage() {
                                 { label: 'الوظيفة', value: details.incomingInsurance.record?.job_title },
                                 { label: 'الرقم التأميني', value: details.incomingInsurance.record?.insurance_number, mono: true, accent: 'var(--primary)' },
                                 { label: 'التأمين في الدليل', value: details.masterStatus?.insuranceValue },
-                                { label: 'بداية الاشتراك', value: details.incomingInsurance.record?.subscription_start_date, mono: true },
-                                { label: 'نهاية الاشتراك', value: details.incomingInsurance.record?.subscription_end_date, mono: true },
+                                { label: 'بداية الاشتراك', value: details.incomingInsurance.record?.subscription_start_date ? dmy(details.incomingInsurance.record.subscription_start_date) : undefined, mono: true },
+                                { label: 'نهاية الاشتراك', value: details.incomingInsurance.record?.subscription_end_date ? dmy(details.incomingInsurance.record.subscription_end_date) : undefined, mono: true },
                                 { label: 'سبب الانتهاء', value: details.incomingInsurance.record?.termination_reason },
                               ].map((item, i) => <DataRow key={i} {...item} />)}
                             </div>
@@ -2476,4 +2568,4 @@ export default function LookupPage() {
       </main>
     </div>
   );
-    }
+                          }
