@@ -64,6 +64,18 @@ export interface SearchCandidate {
   /** س1 / س6 exactly as شيت وارد التأمينات carries them, for the card */
   warad_s1_date?: string | null;
   warad_s6_date?: string | null;
+  /** the columns of his row in أرقام وارد التأمين, one card each on the result */
+  warad_fields?: {
+    formType: string | null;
+    insuranceStatus: string | null;
+    startDate: string | null;
+    endDate: string | null;
+    supplyMethod: string | null;
+    crmNumber: string | null;
+    recordDate: string | null;
+    terminationReason: string | null;
+    jobTitle: string | null;
+  } | null;
   /** الرقم التأميني / رقم السيستم */
   system_number?: string | null;
   insurance_number?: string | null;

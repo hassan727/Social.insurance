@@ -1408,3 +1408,18 @@ body:has(.theme-pro) .app-header [style*="position: fixed"]:not([style*="rgba(0,
 /* Text inputs: placeholder and value stay on one line and truncate, never wrap */
 .input-dark, .ui-field input { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; min-width: 0; }
 .input-dark::placeholder { white-space: nowrap; text-overflow: ellipsis; }
+
+/* بيانات أرقام وارد التأمين على نتيجة البحث: كارت لكل عامود.
+   على الموبايل كارتين في السطر بالظبط، والقيمة بتلف جوه الكارت، ومفيش سكرول أفقي.
+   على الشاشة الكبيرة الكروت بتتوزع لوحدها (Hassan, 2026-12-09). */
+.warad-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+@media (min-width: 640px) {
+  .warad-cards {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+}

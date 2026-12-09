@@ -211,8 +211,8 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                   س6 · تاريخ نهاية الاشتراك
                 </span>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 4 }}>
-                  <span className="font-mono-pro" style={{ fontSize: 24, fontWeight: 900, color: s6?.calculatedDate || details.resignation?.found ? 'var(--danger)' : s6?.status === 'active' ? 'var(--success)' : 'var(--ink-3)' }}>
-                    {details.resolved?.s6?.date ? dmy(details.resolved.s6.date) : (s6?.calculatedDate ? dmy(s6.calculatedDate) : (details.resignation?.found ? 'استقالة' : s6?.status === 'active' ? 'مستمر بالخدمة' : '—'))}
+                  <span className="font-mono-pro" style={{ fontSize: 24, fontWeight: 900, color: s6?.calculatedDate || details.resignation?.found ? 'var(--danger)' : 'var(--ink-3)' }}>
+                    {details.resolved?.s6?.date ? dmy(details.resolved.s6.date) : (s6?.calculatedDate ? dmy(s6.calculatedDate) : (details.resignation?.found ? 'استقالة' : (s6?.message || '—')))}
                   </span>
                 </div>
               </div>

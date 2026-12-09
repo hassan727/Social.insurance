@@ -114,6 +114,8 @@ export async function GET(request: Request) {
         s1_info: resolveS1(r.s1_info ?? null, resolved.warad.s1Date),
         warad_s1_date: resolved.warad.s1Date,
         warad_s6_date: resolved.warad.s6Date,
+        // كل عامود في صفه في أرقام وارد التأمين، لكارت في نتيجة البحث.
+        warad_fields: resolved.warad.fields,
         system_number: resolved.systemNumber ?? r.insurance_number ?? null,
       };
     });

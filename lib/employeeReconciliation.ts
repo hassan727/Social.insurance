@@ -93,7 +93,13 @@ export interface ResolvedEmployeeState {
    * a س6 form were supplied, with their dates. This is what the card and the
    * profile must show (Hassan, 2026-12-07), next to the system number.
    */
-  warad: { s1Date: string | null; s6Date: string | null; movement: Movement | null };
+  warad: {
+    s1Date: string | null;
+    s6Date: string | null;
+    movement: Movement | null;
+    /** every column his row in أرقام وارد التأمين actually holds, as the sheet has it */
+    fields: WaradFields;
+  };
   /** الرقم التأميني / رقم السيستم as the sources hold it */
   systemNumber: string | null;
   /** the job he actually does, from the sheets or the warad row — never «—» when a source has it */
@@ -118,9 +124,35 @@ export interface WaradRow {
   subscription_start_date: string | null;
   subscription_end_date: string | null;
   crm_number: string | null;
+  supply_method?: string | null;
   job_title?: string | null;
   termination_reason?: string | null;
 }
+
+/** The row's own columns, shown on the search result as one card each. */
+export type WaradFields = {
+  formType: string | null;
+  insuranceStatus: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  supplyMethod: string | null;
+  crmNumber: string | null;
+  recordDate: string | null;
+  terminationReason: string | null;
+  jobTitle: string | null;
+};
+
+const EMPTY_WARAD_FIELDS: WaradFields = {
+  formType: null,
+  insuranceStatus: null,
+  startDate: null,
+  endDate: null,
+  supplyMethod: null,
+  crmNumber: null,
+  recordDate: null,
+  terminationReason: null,
+  jobTitle: null,
+};
 
 const normForm = (f: string | null) =>
   String(f || '')
@@ -134,7 +166,7 @@ export async function loadWaradRows(nid: string | null): Promise<WaradRow[]> {
     const sb: any = supabaseService;
     const { data, error } = await sb
       .from('incoming_insurance_records')
-      .select('form_type, insurance_status, record_date, subscription_start_date, subscription_end_date, crm_number, job_title, termination_reason')
+      .select('form_type, insurance_status, record_date, subscription_start_date, subscription_end_date, crm_number, supply_method, job_title, termination_reason')
       .eq('national_id', nid)
       .limit(50);
     if (error || !data) return [];
@@ -196,7 +228,7 @@ export async function loadWaradRowsFor(nids: string[]): Promise<Map<string, Wara
     const sb: any = supabaseService;
     const { data, error } = await sb
       .from('incoming_insurance_records')
-      .select('national_id, form_type, insurance_status, record_date, subscription_start_date, subscription_end_date, crm_number, job_title, termination_reason')
+      .select('national_id, form_type, insurance_status, record_date, subscription_start_date, subscription_end_date, crm_number, supply_method, job_title, termination_reason')
       .in('national_id', clean)
       .limit(5000);
     if (error || !data) return out;
@@ -303,6 +335,33 @@ const cleanText = (v: unknown): string => {
   const s = String(v ?? '').trim();
   return s && s !== '—' && s !== '-' ? s : '';
 };
+
+/**
+ * The columns of the newest row he has in أرقام وارد التأمين, as the sheet holds
+ * them: one card per column on the search result, empty columns left out. A date
+ * that the calendar does not accept stays as it was written, never dropped.
+ */
+export function waradFieldsOf(rows: WaradRow[]): WaradFields {
+  if (!rows.length) return EMPTY_WARAD_FIELDS;
+  const newest = latestFact(rows.map((r) => ({ value: r, date: ymd(r.record_date), source: 'وارد التأمين' })));
+  const row = newest?.value ?? rows[0];
+  const dateOrRaw = (v: unknown): string | null => {
+    const raw = cleanText(v);
+    if (!raw) return null;
+    return ymd(raw) || raw;
+  };
+  return {
+    formType: cleanText(row.form_type) || null,
+    insuranceStatus: cleanText(row.insurance_status) || null,
+    startDate: dateOrRaw(row.subscription_start_date),
+    endDate: dateOrRaw(row.subscription_end_date),
+    supplyMethod: cleanText(row.supply_method) || null,
+    crmNumber: cleanText(row.crm_number) || null,
+    recordDate: dateOrRaw(row.record_date),
+    terminationReason: cleanText(row.termination_reason) || null,
+    jobTitle: cleanText(row.job_title) || null,
+  };
+}
 
 /** The job he actually does: the Database sheet first, then the latest وارد row, then the master. */
 export function resolveJobTitle(input: ReconcileInput, rows: WaradRow[]): string | null {
@@ -599,6 +658,7 @@ export function buildResolvedState(
       s1Date: waradS1Date,
       s6Date: waradS6 ? ymd(waradS6.date) : null,
       movement: insurance.movement,
+      fields: waradFieldsOf(rows),
     },
     systemNumber: cleanText(input.systemNumber) || null,
   };

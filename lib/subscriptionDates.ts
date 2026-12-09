@@ -269,7 +269,9 @@ export function computeS6Date(
       calculatedDate: null,
       formula: '—',
       status: isActive ? 'active' : 'no_resignation',
-      message: isActive ? 'مستمر' : 'مفيش استقالة مسجلة',
+      // No resignation record means no س6 date, and the slot says only that. It never
+      // claims «مستمر»: absence from the resignation sheet is not proof of continuity.
+      message: 'مفيش استقالة مسجلة',
     };
   }
   if (!month || !attended || !daysInMonth) {
