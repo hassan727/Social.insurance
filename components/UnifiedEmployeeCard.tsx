@@ -276,7 +276,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             {(() => {
               const res = details.resignation?.records?.[0];
               const term = (details.incomingInsurance.record?.termination_reason as string) || '';
-              const value = res ? resignationChipLabel(resignationDateOf(details.resignation?.records)) : term || 'مستمر بالخدمة';
+              const value = res ? resignationChipLabel(resignationDateOf(details.resignation?.records)) : term || 'مفيش استقالة مسجلة';
               return <CopyableBadge label="سبب انتهاء الخدمة (س6)" value={value} accent={res || term ? 'var(--danger)' : 'var(--success)'} />;
             })()}
           </div>

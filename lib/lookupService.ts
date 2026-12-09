@@ -291,7 +291,7 @@ async function enrichPersonDrafts(
       let insuranceStatus = p.insurance_status;
       let status = p.status;
       let hasResignation = false;
-      let resignationSummary = 'لا توجد استقالة (مستمر)';
+      let resignationSummary = 'مفيش استقالة مسجلة';
       let firstBothMonth: string | null = null;
       let firstBothYear: number | null = null;
       let firstBothM: number | null = null;

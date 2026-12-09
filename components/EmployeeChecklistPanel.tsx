@@ -587,7 +587,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
         <SectionHeader
           icon={FileCheck}
           title="شيت الاستقالات — س6 والتوريد"
-          badge={hasResignation ? 'مسجل في RES' : state.res_ready_for_s6 ? 'جاهز للتوريد' : 'مستمر'}
+          badge={hasResignation ? 'مسجل في RES' : state.res_ready_for_s6 ? 'جاهز للتوريد' : 'مفيش استقالة مسجلة'}
           badgeColor={hasResignation || state.res_ready_for_s6 ? 'var(--danger)' : 'var(--success)'}
           expanded={openSections.res}
           onToggle={() => toggleSection('res')}
@@ -610,7 +610,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
 
             {!details.resignation?.found && (
               <div style={{ padding: '10px 14px', borderRadius: 10, background: 'var(--success-a06-2)', border: '1px solid var(--success-a2)', fontSize: 12, color: 'var(--success)' }}>
-                مستمر
+                مفيش استقالة مسجلة
               </div>
             )}
 
@@ -621,9 +621,6 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                 <div style={{ color: (details.resolved?.s6?.date || details.s6_calculation.calculatedDate) ? 'var(--danger)' : 'var(--ink-3)', fontFamily: 'monospace', fontWeight: 800 }}>
                   {details.resolved?.s6?.date ? dmy(details.resolved.s6.date) : (details.s6_calculation.calculatedDate ? dmy(details.s6_calculation.calculatedDate) : (details.s6_calculation.message || '—'))}
                 </div>
-                {details.resolved?.statusLine ? (
-                  <div style={{ fontSize: 11, color: 'var(--ink-4)', marginTop: 2 }}>{details.resolved.statusLine}</div>
-                ) : null}
               </div>
             )}
 

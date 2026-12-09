@@ -749,12 +749,7 @@ export default function EmployeeProfilePage({
 
             {/* Insurance */}
             <SectionCard title="بيانات التأمينات" icon={<Shield style={{ width: 14, height: 14 }} />} color="var(--success)">
-              {(emp.resolved?.statusLine || emp.resolved?.gapLine) ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginBottom: 8, fontSize: 12 }}>
-                  {emp.resolved?.statusLine ? <span style={{ color: 'var(--ink-2)', fontWeight: 700 }}>{emp.resolved.statusLine}</span> : null}
-                  {emp.resolved?.gapLine ? <span style={{ color: 'var(--ink-3)' }}>{emp.resolved.gapLine}</span> : null}
-                </div>
-              ) : null}
+              {/* No narration line: facts only (Hassan, 2026-12-09). */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 <InfoRow label="الرقم التأميني" value={cv('insurance_number', emp.insurance_number)} mono accent={ca('insurance_number', 'var(--success)')} />
                 <InfoRow

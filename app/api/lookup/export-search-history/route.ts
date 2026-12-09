@@ -612,7 +612,7 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
         'تاريخ بداية الاشتراك (س1)': s1StartDate,
         'جاهزية س1': str(s1Info.status === 'calculated' ? `جاهز (${s1StartDate})` : s1Info.recordedDate ? `مسجل (${s1StartDate})` : '—'),
         'تاريخ نهاية الاشتراك (س6)': s6EndDate,
-        'جاهزية س6': str(s6Info.status === 'calculated' ? `جاهز (${s6EndDate})` : rec.has_resignation ? 'مستقيل' : 'مستمر'),
+        'جاهزية س6': str(s6Info.status === 'calculated' ? `جاهز (${s6EndDate})` : rec.has_resignation ? 'مستقيل' : 'مفيش استقالة مسجلة'),
         'آخر يوم عمل (س6)': fullDate(s6Info.lastWorkingDay || s6EndDate),
         'التفاصيل والملاحظات': details,
         'استيفاء الأرشيف': str(cl.archives_supply_status || '—'),

@@ -173,7 +173,7 @@ export async function GET(request: NextRequest) {
       if (cl.res_supplied_s6) s6Readiness = 'تم التوريد فعلياً';
       else if (cl.res_ready_for_s6) s6Readiness = 'جاهز للتوريد';
       else if (record.has_resignation) s6Readiness = 'مسجل بالاستقالات';
-      else if (s6Info.status === 'active') s6Readiness = 'مستمر';
+      else if (s6Info.status === 'active') s6Readiness = 'مفيش استقالة مسجلة';
 
       // Insurance eligibility
       let eligibility = 'غير محدد';

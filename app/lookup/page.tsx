@@ -96,7 +96,7 @@ function CopyableCellNumber({ value, label }: { value?: string | number | null; 
   const [copied, setCopied] = useState(false);
   const str = value && value !== '—' ? String(value).trim() : '';
 
-  if (!str) return <span style={{ color: 'var(--ink-0)', opacity: 0.5 }}>—</span>;
+  if (!str) return null;
 
   return (
     <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -167,7 +167,7 @@ function InsJobEditField({ value, saving, onSave, placeholder, mono, label = 'م
   if (!editing) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        <span style={{ fontSize: 11, fontWeight: 800, color: value ? 'var(--ink-0)' : 'var(--ink-4)', whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{value || '—'}</span>
+        <span style={{ fontSize: 11, fontWeight: 800, color: value ? 'var(--ink-0)' : 'var(--ink-4)', whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{value || ''}</span>
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); setDraft(value || ''); setEditing(true); }}
@@ -1641,7 +1641,7 @@ export default function LookupPage() {
                             })()}
 
                             <FieldCard label="الوظيفة">
-                              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-0)', overflowWrap: 'anywhere' }}>{c.job_title || '—'}</div>
+                              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-0)', overflowWrap: 'anywhere' }}>{c.job_title || ''}</div>
                               {c.insurance_job_title && c.insurance_job_title !== c.job_title && (
                                 <div style={{ fontSize: 10, color: 'var(--ink-2)', marginTop: 2 }}>تأمين: {c.insurance_job_title}</div>
                               )}
@@ -1682,7 +1682,7 @@ export default function LookupPage() {
                                 return (
                                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                                     <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-0)', overflowWrap: 'anywhere', flex: 1, minWidth: 0 }}>
-                                      {c.insurance_job_title || '—'}
+                                      {c.insurance_job_title || ''}
                                     </div>
                                     {nid0 && (
                                       <button
@@ -1743,8 +1743,8 @@ export default function LookupPage() {
                             <FieldCard label="أيام الحضور">
                               <span className="font-mono-pro" style={{ fontSize: 14, fontWeight: 900, color: 'var(--ink-0)' }}>
                                 {isTargetMode
-                                  ? (c.target_month_status!.attendance_days ? <CopyableCellNumber value={`${c.target_month_status!.attendance_days} يوم`} label="أيام الحضور" /> : '—')
-                                  : (c.attendance_days && c.attendance_days !== '—' ? <CopyableCellNumber value={`${c.attendance_days} يوم`} label="أيام الحضور" /> : '—')}
+                                  ? (c.target_month_status!.attendance_days ? <CopyableCellNumber value={`${c.target_month_status!.attendance_days} يوم`} label="أيام الحضور" /> : null)
+                                  : (c.attendance_days && c.attendance_days !== '—' ? <CopyableCellNumber value={`${c.attendance_days} يوم`} label="أيام الحضور" /> : null)}
                               </span>
                             </FieldCard>
 
@@ -1775,7 +1775,14 @@ export default function LookupPage() {
                             </div>
 
                             <FieldCard label="نهاية الاشتراك (س6)" accent="var(--danger)">
-                              <CopyableCellNumber value={s6Date} label="تاريخ نهاية الاشتراك (س6)" />
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                <span className="font-mono-pro" style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-0)' }}>
+                                  <CopyableCellNumber value={s6Date} label="تاريخ نهاية الاشتراك (س6)" />
+                                </span>
+                                {c.s6_info?.calculatedDate ? (
+                                  <span style={{ fontSize: 10, fontWeight: 800, padding: '2px 8px', borderRadius: 7, background: 'var(--ink-wash-3)', border: '1px solid var(--ink-wash-5)', color: 'var(--ink-3)' }}>محسوب</span>
+                                ) : null}
+                              </div>
                             </FieldCard>
 
                             {/* بيانات أرقام وارد التأمين: كارت لكل عامود، كله على نتيجة البحث
@@ -1815,7 +1822,7 @@ export default function LookupPage() {
                                   const dt = s1Ov?.date || c.s1_info?.calculatedDate || c.s1_info?.recordedDate;
                                   if (s1Ov || st === 'calculated' || c.s1_info?.recordedDate) return (
                                     <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'rgba(56,189,248,0.15)', border: '1px solid rgba(56,189,248,0.4)', color: 'var(--info)' }}>
-                                      ✅ جاهز ({dt ? dmy(dt) : '—'})
+                                      ✅ جاهز ({dt ? dmy(dt) : ''})
                                     </span>
                                   );
                                   return (
@@ -1832,13 +1839,13 @@ export default function LookupPage() {
                                   const st = c.s6_info?.status;
                                   const dt = c.s6_info?.calculatedDate;
                                   if (st === 'active') return (
-                                    <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'var(--success-wash)', border: '1px solid var(--success-a4)', color: 'var(--success)' }}>
-                                      🟢 مستمر
+                                    <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'var(--ink-wash-3)', border: '1px solid var(--ink-wash-5)', color: 'var(--ink-3)' }}>
+                                      مفيش استقالة مسجلة
                                     </span>
                                   );
                                   if (st === 'calculated') return (
                                     <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'rgba(253,164,175,0.15)', border: '1px solid rgba(253,164,175,0.4)', color: 'var(--danger)' }}>
-                                      ✅ جاهز ({dt ? dmy(dt) : '—'})
+                                      ✅ جاهز ({dt ? dmy(dt) : ''})
                                     </span>
                                   );
                                   return (
@@ -2025,6 +2032,7 @@ export default function LookupPage() {
                                 ? dmy(details.s6_calculation.calculatedDate)
                                 : (details.s6_calculation?.message || '—')),
                             mono: true,
+                            note: details.resolved?.s6?.date || details.s6_calculation?.calculatedDate ? 'محسوب' : undefined,
                             colorFn: (_v?: string) => details.resignation?.found || details.s6_calculation?.calculatedDate ? 'var(--danger)' : 'var(--ink-3)',
                             copy: !!details.s6_calculation?.calculatedDate
                           },
