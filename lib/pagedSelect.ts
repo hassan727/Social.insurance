@@ -22,3 +22,42 @@ export async function fetchAllRows<T>(
   }
   return all;
 }
+
+// The same complete read, but the pages are fetched together instead of one after
+// another. Each round trip to the API costs the better part of a second even when the
+// query itself is instant, so a sixteen-page read is a quarter of a minute of waiting
+// that has nothing to do with the data. The first page asks for the total count in the
+// same request, so every remaining page can be asked for at once.
+type CountedPageResult<T> = { data: T[] | null; count?: number | null; error: { message: string } | null };
+
+export async function fetchAllRowsParallel<T>(
+  buildPage: (from: number, to: number, withCount: boolean) => PromiseLike<CountedPageResult<T>>,
+  pageSize = 1000,
+  concurrency = 12
+): Promise<T[]> {
+  const first = await buildPage(0, pageSize - 1, true);
+  if (first.error) throw new Error(`paged read failed at row 0: ${first.error.message}`);
+  const head = first.data || [];
+  // Without a total there is no way to know whether a full first page is the whole
+  // table, and truncating silently is the failure this file exists to prevent.
+  if (first.count == null && head.length >= pageSize) {
+    throw new Error('paged read: the API returned no total count, refusing to return a partial list');
+  }
+  const total = first.count ?? head.length;
+  if (head.length < pageSize || total <= head.length) return head;
+  const starts: number[] = [];
+  for (let from = pageSize; from < total; from += pageSize) starts.push(from);
+  const pages: T[][] = new Array(starts.length);
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < starts.length) {
+      const i = next++;
+      const from = starts[i];
+      const { data, error } = await buildPage(from, from + pageSize - 1, false);
+      if (error) throw new Error(`paged read failed at row ${from}: ${error.message}`);
+      pages[i] = data || [];
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, starts.length) }, worker));
+  return head.concat(pages.flat());
+}

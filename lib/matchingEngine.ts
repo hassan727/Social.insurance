@@ -13,17 +13,10 @@ import { supabaseService } from './supabaseServer';
 import { cleanNationalId } from './smartImportService';
 import type { Json } from '@/types/supabase';
 
-export function normalizeArabicText(text: string): string {
-  if (!text) return '';
-  return text
-    .trim()
-    .replace(/[أإآء]/g, 'ا')
-    .replace(/ة/g, 'ه')
-    .replace(/ى/g, 'ي')
-    .replace(/[\u064B-\u065F]/g, '')
-    .replace(/\s+/g, ' ')
-    .toLowerCase();
-}
+// One implementation, in lib/arabicText.ts, so duplicate detection can use it
+// without pulling in the database client.
+import { normalizeArabicText } from './arabicText';
+export { normalizeArabicText };
 
 export type MatchConfidence = 'exact_national_id' | 'exact_account_code' | 'exact_insurance_no' | 'candidate_review' | 'no_match';
 
@@ -166,13 +159,20 @@ export async function matchIncomingRow(params: {
 
   // ── Employee Code: REVIEW HINT ONLY (never auto-match, user rule) ──
   if (code) {
-    const { data: byCodeAll } = await supabaseService
-      .from('employees_master')
-      .select('id, employee_code, national_id, employee_name, company_account, current_status, current_job_title, current_department')
-      .eq('employee_code', code)
-      .limit(5);
+    // A code identifies a person only inside one account: 1,685 codes belong to
+    // different men in EG and MG (measured 2026-12-08). With no account there is
+    // no hint to give, and with an account the hint never leaves it.
+    const accountText = String(account || '').trim();
+    const { data: byCodeAll } = accountText
+      ? await supabaseService
+          .from('employees_master')
+          .select('id, employee_code, national_id, employee_name, company_account, current_status, current_job_title, current_department')
+          .eq('employee_code', code)
+          .ilike('company_account', accountText)
+          .limit(5)
+      : { data: [] as Array<{ id: string; employee_code: string | null; national_id: string | null; employee_name: string; company_account: string; current_status: string | null; current_job_title: string | null; current_department: string | null }> };
 
-    const hint = (byCodeAll || []).find(e => e.company_account.toLowerCase() === account.toLowerCase()) || (byCodeAll || [])[0];
+    const hint = (byCodeAll || [])[0];
     if (hint) {
       const nidContradiction = !!(natId && hint.national_id && String(hint.national_id).trim() !== natId);
       const { data: insertedCandidate } = await supabaseService

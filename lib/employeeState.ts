@@ -1,6 +1,9 @@
 // Two independent chips, each coloured by its own value.
-//   insurance chip: مؤمن عليه (green) / غير مؤمن عليه (red) / مش موجود في البرنت (neutral)
+//   insurance chip: مؤمن عليه (green) / غير مؤمن (red) / مش موجود في البرنت (neutral)
+//   The words echo the sheet's «الحاله التامينية» cell, which says «غير مؤمن» (2026-12-08).
 //   activity chip : أكتيف (green) / نوت أكتيف (red) / استقالة (red)
+import { resignationChipLabel } from './sheetDates';
+
 export type Tone = 'danger' | 'success' | 'neutral';
 export interface Chip { label: string; tone: Tone }
 export interface EmployeeChips { insurance: Chip | null; activity: Chip | null; resigned: boolean }
@@ -16,7 +19,7 @@ export function insuredFromText(v?: string | null): boolean | null {
 }
 
 /** Activity comes from payroll presence in the account's last imported payroll months. */
-export type Activity = 'active' | 'not_active' | 'unknown';
+export type Activity = 'active' | 'not_active' | 'resigned' | 'unknown';
 
 export function activityFromText(v?: string | null): Activity {
   const s = (v || '').trim();
@@ -38,23 +41,30 @@ export interface InsuranceInput {
 export function resolveChips(input: {
   resigned?: boolean | null;
   insuranceStatus?: string | null;
-  inBothSelectedMonth?: boolean | null;
+  // A monthly insurance row is not evidence of insurance (Hassan, 2026-12-09):
+  // the status comes from the official status and the برنت only. There is
+  // deliberately no field here for "he has a row this month".
   /** resolved from the print, then وارد التأمين — wins when present */
   insurance?: InsuranceInput | null;
   activity?: Activity | null;
+  /** the resignation date the resignation sheet records for him (ISO), when it records one */
+  resignationDate?: string | null;
 }): EmployeeChips {
   let insurance: Chip | null;
   if (input.insurance) {
     if (input.insurance.state === 'insured') insurance = { label: 'مؤمن عليه', tone: 'success' };
-    else if (input.insurance.state === 'not_insured') insurance = { label: 'غير مؤمن عليه', tone: 'danger' };
+    else if (input.insurance.state === 'not_insured') insurance = { label: 'غير مؤمن', tone: 'danger' };
     // No print row and nothing in وارد التأمين: never a verdict.
     else insurance = input.insurance.printAvailable === false ? { label: 'مش موجود في البرنت', tone: 'neutral' } : null;
   } else {
-    const insured = input.inBothSelectedMonth ? true : insuredFromText(input.insuranceStatus);
-    insurance = insured === null ? null : insured ? { label: 'مؤمن عليه', tone: 'success' } : { label: 'غير مؤمن عليه', tone: 'danger' };
+    // From the sheet's own words only. Absence of words is not a verdict.
+    const insured = insuredFromText(input.insuranceStatus);
+    insurance = insured === null ? null : insured ? { label: 'مؤمن عليه', tone: 'success' } : { label: 'غير مؤمن', tone: 'danger' };
   }
   let activity: Chip | null = null;
-  if (input.resigned) activity = { label: 'استقالة', tone: 'danger' };
+  // «استقالة» alone when the sheet records no date, and «استقالة dd/mm/yyyy»
+  // when it records exactly one (Hassan, 2026-12-09).
+  if (input.resigned || input.activity === 'resigned') activity = { label: resignationChipLabel(input.resignationDate), tone: 'danger' };
   else if (input.activity === 'active') activity = { label: 'Active', tone: 'success' };
   else if (input.activity === 'not_active') activity = { label: 'Not active', tone: 'danger' };
   return { insurance, activity, resigned: !!input.resigned };

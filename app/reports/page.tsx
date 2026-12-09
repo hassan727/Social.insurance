@@ -886,7 +886,7 @@ export default function ReportsPage() {
               </span>
               <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                 <span style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--warn)', display: 'inline-block' }} />
-                مرتبات فقط (تأمينات لم تُرفع)
+                مرتبات بس (تأمينات لم تُرفع)
               </span>
               <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                 <span style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--ink-3)', display: 'inline-block' }} />
@@ -1051,7 +1051,7 @@ export default function ReportsPage() {
                     const hasBoth = status?.payroll && status?.insurance;
                     const hasOnly = status?.payroll || status?.insurance;
                     const icon = hasBoth ? '🟢' : hasOnly ? '🟡' : '⚪';
-                    const stateText = hasBoth ? 'مكتمل (مرتبات وتأمينات)' : hasOnly ? 'مرتبات فقط' : 'لم يُرفع بعد';
+                    const stateText = hasBoth ? 'مكتمل (مرتبات وتأمينات)' : hasOnly ? 'مرتبات بس' : 'لم يُرفع بعد';
                     return (
                       <option key={m} value={m}>
                         {icon} شهر {m} ({MONTH_NAMES[m]} {REPORT_YEAR}) — {stateText}

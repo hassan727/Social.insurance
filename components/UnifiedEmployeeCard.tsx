@@ -7,6 +7,7 @@ import {
   User, Clock, Phone, MapPin, FileCheck, Calendar, Sparkles, Building2, HelpCircle
 } from 'lucide-react';
 import { resolveChips } from '@/lib/employeeState';
+import { resignationChipLabel, resignationDateOf } from '@/lib/sheetDates';
 import { formatEgp } from '@/lib/money';
 import { dmy } from '@/lib/dates';
 import StatusChips from '@/components/StatusChips';
@@ -17,8 +18,19 @@ interface Props {
   onSwitchToTimeline?: () => void;
 }
 
+/** The insurance state in the sheet's own words, with the form that decided it beside them.
+ *  His row's «الحاله التامينية» cell says «غير مؤمن», so the card says «غير مؤمن · س6»,
+ *  not a longer phrase the sheet never uses (Hassan, 2026-12-08). */
+function insuranceLabel(ins?: { state?: string; movement?: string | null; sheetStatus?: string | null } | null): string {
+  if (!ins || !ins.state || ins.state === 'unknown') return 'غير محدد';
+  const words = String(ins.sheetStatus ?? '').trim() || (ins.state === 'insured' ? 'مؤمن عليه' : 'غير مؤمن');
+  return ins.movement ? `${words} · ${ins.movement}` : words;
+}
+
 function CopyableBadge({ label, value, mono = false, accent }: { label: string; value?: unknown; mono?: boolean; accent?: string }) {
   const str = value != null ? String(value).trim() : '';
+  // A missing employee code is stated, never a dash (Hassan, 2026-12-08).
+  const empty = label.includes('كود') ? 'لا يوجد كود' : '—';
   const [copied, setCopied] = useState(false);
 
   return (
@@ -39,7 +51,7 @@ function CopyableBadge({ label, value, mono = false, accent }: { label: string; 
           className={mono ? 'font-mono-pro' : ''}
           style={{ fontSize: 13, fontWeight: 800, color: str ? (accent || 'var(--ink-0)') : 'var(--ink-3)', wordBreak: 'break-all' }}
         >
-          {str || '—'}
+          {str || empty}
         </span>
         {str && (
           <button
@@ -150,7 +162,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                 </span>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 4 }}>
                   <span className="font-mono-pro" style={{ fontSize: 24, fontWeight: 900, color: s1?.calculatedDate ? 'var(--info)' : s1?.recordedDate ? 'var(--ink-0)' : 'var(--warn)' }}>
-                    {s1?.calculatedDate || s1?.recordedDate || '—'}
+                    {dmy(s1?.calculatedDate || s1?.recordedDate || '') || '—'}
                   </span>
                 </div>
               </div>
@@ -243,6 +255,11 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10 }}>
             <CopyableBadge label="الاسم" value={details.identifiers.employee_name} accent="var(--ink-0)" />
             <CopyableBadge label="الرقم القومي" value={details.identifiers.national_id} mono accent="var(--info)" />
+            {details.national_id_check && !details.national_id_check.ok && details.national_id_check.issue !== 'empty' && (
+              <div style={{ gridColumn: '1 / -1', fontSize: 11, fontWeight: 700, color: 'var(--danger)', background: 'rgba(244,63,94,0.08)', border: '1px solid rgba(244,63,94,0.35)', borderRadius: 8, padding: '6px 10px' }}>
+                ⚠ الرقم القومي لا يجتاز الفحص: {details.national_id_check.reason} — الرقم معروض كما هو في الماستر، وللمراجعة
+              </div>
+            )}
             <CopyableBadge label="كود الموظف" value={details.identifiers.employee_code} mono accent="var(--primary)" />
             <CopyableBadge label="الرقم التأميني الموحد" value={soc?.insuranceNumber || (details.incomingInsurance.record?.insurance_number as string)} mono accent="var(--success)" />
             <CopyableBadge label="الوظيفة الفعلية (بالشركة)" value={u?.jobTitle || (details.incomingInsurance.record?.job_title as string)} />
@@ -259,8 +276,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             {(() => {
               const res = details.resignation?.records?.[0];
               const term = (details.incomingInsurance.record?.termination_reason as string) || '';
-              const resDate = res ? String(res.resignation_date ?? '') : '';
-              const value = res ? `استقالة${resDate ? ` (${resDate})` : ''}` : term || 'مستمر بالخدمة';
+              const value = res ? resignationChipLabel(resignationDateOf(details.resignation?.records)) : term || 'مستمر بالخدمة';
               return <CopyableBadge label="سبب انتهاء الخدمة (س6)" value={value} accent={res || term ? 'var(--danger)' : 'var(--success)'} />;
             })()}
           </div>
@@ -284,7 +300,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
               </p>
             </div>
           </div>
-          <StatusChips chips={resolveChips({ resigned: details.resignation?.found, insurance: details.insurance, insuranceStatus: soc?.insuranceStatus || (details.incomingInsurance.record?.insurance_status as string | undefined), inBothSelectedMonth: details.selectedMonthStatus?.inBoth, activity: details.activity?.state })} />
+          <StatusChips chips={resolveChips({ resigned: details.resignation?.found, insurance: details.insurance, insuranceStatus: soc?.insuranceStatus || (details.incomingInsurance.record?.insurance_status as string | undefined), activity: details.activity?.state })} />
           {details.insurance?.sourceLabel ? (
             <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>مصدر التأمين: {details.insurance.sourceLabel}</span>
           ) : null}
@@ -623,7 +639,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 12 }}>
           <CopyableBadge label="الرقم التأميني" value={soc?.insuranceNumber || details.incomingInsurance.record?.insurance_number} mono accent="var(--violet)" />
-          <CopyableBadge label="الحالة التأمينية" value={details.resolved?.insurance?.state === 'insured' ? 'مؤمن عليه' : details.resolved?.insurance?.state === 'not_insured' ? 'غير مؤمن عليه' : 'غير محدد'} accent="var(--success)" />
+          <CopyableBadge label="الحالة التأمينية" value={insuranceLabel(details.resolved?.insurance)} accent="var(--success)" />
           <CopyableBadge label="الأجر التأميني" value={formatEgp(soc?.insuranceSalary)} mono accent="var(--info)" />
           <CopyableBadge label="الوظيفة في التأمينات" value={soc?.insuranceJobTitle || details.incomingInsurance.record?.insurance_job_title} />
           <CopyableBadge label="تاريخ بداية الاشتراك" value={details.resolved?.s1?.date ? dmy(details.resolved.s1.date) : '—'} mono />

@@ -1,13 +1,16 @@
 import { NextResponse } from 'next/server';
 import { supabaseService } from '@/lib/supabaseServer';
+import { VISIBLE_ACCOUNT_IDS } from '@/lib/visibleAccounts';
 
-// Lists active company accounts for the import page's explicit account selector.
+// Lists the two accounts the app works in (غاز مصر, مودرن جاز) for every account selector.
+// GASCO, DMC, UNK, INT and D05 stay in the database but are never offered.
 export async function GET() {
   try {
     const { data, error } = await supabaseService
       .from('company_accounts')
       .select('id, account_code, account_name, aliases')
       .eq('is_active', true)
+      .in('id', VISIBLE_ACCOUNT_IDS as unknown as number[])
       .order('id', { ascending: true });
 
     if (error) {

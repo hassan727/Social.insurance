@@ -1,10 +1,21 @@
 import { getExactRowsForPerson, type ExactPersonRow } from './exactLookup';
+import { compareSourcedCodes, type CodeDisagreement } from './sourceDisagreement';
+import { classifySamePerson, type PossibleDuplicate } from './duplicatePeople';
 import { supabaseService } from '@/lib/supabaseServer';
 import { canonicalizeRow, baseSheetName, buildEmployeeSheetViews, displayPhone, type EmployeeSheetView } from './sheetFields';
 import { resolveAccountRecord } from '@/lib/accountResolver';
-import { computeActivity, loadActivityContext, type ActivityInput } from '@/lib/activityStatus';
-import { buildLitMonths } from '@/lib/monthLighting';
-import { resolveEmployeeState, type ResolvedEmployeeState } from '@/lib/employeeReconciliation';
+import { addAccountToPersonContext, computeActivity, loadActivityContext, loadActivityContextForPeople, type ActivityInput } from '@/lib/activityStatus';
+import { resignationDateOf } from '@/lib/sheetDates';
+import { checkNationalId } from '@/lib/nationalId';
+import { buildLitMonths, monthKey, monthSource, monthSourceLabel, monthStatusPhrase, normCode, normNid, type MonthRow } from '@/lib/monthLighting';
+import {
+  buildResolvedState,
+  jobTitleFromRows,
+  loadWaradRows,
+  socialS1FromRows,
+  type ResolvedEmployeeState,
+} from '@/lib/employeeReconciliation';
+import { getOfficialPrintDate } from '@/lib/officialPrintRecord';
 import { parseAnyDate } from '@/lib/dates';
 
 /** A date cell from any source as yyyy-mm-dd; other values keep their text. */
@@ -13,214 +24,19 @@ const isoDateOrNull = (v: unknown): string | null => {
   return parseAnyDate(v) ?? String(v).trim();
 };
 
-export interface S1CalculationInfo {
-  calculatedDate: string | null;
-  formula: string;
-  sourceMonth: number | null;
-  sourceYear: number | null;
-  daysInMonth: number | null;
-  attendanceDays: number | null;
-  recordedDate?: string | null;
-  status: 'calculated' | 'insufficient_data' | 'manual_review';
-  message: string;
-}
-
-export interface S6CalculationInfo {
-  calculatedDate: string | null;
-  formula: string;
-  sourceMonth: number | null;
-  sourceYear: number | null;
-  daysInMonth: number | null;
-  workDays: number | null;
-  status: 'active' | 'calculated' | 'insufficient_data';
-  message: string;
-}
-
-export function getDaysInMonth(year: number, month: number): number {
-  return new Date(year, month, 0).getDate();
-}
-
-export function computeS1Date(
-  year: number | null | undefined,
-  month: number | null | undefined,
-  rawAttendance: unknown,
-  recordedDate?: string | null
-): S1CalculationInfo {
-  if (!year || !month) {
-    return {
-      calculatedDate: null,
-      formula: '',
-      sourceMonth: null,
-      sourceYear: null,
-      daysInMonth: null,
-      attendanceDays: null,
-      recordedDate: recordedDate || null,
-      status: 'insufficient_data',
-      message: recordedDate ? `مسجل بالدفاتر: ${recordedDate}` : 'لا توجد بيانات شهرية لحساب بداية الاشتراك (يحتاج مراجعة يدوية)',
-    };
-  }
-
-  const daysInMonth = getDaysInMonth(year, month);
-  let att: number | null = null;
-  if (typeof rawAttendance === 'number') {
-    att = rawAttendance;
-  } else if (rawAttendance !== null && rawAttendance !== undefined && String(rawAttendance).trim() !== '') {
-    const cleaned = parseFloat(String(rawAttendance).replace(/[^\d.]/g, ''));
-    if (!isNaN(cleaned)) att = cleaned;
-  }
-
-  if (att === null || att <= 0) {
-    return {
-      calculatedDate: null,
-      formula: '',
-      sourceMonth: month,
-      sourceYear: year,
-      daysInMonth,
-      attendanceDays: 0,
-      recordedDate: recordedDate || null,
-      status: 'insufficient_data',
-      message: recordedDate ? `مسجل بالدفاتر: ${recordedDate}` : `حضور شهر ${month}/${year} غير مسجل أو 0 (يحتاج مراجعة يدوية)`,
-    };
-  }
-
-  if (att > daysInMonth) {
-    return {
-      calculatedDate: null,
-      formula: `${daysInMonth} - ${att} + 1`,
-      sourceMonth: month,
-      sourceYear: year,
-      daysInMonth,
-      attendanceDays: att,
-      recordedDate: recordedDate || null,
-      status: 'manual_review',
-      message: `أيام الحضور (${att}) تتجاوز أيام الشهر (${daysInMonth}) — يحتاج مراجعة يدوية`,
-    };
-  }
-
-  const day = Math.round((daysInMonth - att) + 1);
-  const dayStr = String(day).padStart(2, '0');
-  const monthStr = String(month).padStart(2, '0');
-  const calculatedDate = `${dayStr}/${monthStr}/${year}`;
-  const formula = `${daysInMonth} - ${att} + 1 = ${day} (${calculatedDate})`;
-
-  return {
-    calculatedDate,
-    formula,
-    sourceMonth: month,
-    sourceYear: year,
-    daysInMonth,
-    attendanceDays: att,
-    recordedDate: recordedDate || null,
-    status: 'calculated',
-    message: `محسوب من حضور شهر ${month}/${year} (${att} يوم عمل من أصل ${daysInMonth} يوم)`,
-  };
-}
-
-export interface CommonMonth {
-  year: number;
-  month: number;
-  attendance_days: unknown;
-}
-
-// First (S1) or last (S6) month in which the employee appears in BOTH payroll and
-// monthly insurance. Works on any account's rows.
-export function findCommonMonth(
-  payrolls: Array<Record<string, unknown>>,
-  insurances: Array<Record<string, unknown>>,
-  which: 'first' | 'last'
-): CommonMonth | null {
-  const insMonths = new Set<string>();
-  for (const mi of insurances) {
-    if (mi.period_year && mi.period_month) insMonths.add(`${mi.period_year}-${mi.period_month}`);
-  }
-  let best: { year: number; month: number } | null = null;
-  for (const pr of payrolls) {
-    const y = pr.period_year as number;
-    const m = pr.period_month as number;
-    if (!y || !m || !insMonths.has(`${y}-${m}`)) continue;
-    const key = y * 12 + m;
-    const bestKey = best ? best.year * 12 + best.month : null;
-    if (bestKey === null || (which === 'last' ? key > bestKey : key < bestKey)) best = { year: y, month: m };
-  }
-  if (!best) return null;
-  // The same month can be imported twice: keep the row that carries attendance.
-  const rows = payrolls.filter((pr) => pr.period_year === best!.year && pr.period_month === best!.month);
-  const withAtt = rows.find((pr) => pr.attendance_days !== null && pr.attendance_days !== undefined && String(pr.attendance_days).trim() !== '');
-  return { year: best.year, month: best.month, attendance_days: withAtt ? withAtt.attendance_days : null };
-}
-
-export function computeS6Date(
-  lastCommon: CommonMonth | null,
-  isActive: boolean,
-  hasResignation: boolean
-): S6CalculationInfo {
-  // An active employee with no resignation has no end date.
-  if (isActive && !hasResignation) {
-    return {
-      calculatedDate: null,
-      formula: '',
-      sourceMonth: lastCommon?.month ?? null,
-      sourceYear: lastCommon?.year ?? null,
-      daysInMonth: lastCommon ? getDaysInMonth(lastCommon.year, lastCommon.month) : null,
-      workDays: null,
-      status: 'active',
-      message: 'الموظف مستمر بالخدمة (Active) — لا تنطبق استمارة س6 حالياً',
-    };
-  }
-
-  if (!lastCommon) {
-    return {
-      calculatedDate: null,
-      sourceMonth: null,
-      sourceYear: null,
-      daysInMonth: null,
-      workDays: null,
-      status: 'insufficient_data',
-      formula: 'لا يوجد شهر مشترك بين المرتبات والتأمين الشهري للموظف',
-      message: 'مفيش شهر مشترك بين المرتبات والتأمين',
-    };
-  }
-
-  const { year, month } = lastCommon;
-  const daysInMonth = getDaysInMonth(year, month);
-  const raw = lastCommon.attendance_days;
-  let att: number | null = null;
-  if (typeof raw === 'number') {
-    att = raw;
-  } else if (raw !== null && raw !== undefined && String(raw).trim() !== '') {
-    const cleaned = parseFloat(String(raw).replace(/[^\d.]/g, ''));
-    if (!isNaN(cleaned)) att = cleaned;
-  }
-
-  if (att === null || att <= 0) {
-    return {
-      calculatedDate: null,
-      sourceMonth: month,
-      sourceYear: year,
-      daysInMonth,
-      workDays: att === null ? null : 0,
-      status: 'insufficient_data',
-      // Hassan 2026-12-07: never invent a day. Keep the month and say out loud
-      // that the attendance recorded for it is zero (or missing).
-      formula: `آخر شهر مرتبات ${month}/${year} — ${att === null ? 'أيام الحضور مش مسجلة' : 'أيام الحضور المسجلة صفر'}، فمفيش يوم نهاية خدمة محدد`,
-      message: `${month}/${year} — ${att === null ? 'الحضور مش مسجل' : 'الحضور المسجل صفر'}`,
-    };
-  }
-
-  const capped = att > daysInMonth;
-  const day = Math.min(Math.round(att), daysInMonth);
-  const calculatedDate = `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
-  return {
-    calculatedDate,
-    formula: `اليوم = أيام الحضور (${att}) في آخر شهر مشترك ${month}/${year}${capped ? ` — مقصوص على أيام الشهر (${daysInMonth})` : ''}`,
-    sourceMonth: month,
-    sourceYear: year,
-    daysInMonth,
-    workDays: att,
-    status: 'calculated',
-    message: `آخر شهر مشترك في المرتبات والتأمين: ${month}/${year} — حضور ${att} من ${daysInMonth} يوم`,
-  };
-}
+// س1 / س6 live in lib/subscriptionDates.ts (pure, one place). Re-exported here so
+// every existing importer keeps working.
+import {
+  computeS1Date,
+  computeS6Date,
+  findCommonMonth,
+  getDaysInMonth,
+  type CommonMonth,
+  type S1CalculationInfo,
+  type S6CalculationInfo,
+} from '@/lib/subscriptionDates';
+export { computeS1Date, computeS6Date, findCommonMonth, getDaysInMonth };
+export type { CommonMonth, S1CalculationInfo, S6CalculationInfo };
 
 export interface SearchCandidate {
   id: string;
@@ -243,6 +59,13 @@ export interface SearchCandidate {
   insurance_status?: string | null;
   /** resolved by the employee resolver (print → وارد التأمين), never a stored value */
   insurance_state?: 'insured' | 'not_insured' | 'unknown' | null;
+  /** the sentence the resolver produced for that state (برنت / وارد التأمين — س6 (date)) */
+  insurance_source_label?: string | null;
+  /** س1 / س6 exactly as شيت وارد التأمينات carries them, for the card */
+  warad_s1_date?: string | null;
+  warad_s6_date?: string | null;
+  /** الرقم التأميني / رقم السيستم */
+  system_number?: string | null;
   insurance_number?: string | null;
   job_title?: string | null;
   insurance_job_title?: string | null;
@@ -253,6 +76,8 @@ export interface SearchCandidate {
   status?: string | null;
   has_resignation?: boolean;
   resignation_summary?: string;
+  /** the resignation date the resignation sheet records (ISO), only when its rows agree on one */
+  resignation_date?: string | null;
   /** الحالة المحسوبة بقاعدة 4 ديسمبر: مستقيل / أكتيف / نوت أكتيف — لا تُقرأ من نص الحالة المخزن */
   activity_state?: 'active' | 'not_active' | 'resigned' | 'no_data';
   activity_reason?: string;
@@ -273,6 +98,10 @@ export interface SearchCandidate {
   s1_info?: S1CalculationInfo;
   s6_info?: S6CalculationInfo;
   s1_months?: { year: number; month: number; attendance_days: string | null; inBoth: boolean }[];
+  /** months that carry his national id but not his employee code (never lit; a data gap) */
+  nid_only_months?: string[];
+  /** other master rows that look like the same man under a different national id (never merged here) */
+  possible_duplicates?: PossibleDuplicate[];
   // Account-scoped search results (lib/accountSearch.ts): one result per employee record inside one account.
   account_id?: number | null;
   account_name?: string | null;
@@ -309,6 +138,15 @@ function getPersonKey(r: { national_id?: string | null; employee_code?: string |
   if (r.employee_name && r.employee_name.trim()) return `name_${r.employee_name.trim()}`;
   return null;
 }
+
+// The columns the search actually reads (2026-12-07 latency work). Selecting the
+// whole row pulled jsonb payloads and fields no screen shows, so the transfer and
+// the response were bigger than the answer needed.
+const MASTER_SEARCH_COLS = 'id, national_id, employee_code, employee_name, company_account, current_status, insurance_status, insurance_number, current_job_title, insurance_job_title, insurance_start_date, hire_date, phone_number';
+const WARAD_SEARCH_COLS = 'id, national_id, employee_code, employee_name, company_account, status, insurance_status, insurance_number, job_title, insurance_job_title, subscription_start_date, subscription_end_date';
+const PAYROLL_SEARCH_COLS = 'id, national_id, employee_code, employee_name, job_title';
+const INSURANCE_SEARCH_COLS = 'id, national_id, employee_code, employee_name, job_title, insurance_number';
+const RESIGNATION_SEARCH_COLS = 'id, national_id, employee_code, employee_name';
 
 function mergeIntoPersonMap(
   personMap: Map<string, PersonDraft>,
@@ -406,9 +244,24 @@ async function enrichPersonDrafts(
   targetYear?: number,
   targetMonth?: number
 ): Promise<SearchCandidate[]> {
-  // One activity context for the whole batch: the account's last two payroll
-  // months plus the resignation set. Never one load per person.
-  const actx = await loadActivityContext();
+  // A national-id search carries national ids, not a table: read only those
+  // people's rows by index instead of loading the whole payroll table for one
+  // lookup (2026-12-07: 76 paged reads, 11.2 s of database time). A wide batch,
+  // a name or code search, and every other caller keep the table-wide cache.
+  const nidOf = (p: PersonDraft) => String(p.national_id ?? '').replace(/\D/g, '');
+  const allNationalIds = distinctPeople.length > 0 && distinctPeople.length <= 3 &&
+    distinctPeople.every((p) => nidOf(p).length === 14);
+  // The activity context and each person's own rows are independent reads, so
+  // they go out together: the person waits for the slower one, not for both in
+  // turn (2026-12-09).
+  const actxP = allNationalIds
+    ? loadActivityContextForPeople(distinctPeople.map((p) => ({
+        company_account: p.company_account,
+        employee_code: p.employee_code,
+        national_id: nidOf(p),
+        employee_name: p.employee_name,
+      })))
+    : loadActivityContext();
   return Promise.all(
     distinctPeople.map(async (p) => {
       // Build conditions for matching this person
@@ -443,20 +296,18 @@ async function enrichPersonDrafts(
         statusLabel: string;
       } | null = null;
       let accountDisplay: SearchCandidate['account_display'] = undefined;
-      // الحالة المحسوبة (قاعدة 4 ديسمبر): استقالة ثم آخر شهرين مرتبات. تُحسب مرة للبطاقة وللتفاصيل.
-      let act = computeActivity(
-        { company_account: p.company_account, employee_code: p.employee_code, national_id: p.national_id, employee_name: p.employee_name },
-        actx
-      );
+      // The rule's verdict is computed from the context the reads below come back
+      // with, so it is assigned in each branch instead of before them.
+      let act!: ReturnType<typeof computeActivity>;
 
       if (orConds.length > 0) {
         const orClause = orConds.join(',');
 
-        const [incomingRes, payData, miData, resData, masterData] = await Promise.all([
+        const [personRows, actx] = await Promise.all([Promise.all([
           // Fetch from incoming_insurance (ordered latest first)
           supabaseService
             .from('incoming_insurance_records')
-            .select('company_account, status, insurance_status, employee_name, insurance_number, job_title, insurance_job_title, subscription_start_date, subscription_end_date, termination_reason')
+            .select('company_account, status, insurance_status, employee_name, employee_code, insurance_number, job_title, insurance_job_title, subscription_start_date, subscription_end_date, termination_reason')
             .or(orClause)
             .order('created_at', { ascending: false })
             .limit(5),
@@ -464,7 +315,7 @@ async function enrichPersonDrafts(
           // Fetch all payroll records ordered ascending
           supabaseService
             .from('monthly_payroll_records')
-            .select('period_year, period_month, attendance_days, account_id')
+            .select('period_year, period_month, attendance_days, account_id, national_id, employee_code')
             .or(orClause)
             .order('period_year', { ascending: true })
             .order('period_month', { ascending: true }),
@@ -472,7 +323,7 @@ async function enrichPersonDrafts(
           // Fetch all monthly insurance records ordered ascending
           supabaseService
             .from('monthly_insurance_records')
-            .select('period_year, period_month, account_id')
+            .select('period_year, period_month, account_id, national_id, employee_code')
             .or(orClause)
             .order('period_year', { ascending: true })
             .order('period_month', { ascending: true }),
@@ -488,11 +339,12 @@ async function enrichPersonDrafts(
           // Fetch from employees_master
           supabaseService
             .from('employees_master')
-            .select('company_account, current_status, insurance_status, employee_name, insurance_number, current_job_title, insurance_job_title, insurance_start_date, hire_date, phone_number')
+            .select('company_account, current_status, insurance_status, employee_name, employee_code, insurance_number, current_job_title, insurance_job_title, insurance_start_date, hire_date, phone_number')
             .or(orClause)
             .limit(1)
             .maybeSingle(),
-        ]);
+        ]), actxP]);
+        const [incomingRes, payData, miData, resData, masterData] = personRows;
 
         const incomingRows = incomingRes.data || [];
         const incomingData = {
@@ -586,119 +438,122 @@ async function enrichPersonDrafts(
           resignationSummary = `مستقيل ${rDate} ${rType}`.trim();
         }
 
-        // Month lighting rule (owner, 2026-12-07): a month lights when the
-        // employee is in that month's payroll, or that month's insurance, or
-        // both. Every account. The source of each lit month is kept so the
-        // label can say what the month actually holds.
-        const payrollMonthKeys = payrolls.map((pr) => `${pr.period_year}-${pr.period_month}`);
-        const insuranceMonthKeys = insurances.map((mi) => `${mi.period_year}-${mi.period_month}`);
-        for (const lit of buildLitMonths(payrollMonthKeys, insuranceMonthKeys)) {
+        // ── Month lighting (owner rule, 2026-12-07) ──────────────────────────
+        // A month lights when that month holds a row carrying BOTH his national
+        // id AND his employee code, inside his account: «طول ما الرقم القومي
+        // بتاعه وكود أداؤه موجود في الشهر… مع الفصل ما بين الأكونتين». One key
+        // alone never lights a month, and Gas and Modern never light each
+        // other's months. What the month holds decides the label:
+        // مرتبات وتأمينات / مرتبات / تأمينات (lib/monthLighting.ts).
+        const personNid = normNid(p.national_id);
+        const personCode = String(
+          p.employee_code || (masterData.data?.employee_code as string) || (incomingData.data?.employee_code as string) || ''
+        ).trim();
+        const decidedAccountId = decidedAcc?.id ?? null;
+        // The account is not passed as a filter: the row must carry BOTH his
+        // national id and his code, which is what keeps two people apart. A
+        // month that came from a second account he was really paid in still
+        // belongs to him, and the row keeps its own account_id.
+        const litMonths = buildLitMonths(
+          payrolls as MonthRow[],
+          insurances as MonthRow[],
+          { accountId: null, nationalId: personNid, employeeCode: personCode }
+        );
+        for (const lit of litMonths) {
           jointPeriods.push(lit.key);
           jointPeriodSources[lit.key] = lit.source;
         }
+        const litByKey = new Map(litMonths.map((m) => [m.key, m]));
 
-        // Calculate all joint appearance periods (both payroll and insurance together)
-        for (const pr of payrolls) {
-          const matchedMi = insurances.find(
-            (mi) => mi.period_year === pr.period_year && mi.period_month === pr.period_month
-          );
-          if (matchedMi) {
-            const pKey = `${pr.period_year}-${pr.period_month}`;
-            if (!jointPeriods.includes(pKey)) {
-              jointPeriods.push(pKey);
-            }
-            if (!firstBothMonth) {
-              firstBothMonth = `${matchedMi.period_month} / ${matchedMi.period_year}`;
-              firstBothYear = matchedMi.period_year;
-              firstBothM = matchedMi.period_month;
-              attendanceDays = pr.attendance_days ? String(pr.attendance_days).trim() : '0';
-            }
+        // A month that holds his national id but not his employee code (or the
+        // other way round) is never lit. Naming those months keeps a data gap
+        // visible instead of looking like the person was absent that month.
+        const nidOnly = new Set<string>();
+        if (personNid.length === 14) {
+          for (const r of [...payrolls, ...insurances] as MonthRow[]) {
+            if (normNid(r.national_id) !== personNid) continue;
+            if (decidedAccountId !== null && Number(r.account_id) !== decidedAccountId) continue;
+            const k = monthKey(r.period_year, r.period_month);
+            if (!litByKey.has(k) && normCode(r.employee_code) !== normCode(personCode)) nidOnly.add(k);
           }
         }
+        const nidOnlyMonths = [...nidOnly].sort();
 
-        // If no joint appearance, check if they appeared in payroll alone
-        if (!firstBothMonth) {
-          if (payrolls.length > 0) {
-            firstBothMonth = 'مرتبات فقط (لم يظهر في التأمينات معاً)';
-            attendanceDays = payrolls[0].attendance_days ? String(payrolls[0].attendance_days).trim() : '0';
-          } else if (insurances.length > 0) {
-            firstBothMonth = 'تأمينات فقط (لم يظهر في المرتبات معاً)';
-            attendanceDays = '—';
-          } else {
-            firstBothMonth = 'لم يظهر في الملفات الشهرية بعد';
-            attendanceDays = '—';
-          }
+        const bothMonths = litMonths.filter((m) => m.source === 'both');
+        const latestLit = litMonths.length ? litMonths[litMonths.length - 1] : null;
+        if (bothMonths.length) {
+          firstBothMonth = `${bothMonths[0].month} / ${bothMonths[0].year}`;
+          firstBothYear = bothMonths[0].year;
+          firstBothM = bothMonths[0].month;
+        } else if (litMonths.some((m) => m.source === 'payroll')) {
+          firstBothMonth = 'مرتبات (لم يظهر في التأمينات معاً)';
+        } else if (litMonths.length) {
+          firstBothMonth = 'تأمينات (لم يظهر في المرتبات معاً)';
+        } else {
+          firstBothMonth = 'لم يظهر في الملفات الشهرية بعد';
         }
+        attendanceDays =
+          latestLit?.attendanceDays === null || latestLit?.attendanceDays === undefined
+            ? '—'
+            : String(latestLit.attendanceDays);
 
-        // Calculate status specifically for target requested month if given
+        // The month the card speaks about: the one he picked, else the latest lit.
         if (targetYear && targetMonth) {
-          const matchPay = payrolls.find(
-            (p) => p.period_year === targetYear && p.period_month === targetMonth
-          );
-          const matchIns = insurances.find(
-            (m) => m.period_year === targetYear && m.period_month === targetMonth
-          );
-          const inP = Boolean(matchPay);
-          const inI = Boolean(matchIns);
-          let label = 'غير مسجل في هذا الشهر';
-          if (inP && inI) {
-            label = 'موجود في المرتبات والتأمينات معاً';
-          } else if (inP) {
-            label = 'موجود في المرتبات فقط';
-          } else if (inI) {
-            label = 'موجود في التأمينات فقط';
-          }
-
+          const lit = litByKey.get(monthKey(targetYear, targetMonth));
+          const inP = lit ? lit.source === 'payroll' || lit.source === 'both' : false;
+          const inI = lit ? lit.source === 'insurance' || lit.source === 'both' : false;
           targetMonthStatus = {
             year: targetYear,
             month: targetMonth,
             inPayroll: inP,
             inInsurance: inI,
             inBoth: inP && inI,
-            attendance_days: matchPay?.attendance_days ? String(matchPay.attendance_days).trim() : null,
-            statusLabel: label,
+            attendance_days:
+              lit?.attendanceDays === null || lit?.attendanceDays === undefined ? null : String(lit.attendanceDays),
+            statusLabel: lit ? monthSourceLabel(lit.source) : 'غير مسجل في هذا الشهر',
           };
         }
 
-        // Months with payroll presence, for interactive S1 recalculation (Hassan, 2026-11-28).
-        // Duplicate month rows (same period imported twice) collapse to one entry, keeping the row that has attendance.
-        const s1MonthsMap = new Map<string, { year: number; month: number; attendance_days: string | null; inBoth: boolean }>();
-        for (const pr of payrolls) {
-          const y = pr.period_year as number;
-          const m = pr.period_month as number;
-          if (!y || !m) continue;
-          const key = `${y}-${m}`;
-          const inBoth = insurances.some((mi) => mi.period_year === y && mi.period_month === m);
-          const att = pr.attendance_days !== null && pr.attendance_days !== undefined && String(pr.attendance_days).trim() !== ''
-            ? String(pr.attendance_days).trim()
-            : null;
-          const existing = s1MonthsMap.get(key);
-          if (!existing) {
-            s1MonthsMap.set(key, { year: y, month: m, attendance_days: att, inBoth });
-          } else {
-            s1MonthsMap.set(key, {
-              year: y,
-              month: m,
-              attendance_days: existing.attendance_days || att,
-              inBoth: existing.inBoth || inBoth,
-            });
-          }
-        }
-        const s1Months = Array.from(s1MonthsMap.values()).sort((a, b) => a.year - b.year || a.month - b.month);
+        // Every lit month, for the interactive س1 picker: clicking a lit month
+        // recomputes س1 from that month's attendance (Hassan, 2026-12-07).
+        const s1Months = litMonths.map((m) => ({
+          year: m.year,
+          month: m.month,
+          // SearchCandidate carries the monthly row's own shape, where the day count
+          // arrives as text from the sheet.
+          attendance_days: m.attendanceDays === null ? null : String(m.attendanceDays),
+          inBoth: m.source === 'both',
+        }));
 
-        // ── S1 Calculation (بداية الاشتراك) ──
-        const s1Common = findCommonMonth(payrolls, insurances, 'first');
+        // ── س1: first month in both sheets, from that month's attendance ──
+        const s1Month = bothMonths[0] ?? null;
         const recordedS1 = (incomingData?.data?.subscription_start_date as string) || (p.subscription_start_date as string) || null;
-        const s1_info = computeS1Date(s1Common?.year, s1Common?.month, s1Common?.attendance_days, recordedS1);
+        const s1_info = computeS1Date(s1Month?.year, s1Month?.month, s1Month?.attendanceDays, recordedS1);
 
-        // ── S6 Calculation (نهاية الاشتراك): last month in both payroll and insurance ──
-        // الحالة تأتي من القاعدة المحسوبة (استقالة ثم آخر شهرين مرتبات)، مش من نص الحالة المخزن.
+        // ── س6: the last month in both sheets, day after his last attended day ──
+        // الحالة تأتي من القاعدة المحسوبة (استقالة ثم آخر شهرين)، مش من نص الحالة المخزن.
+        // The account used here can be decided later in this function. A per-person
+        // context holds only the account it was built for, so read the decided one
+        // before applying the rule (the table-wide context already has every account).
+        const ruleCtx = allNationalIds
+          ? await addAccountToPersonContext(actx, {
+              company_account: companyAccount,
+              employee_code: p.employee_code,
+              national_id: p.national_id,
+              employee_name: p.employee_name,
+            })
+          : actx;
         act = computeActivity(
           { company_account: companyAccount, employee_code: p.employee_code, national_id: p.national_id, employee_name: p.employee_name },
-          actx
+          ruleCtx
         );
         const isEmpActive = act.state === 'active';
-        const s6_info = computeS6Date(findCommonMonth(payrolls, insurances, 'last'), isEmpActive, hasResignation);
+        const lastBoth = bothMonths.length ? bothMonths[bothMonths.length - 1] : null;
+        const s6_info = computeS6Date(
+          lastBoth ? { year: lastBoth.year, month: lastBoth.month, attendance_days: lastBoth.attendanceDays } : null,
+          isEmpActive,
+          hasResignation
+        );
 
         // Fail-closed on unresolved account conflict: withhold every
         // monthly-derived claim (they are computed from rows that are NOT
@@ -738,6 +593,7 @@ async function enrichPersonDrafts(
           status: status || '—',
           has_resignation: hasResignation,
           resignation_summary: resignationSummary,
+          resignation_date: act.resignation_date ?? null,
           activity_state: act.state,
           activity_reason: act.reason,
           activity_months: act.months,
@@ -750,8 +606,16 @@ async function enrichPersonDrafts(
           s1_info: withhold ? undefined : s1_info,
           s6_info: withhold ? withheldS6 : s6_info,
           s1_months: withhold ? [] : s1Months,
+          nid_only_months: withhold ? [] : nidOnlyMonths,
         };
       }
+
+      // No identifier to read rows with: the verdict still comes from the context
+      // (resignation / شيت الرزاين), which is what the top-of-loop computation did.
+      act = computeActivity(
+        { company_account: p.company_account, employee_code: p.employee_code, national_id: p.national_id, employee_name: p.employee_name },
+        await actxP
+      );
 
       return {
         id: p.id,
@@ -775,6 +639,7 @@ async function enrichPersonDrafts(
         status: status || '—',
         has_resignation: hasResignation,
         resignation_summary: resignationSummary,
+        resignation_date: act.resignation_date ?? null,
         activity_state: act.state,
         activity_reason: act.reason,
         activity_months: act.months,
@@ -783,6 +648,7 @@ async function enrichPersonDrafts(
         sources: Array.from(p.sources),
         joint_periods: jointPeriods,
         target_month_status: targetMonthStatus,
+        nid_only_months: [],
       };
     })
   );
@@ -832,11 +698,11 @@ export async function searchEmployees(
 
     if (batchNatIds.length > 0) {
       const [mRes, iRes, pRes, miRes, rRes] = await Promise.all([
-        supabaseService.from('employees_master').select('*').in('national_id', batchNatIds),
-        supabaseService.from('incoming_insurance_records').select('*').in('national_id', batchNatIds),
-        supabaseService.from('monthly_payroll_records').select('*').in('national_id', batchNatIds),
-        supabaseService.from('monthly_insurance_records').select('*').in('national_id', batchNatIds),
-        supabaseService.from('resignation_records').select('*').in('national_id', batchNatIds),
+        supabaseService.from('employees_master').select(MASTER_SEARCH_COLS).in('national_id', batchNatIds),
+        supabaseService.from('incoming_insurance_records').select(WARAD_SEARCH_COLS).in('national_id', batchNatIds),
+        supabaseService.from('monthly_payroll_records').select(PAYROLL_SEARCH_COLS).in('national_id', batchNatIds),
+        supabaseService.from('monthly_insurance_records').select(INSURANCE_SEARCH_COLS).in('national_id', batchNatIds),
+        supabaseService.from('resignation_records').select(RESIGNATION_SEARCH_COLS).in('national_id', batchNatIds),
       ]);
       mergeIntoPersonMap(personMap, mRes.data || [], 'سجل الموظفين Master');
       mergeIntoPersonMap(personMap, iRes.data || [], 'وارد التأمين');
@@ -859,11 +725,11 @@ export async function searchEmployees(
     const personMap = new Map<string, PersonDraft>();
 
     const [masterRes, insRes, payRes, miRes, resRes] = await Promise.all([
-      supabaseService.from('employees_master').select('*').eq('national_id', digitsOnly).limit(5),
-      supabaseService.from('incoming_insurance_records').select('*').eq('national_id', digitsOnly).limit(5),
-      supabaseService.from('monthly_payroll_records').select('*').eq('national_id', digitsOnly).limit(5),
-      supabaseService.from('monthly_insurance_records').select('*').eq('national_id', digitsOnly).limit(5),
-      supabaseService.from('resignation_records').select('*').eq('national_id', digitsOnly).limit(5),
+      supabaseService.from('employees_master').select(MASTER_SEARCH_COLS).eq('national_id', digitsOnly).limit(5),
+      supabaseService.from('incoming_insurance_records').select(WARAD_SEARCH_COLS).eq('national_id', digitsOnly).limit(5),
+      supabaseService.from('monthly_payroll_records').select(PAYROLL_SEARCH_COLS).eq('national_id', digitsOnly).limit(5),
+      supabaseService.from('monthly_insurance_records').select(INSURANCE_SEARCH_COLS).eq('national_id', digitsOnly).limit(5),
+      supabaseService.from('resignation_records').select(RESIGNATION_SEARCH_COLS).eq('national_id', digitsOnly).limit(5),
     ]);
 
     mergeIntoPersonMap(personMap, masterRes.data || [], 'سجل الموظفين Master');
@@ -891,15 +757,35 @@ export interface MonthAvailability {
   hasInsurance: boolean;
 }
 
-export async function getAvailableImportedPeriods(accountId?: number | null): Promise<MonthAvailability[]> {
+const periodsCache = new Map<string, { value: MonthAvailability[]; at: number }>();
+const ACCOUNT_TTL_MS = Number(process.env.ACTIVITY_TTL_MS ?? 15 * 60_000);
+
+/**
+ * The months each account has imported. Account-level, read-only, and it changes
+ * only when an import lands — so it is cached on the same window as the rest of
+ * the app instead of being re-read on every card (2026-12-09).
+ */
+export async function getAvailableImportedPeriods(accountId?: number | number[] | null): Promise<MonthAvailability[]> {
+  const key = JSON.stringify(accountId ?? null);
+  const hit = periodsCache.get(key);
+  if (hit && Date.now() - hit.at < ACCOUNT_TTL_MS) return hit.value;
+  const value = await computeAvailableImportedPeriods(accountId);
+  periodsCache.set(key, { value, at: Date.now() });
+  return value;
+}
+
+async function computeAvailableImportedPeriods(accountId?: number | number[] | null): Promise<MonthAvailability[]> {
   let logsQuery = supabaseService
     .from('import_logs')
     .select('source_type, period_year, period_month')
     .not('period_year', 'is', null)
     .not('period_month', 'is', null);
-  // When an account is known, only that account's imported periods count —
-  // another company's file must never light this employee's month chips.
-  if (accountId !== undefined && accountId !== null) {
+  // Only the accounts the person actually appears in contribute periods, so an
+  // unrelated company's file never lights his chips. A person who was paid in
+  // two accounts gets both accounts' months.
+  if (Array.isArray(accountId)) {
+    if (accountId.length > 0) logsQuery = logsQuery.in('account_id', accountId);
+  } else if (accountId !== undefined && accountId !== null) {
     logsQuery = logsQuery.eq('account_id', accountId);
   }
   const { data: logs } = await logsQuery;
@@ -1045,9 +931,15 @@ export interface EmployeeDetailsResult {
   identifiers: {
     national_id: string | null;
     employee_code: string | null;
+    /** plain words naming where employee_code was taken from when the row itself had none */
+    employee_code_source?: string | null;
     employee_name: string | null;
   };
   conflicts: string[];
+  /** other master rows that look like the same man under a different national id (never merged here) */
+  possible_duplicates?: PossibleDuplicate[];
+  /** where the sources disagree about the employee code: both codes, each with its source */
+  code_disagreement?: CodeDisagreement;
   // Cross-source field disagreements detected by the consolidation merge:
   // field key -> per-source newest values. The scalar value is WITHHELD
   // (never auto-selected); every competing value is shown with its source.
@@ -1068,9 +960,13 @@ export interface EmployeeDetailsResult {
     record: Record<string, unknown> | null;
     company_account: string | null; // Account
   };
+  /** the formal check on the digits themselves — a flag for review, never a corrected value */
+  national_id_check: { ok: boolean; issue: string | null; reason: string | null };
   resignation: {
     found: boolean;
     records: Record<string, unknown>[];
+    /** the sheet's own resignation date, only when its rows agree on one */
+    resignation_date: string | null;
     message: string;
   };
   firstAppearances: {
@@ -1104,7 +1000,7 @@ export interface EmployeeDetailsResult {
     payrollRecord?: Record<string, unknown> | null;
     insuranceRecord?: Record<string, unknown> | null;
   };
-  activity?: { state: 'active' | 'not_active' | 'unknown'; months: string[] };
+  activity?: { state: 'active' | 'not_active' | 'resigned' | 'unknown'; months: string[] };
   insurance?: _InsuranceResolution;
   resolved?: ResolvedEmployeeState;
   lastSalary?: { amount: number; month: number; year: number } | null;
@@ -1120,9 +1016,10 @@ export interface EmployeeDetailsResult {
 
 
 export function plainMonthState(hasPayFile: boolean, hasInsFile: boolean, inPay: boolean, inIns: boolean): string {
-  if (inPay && inIns) return 'مسجل في كلا الشيتين';
-  if (inPay) return 'مرتبات فقط';
-  if (inIns) return 'تأمينات فقط';
+  // The month's own words come from one formatter (lib/monthLighting.ts); this
+  // function only adds the two cases that are about the files, not the person.
+  const phrase = monthStatusPhrase(monthSource(inPay, inIns));
+  if (phrase !== 'غير مسجل') return phrase;
   if (!hasPayFile && !hasInsFile) return 'ملفات الشهر غير مستوردة';
   return 'مش موجود';
 }
@@ -1150,13 +1047,43 @@ export function lastSalaryOf(rows: Record<string, unknown>[]): { amount: number;
 export type { InsuranceResolution, InsuranceState } from './employeeReconciliation';
 import type { InsuranceResolution as _InsuranceResolution } from './employeeReconciliation';
 
-async function activityOf(person: ActivityInput): Promise<{ state: 'active' | 'not_active' | 'unknown'; months: string[]; reason?: string }> {
+async function activityOf(person: ActivityInput): Promise<{ state: 'active' | 'not_active' | 'resigned' | 'unknown'; months: string[]; reason?: string; resignation_date?: string | null }> {
   try {
-    const r = computeActivity(person, await loadActivityContext());
-    return { state: r.state === 'active' ? 'active' : r.state === 'not_active' ? 'not_active' : 'unknown', months: r.months, reason: r.reason };
+    // One person's months, not every account's payroll table. The table-wide sweep
+    // cost the first request after a restart tens of seconds (measured 2026-12-08).
+    const ctx = await loadActivityContextForPeople([person]);
+    const r = computeActivity(person, ctx);
+    // computeActivity already knows the four states. Flattening «مسجل باستقالة»
+    // into «غير محدد» made a resigned card disagree with its own reason line
+    // (2026-12-08): the state is passed through and only «no_data» becomes unknown.
+    return { state: r.state === 'no_data' ? 'unknown' : r.state, months: r.months, reason: r.reason, resignation_date: r.resignation_date ?? null };
   } catch {
     return { state: 'unknown', months: [], reason: '' };
   }
+}
+
+let accountCatalog: { id: number; account_code: string; aliases: string[] | null }[] | null = null;
+let accountCatalogAt = 0;
+
+/** The account catalog: read once per window, not once per card. */
+async function loadAccountCatalog(): Promise<{ id: number; account_code: string; aliases: string[] | null }[]> {
+  if (accountCatalog && Date.now() - accountCatalogAt < ACCOUNT_TTL_MS) return accountCatalog;
+  const { data } = await supabaseService
+    .from('company_accounts')
+    .select('id, account_code, aliases')
+    .eq('is_active', true);
+  accountCatalog = (data || []) as { id: number; account_code: string; aliases: string[] | null }[];
+  accountCatalogAt = Date.now();
+  return accountCatalog;
+}
+
+/** Does this person have any monthly row at all? One read, two counts. */
+async function hasDataOfNid(nid: string): Promise<boolean> {
+  const [pay, ins] = await Promise.all([
+    supabaseService.from('monthly_payroll_records').select('id', { head: true, count: 'exact' }).eq('national_id', nid),
+    supabaseService.from('monthly_insurance_records').select('id', { head: true, count: 'exact' }).eq('national_id', nid),
+  ]);
+  return (pay.count ?? 0) + (ins.count ?? 0) > 0;
 }
 
 export async function getEmployeeFullDetails(params: {
@@ -1167,6 +1094,8 @@ export async function getEmployeeFullDetails(params: {
   selected_year?: number;
   selected_month?: number;
 }): Promise<EmployeeDetailsResult> {
+  const __t0 = Date.now();
+  const lap = (l: string) => { if (process.env.DETAILS_TIMING) console.log(`[details] ${l} ${Date.now() - __t0}ms`); };
   const { national_id, employee_code, employee_name, company_account: requestedAccount, selected_year, selected_month } = params;
   const conflicts: string[] = [];
 
@@ -1176,10 +1105,7 @@ export async function getEmployeeFullDetails(params: {
   // Account catalog FIRST: a requested-account filter must match by account
   // IDENTITY (code/aliases), never by raw text equality — the UI passes the
   // canonical code (MG) while sources store text (m.g / مودرن جاس).
-  const { data: allAccounts } = await supabaseService
-    .from('company_accounts')
-    .select('id, account_code, aliases')
-    .eq('is_active', true);
+  const allAccounts = await loadAccountCatalog();
   const resolveAccountText = (txt: unknown): number | null => {
     const t = String(txt || '').trim().toLowerCase();
     if (!t) return null;
@@ -1196,47 +1122,111 @@ export async function getEmployeeFullDetails(params: {
   };
   const requestedAccountId = (requestedAccount && requestedAccount !== '—') ? resolveAccountText(requestedAccount) : null;
 
-  // 0. Resolve the employee's master record FIRST (exact national_id), so
-  // account evidence is available before any monthly fact is fetched.
-  let masterEmp: Record<string, unknown> | null = null;
-  if (hasValidNid) {
-    let mQuery = supabaseService.from('employees_master').select('*').eq('national_id', cleanNid);
+  // ── Wave 1: the four reads that only need the search terms, together ───────
+  // The master row, the warad rows, the resignation rows and the account probe of
+  // the monthly sheets do not depend on each other. Awaiting them one after the
+  // other cost four round trips before a single fact was known, and each round
+  // trip to the database is 250-350 ms from here (measured 2026-12-09). They now
+  // leave together and are collected once.
+  const buildMasterQuery = () => {
+    let q = supabaseService.from('employees_master').select('*').eq('national_id', cleanNid);
     if (requestedAccountId !== null) {
       const aliasOr = [`account_id.eq.${requestedAccountId}`, ...aliasTextsOf(requestedAccountId).map((t) => `company_account.ilike.${t}`)].join(',');
-      mQuery = mQuery.or(aliasOr);
+      q = q.or(aliasOr);
     } else if (requestedAccount && requestedAccount !== '—') {
-      mQuery = mQuery.ilike('company_account', requestedAccount);
+      q = q.ilike('company_account', requestedAccount);
     }
-    const { data: mData } = await mQuery.limit(1).maybeSingle();
-    if (mData) masterEmp = mData;
-  }
+    return q.limit(1).maybeSingle();
+  };
 
-  // 1. Fetch matching incoming insurance records
-  let incomingQuery = supabaseService.from('incoming_insurance_records').select('*');
-  if (hasValidNid) {
-    // STRICT ISOLATION: When a 14-digit National ID is provided, ONLY match that exact National ID.
-    // Never combine with employee_code using OR, as codes overlap between companies.
-    incomingQuery = incomingQuery.eq('national_id', cleanNid).order('created_at', { ascending: false });
-  } else {
-    const incomingOrConditions: string[] = [];
-    if (national_id) incomingOrConditions.push(`national_id.eq.${national_id}`);
-    if (employee_code) {
-      if (requestedAccountId !== null) {
-        const aliasOr = aliasTextsOf(requestedAccountId).map((t) => `company_account.ilike.${t}`).join(',');
-        incomingQuery = incomingQuery.eq('employee_code', employee_code).or(aliasOr);
-      } else if (requestedAccount && requestedAccount !== '—') {
-        incomingQuery = incomingQuery.eq('employee_code', employee_code).ilike('company_account', requestedAccount);
-      } else {
-        incomingOrConditions.push(`employee_code.eq.${employee_code}`);
+  const buildIncomingQuery = () => {
+    let q = supabaseService.from('incoming_insurance_records').select('*');
+    if (hasValidNid) {
+      // STRICT ISOLATION: with a 14-digit national ID, ONLY that exact id matches.
+      // Never combined with employee_code using OR: codes overlap between companies.
+      q = q.eq('national_id', cleanNid).order('created_at', { ascending: false });
+    } else {
+      const ors: string[] = [];
+      if (national_id) ors.push(`national_id.eq.${national_id}`);
+      if (employee_code) {
+        if (requestedAccountId !== null) {
+          const aliasOr = aliasTextsOf(requestedAccountId).map((t) => `company_account.ilike.${t}`).join(',');
+          q = q.eq('employee_code', employee_code).or(aliasOr);
+        } else if (requestedAccount && requestedAccount !== '—') {
+          q = q.eq('employee_code', employee_code).ilike('company_account', requestedAccount);
+        } else {
+          ors.push(`employee_code.eq.${employee_code}`);
+        }
       }
+      if (ors.length > 0) q = q.or(ors.join(',')).order('created_at', { ascending: false });
     }
-    if (incomingOrConditions.length > 0) {
-      incomingQuery = incomingQuery.or(incomingOrConditions.join(',')).order('created_at', { ascending: false });
-    }
-  }
+    return q.limit(10);
+  };
 
+  const buildResignationQuery = () => {
+    let q = supabaseService.from('resignation_records').select('*');
+    if (hasValidNid) {
+      q = q.eq('national_id', cleanNid);
+    } else {
+      const ors: string[] = [];
+      if (national_id) ors.push(`national_id.eq.${national_id}`);
+      if (employee_code) {
+        if (requestedAccountId !== null) {
+          const aliasOr = aliasTextsOf(requestedAccountId).map((t) => `company_account.ilike.${t}`).join(',');
+          q = q.eq('employee_code', employee_code).or(aliasOr);
+        } else if (requestedAccount && requestedAccount !== '—') {
+          q = q.eq('employee_code', employee_code).ilike('company_account', requestedAccount);
+        } else {
+          ors.push(`employee_code.eq.${employee_code}`);
+        }
+      }
+      if (ors.length > 0) q = q.or(ors.join(','));
+    }
+    return q.limit(10);
+  };
+
+  const buildProbeQuery = (table: 'monthly_payroll_records' | 'monthly_insurance_records') => {
+    let q = supabaseService.from(table).select('account_id, period_year, period_month');
+    if (hasValidNid) q = q.eq('national_id', cleanNid);
+    else if (employee_code) q = q.eq('employee_code', employee_code);
+    return q.limit(5000);
+  };
+
+  const probeWanted = hasValidNid || Boolean(employee_code);
+  // A national id scopes the monthly rows on its own (every account he was paid
+  // in), so those reads do not have to wait for the account probe. Started here
+  // they land in the same round trip as wave 1; the code-only path still needs
+  // the resolved account and stays sequential.
+  const earlyMonthlyP = hasValidNid ? (async () => {
+    const [payData, miData, qPay, qIns] = await Promise.all([
+      supabaseService.from('monthly_payroll_records').select('*').eq('national_id', cleanNid).not('account_id', 'is', null)
+        .order('period_year', { ascending: true }).order('period_month', { ascending: true }),
+      supabaseService.from('monthly_insurance_records').select('*').eq('national_id', cleanNid).not('account_id', 'is', null)
+        .order('period_year', { ascending: true }).order('period_month', { ascending: true }),
+      supabaseService.from('monthly_payroll_records').select('*', { count: 'exact', head: true }).eq('national_id', cleanNid).is('account_id', null),
+      supabaseService.from('monthly_insurance_records').select('*', { count: 'exact', head: true }).eq('national_id', cleanNid).is('account_id', null),
+    ]);
+    return { payData, miData, quarantinedPay: qPay.count ?? 0, quarantinedIns: qIns.count ?? 0 };
+  })() : null;
+
+  const [masterRes, incomingRes, resignationRes, payProbeRes, insProbeRes] = await Promise.all([
+    hasValidNid ? buildMasterQuery() : Promise.resolve({ data: null as Record<string, unknown> | null }),
+    buildIncomingQuery(),
+    buildResignationQuery(),
+    probeWanted ? buildProbeQuery('monthly_payroll_records') : Promise.resolve({ data: [] as unknown[] }),
+    probeWanted ? buildProbeQuery('monthly_insurance_records') : Promise.resolve({ data: [] as unknown[] }),
+  ]);
+
+  lap('wave1 master+warad+res+probe');
+  let masterEmp: Record<string, unknown> | null = null;
+  const { data: mData } = masterRes as { data: Record<string, unknown> | null };
+  if (mData) masterEmp = mData;
+
+  // 1. The warad rows, chosen by the same rule as before: the person's own row
+  // with an insurance number and a status first, then any with a number, then any
+  // with a status, then the first row. Nothing is invented when none qualifies.
   let incomingRecord: Record<string, unknown> | null = null;
-  const { data } = await incomingQuery.limit(10);
+  const { data } = incomingRes as { data: Record<string, unknown>[] | null };
   if (data && data.length > 0) {
     let candidatePool = data;
     if (requestedAccount && requestedAccount !== '—') {
@@ -1259,28 +1249,9 @@ export async function getEmployeeFullDetails(params: {
     });
   }
 
-  // 2. Fetch resignation (RES.) records
-  let resQuery = supabaseService.from('resignation_records').select('*');
-  if (hasValidNid) {
-    resQuery = resQuery.eq('national_id', cleanNid);
-  } else {
-    const resOrConditions: string[] = [];
-    if (national_id) resOrConditions.push(`national_id.eq.${national_id}`);
-    if (employee_code) {
-      if (requestedAccountId !== null) {
-        const aliasOr = aliasTextsOf(requestedAccountId).map((t) => `company_account.ilike.${t}`).join(',');
-        resQuery = resQuery.eq('employee_code', employee_code).or(aliasOr);
-      } else if (requestedAccount && requestedAccount !== '—') {
-        resQuery = resQuery.eq('employee_code', employee_code).ilike('company_account', requestedAccount);
-      } else {
-        resOrConditions.push(`employee_code.eq.${employee_code}`);
-      }
-    }
-    if (resOrConditions.length > 0) resQuery = resQuery.or(resOrConditions.join(','));
-  }
-
+  // 2. Resignation (RES.) rows.
   let resignationRecords: Record<string, unknown>[] = [];
-  const { data: resData } = await resQuery.limit(10);
+  const { data: resData } = resignationRes as { data: Record<string, unknown>[] | null };
   if (resData) resignationRecords = resData;
 
   // Account resolution rule (consistent everywhere): scope by account ONLY
@@ -1302,14 +1273,10 @@ export async function getEmployeeFullDetails(params: {
   let monthlyAccountId: number | null = null;
   const monthlySpans = new Map<number, number>();
   let unattributedMonthly = 0;
-  if (hasValidNid || employee_code) {
+  if (probeWanted) {
     const probes: { account_id: number | null; period_year: number | null; period_month: number | null }[] = [];
-    for (const table of ['monthly_payroll_records', 'monthly_insurance_records'] as const) {
-      let q = supabaseService.from(table).select('account_id, period_year, period_month');
-      if (hasValidNid) q = q.eq('national_id', cleanNid);
-      else if (employee_code) q = q.eq('employee_code', employee_code);
-      const { data: probeRows } = await q.limit(5000);
-      if (probeRows) probes.push(...(probeRows as { account_id: number | null; period_year: number | null; period_month: number | null }[]));
+    for (const r of [(payProbeRes as { data: unknown[] }).data, (insProbeRes as { data: unknown[] }).data]) {
+      if (r) probes.push(...(r as { account_id: number | null; period_year: number | null; period_month: number | null }[]));
     }
     const attributed = probes.filter((r) => r.account_id !== null && r.account_id !== undefined);
     attributed.sort((a, b) => ((b.period_year ?? 0) - (a.period_year ?? 0)) || ((b.period_month ?? 0) - (a.period_month ?? 0)));
@@ -1330,7 +1297,9 @@ export async function getEmployeeFullDetails(params: {
   if (resolvedAccountId !== null) {
     const others: string[] = [];
     if (masterAccountId !== null && masterAccountId !== resolvedAccountId) others.push(`الدليل "${codeOf(masterAccountId)}"`);
-    if (waradAccountId !== null && waradAccountId !== resolvedAccountId) others.push(`وارد التأمين "${codeOf(waradAccountId)}"`);
+    // The warad row's company cell is provenance, not a contradiction: its tab can be
+    // named after another company inside the right company's file (Hassan, 2026-12-08).
+    // It is shown as a source line, never as a conflict over the employee's account.
     if (others.length) {
       conflicts.push(`تعارض حساب: السجلات الشهرية تنسب الموظف إلى "${codeOf(resolvedAccountId)}" بينما ${others.join(' و ')} — الحساب محسوم من الشهور والتعارض ظاهر للمراجعة`);
     } else if (masterAccountId === null && waradAccountId === null) {
@@ -1353,75 +1322,171 @@ export async function getEmployeeFullDetails(params: {
   const accountContradiction = false;
   const withholdMonthly = resolvedAccountId === null;
 
-  // 3. Fetch all monthly payroll records for this employee — scoped to the
-  // employee's account. Without a national_id or code there is NO fetch at
-  // all (a name alone must never pull an unfiltered monthly scan).
+  // ── Two reads that depend only on wave 1, started now ──
+  // The activity verdict is decided from one person's own monthly rows plus his
+  // account's last two months; nothing read below can change it. The sheet rows
+  // are keyed by his master id and his national id, both known. Starting both
+  // here lets them run alongside the payroll/insurance wave instead of queueing
+  // behind it, which is where ~600 ms of the request used to go.
+  type SheetRowRec = {
+    sheet_id: string;
+    row_national_id?: string | null;
+    row_data: Record<string, unknown>;
+    dynamic_sheets?: { sheet_name: string; display_name: string; account_id?: number | null } | null;
+  };
+  const activityInput = {
+    company_account: resolvedAccountId !== null ? codeOf(resolvedAccountId) : ((masterEmp?.company_account as string) || (incomingRecord?.company_account as string) || (requestedAccount && requestedAccount !== '—' ? requestedAccount : null)),
+    employee_code: (masterEmp?.employee_code as string) || (incomingRecord?.employee_code as string) || null,
+    national_id: (masterEmp?.national_id as string) || (incomingRecord?.national_id as string) || null,
+    employee_name: (masterEmp?.employee_name as string) || (incomingRecord?.employee_name as string) || null,
+  };
+  const activityP = loadActivityContextForPeople([activityInput]);
+
+  const sheetNidEarly = hasValidNid ? cleanNid : (national_id || (incomingRecord?.national_id as string) || '');
+  const sheetRecordsP: Promise<SheetRowRec[]> = (async () => {
+    const conds: string[] = [];
+    if (masterEmp?.id) conds.push(`employee_id.eq.${masterEmp.id}`);
+    if (hasValidNid) conds.push(`row_national_id.eq.${cleanNid}`);
+    else if (sheetNidEarly) conds.push(`row_national_id.eq.${sheetNidEarly}`);
+    if (conds.length === 0) return [];
+    const { data: sRows } = await supabaseService
+      .from('sheet_data')
+      .select('sheet_id, row_national_id, row_data, dynamic_sheets(sheet_name, display_name, account_id)')
+      .or(conds.join(','))
+      .eq('is_latest', true)
+      .order('created_at', { ascending: false });
+    return (sRows || []) as unknown as SheetRowRec[];
+  })();
+
+  // Everything below is decided by a national id (or the master row) that wave 1
+  // already returned. None of it can change with the monthly wave, so it is
+  // asked for now and awaited where it is used, instead of one round trip after
+  // another at the end of the request.
+  const activityNid = hasValidNid ? cleanNid : null;
+  const waradRowsP = loadWaradRows(activityNid);
+  const printDateP = getOfficialPrintDate();
+  const exactRowsP = masterEmp?.person_uid
+    ? getExactRowsForPerson(String(masterEmp.person_uid))
+    : Promise.resolve([] as ExactPersonRow[]);
+  // A Supabase builder is lazy: it only sends its request when awaited. Each read
+  // below is wrapped in an async call so it leaves now, not when its turn comes.
+  const payrollCodeRowsP = hasValidNid
+    ? (async () => supabaseService
+        .from('monthly_payroll_records')
+        .select('employee_code')
+        .eq('national_id', cleanNid)
+        .not('employee_code', 'is', null)
+        .limit(5))()
+    : Promise.resolve({ data: [] as { employee_code: string | null }[] });
+  const dupNameHead = String(masterEmp?.employee_name || '').trim().split(/\s+/).slice(0, 3).join(' ');
+  const dupLookupWanted = Boolean(hasValidNid && masterEmp && dupNameHead.length >= 4);
+  const dupNameRowsP = dupLookupWanted
+    ? (async () => supabaseService
+        .from('employees_master')
+        .select('national_id, employee_code, employee_name, company_account')
+        .ilike('employee_name', `%${dupNameHead}%`)
+        .limit(60))()
+    : Promise.resolve({ data: [] as { national_id: string | null; employee_code: string | null; employee_name: string | null; company_account: string | null }[] });
+  const dupSelfHasDataP = dupLookupWanted ? hasDataOfNid(cleanNid) : Promise.resolve(false);
+  const resolvedActivityP = activityOf({
+    company_account: (resolvedAccountId === null ? null : ((allAccounts || []).find((a) => a.id === resolvedAccountId)?.account_code ?? null)) ?? (requestedAccount || null),
+    employee_code: employee_code || null,
+    national_id: hasValidNid ? cleanNid : (national_id || null),
+    employee_name: employee_name || null,
+  });
+
+  // 3+4. Payroll and monthly insurance for this employee, plus the quarantine
+  // counts of his rows with no account, in one wave. The scoping rules are the
+  // same as before — only the waiting is shared.
   let payrollRecords: Record<string, unknown>[] = [];
-  if ((hasValidNid || employee_code) && !withholdMonthly && !accountContradiction) {
+  let monthlyInsRecords: Record<string, unknown>[] = [];
+  const monthlyWanted = (hasValidNid || Boolean(employee_code)) && !withholdMonthly && !accountContradiction;
+  if (monthlyWanted && earlyMonthlyP) {
+    // Already in flight since wave 1.
+    const { payData, miData, quarantinedPay, quarantinedIns } = await earlyMonthlyP;
+    if (payData?.data) payrollRecords = payData.data;
+    if (miData?.data) monthlyInsRecords = miData.data;
+    if (quarantinedPay > 0 && resolvedAccountId !== null) {
+      conflicts.push(`${quarantinedPay} سجل مرتبات شهري للموظف بلا حساب مؤكد — أُقصيت من العرض وتحتاج مراجعة`);
+    }
+    if (quarantinedIns > 0 && resolvedAccountId !== null) {
+      conflicts.push(`${quarantinedIns} سجل تأمينات شهري للموظف بلا حساب مؤكد — أُقصيت من العرض وتحتاج مراجعة`);
+    }
+    lap('wave2 payroll+insurance');
+  } else if (monthlyWanted) {
     let payrollQuery = supabaseService.from('monthly_payroll_records').select('*');
     if (hasValidNid) {
-      payrollQuery = payrollQuery.eq('national_id', cleanNid);
+      // A national id identifies the person in every company, so his months are
+      // read from every account he was paid in, not only the account his master
+      // row sits in. A month lights whichever account it came from (Hassan,
+      // 2026-12-07). Rows with no account attribution stay out and are counted
+      // below as a quarantine surface.
+      payrollQuery = payrollQuery.eq('national_id', cleanNid).not('account_id', 'is', null);
     } else {
+      // An employee code only means something inside one account, so this path
+      // stays scoped to the resolved account.
       const payrollOrConditions: string[] = [];
       if (national_id) payrollOrConditions.push(`national_id.eq.${national_id}`);
       if (employee_code) payrollOrConditions.push(`employee_code.eq.${employee_code}`);
       if (payrollOrConditions.length > 0) payrollQuery = payrollQuery.or(payrollOrConditions.join(','));
+      if (resolvedAccountId !== null) payrollQuery = payrollQuery.eq('account_id', resolvedAccountId);
     }
-    if (resolvedAccountId !== null) {
-      payrollQuery = payrollQuery.eq('account_id', resolvedAccountId);
-    }
-    const { data: payData } = await payrollQuery.order('period_year', { ascending: true }).order('period_month', { ascending: true });
-    if (payData) payrollRecords = payData;
 
-    // Quarantine surface: same person's rows with NO account attribution are
-    // excluded above; count and report them instead of silently mixing.
-    if (hasValidNid && resolvedAccountId !== null) {
-      const { count: quarantinedPay } = await supabaseService
-        .from('monthly_payroll_records')
-        .select('*', { count: 'exact', head: true })
-        .eq('national_id', cleanNid)
-        .is('account_id', null);
-      if (quarantinedPay && quarantinedPay > 0) {
-        conflicts.push(`${quarantinedPay} سجل مرتبات شهري للموظف بلا حساب مؤكد — أُقصيت من العرض وتحتاج مراجعة`);
-      }
-    }
-  } else if (employee_name) {
-    conflicts.push('البحث بالاسم فقط لا يكفي لجلب السجلات الشهرية — يلزم الرقم القومي أو كود الموظف');
-  }
-
-  // 4. Fetch all monthly insurance records for this employee — same
-  // account scoping and no-identifier guard as payroll.
-  let monthlyInsRecords: Record<string, unknown>[] = [];
-  if ((hasValidNid || employee_code) && !withholdMonthly && !accountContradiction) {
     let miQuery = supabaseService.from('monthly_insurance_records').select('*');
     if (hasValidNid) {
-      miQuery = miQuery.eq('national_id', cleanNid);
+      // Same rule as payroll: insurance months come from every account, by the
+      // person's national id.
+      miQuery = miQuery.eq('national_id', cleanNid).not('account_id', 'is', null);
     } else {
       const miOrConditions: string[] = [];
       if (national_id) miOrConditions.push(`national_id.eq.${national_id}`);
       if (employee_code) miOrConditions.push(`employee_code.eq.${employee_code}`);
       if (miOrConditions.length > 0) miQuery = miQuery.or(miOrConditions.join(','));
+      if (resolvedAccountId !== null) miQuery = miQuery.eq('account_id', resolvedAccountId);
     }
-    if (resolvedAccountId !== null) {
-      miQuery = miQuery.eq('account_id', resolvedAccountId);
-    }
-    const { data: miData } = await miQuery.order('period_year', { ascending: true }).order('period_month', { ascending: true });
-    if (miData) monthlyInsRecords = miData;
 
-    if (hasValidNid && resolvedAccountId !== null) {
-      const { count: quarantinedIns } = await supabaseService
-        .from('monthly_insurance_records')
-        .select('*', { count: 'exact', head: true })
-        .eq('national_id', cleanNid)
-        .is('account_id', null);
-      if (quarantinedIns && quarantinedIns > 0) {
-        conflicts.push(`${quarantinedIns} سجل تأمينات شهري للموظف بلا حساب مؤكد — أُقصيت من العرض وتحتاج مراجعة`);
-      }
+    const quarantineWanted = hasValidNid && resolvedAccountId !== null;
+    const payQuarantineP = quarantineWanted
+      ? supabaseService.from('monthly_payroll_records').select('*', { count: 'exact', head: true }).eq('national_id', cleanNid).is('account_id', null)
+      : Promise.resolve({ count: 0 as number | null });
+    const insQuarantineP = quarantineWanted
+      ? supabaseService.from('monthly_insurance_records').select('*', { count: 'exact', head: true }).eq('national_id', cleanNid).is('account_id', null)
+      : Promise.resolve({ count: 0 as number | null });
+
+    const [{ data: payData }, { data: miData }, { count: quarantinedPay }, { count: quarantinedIns }] = await Promise.all([
+      payrollQuery.order('period_year', { ascending: true }).order('period_month', { ascending: true }),
+      miQuery.order('period_year', { ascending: true }).order('period_month', { ascending: true }),
+      payQuarantineP,
+      insQuarantineP,
+    ]);
+    if (payData) payrollRecords = payData;
+    if (miData) monthlyInsRecords = miData;
+    if (quarantinedPay && quarantinedPay > 0) {
+      conflicts.push(`${quarantinedPay} سجل مرتبات شهري للموظف بلا حساب مؤكد — أُقصيت من العرض وتحتاج مراجعة`);
     }
+    if (quarantinedIns && quarantinedIns > 0) {
+      conflicts.push(`${quarantinedIns} سجل تأمينات شهري للموظف بلا حساب مؤكد — أُقصيت من العرض وتحتاج مراجعة`);
+    }
+    lap('wave2 payroll+insurance');
+  } else if (employee_name) {
+    conflicts.push('البحث بالاسم فقط لا يكفي لجلب السجلات الشهرية — يلزم الرقم القومي أو كود الموظف');
   }
 
   // 5. Get available imported periods — for THIS account only
-  const availablePeriods = await getAvailableImportedPeriods(resolvedAccountId);
+  // Month chips: every month the person has a row for, plus every month of the
+  // accounts he appears in, so a month Modern Gas paid him for still shows on
+  // his card when his master row sits in Egypt Gas. The imported months matter
+  // too: they are what lets the chip say «غير مسجل في هذا الشهر».
+  const monthAccountIds = new Set<number>();
+  if (resolvedAccountId !== null) monthAccountIds.add(resolvedAccountId);
+  for (const row of [...payrollRecords, ...monthlyInsRecords]) {
+    const rowAccount = (row as { account_id?: number | null }).account_id;
+    if (typeof rowAccount === 'number') monthAccountIds.add(rowAccount);
+  }
+  lap('before periods');
+  const availablePeriods = await getAvailableImportedPeriods(
+    monthAccountIds.size > 1 ? [...monthAccountIds] : resolvedAccountId
+  );
 
   // Calculate First Appearances strictly from imported and verified data
   let firstPayroll: { year: number; month: number } | null = null;
@@ -1442,21 +1507,37 @@ export async function getEmployeeFullDetails(params: {
     };
   }
 
-  // Check months where employee appears in both
-  for (const p of payrollRecords) {
-    const match = monthlyInsRecords.find(
-      (m) => m.period_year === p.period_year && m.period_month === p.period_month
-    );
-    if (match) {
-      firstBoth = {
-        year: p.period_year as number,
-        month: p.period_month as number,
-      };
-      break;
+  // ── س1 / س6 on the same lit months the search card shows ──
+  // One rule for every screen: a month is his when that month's row carries his
+  // national id AND his employee code (lib/monthLighting.ts).
+  // The code can be missing from the master and from وارد التأمين while the
+  // monthly rows themselves carry it (an employee the master never got). His own
+  // rows are then the evidence, so the file lights the same months the search
+  // card already lit instead of going dark.
+  const rowCode = [...(monthlyInsRecords as MonthRow[]), ...(payrollRecords as MonthRow[])]
+    .map((r) => String(r.employee_code || '').trim())
+    .find((c) => c.length > 0) || '';
+  const profileLitMonths = buildLitMonths(
+    payrollRecords as MonthRow[],
+    monthlyInsRecords as MonthRow[],
+    {
+      accountId: null,
+      nationalId: normNid(cleanNid || (masterEmp?.national_id as string) || (incomingRecord?.national_id as string) || ''),
+      employeeCode: String(employee_code || (masterEmp?.employee_code as string) || (incomingRecord?.employee_code as string) || rowCode).trim(),
     }
+  );
+  const profileBothMonths = profileLitMonths.filter((m) => m.source === 'both');
+
+  // The first month lit by BOTH sheets under the one rule (identity confirmed
+  // by national id and employee code together), not the first month that merely
+  // has a row in each sheet.
+  if (profileBothMonths.length) {
+    firstBoth = { year: profileBothMonths[0].year, month: profileBothMonths[0].month };
   }
 
+
   // Build complete history across all imported periods
+  const profileLitKeys = new Set(profileLitMonths.map((m) => m.key));
   const allMonthsHistory = availablePeriods.map((period) => {
     const payRec = payrollRecords.find(
       (p) => p.period_year === period.year && p.period_month === period.month
@@ -1465,9 +1546,15 @@ export async function getEmployeeFullDetails(params: {
       (m) => m.period_year === period.year && m.period_month === period.month
     );
 
-    const inPayroll = Boolean(payRec);
-    const inInsurance = Boolean(insRec);
-    const lit = inPayroll || inInsurance;
+    // Lit by the one rule: the row has to carry both his national id and his
+    // employee code. A row with only one of them is his data but not proof.
+    const lit = profileLitKeys.has(monthKey(period.year, period.month));
+    // The two flags come from the same rule as the month chip, never from a bare
+    // row match: an employee code is shared by several national ids in the same
+    // account, so a loose find lit another man's month (Hassan, 2026-12-08).
+    const litMonth = profileLitMonths.find((m) => m.key === monthKey(period.year, period.month));
+    const inPayroll = litMonth ? litMonth.source === 'payroll' || litMonth.source === 'both' : false;
+    const inInsurance = litMonth ? litMonth.source === 'insurance' || litMonth.source === 'both' : false;
 
     const statusSummary = plainMonthState(period.hasPayroll, period.hasInsurance, inPayroll, inInsurance);
 
@@ -1543,32 +1630,10 @@ export async function getEmployeeFullDetails(params: {
     }
   }
 
-  // Fetch sheet_data records for this employee
-  const sheetOrConds: string[] = [];
-  if (masterEmp?.id) sheetOrConds.push(`employee_id.eq.${masterEmp.id}`);
-  if (hasValidNid) {
-    sheetOrConds.push(`row_national_id.eq.${cleanNid}`);
-  } else {
-    if (targetNid) sheetOrConds.push(`row_national_id.eq.${targetNid}`);
-  }
-
-  let allSheetRecords: Array<{
-    sheet_id: string;
-    row_data: Record<string, unknown>;
-    dynamic_sheets?: { sheet_name: string; display_name: string; account_id?: number | null } | null;
-  }> = [];
-
-  if (sheetOrConds.length > 0) {
-    const { data: sRows } = await supabaseService
-      .from('sheet_data')
-      .select('sheet_id, row_data, dynamic_sheets(sheet_name, display_name, account_id)')
-      .or(sheetOrConds.join(','))
-      .eq('is_latest', true)
-      .order('created_at', { ascending: false });
-    if (sRows) {
-      allSheetRecords = sRows as unknown as typeof allSheetRecords;
-    }
-  }
+  // The sheet rows were asked for right after wave 1, keyed by the same
+  // employee id and national id this block used to build its filter from.
+  const __sheetT0 = Date.now();
+  const allSheetRecords: SheetRowRec[] = await sheetRecordsP;
 
   // Rows whose national ID column is missing or shifted are found by the employee code, but only
   // inside the employee's OWN account (codes repeat across EG/MG/GASCO/DMC) and only when the row
@@ -1594,6 +1659,7 @@ export async function getEmployeeFullDetails(params: {
     }
   }
 
+  if (process.env.DETAILS_TIMING) console.log(`[details] sheet_data ${Date.now() - __sheetT0}ms rows=${allSheetRecords.length}`);
   // Organize by sheet_name
   const sheetsByName: Record<string, Record<string, unknown>[]> = {};
   for (const sr of allSheetRecords) {
@@ -1782,9 +1848,10 @@ export async function getEmployeeFullDetails(params: {
   const unifiedProfile: UnifiedEmployeeProfile = {
     found: Boolean(masterEmp || allSheetRecords.length > 0 || incomingRecord),
     masterId: masterEmp?.id as string || null,
-    companyAccount: (incomingRecord?.company_account as string) || (masterEmp?.company_account as string) || (requestedAccount && requestedAccount !== '—' ? requestedAccount : null), // no default: unknown stays unknown
+    // The master is the settled account; the warad company cell is a label from its tab.
+    companyAccount: (masterEmp?.company_account as string) || (incomingRecord?.company_account as string) || (requestedAccount && requestedAccount !== '—' ? requestedAccount : null), // no default: unknown stays unknown
     employeeCode: cleanDbCode || targetCode,
-    employeeName: cleanDbName || targetName,
+    employeeName: cleanDbName || (masterEmp?.employee_name as string) || targetName,
     nationalId: cleanDbNid || targetNid,
     currentStatus: cleanDbStatus,
     jobTitle: cleanDbJob,
@@ -1809,7 +1876,11 @@ export async function getEmployeeFullDetails(params: {
   };
 
   // Company account: only evidence-supported sources. No fallback.
-  const companyAccount = (incomingRecord?.company_account as string) || (masterEmp?.company_account as string) || (requestedAccount && requestedAccount !== '—' ? requestedAccount : null);
+  // The master's account is the settled one; the warad row's company cell is a label
+  // that can come from a tab name («... (من EGYPT GAS)») inside another company's file.
+  // The disagreement is still reported, but the file never shows the wrong company
+  // while the master says otherwise (Hassan, 2026-12-08).
+  const companyAccount = (masterEmp?.company_account as string) || (incomingRecord?.company_account as string) || (requestedAccount && requestedAccount !== '—' ? requestedAccount : null);
   // Explicit account display: an unresolved contradiction must NEVER render
   // as one definitive company. Surface both labeled sources + unresolved.
   const codeOfId = (id: number | null) => id === null ? null : ((allAccounts || []).find((a) => a.id === id)?.account_code ?? String(id));
@@ -1846,8 +1917,9 @@ export async function getEmployeeFullDetails(params: {
   const masterStatusStr = String(masterEmp?.current_status || '');
   const masterLooksInactive = /غير|not active|منته|ملغ/i.test(masterStatusStr);
   const masterLooksActive = /مستمر|active|نشط/i.test(masterStatusStr) && !/غير|not/i.test(masterStatusStr);
-  // ── S1 Calculation (استمارة س1 - بداية الاشتراك) ──
-  const s1Common = findCommonMonth(payrollRecords, monthlyInsRecords, 'first');
+  const s1Common = profileBothMonths.length
+    ? { year: profileBothMonths[0].year, month: profileBothMonths[0].month, attendance_days: profileBothMonths[0].attendanceDays }
+    : null;
   const recordedS1Date = (incomingRecord?.subscription_start_date as string) || (masterEmp?.insurance_start_date as string) || (socialInsData?.subscriptionStartDate as string) || null;
   const s1_calculation = computeS1Date(s1Common?.year, s1Common?.month, s1Common?.attendance_days, recordedS1Date);
 
@@ -1855,15 +1927,19 @@ export async function getEmployeeFullDetails(params: {
   const hasResignation = resignationRecords.length > 0;
   // The status is computed from the data, never read from the stored status text
   // (Hassan, 2026-12-07: nothing stored may contradict the rule).
-  const computedActivity = computeActivity(
-    {
-      company_account: companyAccount,
-      employee_code: (masterEmp?.employee_code as string) || (incomingRecord?.employee_code as string) || null,
-      national_id: (masterEmp?.national_id as string) || (incomingRecord?.national_id as string) || null,
-      employee_name: (masterEmp?.employee_name as string) || (incomingRecord?.employee_name as string) || null,
-    },
-    await loadActivityContext()
-  );
+  // One person's months, not the whole table: the table-wide sweep cost the
+  // first details request ~50s on a cold instance (measured 2026-12-08). The
+  // context was started right after wave 1; computeActivity reads only the
+  // resolved account, so that is the one context asked for.
+  const computedActivity = computeActivity(activityInput, await activityP);
+  lap('activity');
+  // Temporary equivalence check (DETAILS_TIMING only): the same person resolved
+  // from the table-wide sweep must land on the same state, or the cheaper read
+  // is not a drop-in replacement.
+  if (process.env.DETAILS_EQUIV) {
+    const tableWide = computeActivity(activityInput, await loadActivityContext());
+    console.log(`[details] ${tableWide.state === computedActivity.state ? 'ACTIVITY MATCH' : 'ACTIVITY MISMATCH'} nid=${activityInput.national_id} perPerson=${computedActivity.state} table=${tableWide.state}`);
+  }
   const isActive = computedActivity.state === 'active';
   // When monthly inputs are withheld (unresolved account conflict) there is
   // NO basis for an affirmative employment/termination claim: absence of
@@ -1879,7 +1955,17 @@ export async function getEmployeeFullDetails(params: {
         status: 'insufficient_data' as const,
         message: 'السجلات الشهرية محجوبة — يحتاج مراجعة',
       }
-    : computeS6Date(findCommonMonth(payrollRecords, monthlyInsRecords, 'last'), isActive, hasResignation);
+    : computeS6Date(
+        profileBothMonths.length
+          ? {
+              year: profileBothMonths[profileBothMonths.length - 1].year,
+              month: profileBothMonths[profileBothMonths.length - 1].month,
+              attendance_days: profileBothMonths[profileBothMonths.length - 1].attendanceDays,
+            }
+          : null,
+        isActive,
+        hasResignation
+      );
 
   // Generic cross-source field conflicts recorded by the consolidation
   // merge (same-fact disagreement between independent sources, no automatic
@@ -1924,35 +2010,145 @@ export async function getEmployeeFullDetails(params: {
     conflicts.push(`تعارض ${label}: ${parts} — لم تُختر قيمة تلقائيًا ويحتاج مراجعة`);
   }
 
-  const exactRows = masterEmp?.person_uid ? await getExactRowsForPerson(String(masterEmp.person_uid)) : [];
+  const exactRows = await exactRowsP;
+  lap('exactRows');
 
-    const resolvedActivity = await activityOf({
-    company_account: (resolvedAccountId === null ? null : ((allAccounts || []).find((a) => a.id === resolvedAccountId)?.account_code ?? null)) ?? (requestedAccount || null),
-    employee_code: employee_code || null,
-    national_id: hasValidNid ? cleanNid : (national_id || null),
-    employee_name: employee_name || null,
-  });
+  const resolvedActivity = await resolvedActivityP;
   const resignationRow = resignationRecords[0] as { resignation_date?: string | null; supply_date?: string | null } | undefined;
-  const resolvedState = await resolveEmployeeState({
+  // The state is decided over facts this request already holds: the warad rows,
+  // the official print date, and the س1/وظيفة cells of the sheet rows above.
+  // resolveEmployeeState stays the batch path (search) and would re-read all four.
+  const stateInput = {
     national_id: hasValidNid ? cleanNid : (national_id || null),
     s6ComputedDate: s6_calculation?.calculatedDate ?? null,
     s1ComputedDate: s1_calculation?.calculatedDate ?? null,
     s1RecordedDate: s1_calculation?.recordedDate ?? null,
     resignation: {
       found: hasResignation,
-      date: resignationRow?.resignation_date ?? null,
+      // One date, and only when the sheet's own rows agree on it (Hassan, 2026-12-09).
+      date: resignationDateOf(resignationRecords as Array<{ resignation_date?: string | null }>),
       supplyDate: resignationRow?.supply_date ?? null,
       crm: (incomingRecord?.crm_number as string | undefined) ?? null,
     },
     activity: resolvedActivity,
-  });
+    systemNumber: (incomingRecord?.insurance_number as string) || (masterEmp?.insurance_number as string) || null,
+    s1SocialDate: socialS1FromRows(activityNid, allSheetRecords),
+    jobTitleSheet: jobTitleFromRows(activityNid, allSheetRecords),
+  };
+  const resolvedState = buildResolvedState(stateInput, await waradRowsP, await printDateP);
+  lap('resolvedState');
+  if (process.env.DETAILS_EQUIV) {
+    // Temporary proof that the preloaded facts decide the same state the batch
+    // resolver would: same input, its own four reads.
+    const { resolveEmployeeState: legacyResolve } = await import('@/lib/employeeReconciliation');
+    const legacy = await legacyResolve(stateInput);
+    const a = JSON.stringify(resolvedState);
+    const b = JSON.stringify(legacy);
+    console.log(`[details] STATE ${a === b ? 'MATCH' : 'MISMATCH'}${a === b ? '' : ` new=${a} legacy=${b}`}`);
+  }
+  // A code that two sources disagree about is shown, never resolved by the app.
+  const payrollCodeRow = await payrollCodeRowsP;
+  lap('payrollCode');
+  const payrollCode = (payrollCodeRow.data || [])
+    .map((r: { employee_code: string | null }) => r.employee_code)
+    .find((c) => normCode(c)) || null;
+  const codeDisagreement = compareSourcedCodes([
+    { source: 'الماستر', code: (masterEmp?.employee_code as string) || null },
+    { source: 'وارد التأمينات', code: (incomingRecord?.employee_code as string) || null },
+    { source: 'شيت الريزاين', code: (resignationRecords[0]?.employee_code as string) || null },
+    { source: 'المرتبات', code: payrollCode },
+  ]);
+
+  // Person-level code resolution. A single row can be code-less while the same
+  // person's own records carry the code (the برنت row, the master). Take it from
+  // the person, and say in plain words where it came from, so the source is
+  // visible and nothing looks invented. Only a person with no code anywhere
+  // stays without one.
+  // Same man under a second national id: surface it, never merge it and never
+  // delete a row. The id that carries the payroll and the insurance is the one
+  // treated as the person; a near-identical id carrying nothing is its variant.
+  let possibleDuplicates: PossibleDuplicate[] = [];
+  if (hasValidNid && masterEmp) {
+    const masterName = String(masterEmp.employee_name || '').trim();
+    const nameHead = masterName.split(/\s+/).slice(0, 3).join(' ');
+    if (nameHead.length >= 4) {
+      // Accounts are written «M.G» in one row and «MG» in another, so compare the
+      // resolved account, not the text.
+      const acctKey = (v: unknown): string | null => {
+        const id = resolveAccountText(v);
+        return id !== null ? String(id) : (String(v || '').trim().toLowerCase() || null);
+      };
+      const hasDataOf = hasDataOfNid;
+      const { data: nameRows } = await dupNameRowsP;
+      lap('dupNameRows');
+      const target = {
+        national_id: cleanNid,
+        employee_name: masterName,
+        company_account: acctKey(masterEmp.company_account),
+        employee_code: (masterEmp.employee_code as string) || null,
+        has_data: await dupSelfHasDataP,
+      };
+      for (const row of ((nameRows || []) as { national_id: string | null; employee_code: string | null; employee_name: string | null; company_account: string | null }[])) {
+        if (!row.national_id || row.national_id === cleanNid) continue;
+        if (possibleDuplicates.some((d) => d.national_id === row.national_id)) continue;
+        const candidate = {
+          national_id: row.national_id,
+          employee_name: row.employee_name,
+          company_account: acctKey(row.company_account),
+          employee_code: row.employee_code,
+          has_data: false,
+        };
+        // Cheap filters first, so the payroll/insurance check only runs on a real candidate.
+        if (!classifySamePerson(target, candidate)) continue;
+        candidate.has_data = await hasDataOf(row.national_id);
+        const relation = classifySamePerson(target, candidate);
+        if (!relation) continue;
+        possibleDuplicates.push({
+          national_id: row.national_id,
+          employee_name: row.employee_name,
+          employee_code: row.employee_code,
+          company_account: row.company_account,
+          tier: relation.tier,
+          relation: relation.relation,
+          digit_distance: relation.digitDistance,
+          has_data: candidate.has_data,
+        });
+      }
+    }
+  }
+
+  const personCodeOf = (v: unknown): string | null => normCode(v) || null;
+  const personRowCode = personCodeOf(incomingRecord?.employee_code);
+  let personCode: string | null = null;
+  let personCodeSource: string | null = null;
+  if (personRowCode) {
+    personCode = personRowCode;
+    personCodeSource = null; // the row under the person's own eyes needs no explanation
+  } else {
+    const masterCode = personCodeOf(masterEmp?.employee_code) || personCodeOf(cleanDbCode);
+    if (masterCode) {
+      personCode = masterCode;
+      personCodeSource = 'من الماستر';
+    } else {
+      const otherRow = (data || []).find((r) => personCodeOf(r.employee_code));
+      if (otherRow) {
+        personCode = personCodeOf(otherRow.employee_code);
+        const ft = String(otherRow.form_type || '').trim();
+        personCodeSource = ft ? `من سجل آخر لنفس الرقم القومي: ${ft}` : 'من سجل آخر لنفس الرقم القومي';
+      }
+    }
+  }
+
   return {
     exact_rows: exactRows,
     field_conflicts: fieldConflicts,
+    possible_duplicates: possibleDuplicates,
+    code_disagreement: codeDisagreement,
     identifiers: {
       national_id: national_id || (incomingRecord?.national_id as string) || cleanDbNid || null,
-      employee_code: employee_code || (incomingRecord?.employee_code as string) || cleanDbCode || null,
-      employee_name: employee_name || (incomingRecord?.employee_name as string) || cleanDbName || null,
+      employee_code: personCode || employee_code || (incomingRecord?.employee_code as string) || cleanDbCode || null,
+      employee_code_source: personCodeSource,
+      employee_name: employee_name || (incomingRecord?.employee_name as string) || cleanDbName || (masterEmp?.employee_name as string) || null,
     },
     conflicts,
     accountDisplay,
@@ -1979,9 +2175,11 @@ export async function getEmployeeFullDetails(params: {
       insuranceValue: (masterEmp?.insurance_status as string) || null,
       source: 'employees_master',
     },
+    national_id_check: checkNationalId(hasValidNid ? cleanNid : (national_id || null)),
     resignation: {
       found: resignationRecords.length > 0,
       records: resignationRecords,
+      resignation_date: resignationDateOf(resignationRecords as Array<{ resignation_date?: string | null }>),
       message: resignationRecords.length > 0
         ? `تم العثور على ${resignationRecords.length} سجل في ملف RES.`
         : 'لم يتم العثور على سجل مطابق في ملف RES المستورد',
@@ -2004,4 +2202,4 @@ export async function getEmployeeFullDetails(params: {
     s1_calculation,
     s6_calculation,
   };
-          }
+}

@@ -1,7 +1,8 @@
 import 'server-only';
 import { supabaseService } from './supabaseServer';
 import { fetchAllRows } from './pagedSelect';
-import { computeActivity, loadActivityContext, type Activity, type ActivityState } from './activityStatus';
+import { computeActivity, loadActivityContextRecent, type Activity, type ActivityState } from './activityStatus';
+import { isVisibleAccountId, visibleAccountOf } from './visibleAccounts';
 
 // One read of the employee table, kept in memory, so a list request costs no database round trips.
 // The data only changes when an import runs, so a 15 minute cache is enough; the refresh button
@@ -9,6 +10,7 @@ import { computeActivity, loadActivityContext, type Activity, type ActivityState
 
 export type EmpRow = {
   id: string;
+  account_id: number | null;
   company_account: string | null;
   employee_code: string | null;
   national_id: string | null;
@@ -31,7 +33,7 @@ export type EmpRow = {
   last_updated_at: string | null;
 };
 
-export const COLS = `id, company_account, employee_code, national_id, employee_name,
+export const COLS = `id, account_id, company_account, employee_code, national_id, employee_name,
   current_status, current_job_title, current_region, current_department,
   insurance_number, insurance_status, insurance_salary, insurance_job_title, insurance_start_date,
   hire_date, resignation_date, last_working_day,
@@ -61,22 +63,29 @@ async function build(): Promise<Snapshot> {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (supabaseService as any).from('employees_master').select(COLS).order('id', { ascending: true }).range(from, to)
     ),
-    loadActivityContext(),
+    // Only غاز مصر and مودرن جاز are shown, and the activity rule reads the last
+    // two months of an account — so read those, not the whole table (2026-12-08).
+    loadActivityContextRecent([1, 2]),
   ]);
   const activity = new Map<string, Activity>();
   const by_status: Record<string, number> = {};
+  // Only غاز مصر and مودرن جاز are shown. The other accounts' rows stay in the
+  // database; this read simply never carries them into the app (2026-12-08).
+  const visible = rows.filter((r) => isVisibleAccountId(r.account_id));
+
   const by_account: Record<string, number> = {};
   const by_activity: Record<string, number> = {};
-  for (const r of rows) {
+  for (const r of visible) {
     const a = computeActivity(r, actx);
     activity.set(r.id, a);
     const st = r.current_status ?? 'غير محدد';
     by_status[st] = (by_status[st] ?? 0) + 1;
-    const acc = r.company_account ?? 'غير محدد';
+    // One chip per account: the five spellings in the master fold to EG and MG.
+    const acc = visibleAccountOf(r.company_account) ?? r.company_account ?? 'غير محدد';
     by_account[acc] = (by_account[acc] ?? 0) + 1;
     by_activity[a.state] = (by_activity[a.state] ?? 0) + 1;
   }
-  return { rows, activity, by_status, by_account, by_activity, loadedAt: Date.now(), loadMs: Date.now() - t0 };
+  return { rows: visible, activity, by_status, by_account, by_activity, loadedAt: Date.now(), loadMs: Date.now() - t0 };
 }
 
 /** The cached snapshot. Concurrent callers share one build; force=true rebuilds now. */

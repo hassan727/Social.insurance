@@ -6,8 +6,9 @@
 // account's own rule (lib/monthLighting.ts), never per code.
 
 import { supabaseService } from '@/lib/supabaseServer';
-import { monthLightsUp } from '@/lib/monthLighting';
+import { buildLitMonths, type MonthRow } from '@/lib/monthLighting';
 import { getSnapshot } from '@/lib/employeeSnapshot';
+import { computeActivity, loadActivityContextForPeople } from '@/lib/activityStatus';
 import type { SearchCandidate } from '@/lib/lookupService';
 import { nidProblem, holdReason } from '@/lib/reviewFlags';
 
@@ -27,6 +28,11 @@ type PayRow = {
 const MAX_CARDS = 60;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NID_RE = /^[0-9]{14}$/;
+/**
+ * Above this many people a search keeps the table-wide snapshot instead of
+ * reading each person's own rows: a list of hundreds would be hundreds of reads.
+ */
+const PER_PERSON_ACTIVITY_LIMIT = 25;
 
 export function normName(s: string | null | undefined): string {
   return String(s || '')
@@ -81,7 +87,10 @@ export async function searchRecords(term: string, scope?: string | null, mode?: 
   const mConds: string[] = [];
   if (wantName) mConds.push(`employee_name.ilike.${namePattern(safe)}`);
   if (wantCode && codeLike) { mConds.push(`employee_code.eq.${safe}`, `operating_no.ilike.${safe}%`); }
-  if (wantNid && /^[0-9]{3,13}$/.test(digitsRun)) mConds.push(`national_id.like.%${digitsRun}%`);
+  // The national id is the exact 14-digit id and nothing else (Hassan, 2026-12-09).
+  // A partial id finds nobody: a substring match answered «15 موظف» for five
+  // digits and put 15 strangers in front of the operator.
+  if (wantNid && /^[0-9]{14}$/.test(digitsRun)) mConds.push(`national_id.eq.${digitsRun}`);
   if (!mode && isUuid) { mConds.push(`person_uid.eq.${safe}`, `person_id.eq.${safe}`, `id.eq.${safe}`); }
   const mSel = 'id, account_id, employee_code, national_id, employee_name, operating_no, person_id, person_uid, current_status, insurance_status, current_job_title, insurance_number, hire_date, phone_number';
   let mq = supabaseService.from('employees_master').select(mSel).or(mConds.join(',')).limit(200);
@@ -91,7 +100,7 @@ export async function searchRecords(term: string, scope?: string | null, mode?: 
   const pConds: string[] = [];
   if (wantName) pConds.push(`employee_name.ilike.${namePattern(safe)}`);
   if (wantCode && codeLike) { pConds.push(`employee_code.eq.${safe}`, `sap_code.eq.${safe}`); }
-  if (wantNid && /^[0-9]{3,13}$/.test(digitsRun)) pConds.push(`national_id.like.%${digitsRun}%`);
+  if (wantNid && /^[0-9]{14}$/.test(digitsRun)) pConds.push(`national_id.eq.${digitsRun}`);
   if (mConds.length === 0 && pConds.length === 0) return [];
   const pSel = 'account_id, employee_code, employee_name, national_id, person_id, period_year, period_month, sap_code, review_status, note';
   let pq = supabaseService.from('monthly_payroll_records').select(pSel).or(pConds.join(',')).limit(1500);
@@ -136,12 +145,15 @@ export async function searchRecords(term: string, scope?: string | null, mode?: 
   }
 
   const masterList = [...masters.values()];
-  // 5) Months per record, scoped to the record's own account
+  // 5) Months per record, from every account the person appears in. Hassan
+  // 2026-12-07: a month lights when the person is in that month's payroll or
+  // insurance whichever account they belong to, so a person whose master row
+  // sits in EG still lights the months Modern Gas paid him for.
   const pids = masterList.map((m) => m.person_id).filter(Boolean) as string[];
   const nids = masterList.map((m) => m.national_id).filter((n): n is string => !!n && NID_RE.test(n));
   const monthsOf = async (table: 'monthly_payroll_records' | 'monthly_insurance_records') => {
     const rows: Array<{ account_id: number; person_id: string | null; national_id: string | null; period_year: number; period_month: number }> = [];
-    const sel = 'account_id, person_id, national_id, period_year, period_month';
+    const sel = 'account_id, person_id, national_id, employee_code, period_year, period_month';
     for (let i = 0; i < pids.length; i += 150) {
       const { data } = await supabaseService.from(table).select(sel).in('person_id', pids.slice(i, i + 150)).limit(5000);
       rows.push(...((data || []) as unknown as typeof rows));
@@ -170,7 +182,35 @@ export async function searchRecords(term: string, scope?: string | null, mode?: 
   ]);
 
   const out: SearchCandidate[] = [];
-  const snap = await getSnapshot();
+  // A search needs the activity of the people it found, not of the whole table.
+  // getSnapshot() reads all 9,825 master rows plus the two latest payroll months
+  // of every account: measured 20.3 s on its own, and the first search after a
+  // restart waited 10 s for the card because of it (2026-12-09). The per-person
+  // context reads only the rows of the people in hand. A wide list (a name
+  // search returning hundreds) keeps the snapshot: that many people would be
+  // that many reads.
+  const perPerson = masterList.length > 0 && masterList.length <= PER_PERSON_ACTIVITY_LIMIT;
+  const actCtx = perPerson
+    ? await loadActivityContextForPeople(masterList.map((m) => ({
+        company_account: accById.get(m.account_id ?? -1)?.account_code ?? null,
+        employee_code: m.employee_code,
+        national_id: m.national_id,
+        employee_name: m.employee_name,
+      })))
+    : null;
+  const snap = actCtx ? null : await getSnapshot();
+  const activityStateOf = (m: MasterRow) =>
+    actCtx
+      ? computeActivity(
+          {
+            company_account: accById.get(m.account_id ?? -1)?.account_code ?? null,
+            employee_code: m.employee_code,
+            national_id: m.national_id,
+            employee_name: m.employee_name,
+          },
+          actCtx
+        ).state
+      : (snap?.activity.get(m.id)?.state ?? null);
   const monthKey = (y: number, m: number) => `${y}-${m}`;
   const latest = (keys: string[]) => keys
     .map((k) => k.split('-').map(Number) as [number, number])
@@ -178,12 +218,18 @@ export async function searchRecords(term: string, scope?: string | null, mode?: 
 
   for (const m of masterList) {
     const acc = m.account_id !== null ? accById.get(m.account_id) : undefined;
-    const mine = (r: { account_id: number; person_id: string | null; national_id: string | null }) =>
-      r.account_id === m.account_id &&
-      ((m.person_id && r.person_id === m.person_id) || (m.national_id && NID_RE.test(m.national_id) && r.national_id === m.national_id));
-    const pSet = new Set(payRows.filter(mine).map((r) => monthKey(r.period_year, r.period_month)));
-    const iSet = new Set(insRows.filter(mine).map((r) => monthKey(r.period_year, r.period_month)));
-    const lit = [...new Set([...pSet, ...iSet])].filter((k) => monthLightsUp(acc?.account_code, pSet.has(k), iSet.has(k)));
+    // His rows in every account he appears in, then the one lighting rule: a
+    // month lights when that month's row carries both his national id and his
+    // employee code (lib/monthLighting.ts).
+    const mine = (r: { person_id: string | null; national_id: string | null }) =>
+      (m.person_id && r.person_id === m.person_id) ||
+      (m.national_id && NID_RE.test(m.national_id) && r.national_id === m.national_id);
+    const litMonths = buildLitMonths(
+      payRows.filter(mine) as MonthRow[],
+      insRows.filter(mine) as MonthRow[],
+      { accountId: null, nationalId: m.national_id, employeeCode: m.employee_code }
+    );
+    const lit = litMonths.map((x) => x.key);
     const lat = latest(lit);
     const mFlag = nidProblem(m.national_id);
     out.push({
@@ -201,7 +247,7 @@ export async function searchRecords(term: string, scope?: string | null, mode?: 
       record_kind: 'master',
       operating_no: m.operating_no,
       status: m.current_status,
-      activity_state: snap.activity.get(m.id)?.state ?? null,
+      activity_state: activityStateOf(m),
       insurance_status: m.insurance_status,
       insurance_number: m.insurance_number,
       job_title: m.current_job_title,
@@ -216,10 +262,13 @@ export async function searchRecords(term: string, scope?: string | null, mode?: 
 
   for (const [key, u] of unlinked) {
     const acc = accById.get(u.account_id);
+    // A payroll row with no valid national id has no second key to prove the
+    // month with, so this card keeps the established fallback: the same code AND
+    // the same name inside the same account. The card is flagged for review.
     const months = new Set(unlinkedRows
       .filter((r) => r.account_id === u.account_id && r.employee_code === u.code && normName(r.employee_name) === normName(u.name))
       .map((r) => monthKey(r.period_year, r.period_month)));
-    const lit = [...months].filter((k) => monthLightsUp(acc?.account_code, true, false));
+    const lit = [...months];
     const lat = latest(lit);
     out.push({
       id: `unlinked:${key}`,
