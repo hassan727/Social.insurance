@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { searchEmployees } from '@/lib/lookupService';
 import { resolveEmployeeStatesBulk } from '@/lib/employeeReconciliation';
+import { resolveS1 } from '@/lib/subscriptionDates';
 import { searchRecords } from '@/lib/accountSearch';
 import { visibleAccountOf } from '@/lib/visibleAccounts';
 import { supabaseService } from '@/lib/supabaseServer';
@@ -106,6 +107,11 @@ export async function GET(request: Request) {
         ...r,
         insurance_state: resolved.insurance.state,
         insurance_source_label: resolved.insurance.sourceLabel,
+        // س1: one answer for the card's date and its ✓/✗ line — the same decision
+        // function the employee file uses. The candidate's own computed value (from
+        // that month's attendance) is the computed side; his س1 row in أرقام وارد
+        // التأمين, when there is one, is the supplied side and wins.
+        s1_info: resolveS1(r.s1_info ?? null, resolved.warad.s1Date),
         warad_s1_date: resolved.warad.s1Date,
         warad_s6_date: resolved.warad.s6Date,
         system_number: resolved.systemNumber ?? r.insurance_number ?? null,

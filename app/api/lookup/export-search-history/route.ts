@@ -101,44 +101,31 @@ function fullDate(v: unknown): string {
 }
 
 // ══════════════════════════════════════════════════════════════════
-// حل تاريخ بداية الاشتراك (س1) مع إعطاء الأولوية القصوى للتاريخ المحسوب الفعلي
+// حل تاريخ بداية الاشتراك (س1)
+// The export carries the one date the app decided: the س1 row in أرقام وارد
+// التأمين when it exists, else the date computed from that month's attendance.
+// The raw row value and the «first both month» are never stand-ins for it — a
+// month and a year are not a date, and day 1 was never a rule (2026-12-09).
 // ══════════════════════════════════════════════════════════════════
 function resolveS1StartDate(result: AnyRecord, rec: AnyRecord, s1Info: AnyRecord): string {
-  // أولوية 1: التاريخ المعدل يدوياً إن وُجد تاريخ كامل صريح
-  const manual = extractExactDate(result.subscription_start_date);
-  if (manual) return manual;
-
-  // أولوية 2: التاريخ المحسوب بالمعادلة الفعلية من الحضور (s1_info.calculatedDate أو recordedDate)
-  const calc = extractExactDate(s1Info.calculatedDate) || extractExactDate(s1Info.recordedDate);
-  if (calc) return calc;
-
-  // أولوية 3: استخراج من نص المعادلة أو رسالة س1
-  const fromFormula = extractExactDate(s1Info.formula) || extractExactDate(s1Info.message);
-  if (fromFormula) return fromFormula;
-
-  // أولوية 4: إذا كان مسجل كشهر وسنة فقط في أول ظهور أو الاشتراك
-  if (result.subscription_start_date) return fullDate(result.subscription_start_date);
-  if (result.first_both_month) return fullDate(result.first_both_month);
-  if (rec.first_both_month) return fullDate(rec.first_both_month);
-
+  const decided = extractExactDate(s1Info.calculatedDate);
+  if (decided) return decided;
+  const supplied = extractExactDate(s1Info.recordedDate);
+  if (supplied) return supplied;
   return '—';
 }
 
 // ══════════════════════════════════════════════════════════════════
 // حل تاريخ نهاية الاشتراك (س6) باليوم والشهر والسنة
+// A س6 date exists only for a person with a resignation record, and only from
+// the last month he is in both payroll and insurance. A توريد date is when the
+// form was filed, not when cover ended, so it is never used as س6 (2026-12-09).
 // ══════════════════════════════════════════════════════════════════
 function resolveS6EndDate(result: AnyRecord, rec: AnyRecord, s6Info: AnyRecord, cl: AnyRecord): string {
-  // أولوية 1: التاريخ المحسوب أو المسجل بالاستقالات (s6_info.calculatedDate أو recordedDate أو lastWorkingDay)
-  const calc = extractExactDate(s6Info.calculatedDate) || extractExactDate(s6Info.recordedDate) || extractExactDate(s6Info.lastWorkingDay);
+  const resigned = Boolean(rec.has_resignation || result.has_resignation || cl.res_ready_for_s6 || cl.res_supplied_s6);
+  if (!resigned) return '—';
+  const calc = extractExactDate(s6Info.calculatedDate);
   if (calc) return calc;
-
-  // أولوية 2: تاريخ التوريد من الشيك ليست
-  const clDate = extractExactDate(cl.res_supply_date);
-  if (clDate) return clDate;
-
-  // أولوية 3 محذوفة: كان يستخرج تاريخاً من نص الرسالة أو الملاحظات، وهذا يخترع
-  // يوم نهاية خدمة من جملة. الحقول المحسوبة فقط هي المصدر.
-
   return '—';
 }
 
@@ -167,7 +154,7 @@ function resolveDetailsAndNotes(rec: AnyRecord, result: AnyRecord, s1Info: AnyRe
   if (s1Info.status === 'calculated' && s1Date) {
     return `جاهز س1 (${s1Date})`;
   } else if (s1Info.status === 'recorded' && s1Date) {
-    return `مسجل س1 (${s1Date})`;
+    return `متورد س1 (${s1Date})`;
   } else if (s1Info.status === 'manual_review') {
     return 'س1 يحتاج مراجعة';
   } else if (s1Date) {

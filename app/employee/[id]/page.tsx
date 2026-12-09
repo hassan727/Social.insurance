@@ -45,7 +45,7 @@ interface EmployeeMaster {
   completeness_score: number;
   resolved?: {
     insurance?: { state?: string | null } | null;
-    s1?: { date?: string | null; source?: string | null } | null;
+    s1?: { date?: string | null; source?: string | null; basis?: 'supplied' | 'computed' | 'none' | null; message?: string | null } | null;
     jobTitle?: string | null;
     activityLabel?: string | null;
     statusLine?: string | null;
@@ -764,7 +764,7 @@ export default function EmployeeProfilePage({
                 />
                 <InfoRow label="الأجر التأميني" value={cv('insurance_salary', emp.insurance_salary != null ? formatEgp(emp.insurance_salary) : null)} accent={ca('insurance_salary', 'var(--warn-tone-5)')} />
                 <InfoRow label="الوظيفة في التأمينات" value={cv('insurance_job_title', emp.insurance_job_title)} accent={ca('insurance_job_title')} />
-                <InfoRow label="تاريخ بداية الاشتراك" value={emp.resolved?.s1?.date ? dmy(emp.resolved.s1.date) : '—'} icon={<Calendar style={{ width: 9, height: 9 }} />} accent={ca('insurance_start_date')} />
+                <InfoRow label="تاريخ بداية الاشتراك" value={emp.resolved?.s1?.date ? `${dmy(emp.resolved.s1.date)}${emp.resolved.s1.basis === 'supplied' ? ' — متورد' : ' — محسوب'}` : (emp.resolved?.s1?.message || '—')} icon={<Calendar style={{ width: 9, height: 9 }} />} accent={ca('insurance_start_date')} />
               </div>
             </SectionCard>
 

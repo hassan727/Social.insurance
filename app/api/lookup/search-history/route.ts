@@ -165,7 +165,7 @@ export async function GET(request: NextRequest) {
       // S1 Readiness
       let s1Readiness = '—';
       if (s1Info.status === 'calculated') s1Readiness = `جاهز س1 (${str(s1Info.calculatedDate || s1Info.recordedDate)})`;
-      else if (s1Info.status === 'recorded') s1Readiness = `مسجل (${str(s1Info.recordedDate)})`;
+      else if (s1Info.status === 'recorded') s1Readiness = `متورد (${str(s1Info.recordedDate || s1Info.calculatedDate)})`;
       else if (s1Info.status === 'manual_review') s1Readiness = 'يحتاج مراجعة';
 
       // S6 Readiness
@@ -216,7 +216,7 @@ export async function GET(request: NextRequest) {
         insurance_number: str(result.insurance_number),
         job_title: str(result.job_title),
         insurance_job_title: str(result.insurance_job_title),
-        subscription_start_date: str(result.subscription_start_date || record.first_both_month),
+        subscription_start_date: str(nested(result, 's1_info').calculatedDate || result.subscription_start_date),
         phone_number: str(result.phone_number),
         checklist_note: str(cl.checklist_note),
         insurance_eligibility: eligibility,

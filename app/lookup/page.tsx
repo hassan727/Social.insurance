@@ -14,6 +14,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import * as XLSX from 'xlsx';
 import type { SearchCandidate, EmployeeDetailsResult, MonthAvailability } from '@/lib/lookupService';
 import { monthSourceLabel, monthStatusPhrase, type MonthSource } from '@/lib/monthLighting';
+import { computeS1Date } from '@/lib/subscriptionDates';
 import { searchIsReady } from '@/lib/searchInput';
 import { resolveChips, activityFromText } from '@/lib/employeeState';
 import StatusChips from '@/components/StatusChips';
@@ -634,22 +635,19 @@ export default function LookupPage() {
   };
 
   // Recompute the S1 start date from the month picked in the top month bar with the
-  // existing rule: (days in month - attendance days + 1). Returns null on 'auto'
-  // (default behavior stays) or when the chosen month cannot yield
-  // a date (missing/zero/overflow attendance), in which case the existing
-  // calculated/recorded value remains displayed.
+  // one formula the app has: days in month − attendance + 1 (lib/subscriptionDates.ts).
+  // Returns null on 'auto' (default behavior stays) or when the chosen month cannot
+  // yield a date (missing/zero/overflow attendance), in which case the default
+  // calculated value remains displayed.
   const s1OverrideFor = (c: SearchCandidate): { date: string; formula: string; monthLabel?: string } | null => {
     const sel = s1EmpMonths[c.id];
     if (!sel || !c.s1_months) return null;
     const rec = c.s1_months.find((mm) => mm.year === sel.year && mm.month === sel.month);
-    if (!rec || !rec.attendance_days) return null;
-    const att = parseFloat(String(rec.attendance_days).replace(/[^\d.]/g, ''));
-    const dim = new Date(sel.year, sel.month, 0).getDate();
-    if (isNaN(att) || att <= 0 || att > dim) return null;
-    const day = Math.round(dim - att + 1);
-    const ds = String(day).padStart(2, '0');
-    const ms = String(sel.month).padStart(2, '0');
-    return { date: `${ds}/${ms}/${sel.year}`, formula: `${dim} - ${att} + 1 = ${day} (${ds}/${ms}/${sel.year})`, monthLabel: `${sel.month}/${sel.year}` };
+    if (!rec) return null;
+    const calc = computeS1Date(sel.year, sel.month, rec.attendance_days, null);
+    if (calc.basis !== 'computed' || !calc.calculatedDate) return null;
+    const [yy, mm, dd] = calc.calculatedDate.split('-');
+    return { date: `${dd}/${mm}/${yy}`, formula: calc.formula, monthLabel: `${sel.month}/${sel.year}` };
   };
 
   // Why a picked month yields no س1: say it, instead of silently showing the
@@ -1512,7 +1510,21 @@ export default function LookupPage() {
                         ? `حالة شهر (${searchTargetPeriod.split('-')[1]}/${searchTargetPeriod.split('-')[0]})`
                         : '';
                       const s1Ov = s1OverrideFor(c);
-                      const s1Date = dmy(s1Ov?.date || c.s1_info?.calculatedDate || c.s1_info?.recordedDate || '');
+                      // One answer for س1: the date the resolver decided — supplied in
+                      // أرقام وارد التأمين, or computed from that month's attendance —
+                      // with the words that say which. A month picked in the bar above
+                      // overrides the date and says it was computed from that month
+                      // (Hassan, 2026-12-09: the ✗/✓ line and the date must never disagree).
+                      const s1Info = c.s1_info;
+                      const s1Date = dmy(s1Ov?.date || s1Info?.calculatedDate || '');
+                      const s1Basis = s1Ov ? 'picked' : (s1Info?.basis ?? (s1Info?.recordedDate ? 'supplied' : 'none'));
+                      const s1Note = s1Basis === 'picked'
+                        ? `محسوب من شهر ${s1Ov?.monthLabel}`
+                        : s1Basis === 'supplied'
+                          ? 'متورد في أرقام وارد التأمين'
+                          : s1Basis === 'computed'
+                            ? 'محسوب من الحضور — مش متورد'
+                            : (s1Info?.message || 'مفيش تاريخ');
                       const s6Date = c.s6_info?.calculatedDate ? dmy(c.s6_info.calculatedDate) : (c.s6_info?.status === 'active' ? 'مستمر' : (c.s6_info?.message || null));
                       const isRowSelected = selectedCandidate && (
                         selectedCandidate.id === c.id ||
@@ -1752,7 +1764,9 @@ export default function LookupPage() {
                               <div style={{ fontSize: 10, color: 'var(--info)', marginBottom: 4, fontWeight: 700 }}>بداية الاشتراك (س1)</div>
                               <div className="font-mono-pro" style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-0)' }}>
                                 <CopyableCellNumber value={s1Date} label="تاريخ بداية الاشتراك (س1)" />
-                                {s1Ov && <span style={{ fontSize: 9, color: 'var(--info)', marginRight: 6, fontWeight: 700 }}>(محسوب من شهر {s1Ov.monthLabel})</span>}
+                                <span style={{ fontSize: 9, marginRight: 6, fontWeight: 700, color: s1Basis === 'supplied' ? 'var(--success)' : s1Basis === 'none' ? 'var(--warn)' : 'var(--info)' }}>
+                                  ({s1Note})
+                                </span>
                               </div>
                               {s1PickedNote(c) && (
                                 <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--warn)', marginTop: 4 }}>{s1PickedNote(c)}</div>
@@ -1985,14 +1999,17 @@ export default function LookupPage() {
                           {
                             icon: '📅',
                             label: 'بداية الاشتراك (س1)',
+                            // The same answer the card shows: supplied in أرقام وارد التأمين,
+                            // or computed from attendance, with the word that says which.
                             value: (() => {
-                              const v = details.s1_calculation?.calculatedDate || details.incomingInsurance.record?.subscription_start_date;
-                              if (v) return dmy(v);
-                              return details.s1_calculation?.status === 'insufficient_data' ? '—' : null;
+                              const s1 = details.resolved?.s1;
+                              if (!s1) return null;
+                              if (!s1.date) return s1.message || '—';
+                              return `${dmy(s1.date)} — ${s1.basis === 'supplied' ? 'متورد' : 'محسوب'}`;
                             })(),
                             mono: true,
-                            colorFn: (_v?: string) => 'var(--info)',
-                            copy: !!(details.s1_calculation?.calculatedDate || details.incomingInsurance.record?.subscription_start_date)
+                            colorFn: (_v?: string) => details.resolved?.s1?.basis === 'supplied' ? 'var(--success)' : 'var(--info)',
+                            copy: !!details.resolved?.s1?.date
                           },
                           {
                             icon: '📅',

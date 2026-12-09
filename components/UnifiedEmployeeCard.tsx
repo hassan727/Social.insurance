@@ -161,9 +161,19 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                   س1 · تاريخ بداية الاشتراك
                 </span>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 4 }}>
-                  <span className="font-mono-pro" style={{ fontSize: 24, fontWeight: 900, color: s1?.calculatedDate ? 'var(--info)' : s1?.recordedDate ? 'var(--ink-0)' : 'var(--warn)' }}>
-                    {dmy(s1?.calculatedDate || s1?.recordedDate || '') || '—'}
+                  <span className="font-mono-pro" style={{ fontSize: 24, fontWeight: 900, color: s1?.calculatedDate ? (s1?.basis === 'supplied' ? 'var(--success)' : 'var(--info)') : 'var(--warn)' }}>
+                    {dmy(s1?.calculatedDate || '') || '—'}
                   </span>
+                </div>
+                {/* Where the date comes from, in its own words: supplied in أرقام وارد التأمين,
+                    or computed from that month's attendance. With no attendance there is no
+                    date, and the line says why (Hassan, 2026-12-09). */}
+                <div style={{ fontSize: 11, fontWeight: 700, marginTop: 6, color: s1?.basis === 'supplied' ? 'var(--success)' : s1?.basis === 'computed' ? 'var(--info)' : 'var(--warn)' }}>
+                  {s1?.basis === 'supplied'
+                    ? 'متورد في أرقام وارد التأمين'
+                    : s1?.basis === 'computed'
+                      ? `محسوب من الحضور — مش متورد (${s1?.formula})`
+                      : (s1?.message || 'مفيش تاريخ بداية اشتراك')}
                 </div>
               </div>
               {(s1?.calculatedDate || s1?.recordedDate) && (

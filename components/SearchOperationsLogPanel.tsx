@@ -416,6 +416,8 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
   const openEditModal = (item: HistoryItem) => {
     setEditingItem(item);
     const raw = (item.raw_result || {}) as Record<string, unknown>;
+    // The س1 date the search decided: the one shown on the card, not a month.
+    const rawS1Date = String((raw.s1_info as Record<string, unknown> | undefined)?.calculatedDate || raw.subscription_start_date || '');
     setEditForm({
       // هوية الموظف — من الحقول المباشرة أولاً ثم من JSONB كاحتياط
       employee_name: item.employee_name || (raw.employee_name as string) || '',
@@ -424,7 +426,10 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
       // تأمين
       insurance_number:      item.insurance_number || (raw.insurance_number as string) || '',
       insurance_job_title:   (raw.insurance_job_title as string) || '',
-      subscription_start_date: item.first_both_month || (raw.subscription_start_date as string) || (raw.first_both_month as string) || '',
+      // A month is not a date: the field carries the س1 date the search decided
+      // (supplied in أرقام وارد التأمين, else computed), never «5 / 2026»
+      // (Hassan, 2026-12-09).
+      subscription_start_date: rawS1Date,
       insurance_status:      item.insurance_status || 'تم التجهيز',
       discrepancy_note:      item.discrepancy_note || '',
       // عمل

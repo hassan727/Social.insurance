@@ -3,6 +3,7 @@ import { getOfficialPrintDate } from '@/lib/officialPrintRecord';
 import type { Activity } from '@/lib/employeeState';
 import { parseAnyDate } from '@/lib/dates';
 import { resignationChipLabel } from '@/lib/sheetDates';
+import { resolveS1, type S1CalculationInfo, type S1Resolution } from '@/lib/subscriptionDates';
 
 /**
  * One place that resolves a person's insurance, activity, س6 and resignation facts
@@ -80,8 +81,13 @@ export interface ResolvedEmployeeState {
   insurance: InsuranceResolution;
   activity: { state: Activity; months: string[]; reason?: string };
   s6: S6Resolution;
-  /** start of subscription (س1): one owner, latest source wins */
-  s1: { date: string | null; source: string };
+  /**
+   * start of subscription (س1): one answer, one owner. Either the date his س1 row
+   * in أرقام وارد التأمين carries (basis 'supplied') or the date computed from
+   * that month's attendance (basis 'computed'), with the words that say which
+   * (Hassan, 2026-12-09). The card's ✓/✗ line and its date both read this.
+   */
+  s1: S1Resolution;
   /**
    * What شيت وارد التأمينات itself holds for this person: whether a س1 form and
    * a س6 form were supplied, with their dates. This is what the card and the
@@ -249,11 +255,13 @@ export interface ReconcileInput {
   national_id: string | null;
   /** the computed س6 end date from the monthly sheets, when one was computed */
   s6ComputedDate?: string | null;
-  /** the computed س1 start date from the monthly sheets, when one was computed */
-  s1ComputedDate?: string | null;
-  /** the س1 date recorded in the source rows, when there is one */
-  s1RecordedDate?: string | null;
-  /** the س1 date in the social insurance sheet (شيت التأمينات) */
+  /**
+   * the س1 the monthly sheets give when no س1 row exists in أرقام وارد التأمين:
+   * computed from that month's attendance, or 'none' with the reason. A supplied
+   * date on the person's وارد row overrides it inside buildResolvedState.
+   */
+  s1?: S1CalculationInfo | null;
+  /** a start date another sheet carries (شيت التأمينات); evidence only, never س1 */
   s1SocialDate?: string | null;
   /** the job title recorded in the sheets (Database sheet, الوظيفة) */
   jobTitleSheet?: string | null;
@@ -466,24 +474,31 @@ export function buildResolvedState(
     }
   }
 
-  // ── س1: latest of the sheet date, the recorded date and the computed one ──
-  const s1Winner = earliestFact([
-    // The recorded date is the one the sheet carries, not a س1 form in وارد التأمين
-    // (a man can have the date with no س1 row at all). Named for what it is (2026-12-08).
-    { value: input.s1RecordedDate || null, date: ymd(input.s1RecordedDate), source: 'شيت التأمينات (Social.insurance)' },
-    { value: input.s1SocialDate || null, date: ymd(input.s1SocialDate), source: 'شيت التأمينات' },
-    { value: input.s1ComputedDate || null, date: ymd(input.s1ComputedDate), source: 'شهور المرتبات والتأمينات' },
-  ].filter((f) => f.value));
-  const s1 = s1Winner
-    ? { date: ymd(s1Winner.value) || ymd(s1Winner.date), source: s1Winner.source }
-    : { date: null as string | null, source: '' };
-  if (s1Winner) {
-    dateNotes.push(`بداية الاشتراك (س1): ${fmtDMY(s1.date)} — من ${s1.source}`);
-    // A recorded date with a calculation that could not run is not an unclear date:
-    // say the date and say why the machine could not compute one (Hassan, 2026-12-08).
-    if (!input.s1ComputedDate) {
-      dateNotes.push('س1: التاريخ المعروض هو المسجل في الشيت. الحساب الآلي لم يُنفَّذ لأن حضور الشهر المرجعي غير مسجل أو صفر.');
-    }
+  // ── س1: the person's own س1 row in أرقام وارد التأمين, else the attendance formula ──
+  // One decision (resolveS1): a س1 row in أرقام وارد التأمين gives the date and it is
+  // shown as supplied; with no such row the date is days − attendance + 1 of the
+  // reference month and it is shown as computed. Nothing else can produce a س1
+  // date — not the first day of a month, and not a start date from another sheet,
+  // which is kept here as evidence with its source named (Hassan, 2026-12-09).
+  const s1Rows = rows.filter((r) => ymd(r.subscription_start_date));
+  const s1Typed = s1Rows.filter((r) => normForm(r.form_type) === 'س1');
+  const waradS1 = latestFact(
+    (s1Typed.length ? s1Typed : s1Rows).map((r) => ({ value: 'س1', date: ymd(r.subscription_start_date), source: 'وارد التأمين' }))
+  );
+  const waradS1Date = waradS1 ? ymd(waradS1.date) : null;
+  const s1 = resolveS1(input.s1 ?? null, waradS1Date);
+  if (s1.date) {
+    dateNotes.push(
+      s1.basis === 'supplied'
+        ? `بداية الاشتراك (س1): ${fmtDMY(s1.date)} — متورد في أرقام وارد التأمين`
+        : `بداية الاشتراك (س1): ${fmtDMY(s1.date)} — محسوب (${s1.formula})، ومش متورد في أرقام وارد التأمين`
+    );
+  } else {
+    dateNotes.push(`بداية الاشتراك (س1): مفيش تاريخ — ${s1.message}`);
+  }
+  const otherStart = ymd(input.s1SocialDate);
+  if (otherStart && otherStart !== s1.date) {
+    dateNotes.push(`شيت التأمينات فيه تاريخ بداية اشتراك ${fmtDMY(otherStart)} — مش مصدر س1، معروض للتأكيد فقط`);
   }
 
   // ── س6: latest of the movement in وارد التأمين, the computed month, the resignation ──
@@ -505,12 +520,8 @@ export function buildResolvedState(
     (s6Typed.length ? s6Typed : s6Rows).map((r) => ({ value: 'س6', date: ymd(r.subscription_end_date), source: 'وارد التأمين' }))
   );
   // س1 / س6 exactly as شيت وارد التأمينات carries them: the form's own date,
-  // never the row's record date, and never a stored status word.
-  const s1Rows = rows.filter((r) => ymd(r.subscription_start_date));
-  const s1Typed = s1Rows.filter((r) => normForm(r.form_type) === 'س1');
-  const waradS1 = latestFact(
-    (s1Typed.length ? s1Typed : s1Rows).map((r) => ({ value: 'س1', date: ymd(r.subscription_start_date), source: 'وارد التأمين' }))
-  );
+  // never the row's record date, and never a stored status word. (waradS1 is read
+  // above, where the س1 decision is made.)
   const resignationFound = !!input.resignation?.found;
 
   // Hassan 2026-12-07: س6 has one source only — the last month where the person
@@ -624,7 +635,7 @@ export function buildResolvedState(
     statusLine,
     gapLine,
     warad: {
-      s1Date: waradS1 ? ymd(waradS1.date) : null,
+      s1Date: waradS1Date,
       s6Date: waradS6 ? ymd(waradS6.date) : null,
       movement: insurance.movement,
     },

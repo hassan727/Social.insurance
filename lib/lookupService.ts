@@ -526,9 +526,12 @@ async function enrichPersonDrafts(
         }));
 
         // ── س1: first month in both sheets, from that month's attendance ──
+        // The date his own س1 row in أرقام وارد التأمين carries is decided with
+        // the rest of the resolved state (buildResolvedState), so the card's date
+        // and its ✓/✗ line come from one answer. Here only the attendance formula
+        // is computed; a month with no attendance yields no date, never day 1.
         const s1Month = bothMonths[0] ?? null;
-        const recordedS1 = (incomingData?.data?.subscription_start_date as string) || (p.subscription_start_date as string) || null;
-        const s1_info = computeS1Date(s1Month?.year, s1Month?.month, s1Month?.attendanceDays, recordedS1);
+        const s1_info = computeS1Date(s1Month?.year, s1Month?.month, s1Month?.attendanceDays, null);
 
         // ── س6: the last month in both sheets, day after his last attended day ──
         // الحالة تأتي من القاعدة المحسوبة (استقالة ثم آخر شهرين)، مش من نص الحالة المخزن.
@@ -1920,8 +1923,9 @@ export async function getEmployeeFullDetails(params: {
   const s1Common = profileBothMonths.length
     ? { year: profileBothMonths[0].year, month: profileBothMonths[0].month, attendance_days: profileBothMonths[0].attendanceDays }
     : null;
-  const recordedS1Date = (incomingRecord?.subscription_start_date as string) || (masterEmp?.insurance_start_date as string) || (socialInsData?.subscriptionStartDate as string) || null;
-  const s1_calculation = computeS1Date(s1Common?.year, s1Common?.month, s1Common?.attendance_days, recordedS1Date);
+  // The supplied س1 date comes from the person's own row in أرقام وارد التأمين and
+  // is applied inside buildResolvedState; here the attendance formula is computed.
+  const s1_calculation = computeS1Date(s1Common?.year, s1Common?.month, s1Common?.attendance_days, null);
 
   // ── S6 Calculation (س6 - نهاية الاشتراك): last month in both payroll and insurance ──
   const hasResignation = resignationRecords.length > 0;
@@ -2021,8 +2025,8 @@ export async function getEmployeeFullDetails(params: {
   const stateInput = {
     national_id: hasValidNid ? cleanNid : (national_id || null),
     s6ComputedDate: s6_calculation?.calculatedDate ?? null,
-    s1ComputedDate: s1_calculation?.calculatedDate ?? null,
-    s1RecordedDate: s1_calculation?.recordedDate ?? null,
+    // The computed س1, decided together with the person's own س1 row in the resolver.
+    s1: s1_calculation,
     resignation: {
       found: hasResignation,
       // One date, and only when the sheet's own rows agree on it (Hassan, 2026-12-09).
@@ -2199,7 +2203,9 @@ export async function getEmployeeFullDetails(params: {
     activity: resolvedState.activity,
     resolved: resolvedState,
     unifiedProfile,
-    s1_calculation,
+    // One answer for س1: the resolved state's, so the date and the ✓/✗ line on the
+    // same screen can never be two different decisions (Hassan, 2026-12-09).
+    s1_calculation: resolvedState.s1,
     s6_calculation,
   };
 }
