@@ -75,39 +75,28 @@ const insOf = (v: unknown) => {
 
 const PAGE = 1000;
 /**
- * Read a table page by page: the client caps a single response at 1,000 rows.
- * The first page carries the exact count, and the rest are fetched in parallel
- * batches: the invoice table alone is 58 pages, and doing them one after another
- * took 55 s on the first call.
+ * Read a table page by page. Pages are fetched four at a time and the read stops
+ * on the first short page: the invoice table is 58 pages, and asking Postgres for
+ * an exact count plus deep offsets on it timed out on the serverless runtime
+ * (2026-12-13). Every query here is filtered to a month or a tab, so each one
+ * reads a small slice.
  */
 async function readAll<T>(
-  build: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null; count?: number | null }>
+  build: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>
 ): Promise<T[]> {
-  const first = await build(0, PAGE - 1);
-  if (first.error) throw new Error(first.error.message);
-  const out: T[] = [...((first.data || []) as T[])];
-  const total = typeof first.count === 'number' ? first.count : null;
-  if (total !== null) {
-    const ranges: Array<[number, number]> = [];
-    for (let from = PAGE; from < total; from += PAGE) ranges.push([from, Math.min(from + PAGE - 1, total - 1)]);
-    const BATCH = 8;
-    for (let i = 0; i < ranges.length; i += BATCH) {
-      const chunk = ranges.slice(i, i + BATCH);
-      const pages = await Promise.all(chunk.map(([a, b]) => build(a, b)));
-      for (const p of pages) {
-        if (p.error) throw new Error(p.error.message);
-        out.push(...((p.data || []) as T[]));
-      }
+  const out: T[] = [];
+  const STEP = 4;
+  for (let base = 0; base < 200000; base += PAGE * STEP) {
+    const ranges = Array.from({ length: STEP }, (_, i) => [base + i * PAGE, base + i * PAGE + PAGE - 1] as [number, number]);
+    const pages = await Promise.all(ranges.map(([a, b]) => build(a, b)));
+    let short = false;
+    for (const p of pages) {
+      if (p.error) throw new Error(p.error.message);
+      const rows = (p.data || []) as T[];
+      out.push(...rows);
+      if (rows.length < PAGE) { short = true; break; }
     }
-    return out;
-  }
-  // No count came back: fall back to sequential paging.
-  for (let from = PAGE; from < 120000; from += PAGE) {
-    const { data, error } = await build(from, from + PAGE - 1);
-    if (error) throw new Error(error.message);
-    const page = (data || []) as T[];
-    out.push(...page);
-    if (page.length < PAGE) break;
+    if (short) break;
   }
   return out;
 }
@@ -133,7 +122,7 @@ export async function findInsuranceNumberConflicts(): Promise<Collected> {
   const masters = await readAll<{ id: string; national_id: string | null; employee_code: string | null; employee_name: string | null; insurance_number: string | null; company_account: string | null }>(
     (from, to) => supabaseService
       .from('employees_master')
-      .select('id, national_id, employee_code, employee_name, insurance_number, company_account', { count: 'exact' })
+      .select('id, national_id, employee_code, employee_name, insurance_number, company_account')
       .in('account_id', [1, 2])
       .not('national_id', 'is', null)
       .order('id')
@@ -150,16 +139,23 @@ export async function findInsuranceNumberConflicts(): Promise<Collected> {
     pairs.push({ nid, value, ref: { label: 'الماستر', sheet: null, row: null } });
   }
 
-  // 2) The insurance invoices, one row per month.
-  const invoices = await readAll<{ national_id: string | null; insurance_number: string | null; period_year: number | null; period_month: number | null }>(
-    (from, to) => supabaseService
-      .from('monthly_insurance_records')
-      .select('national_id, insurance_number, period_year, period_month', { count: 'exact' })
-      .in('account_id', [1, 2])
-      .not('insurance_number', 'is', null)
-      .order('id')
-      .range(from, to)
-  );
+  // 2) The insurance invoices, one month at a time: a filtered month is a few
+  //    thousand rows, while one range over all 58k rows times out.
+  type InvRow = { national_id: string | null; insurance_number: string | null; period_year: number | null; period_month: number | null };
+  const invoices: InvRow[] = [];
+  for (let m = 1; m <= 12; m++) {
+    const rows = await readAll<InvRow>(
+      (from, to) => supabaseService
+        .from('monthly_insurance_records')
+        .select('national_id, insurance_number, period_year, period_month')
+        .in('account_id', [1, 2])
+        .eq('period_month', m)
+        .not('insurance_number', 'is', null)
+        .order('id')
+        .range(from, to)
+    );
+    invoices.push(...rows);
+  }
   for (const r of invoices) {
     const nid = nidOf(r.national_id);
     const value = insOf(r.insurance_number);
@@ -172,7 +168,7 @@ export async function findInsuranceNumberConflicts(): Promise<Collected> {
     const rows = await readAll<{ row_number: number | null; row_national_id: string | null; ins: string | null }>(
       (from, to) => supabaseService
         .from('sheet_data')
-        .select('row_number, row_national_id, ins:row_data->>الرقم التامينى', { count: 'exact' })
+        .select('row_number, row_national_id, ins:row_data->>الرقم التامينى')
         .eq('sheet_id', tab.id)
         .order('row_number')
         .range(from, to)

@@ -13,6 +13,10 @@ import { findInsuranceNumberConflicts, invalidateInsuranceNumberConflicts } from
 
 const digits = (v: unknown) => String(v ?? '').replace(/\D/g, '');
 
+// The first read after a deploy walks every invoice month and every tab: give it
+// room instead of being cut off mid-scan.
+export const maxDuration = 60;
+
 export async function GET() {
   try {
     const { conflicts, scanned, at } = await findInsuranceNumberConflicts();
