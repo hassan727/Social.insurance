@@ -12,6 +12,8 @@ interface Conflict {
   account: string;
   field: string | null;
   canReview?: boolean;
+  reviewNote?: string;
+  alreadyMatches?: boolean;
   employee: { id: string | null; name: string | null; code: string | null; nationalId: string | null; account: string | null };
   currentValue: string;
   proposedValue: string;
@@ -46,7 +48,7 @@ export default function ConflictReviewPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/conflicts?account=${encodeURIComponent(account)}&status=${status}&limit=300`, { cache: 'no-store' });
+      const res = await fetch(`/api/conflicts?account=${encodeURIComponent(account)}&status=${status}&limit=500`, { cache: 'no-store' });
       const data = await res.json();
       if (!data.success) throw new Error(data.error || 'تعذر قراءة التعارضات');
       setRows(data.conflicts || []);
@@ -186,7 +188,7 @@ export default function ConflictReviewPage() {
                         <FileSpreadsheet style={{ width: 12, height: 12, color: 'var(--info-tone-2)' }} />
                         <span>
                           {p.source ? `${p.source} — ` : ''}
-                          {p.sheet ? `${p.sheet} — صف ${p.row}` : 'المصدر نفسه'}
+                          {p.sheet ? (p.row > 0 ? `${p.sheet} — صف ${p.row}` : p.sheet) : 'المصدر نفسه'}
                           {p.value ? ` — القيمة «${p.value}»` : ''}
                           {p.column && p.sheet ? ` — عمود «${p.column}»` : ''}
                           {p.lastImport ? ` — آخر استيراد ${dmy(p.lastImport)}` : p.rowDate ? ` — تاريخ الصف ${dmy(p.rowDate)}` : ''}
@@ -224,16 +226,27 @@ export default function ConflictReviewPage() {
                   <button
                     type="button"
                     disabled={saving === row.id}
-                    onClick={() => resolve(row, '', 'تمت المراجعة من صفحة التعارضات، ولم يُغيَّر شيء في الماستر', 'reviewed')}
-                    style={{ padding: '7px 12px', borderRadius: 8, border: '1px solid #e2e8f0', background: '#fff', fontWeight: 800, fontSize: 12, cursor: 'pointer' }}
+                    onClick={() =>
+                      resolve(
+                        row,
+                        '',
+                        row.alreadyMatches
+                          ? 'الماستر مطابق للقيمة الأخرى بالفعل، وأُغلق التعارض دون تغيير'
+                          : 'تمت المراجعة من صفحة التعارضات، ولم يُغيَّر شيء في الماستر',
+                        'reviewed'
+                      )
+                    }
+                    style={{ padding: '7px 12px', borderRadius: 8, border: '1px solid var(--line)', background: 'var(--white)', fontWeight: 800, fontSize: 12, cursor: 'pointer' }}
                   >
-                    {saving === row.id ? 'جارٍ التسجيل…' : 'تمت المراجعة — لا تغيير'}
+                    {saving === row.id ? 'جارٍ التسجيل…' : row.alreadyMatches ? 'إغلاق التعارض — الماستر مطابق' : 'تمت المراجعة — لا تغيير'}
                   </button>
-                  <span style={{ fontSize: 11.5, color: '#92400e' }}>لا توجد قيمة أخرى تُعتمد هنا، والقرار في الرقم القومي أو الكود ليس من هذه الصفحة.</span>
+                  <span style={{ fontSize: 11.5, color: 'var(--ink-3, var(--text-muted))', maxWidth: 620, lineHeight: 1.6 }}>
+                    {row.reviewNote || 'لا توجد قيمة تُعتمد هنا.'}
+                  </span>
                 </div>
               )}
               {!row.resolved && !row.field && !row.canReview && (
-                <div style={{ fontSize: 11.5, color: '#92400e' }}>هذا التعارض يحتاج قرارًا في رقم قومي أو كود، ولا يُحسم من هذه الصفحة.</div>
+                <div style={{ fontSize: 11.5, color: 'var(--ink-3, var(--text-muted))' }}>{row.reviewNote || 'هذا التعارض للمراجعة فقط.'}</div>
               )}
             </div>
           ))}

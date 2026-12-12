@@ -1814,7 +1814,6 @@ export default function LookupPage() {
                                 push('التاريخ', f?.recordDate ? dmy(f.recordDate) : null);
                                 push('سبب الانتهاء', f?.terminationReason);
                                 push('الوظيفة', f?.jobTitle);
-                                push('رقم السيستم', c.system_number);
                                 return items;
                               })()}
                             />
@@ -2423,10 +2422,9 @@ export default function LookupPage() {
                                 { label: 'التأمين في الدليل', value: details.masterStatus?.insuranceValue },
                                 { label: 'بداية الاشتراك', value: details.incomingInsurance.record?.subscription_start_date ? dmy(details.incomingInsurance.record.subscription_start_date) : undefined, mono: true },
                                 { label: 'نهاية الاشتراك', value: details.incomingInsurance.record?.subscription_end_date ? dmy(details.incomingInsurance.record.subscription_end_date) : undefined, mono: true },
-                                // وارد التأمينات نفسه: هل فيه س1؟ هل فيه س6 بتاريخه؟ ورقم السيستم (Hassan, 2026-12-07)
+                                // وارد التأمينات نفسه: هل فيه س1؟ هل فيه س6 بتاريخه؟ (Hassan, 2026-12-07)
                                 { label: 'س1 في وارد التأمينات', value: details.resolved?.warad.s1Date ? `متورد — ${dmy(details.resolved.warad.s1Date)}` : 'مش متورد', mono: true },
                                 { label: 'س6 في وارد التأمينات', value: details.resolved?.warad.s6Date ? `متورد — ${dmy(details.resolved.warad.s6Date)}` : 'مش متورد', mono: true },
-                                { label: 'رقم السيستم', value: details.resolved?.systemNumber || undefined, mono: true, accent: 'var(--primary)' },
                                 { label: 'سبب الانتهاء', value: details.incomingInsurance.record?.termination_reason },
                               ].map((item, i) => <DataRow key={i} {...item} />)}
                             </div>
