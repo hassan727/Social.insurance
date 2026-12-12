@@ -27,7 +27,7 @@ interface Conflict {
 }
 
 interface InsuranceSourceRef { label: string; sheet: string | null; row: number | null }
-interface InsuranceValue { value: string; count: number; sources: InsuranceSourceRef[] }
+interface InsuranceValue { value: string; count: number; sources: InsuranceSourceRef[]; heldBy: { nationalId: string; employeeName: string | null }[] }
 interface InsuranceConflict {
   nationalId: string;
   employeeId: string | null;
@@ -247,6 +247,11 @@ export default function ConflictReviewPage() {
                           </div>
                         </div>
                         <div style={{ flex: 1, minWidth: 220, fontSize: 11.5, color: 'var(--ink-2)', lineHeight: 1.7 }}>
+                          {v.heldBy.length > 0 && (
+                            <div style={{ color: 'var(--danger-tone-3)', fontWeight: 800, marginBottom: 4 }}>
+                              مسجل بالفعل لشخص آخر: {v.heldBy.map((h) => h.employeeName || h.nationalId).join('، ')}
+                            </div>
+                          )}
                           {v.sources.map((src, i) => (
                             <div key={`${src.label}-${src.row ?? ''}-${i}`}>
                               {src.row ? `${src.label} — صف ${src.row}` : src.label}
@@ -255,11 +260,11 @@ export default function ConflictReviewPage() {
                         </div>
                         <button
                           type="button"
-                          disabled={insSaving === row.nationalId || row.masterValue === v.value}
+                          disabled={insSaving === row.nationalId || row.masterValue === v.value || v.heldBy.length > 0}
                           onClick={() => adoptInsurance(row, v.value)}
                           style={{ padding: '6px 12px', borderRadius: 8, border: 'none', background: isWinner ? 'var(--primary)' : 'var(--white)', color: isWinner ? 'var(--white)' : 'var(--ink-1)', fontWeight: 800, fontSize: 12, cursor: row.masterValue === v.value ? 'default' : 'pointer', opacity: row.masterValue === v.value ? 0.6 : 1 }}
                         >
-                          {row.masterValue === v.value ? 'هو الماستر حاليًا' : insSaving === row.nationalId ? 'جارٍ الحفظ…' : isWinner ? 'اعتماد الأغلبية في الماستر' : 'اعتماد هذه القيمة'}
+                          {v.heldBy.length > 0 ? 'مرفوض — رقم شخص آخر' : row.masterValue === v.value ? 'هو الماستر حاليًا' : insSaving === row.nationalId ? 'جارٍ الحفظ…' : isWinner ? 'اعتماد الأغلبية في الماستر' : 'اعتماد هذه القيمة'}
                         </button>
                       </div>
                     );

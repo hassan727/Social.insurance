@@ -33,6 +33,8 @@ export type InsuranceValue = {
   value: string;
   count: number;
   sources: InsuranceSourceRef[];
+  /** Other people whose master row already carries this number: never adopt it blindly. */
+  heldBy: { nationalId: string; employeeName: string | null }[];
 };
 
 export type InsuranceNumberConflict = {
@@ -192,16 +194,23 @@ export async function findInsuranceNumberConflicts(): Promise<Collected> {
   }
 
   const masterByNid = new Map<string, (typeof masters)[number]>();
+  const holdersOf = new Map<string, { nationalId: string; employeeName: string | null }[]>();
   for (const m of masters) {
     const nid = nidOf(m.national_id);
     if (nid && !masterByNid.has(nid)) masterByNid.set(nid, m);
+    const v = insOf(m.insurance_number);
+    if (v && nid) {
+      const list = holdersOf.get(v) ?? [];
+      list.push({ nationalId: nid, employeeName: m.employee_name ?? null });
+      holdersOf.set(v, list);
+    }
   }
 
   const conflicts: InsuranceNumberConflict[] = [];
   for (const [nid, list] of byPerson) {
     const groups = new Map<string, InsuranceValue>();
     for (const p of list) {
-      const g = groups.get(p.value) ?? { value: p.value, count: 0, sources: [] };
+      const g = groups.get(p.value) ?? { value: p.value, count: 0, sources: [], heldBy: [] };
       g.count += 1;
       // One entry per place: the master once, a month once, a tab row once.
       const key = `${p.ref.label}|${p.ref.row ?? ''}`;
@@ -210,8 +219,13 @@ export async function findInsuranceNumberConflicts(): Promise<Collected> {
     }
     if (groups.size < 2) continue;
 
-    const values = [...groups.values()].sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
+    const values = [...groups.values()]
+      .map((g) => ({ ...g, heldBy: (holdersOf.get(g.value) ?? []).filter((h) => h.nationalId !== nid) }))
+      .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
+    // A number that already belongs to another person is not a winner: two
+    // people would end up with one insurance number (found on 2026-12-13).
     const tie = values.length > 1 && values[0].count === values[1].count;
+    const blocked = !tie && values[0].heldBy.length > 0;
     const m = masterByNid.get(nid);
     conflicts.push({
       nationalId: nid,
@@ -221,8 +235,8 @@ export async function findInsuranceNumberConflicts(): Promise<Collected> {
       account: visibleAccountOf(m?.company_account) ?? '',
       masterValue: insOf(m?.insurance_number),
       values,
-      winner: tie ? null : values[0].value,
-      winnerCount: tie ? 0 : values[0].count,
+      winner: tie || blocked ? null : values[0].value,
+      winnerCount: tie || blocked ? 0 : values[0].count,
       total: list.length,
     });
   }

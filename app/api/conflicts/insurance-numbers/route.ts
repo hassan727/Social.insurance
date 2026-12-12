@@ -54,6 +54,20 @@ export async function POST(request: NextRequest) {
     const emp = rows && rows[0] ? rows[0] : null;
     if (!emp) return NextResponse.json({ success: false, error: 'لا يوجد سجل ماستر بهذا الرقم القومي' }, { status: 404 });
 
+    const { data: other } = await supabaseService
+      .from('employees_master')
+      .select('id, employee_name')
+      .eq('insurance_number', value)
+      .neq('id', emp.id)
+      .in('account_id', [1, 2])
+      .limit(1);
+    if (other && other.length > 0 && body.confirm !== true) {
+      return NextResponse.json(
+        { success: false, error: `الرقم ${value} مسجل بالفعل للموظف ${String((other[0] as { employee_name?: string }).employee_name ?? '')}` },
+        { status: 409 }
+      );
+    }
+
     const before = String(emp.insurance_number ?? '');
     const { error: updateError } = await supabaseService
       .from('employees_master')
