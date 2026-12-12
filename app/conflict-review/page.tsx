@@ -243,7 +243,8 @@ export default function ConflictReviewPage() {
                         <div style={{ minWidth: 130 }}>
                           <div style={{ fontSize: 15, fontWeight: 900, fontFamily: 'monospace' }}>{v.value}</div>
                           <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>
-                            {v.count} مرة{isWinner ? ' — الأغلبية' : row.winner ? '' : ' — تعادل'}
+                            {v.count} مرة
+                            {v.heldBy.length > 0 ? ' — الأكثر تكرارًا لكنه رقم شخص آخر' : isWinner ? ' — الأغلبية' : row.winner ? '' : ' — تعادل'}
                           </div>
                         </div>
                         <div style={{ flex: 1, minWidth: 220, fontSize: 11.5, color: 'var(--ink-2)', lineHeight: 1.7 }}>
@@ -271,7 +272,11 @@ export default function ConflictReviewPage() {
                   })}
                 </div>
                 {!row.winner && (
-                  <div style={{ marginTop: 8, fontSize: 11.5, color: 'var(--ink-3)' }}>القيم متعادلة، فمفيش أغلبية تحسم — الاختيار لك.</div>
+                  <div style={{ marginTop: 8, fontSize: 11.5, color: 'var(--ink-3)' }}>
+                    {row.values.some((v) => v.heldBy.length > 0)
+                      ? 'الأكثر تكرارًا مسجل بالفعل لشخص آخر، فمش هيتعتمد. راجع المصادر أو اختار قيمة مش مسجلة لحد.'
+                      : 'القيم متعادلة، فمفيش أغلبية تحسم — الاختيار لك.'}
+                  </div>
                 )}
               </div>
             ))}
