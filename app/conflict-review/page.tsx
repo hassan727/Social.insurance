@@ -26,6 +26,21 @@ interface Conflict {
   createdAt: string;
 }
 
+interface InsuranceSourceRef { label: string; sheet: string | null; row: number | null }
+interface InsuranceValue { value: string; count: number; sources: InsuranceSourceRef[] }
+interface InsuranceConflict {
+  nationalId: string;
+  employeeId: string | null;
+  employeeName: string | null;
+  employeeCode: string | null;
+  account: string;
+  masterValue: string;
+  values: InsuranceValue[];
+  winner: string | null;
+  winnerCount: number;
+  total: number;
+}
+
 // Only the two accounts the app works in. GASCO, DMC, UNK, INT and D05 never appear here.
 const ACCOUNTS = ['ALL', 'EG', 'MG'];
 
@@ -44,6 +59,10 @@ export default function ConflictReviewPage() {
   const [counts, setCounts] = useState({ open: 0, resolved: 0, total: 0 });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<string | null>(null);
+  const [insRows, setInsRows] = useState<InsuranceConflict[]>([]);
+  const [insLoading, setInsLoading] = useState(true);
+  const [insNote, setInsNote] = useState('');
+  const [insSaving, setInsSaving] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -61,6 +80,49 @@ export default function ConflictReviewPage() {
   }, [account, status]);
 
   useEffect(() => { load(); }, [load]);
+
+  // أرقام التأمين: تُفحص من المصادر نفسها (الماستر وفواتير التأمينات والتابات)،
+  // والقيمة المتكررة في أكتر المصادر هي الصح، والمخالف بيتعرض كتعارض.
+  const loadInsurance = useCallback(async () => {
+    setInsLoading(true);
+    try {
+      const res = await fetch('/api/conflicts/insurance-numbers', { cache: 'no-store' });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || 'تعذر فحص أرقام التأمين');
+      setInsRows(data.conflicts || []);
+      const s = data.scanned;
+      setInsNote(
+        s
+          ? `اتفحص ${s.people.toLocaleString('en-US')} شخص و${s.rows.toLocaleString('en-US')} قيمة من ${s.sources.length} مصدر: ${s.sources.join('، ')}`
+          : ''
+      );
+    } catch (err) {
+      setInsNote(err instanceof Error ? err.message : 'تعذر فحص أرقام التأمين');
+    } finally {
+      setInsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { loadInsurance(); }, [loadInsurance]);
+
+  const adoptInsurance = async (row: InsuranceConflict, value: string) => {
+    setInsSaving(row.nationalId);
+    try {
+      const res = await fetch('/api/conflicts/insurance-numbers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nationalId: row.nationalId, value }),
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || 'تعذر الحفظ');
+      toast.success(`تم حفظ ${value} في الماستر`);
+      await loadInsurance();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'تعذر الحفظ');
+    } finally {
+      setInsSaving(null);
+    }
+  };
 
   const resolve = async (row: Conflict, value: string, note: string, action?: 'reviewed') => {
     if (!row.field && action !== 'reviewed') { toast.error('هذا التعارض يحتاج قرارًا في الشيت نفسه'); return; }
@@ -140,6 +202,77 @@ export default function ConflictReviewPage() {
           </button>
         ))}
       </div>
+
+      <section style={{ marginBottom: 18 }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 4 }}>
+          <h2 style={{ fontSize: 15, fontWeight: 900, margin: 0 }}>أرقام التأمين</h2>
+          <span style={{ fontSize: 11.5, color: 'var(--ink-3, var(--text-muted))' }}>
+            {insLoading ? 'جارٍ الفحص…' : `${insRows.length} شخص عندهم أكتر من رقم في المصادر`}
+          </span>
+        </div>
+        <p style={{ margin: '0 0 10px', fontSize: 11.5, color: 'var(--ink-3, var(--text-muted))', lineHeight: 1.7 }}>
+          الرقم الفاضي يفضل فاضي، ومفيش تخمين. الرقم اللي بيتكرر في أكتر المصادر هو الصح، والمخالف بيتعرض هنا بمصادره.
+          {insNote ? ` — ${insNote}` : ''}
+        </p>
+        {insLoading ? (
+          <div style={{ padding: 14, textAlign: 'center', fontSize: 12, color: 'var(--ink-3, var(--text-muted))', border: '1px dashed var(--line)', borderRadius: 12 }}>
+            جارٍ فحص أرقام التأمين في كل المصادر…
+          </div>
+        ) : insRows.length === 0 ? (
+          <div style={{ padding: 14, textAlign: 'center', fontSize: 12, color: 'var(--ink-3, var(--text-muted))', border: '1px dashed var(--line)', borderRadius: 12 }}>
+            لا يوجد اختلاف في أرقام التأمين
+          </div>
+        ) : (
+          <div style={{ display: 'grid', gap: 10 }}>
+            {insRows.map((row) => (
+              <div key={row.nationalId} style={{ border: '1px solid var(--line)', borderRadius: 12, background: 'var(--white)', padding: 14 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: 8, marginBottom: 8 }}>
+                  <span style={{ fontWeight: 800, fontSize: 14 }}>{row.employeeName || 'بدون اسم'}</span>
+                  {row.employeeCode && <span style={{ fontSize: 11.5, color: 'var(--ink-3)' }}>كود {row.employeeCode}</span>}
+                  <span style={{ fontSize: 11.5, color: 'var(--ink-3)' }}>قومي {row.nationalId}</span>
+                  {row.account && <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 999, background: 'var(--bg)', color: 'var(--primary-tone-1)', fontWeight: 700 }}>{row.account}</span>}
+                  <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 999, background: 'var(--white-tone-3)', color: 'var(--danger-tone-3)', fontWeight: 700 }}>
+                    {row.total} قيمة في المصادر
+                  </span>
+                </div>
+                <div style={{ display: 'grid', gap: 8 }}>
+                  {row.values.map((v) => {
+                    const isWinner = row.winner === v.value;
+                    return (
+                      <div key={v.value} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 10, padding: 10, borderRadius: 10, border: '1px solid ' + (isWinner ? 'var(--success-a4)' : 'var(--line)'), background: isWinner ? 'var(--success-a08)' : 'var(--surface-2)' }}>
+                        <div style={{ minWidth: 130 }}>
+                          <div style={{ fontSize: 15, fontWeight: 900, fontFamily: 'monospace' }}>{v.value}</div>
+                          <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>
+                            {v.count} مرة{isWinner ? ' — الأغلبية' : row.winner ? '' : ' — تعادل'}
+                          </div>
+                        </div>
+                        <div style={{ flex: 1, minWidth: 220, fontSize: 11.5, color: 'var(--ink-2)', lineHeight: 1.7 }}>
+                          {v.sources.map((src, i) => (
+                            <div key={`${src.label}-${src.row ?? ''}-${i}`}>
+                              {src.row ? `${src.label} — صف ${src.row}` : src.label}
+                            </div>
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          disabled={insSaving === row.nationalId || row.masterValue === v.value}
+                          onClick={() => adoptInsurance(row, v.value)}
+                          style={{ padding: '6px 12px', borderRadius: 8, border: 'none', background: isWinner ? 'var(--primary)' : 'var(--white)', color: isWinner ? 'var(--white)' : 'var(--ink-1)', fontWeight: 800, fontSize: 12, cursor: row.masterValue === v.value ? 'default' : 'pointer', opacity: row.masterValue === v.value ? 0.6 : 1 }}
+                        >
+                          {row.masterValue === v.value ? 'هو الماستر حاليًا' : insSaving === row.nationalId ? 'جارٍ الحفظ…' : isWinner ? 'اعتماد الأغلبية في الماستر' : 'اعتماد هذه القيمة'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+                {!row.winner && (
+                  <div style={{ marginTop: 8, fontSize: 11.5, color: 'var(--ink-3)' }}>القيم متعادلة، فمفيش أغلبية تحسم — الاختيار لك.</div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       {loading ? (
         <div style={{ padding: 24, textAlign: 'center', fontSize: 13, color: 'var(--ink-3, var(--text-muted))' }}>جارٍ تحميل التعارضات…</div>
