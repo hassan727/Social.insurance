@@ -183,10 +183,10 @@ export async function GET() {
     }
   }
 
-  type ResRow = { id: string; national_id: string | null; person_name: string | null; resignation_date: string | null };
+  type ResRow = { id: string; national_id: string | null; employee_name: string | null; resignation_date: string | null };
   const res = await fetchAllRows<ResRow>((from, to) => sb
     .from('resignation_records')
-    .select('id, national_id, person_name, resignation_date')
+    .select('id, national_id, employee_name, resignation_date')
     .order('id', { ascending: true })
     .range(from, to));
   for (const r of res) {
@@ -199,7 +199,7 @@ export async function GET() {
       account_label: '—',
       year: null,
       month: null,
-      employee_name: r.person_name,
+      employee_name: r.employee_name,
       employee_code: null,
       national_id: r.national_id,
       column: 'تاريخ الاستقالة',
