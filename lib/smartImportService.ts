@@ -1297,7 +1297,12 @@ export async function importSheet(
         // 14-digit NID identifies a person. (Account scope enforced by the
         // cross-account guard below.)
         let matchedEmp: EmployeeLookup | null = null;
-        if (rawNatId && rawNatId.length === 14) {
+        // No performance code in the row = not an identity candidate at all.
+        // That is normal (the New tab exists for people who do not have a code
+        // yet), so it is neither a match nor a conflict: the row is stored and
+        // counted, never held for review as a mismatch.
+        const hasCodeKey = codeKey(rawCode) !== '';
+        if (rawNatId && rawNatId.length === 14 && hasCodeKey) {
           const found = byNatIdMap.get(rawNatId);
           if (found) {
             // OWNER RULE (2026-12-13): identity is code + exact name + national
