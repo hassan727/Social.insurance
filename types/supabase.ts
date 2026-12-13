@@ -704,6 +704,7 @@ export type Database = {
           raw_data: Json | null
           region: string | null
           review_status: string | null
+          source_row: number | null
           sap_code: string | null
         }
         Insert: {
@@ -723,6 +724,7 @@ export type Database = {
           raw_data?: Json | null
           region?: string | null
           review_status?: string | null
+          source_row?: number | null
           sap_code?: string | null
         }
         Update: {
@@ -742,6 +744,7 @@ export type Database = {
           raw_data?: Json | null
           region?: string | null
           review_status?: string | null
+          source_row?: number | null
           sap_code?: string | null
         }
         Relationships: [

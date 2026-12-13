@@ -5,7 +5,7 @@
 // calendar gives it, and a date column must hold a date. Both are reported with
 // the row's own words so the sheet can be corrected at its source.
 //
-// Reads are kept small on purpose: the month list comes from import_logs, each
+// Reads are kept small on purpose: the month list comes from the payroll table, each
 // month is one indexed read, and employees_master is read column by column
 // without consolidated_data (one page of it is 11 MB, which times the statement
 // out on its own).
@@ -59,24 +59,9 @@ async function build() {
   };
 
   // ── 1. Attendance longer than the month ───────────────────────────────────
-  // The months that exist per account are the months an import created.
-  type LogRow = { account_id: number | null; period_year: number | null; period_month: number | null; source_type: string | null };
-  let logs: LogRow[] = [];
-  try {
-    logs = await fetchAllRows<LogRow>((from, to) => sb
-      .from('import_logs')
-      .select('account_id, period_year, period_month, source_type')
-      .order('id', { ascending: true })
-      .range(from, to));
-  } catch (e) {
-    notes.push(`قراءة سجل الاستيراد فشلت: ${String((e as Error)?.message || e)}`);
-  }
-  const months = new Set<string>();
-  for (const l of logs) {
-    if (!l.period_year || !l.period_month || l.account_id === null) continue;
-    months.add(`${l.account_id}|${l.period_year}|${l.period_month}`);
-  }
-
+  // The months come from monthly_payroll_records itself: a month exists because
+  // it has rows, not because an import log says so. Each month is one indexed
+  // read, and the months run side by side.
   type PayrollRow = {
     id: string;
     account_id: number | null;
@@ -88,42 +73,82 @@ async function build() {
     attendance_days: string | null;
     source_row: number | null;
   };
-  for (const key of Array.from(months).sort()) {
-    const [accountId, year, month] = key.split('|').map(Number);
-    let page: PayrollRow[] = [];
-    try {
-      page = await fetchAllRows<PayrollRow>((from, to) => sb
-        .from('monthly_payroll_records')
-        .select('id, account_id, period_year, period_month, employee_name, employee_code, national_id, attendance_days, source_row')
-        .eq('account_id', accountId)
-        .eq('period_year', year)
-        .eq('period_month', month)
-        .in('attendance_days', HIGH_ATTENDANCE)
-        .range(from, to));
-    } catch (e) {
-      notes.push(`قراءة مرتبات ${month}/${year} فشلت: ${String((e as Error)?.message || e)}`);
-      continue;
-    }
-    for (const r of page) {
-      const reading = readAttendance(r.attendance_days, r.period_year, r.period_month);
-      if (reading.over <= 0 || reading.registered === null) continue;
-      rows.push({
-        kind: 'attendance',
-        account_id: r.account_id,
-        account_label: label(r.account_id),
-        year: Number(r.period_year),
-        month: Number(r.period_month),
-        employee_name: r.employee_name,
-        employee_code: r.employee_code,
-        national_id: r.national_id,
-        column: 'عدد ايام الحضور',
-        value: String(reading.registered),
-        reason: reading.overText || `مسجل ${reading.registered} يوم في شهر ${reading.daysInMonth}`,
-        source_row: r.source_row,
-        table: 'monthly_payroll_records',
-      });
-    }
+  type MonthPoint = { period_year: number; period_month: number };
+  const monthOf = (p: MonthPoint) => Number(p.period_year) * 12 + Number(p.period_month);
+
+  const monthJobs: Promise<void>[] = [];
+  for (const accountId of [1, 2, 3, 4, 5, 6, 7]) {
+    monthJobs.push((async () => {
+      let latest: MonthPoint | null = null;
+      let earliest: MonthPoint | null = null;
+      try {
+        const { data: hi } = await sb
+          .from('monthly_payroll_records')
+          .select('period_year, period_month')
+          .eq('account_id', accountId)
+          .order('period_year', { ascending: false })
+          .order('period_month', { ascending: false })
+          .limit(1);
+        latest = (hi || [])[0] || null;
+        const { data: lo } = await sb
+          .from('monthly_payroll_records')
+          .select('period_year, period_month')
+          .eq('account_id', accountId)
+          .order('period_year', { ascending: true })
+          .order('period_month', { ascending: true })
+          .limit(1);
+        earliest = (lo || [])[0] || null;
+      } catch (e) {
+        notes.push(`قراءة شهور الأكونت ${accountId} فشلت: ${String((e as Error)?.message || e)}`);
+        return;
+      }
+      if (!latest || !earliest) return;
+      const from = monthOf(earliest);
+      const to = monthOf(latest);
+      const months: MonthPoint[] = [];
+      for (let k = from; k <= to && months.length < 36; k += 1) {
+        months.push({ period_year: Math.floor((k - 1) / 12), period_month: ((k - 1) % 12) + 1 });
+      }
+      for (let i = 0; i < months.length; i += 6) {
+        await Promise.all(months.slice(i, i + 6).map(async (mo) => {
+          let page: PayrollRow[] = [];
+          try {
+            page = await fetchAllRows<PayrollRow>((pFrom, pTo) => sb
+              .from('monthly_payroll_records')
+              .select('id, account_id, period_year, period_month, employee_name, employee_code, national_id, attendance_days, source_row')
+              .eq('account_id', accountId)
+              .eq('period_year', mo.period_year)
+              .eq('period_month', mo.period_month)
+              .in('attendance_days', HIGH_ATTENDANCE)
+              .range(pFrom, pTo));
+          } catch (e) {
+            notes.push(`قراءة مرتبات ${mo.period_month}/${mo.period_year} فشلت: ${String((e as Error)?.message || e)}`);
+            return;
+          }
+          for (const r of page) {
+            const reading = readAttendance(r.attendance_days, r.period_year, r.period_month);
+            if (reading.over <= 0 || reading.registered === null) continue;
+            rows.push({
+              kind: 'attendance',
+              account_id: r.account_id,
+              account_label: label(r.account_id),
+              year: Number(r.period_year),
+              month: Number(r.period_month),
+              employee_name: r.employee_name,
+              employee_code: r.employee_code,
+              national_id: r.national_id,
+              column: 'عدد ايام الحضور',
+              value: String(reading.registered),
+              reason: reading.overText || `مسجل ${reading.registered} يوم في شهر ${reading.daysInMonth}`,
+              source_row: r.source_row,
+              table: 'monthly_payroll_records',
+            });
+          }
+        }));
+      }
+    })());
   }
+  await Promise.all(monthJobs);
 
   // ── 2. A date column that does not hold a date ────────────────────────────
   const isRealDate = (v: unknown): boolean => Boolean(parseAnyDate(v));

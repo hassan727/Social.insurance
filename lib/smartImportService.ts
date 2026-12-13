@@ -1292,6 +1292,9 @@ export async function importSheet(
               national_id: rawNatId,
               employee_name: rawName,
               attendance_days: String(item.days).trim(),
+              // The row's own line in the file, so a problem can be pointed at
+              // the sheet itself (Hassan, 2026-12-13).
+              source_row: rowNumber,
               job_title: (rowData.job_title as string) || (rowData['الوظيفه'] as string) || (rowData['الوظيفة'] as string) || null,
               raw_data: toJson({ ...rowData, wage: item.wage || totalWage, month: item.m }),
             });
