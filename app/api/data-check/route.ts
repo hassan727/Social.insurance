@@ -61,6 +61,14 @@ function monthLabel(year: number | null, month: number | null): string {
 }
 
 export async function GET() {
+  try {
+    return await build();
+  } catch (e) {
+    return NextResponse.json({ error: String((e as Error)?.message || e) }, { status: 500 });
+  }
+}
+
+async function build() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sb: any = supabaseService;
 
