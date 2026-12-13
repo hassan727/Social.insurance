@@ -196,7 +196,7 @@ interface ColumnStats {
   nid: number;
   date: number;
   shortInt: number; // 4 to 6 digit integers
-  insNo: number; // 7 to 9 digit integers
+  insNo: number; // digits only; length is never a criterion (owner rule, 2026-12-13)
   amount: number;
   arabicName: number; // at least 3 words with Arabic letters
   distinct: number;
@@ -217,7 +217,7 @@ export function columnStats(values: unknown[]): ColumnStats {
       s.shortInt++;
       s.shortIntTexts.push(t);
     }
-    else if (/^\d{7,9}$/.test(t)) s.insNo++;
+    else if (/^\d+$/.test(t)) s.insNo++;
     else if (/^-?\d+([.,]\d+)?$/.test(t)) s.amount++;
     else if (AR_LETTER.test(t) && t.split(/\s+/).length >= 3) s.arabicName++;
   }
@@ -240,7 +240,7 @@ function contentGuess(st: ColumnStats): { field: FieldKey; confidence: number; r
     return { field: 'employee_code', confidence: 0.75, reason: 'أرقام 4 إلى 6 خانة ومختلفة وبنفس عدد الخانات' };
   }
   if (r(st.arabicName) >= 0.6) return { field: 'employee_name', confidence: 0.8, reason: 'نص عربي 3 كلمات أو أكتر' };
-  if (r(st.insNo) >= 0.8 && unique) return { field: 'insurance_number', confidence: 0.6, reason: 'أرقام 7 إلى 9 خانة ومختلفة' };
+  if (r(st.insNo) >= 0.8 && unique) return { field: 'insurance_number', confidence: 0.6, reason: 'أرقام مختلفة بكل الخانات' };
   return null;
 }
 

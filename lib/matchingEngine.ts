@@ -18,7 +18,7 @@ import type { Json } from '@/types/supabase';
 import { normalizeArabicText } from './arabicText';
 export { normalizeArabicText };
 
-export type MatchConfidence = 'exact_national_id' | 'exact_account_code' | 'exact_insurance_no' | 'candidate_review' | 'no_match';
+export type MatchConfidence = 'exact_national_id' | 'exact_account_code' | 'exact_insurance_no' | 'candidate_review' | 'no_match' | 'exact_three_keys' | 'needs_all_three';
 
 export interface MatchResult {
   matched: boolean;
@@ -90,7 +90,9 @@ export async function matchIncomingRow(params: {
   const rawName = params.employee_name?.trim() || '';
   const normName = normalizeArabicText(rawName);
 
-  // ── PRIORITY 1: Exact National ID (14 digits) ── Global Unique Identifier
+  // ── PRIORITY 1: one identity, three keys together (owner rule, 2026-12-13) ──
+  // The performance code AND the exact name AND the national id must all agree.
+  // Two of the three is a hint for review, never a match.
   if (natId && natId.length === 14) {
     const { data: byNatId } = await supabaseService
       .from('employees_master')
@@ -100,57 +102,25 @@ export async function matchIncomingRow(params: {
 
     if (byNatId && byNatId.length >= 1) {
       const emp = byNatId[0];
-      return {
-        matched: true,
-        employee_id: emp.id,
-        confidence: 'exact_national_id',
-        confidence_score: 1.0,
-        match_rule: 'الرقم القومي مطابق (14 رقمًا)',
-        requires_review: false,
-        existing_employee: emp,
-      };
-    }
-  }
-
-  // ── Insurance Number: REVIEW HINT ONLY (never auto-match, user rule) ──
-  if (insNo && insNo.length >= 7) {
-    const { data: byIns } = await supabaseService
-      .from('employees_master')
-      .select('id, employee_code, national_id, employee_name, company_account, current_status, current_job_title, current_department')
-      .eq('insurance_number', insNo)
-      .limit(2);
-
-    if (byIns && byIns.length >= 1) {
-      const emp = byIns[0];
-      const nidContradiction = !!(natId && emp.national_id && String(emp.national_id).trim() !== natId);
-      const { data: insertedCandidate } = await supabaseService
-        .from('matching_candidates')
-        .insert({
-          import_id: params.import_id ?? null,
-          sheet_name: params.sheet_name,
-          row_data: params.raw_row as Json,
-          row_number: params.row_number ?? null,
-          raw_code: code,
-          raw_national_id: natId,
-          raw_name: rawName,
-          candidate_employee_id: emp.id,
-          match_type: 'candidate_insurance_hint',
-          confidence_score: 0.5,
-          candidate_snapshot: emp as unknown as Json,
-          status: 'pending',
-          notes: nidContradiction
-            ? `رقم تأميني مشابه (${insNo}) لكن الرقم القومي مختلف — تلميح مراجعة فقط، المطابقة بالرقم القومي فقط`
-            : `رقم تأميني مشابه (${insNo}) — تلميح مراجعة فقط، المطابقة بالرقم القومي فقط`,
-        })
-        .select('id')
-        .maybeSingle();
+      const sameCode = code ? String(emp.employee_code ?? '').trim() === code : false;
+      const sameName = normName ? normalizeArabicText(emp.employee_name) === normName : false;
+      if (sameCode && sameName) {
+        return {
+          matched: true,
+          employee_id: emp.id,
+          confidence: 'exact_three_keys',
+          confidence_score: 1.0,
+          match_rule: 'كود الأداء + الاسم + الرقم القومي مطابقين',
+          requires_review: false,
+          existing_employee: emp,
+        };
+      }
       return {
         matched: false,
         employee_id: null,
-        confidence: 'candidate_review',
-        confidence_score: 0.5,
-        match_rule: `رقم تأميني مشابه (${insNo}) - بانتظار المراجعة اليدوية (لا مطابقة تلقائية)`,
-        candidate_id: insertedCandidate?.id,
+        confidence: 'needs_all_three',
+        confidence_score: 0,
+        match_rule: 'الرقم القومي موجود لكن كود الأداء أو الاسم مختلف — بانتظار المراجعة (لا مطابقة تلقائية)',
         requires_review: true,
         existing_employee: emp,
       };
