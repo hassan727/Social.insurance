@@ -11,7 +11,10 @@ import { buildLitMonths, monthKey, monthSource, monthSourceLabel, monthStatusPhr
 import {
   buildResolvedState,
   jobTitleFromRows,
+  belongsToNid,
+  knownNationalIds,
   loadWaradRows,
+  rowIdentityNid,
   socialS1FromRows,
   type ResolvedEmployeeState,
 } from '@/lib/employeeReconciliation';
@@ -27,7 +30,6 @@ const isoDateOrNull = (v: unknown): string | null => {
 // س1 / س6 live in lib/subscriptionDates.ts (pure, one place). Re-exported here so
 // every existing importer keeps working.
 import {
-  computeS1Date,
   firstMonthS1,
   readAttendance,
   computeS6Date,
@@ -37,7 +39,7 @@ import {
   type S1CalculationInfo,
   type S6CalculationInfo,
 } from '@/lib/subscriptionDates';
-export { computeS1Date, firstMonthS1, computeS6Date, findCommonMonth, getDaysInMonth };
+export { firstMonthS1, computeS6Date, findCommonMonth, getDaysInMonth };
 export type { CommonMonth, S1CalculationInfo, S6CalculationInfo };
 
 export interface SearchCandidate {
@@ -109,7 +111,7 @@ export interface SearchCandidate {
     attendance_days?: string | null;
     statusLabel: string;
   } | null;
-  s1_info?: S1CalculationInfo;
+  s1_info?: S1CalculationInfo & { date?: string | null; source?: string };
   s6_info?: S6CalculationInfo;
   s1_months?: { year: number; month: number; attendance_days: string | null; inBoth: boolean }[];
   /** months that carry his national id but not his employee code (never lit; a data gap) */
@@ -321,7 +323,7 @@ async function enrichPersonDrafts(
           // Fetch from incoming_insurance (ordered latest first)
           supabaseService
             .from('incoming_insurance_records')
-            .select('company_account, status, insurance_status, employee_name, employee_code, insurance_number, job_title, insurance_job_title, subscription_start_date, subscription_end_date, termination_reason')
+            .select('national_id, raw_data, company_account, status, insurance_status, employee_name, employee_code, insurance_number, job_title, insurance_job_title, subscription_start_date, subscription_end_date, termination_reason')
             .or(orClause)
             .order('created_at', { ascending: false })
             .limit(5),
@@ -337,7 +339,7 @@ async function enrichPersonDrafts(
           // Fetch all monthly insurance records ordered ascending
           supabaseService
             .from('monthly_insurance_records')
-            .select('period_year, period_month, account_id, national_id, employee_code')
+            .select('period_year, period_month, account_id, national_id, employee_code, insurance_number')
             .or(orClause)
             .order('period_year', { ascending: true })
             .order('period_month', { ascending: true }),
@@ -360,7 +362,13 @@ async function enrichPersonDrafts(
         ]), actxP]);
         const [incomingRes, payData, miData, resData, masterData] = personRows;
 
-        const incomingRows = incomingRes.data || [];
+        // Identity is the national id the row itself carries. A row whose own id
+        // is another man's never becomes this man's insurance, whatever code it
+        // shares (Hassan, 2026-12-14).
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const rawIncomingRows = (incomingRes.data || []) as any[];
+        const incomingKnown = await knownNationalIds(rawIncomingRows.map((r) => rowIdentityNid(r) ?? ''));
+        const incomingRows = rawIncomingRows.filter((r) => belongsToNid(r, p.national_id, incomingKnown));
         const incomingData = {
           data: incomingRows.find(r => r.insurance_number && String(r.insurance_number).trim() !== '0' && r.insurance_status) ||
                 incomingRows.find(r => r.insurance_number && String(r.insurance_number).trim() !== '0') ||
@@ -539,13 +547,24 @@ async function enrichPersonDrafts(
           inBoth: m.source === 'both',
         }));
 
-        // ── س1: first month in both sheets, from that month's attendance ──
-        // The date his own س1 row in أرقام وارد التأمين carries is decided with
-        // the rest of the resolved state (buildResolvedState), so the card's date
-        // and its ✓/✗ line come from one answer. Here only the attendance formula
-        // is computed; a month with no attendance yields no date, never day 1.
-        const s1Month = bothMonths[0] ?? null;
-        const s1_info = computeS1Date(s1Month?.year, s1Month?.month, s1Month?.attendanceDays, null);
+        // ── س1: the one rule, the same function the employee file uses ──
+        // Hassan's rule (2026-12-13): the first day of the OLDEST of his first
+        // payroll month and his first insurance month that carries a real
+        // insurance number. A payroll month counts when the row's own national id
+        // is his — his employee code is not required, and a code alone never
+        // counts (2026-12-14). The date his س1 row in أرقام وارد التأمين carries
+        // still wins, and that decision is made once in buildResolvedState.
+        const s1PayrollMonths = payrolls
+          .filter((r) => personNid.length === 14 && normNid(r.national_id) === personNid)
+          .map((r) => ({ year: Number(r.period_year), month: Number(r.period_month) }));
+        const s1InsuranceMonths = insurances
+          .filter((r) => personNid.length === 14 && normNid(r.national_id) === personNid)
+          .map((r) => ({
+            year: Number(r.period_year),
+            month: Number(r.period_month),
+            insuranceNumber: (r as { insurance_number?: string | null }).insurance_number ?? null,
+          }));
+        const s1_info = firstMonthS1(s1PayrollMonths, s1InsuranceMonths);
 
         // ── س6: the last month in both sheets, day after his last attended day ──
         // الحالة تأتي من القاعدة المحسوبة (استقالة ثم آخر شهرين)، مش من نص الحالة المخزن.
@@ -1167,22 +1186,14 @@ export async function getEmployeeFullDetails(params: {
       // STRICT ISOLATION: with a 14-digit national ID, ONLY that exact id matches.
       // Never combined with employee_code using OR: codes overlap between companies.
       q = q.eq('national_id', cleanNid).order('created_at', { ascending: false });
-    } else {
-      const ors: string[] = [];
-      if (national_id) ors.push(`national_id.eq.${national_id}`);
-      if (employee_code) {
-        if (requestedAccountId !== null) {
-          const aliasOr = aliasTextsOf(requestedAccountId).map((t) => `company_account.ilike.${t}`).join(',');
-          q = q.eq('employee_code', employee_code).or(aliasOr);
-        } else if (requestedAccount && requestedAccount !== '—') {
-          q = q.eq('employee_code', employee_code).ilike('company_account', requestedAccount);
-        } else {
-          ors.push(`employee_code.eq.${employee_code}`);
-        }
-      }
-      if (ors.length > 0) q = q.or(ors.join(',')).order('created_at', { ascending: false });
+      return q.limit(10);
     }
-    return q.limit(10);
+    // No valid national id: no link. An employee code is a per-company label that
+    // two different men can carry, so it never attaches an insurance row to a
+    // person on its own (Hassan, 2026-12-14). An id typed short still matches
+    // exactly what was typed — never a code.
+    if (national_id) return q.eq('national_id', national_id).order('created_at', { ascending: false }).limit(10);
+    return q.eq('national_id', '—').limit(0);
   };
 
   const buildResignationQuery = () => {
@@ -1248,8 +1259,14 @@ export async function getEmployeeFullDetails(params: {
   // with an insurance number and a status first, then any with a number, then any
   // with a status, then the first row. Nothing is invented when none qualifies.
   let incomingRecord: Record<string, unknown> | null = null;
-  const { data } = incomingRes as { data: Record<string, unknown>[] | null };
-  if (data && data.length > 0) {
+  const { data: incomingRaw } = incomingRes as { data: Record<string, unknown>[] | null };
+  // Only the rows whose own national id is this person's: a stored copy that
+  // disagrees with the row is another man's row (Hassan, 2026-12-14).
+  const incomingKnown = await knownNationalIds(
+    (incomingRaw || []).map((r) => rowIdentityNid(r) ?? '')
+  );
+  const data = (incomingRaw || []).filter((r) => belongsToNid(r, cleanNid || national_id || null, incomingKnown));
+  if (data.length > 0) {
     let candidatePool = data;
     if (requestedAccount && requestedAccount !== '—') {
       const matchPool = requestedAccountId !== null

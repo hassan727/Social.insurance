@@ -1,14 +1,15 @@
 /**
  * س1 and س6, in one place, pure: no database, no React, nothing stored.
  *
- * Hassan's rule (2026-12-09, restated after the card showed «س1 ✗ مش متورد»
- * next to «بداية الاشتراك 01/05/2026» for the same man):
+ * Hassan's rule for س1 (2026-12-13, and this is the only one the app has):
  *   س1 — the date is EITHER the one أرقام وارد التأمين carries in the person's
  *        س1 row, shown as supplied, OR, when that sheet carries no س1 for him,
- *        the computed start: days in the month − attendance days + 1, taken from
- *        the real attendance of that month and labelled computed, never
- *        supplied. With no attendance in that month there is no date at all —
- *        the card says so instead of showing the first day of the month.
+ *        the first day of the OLDEST of: his first payroll month, and his first
+ *        insurance month that carries a real insurance number (not zero).
+ *        The attendance formula (days in the month − attendance + 1) is not a
+ *        س1 source any more: it produced a second, contradicting date on the
+ *        same card (2026-12-14). With neither month there is no date at all —
+ *        the card says there is not enough data, never «محسوب —».
  *   س6 — only for a person with a resignation record, and only from the last
  *        month he is in both payroll and insurance: the day after his last
  *        attended day. No resignation, no س6 date.
@@ -162,85 +163,6 @@ const emptyS1 = (message: string, blocked: S1Blocked = null): S1CalculationInfo 
   blocked,
   message,
 });
-
-/**
- * س1 — the date أرقام وارد التأمين carries, or else days in the month minus
- * attendance plus one. Never the first day of the month as a stand-in: a month
- * with no attendance has no computed date, and says so.
- *
- * @param suppliedDate the date on his س1 row in أرقام وارد التأمين, when there is one
- */
-export function computeS1Date(
-  year: number | null | undefined,
-  month: number | null | undefined,
-  attendanceDays: number | string | null | undefined,
-  suppliedDate: string | null | undefined
-): S1CalculationInfo {
-  // A date the sheet carries, in whatever shape it arrives (an ISO string, dd/mm/yyyy,
-  // an Excel serial, or a driver Date whose toString() prints "Thu Feb 01 2024 …").
-  // parseAnyDate is the one normalizer.
-  const supplied = parseAnyDate(suppliedDate);
-  const y = year ? Number(year) : null;
-  const m = month ? Number(month) : null;
-  const daysInMonth = y && m ? getDaysInMonth(y, m) : null;
-  const reading = readAttendance(attendanceDays, y, m);
-  const attended = reading.effective;
-  const base = {
-    sourceMonth: m,
-    sourceYear: y,
-    daysInMonth,
-    workDays: reading.registered,
-  };
-
-  if (supplied) {
-    return {
-      ...base,
-      calculatedDate: supplied,
-      recordedDate: supplied,
-      formula: 'تاريخ بداية الاشتراك المسجل في أرقام وارد التأمين',
-      status: 'recorded',
-      basis: 'supplied',
-      blocked: null,
-      message: 'متورد في أرقام وارد التأمين',
-    };
-  }
-
-  if (!y || !m || !daysInMonth) {
-    return emptyS1('مفيش شهر فيه مرتبات وتأمينات مع بعض', 'no_shared_month');
-  }
-
-  if (attended === null || attended <= 0) {
-    return {
-      ...emptyS1(
-        `شهر ${m}/${y}: مفيش أيام حضور مسجلة`,
-        'no_attendance'
-      ),
-      sourceMonth: m,
-      sourceYear: y,
-      daysInMonth,
-      workDays: attended,
-    };
-  }
-
-  // A month with more attendance days than it has days is a full month, not a
-  // blocked one (Hassan, 2026-12-13). The extra days stay in the sheet; the maths
-  // uses the month's own length, and the message says what the file records.
-  const day = daysInMonth - attended + 1;
-  return {
-    ...base,
-    calculatedDate: isoDate(y, m, day),
-    recordedDate: null,
-    formula: reading.over > 0
-      ? `شهر كامل (${daysInMonth} يوم) — الملف فيه ${reading.registered} يوم`
-      : `${daysInMonth} − ${attended} + 1 = ${day}`,
-    status: 'calculated',
-    basis: 'computed',
-    blocked: null,
-    message: reading.overText
-      ? `${reading.overText} — اتحسب شهر كامل`
-      : `محسوب من حضور شهر ${m}/${y}`,
-  };
-}
 
 /**
  * The one س1 decision: a س1 row in أرقام وارد التأمين wins and is shown as

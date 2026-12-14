@@ -129,6 +129,83 @@ export interface WaradRow {
   termination_reason?: string | null;
 }
 
+/**
+ * The identity a source row carries in its own data.
+ *
+ * Hassan's rule (2026-12-14): the national ID is the only identity. An employee
+ * code (كود الأداء) is a per-company label, it repeats between accounts and
+ * between people, and it never links a row to a person on its own.
+ *
+ * A row whose own national ID is a valid 14-digit ID belongs to THAT id: the
+ * national_id column is only a copy of it, and a copy that disagrees with the
+ * row is not evidence about the person whose card is open. One exception, and
+ * it is the sheet's: when the row's own digits name nobody the system knows
+ * (a mistyped digit), the copy stands and the row stays with its person — the
+ * digit to fix is in the sheet, not the link.
+ *
+ * @param known the national ids that belong to a person we know (employees_master)
+ */
+export function rowIdentityNid(
+  row: { national_id?: string | null; raw_data?: unknown },
+  known?: Set<string>
+): string | null {
+  const raw = (row.raw_data && typeof row.raw_data === 'object' ? row.raw_data : {}) as Record<string, unknown>;
+  const own = cleanNidDigits(
+    raw['الرقم القومى 2'] ?? raw['الرقم القومي 2'] ?? raw['national_id'] ?? raw['الرقم القومى'] ?? raw['الرقم القومي']
+  );
+  if (own && (!known || known.has(own))) return own;
+  return cleanNidDigits(row.national_id);
+}
+
+/** 14 digits, or null: anything else is not an identity. */
+function cleanNidDigits(v: unknown): string | null {
+  const digits = String(v ?? '').replace(/\D/g, '');
+  return /^\d{14}$/.test(digits) ? digits : null;
+}
+
+/**
+ * The national ids that belong to a person in the master, read in one go.
+ * Used only to tell a row's own digits (the sheet) from a mistyped one.
+ */
+export async function knownNationalIds(nids: string[]): Promise<Set<string>> {
+  const clean = [...new Set(nids.map((n) => cleanNidDigits(n)).filter((n): n is string => !!n))];
+  const out = new Set<string>();
+  if (!clean.length) return out;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const sb: any = supabaseService;
+    for (let i = 0; i < clean.length; i += 500) {
+      const { data } = await sb
+        .from('employees_master')
+        .select('national_id')
+        .in('national_id', clean.slice(i, i + 500));
+      for (const r of (data ?? []) as Array<{ national_id: string | null }>) {
+        const nid = cleanNidDigits(r.national_id);
+        if (nid) out.add(nid);
+      }
+    }
+  } catch {
+    /* no master answer: every row keeps the id its column carries */
+  }
+  return out;
+}
+
+/**
+ * Does this source row belong to the person with this national id?
+ *
+ * No national id on the person means no link at all: an employee code is never
+ * enough (Hassan, 2026-12-14).
+ */
+export function belongsToNid(
+  row: { national_id?: string | null; raw_data?: unknown },
+  nid: string | null | undefined,
+  known?: Set<string>
+): boolean {
+  const want = cleanNidDigits(nid);
+  if (!want) return false;
+  return rowIdentityNid(row, known) === want;
+}
+
 /** The row's own columns, shown on the search result as one card each. */
 export type WaradFields = {
   formType: string | null;
@@ -160,17 +237,21 @@ const normForm = (f: string | null) =>
     .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
 
 export async function loadWaradRows(nid: string | null): Promise<WaradRow[]> {
-  if (!nid) return [];
+  if (!cleanNidDigits(nid)) return [];
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const sb: any = supabaseService;
     const { data, error } = await sb
       .from('incoming_insurance_records')
-      .select('form_type, insurance_status, record_date, subscription_start_date, subscription_end_date, crm_number, supply_method, job_title, termination_reason')
+      .select('national_id, raw_data, form_type, insurance_status, record_date, subscription_start_date, subscription_end_date, crm_number, supply_method, job_title, termination_reason')
       .eq('national_id', nid)
       .limit(50);
     if (error || !data) return [];
-    return data as WaradRow[];
+    // A row whose own national id is another man's is not this man's row, however
+    // its stored copy reads (Hassan, 2026-12-14).
+    const rows = data as Array<WaradRow & { national_id?: string | null; raw_data?: unknown }>;
+    const known = await knownNationalIds(rows.map((r) => rowIdentityNid(r) ?? ''));
+    return rows.filter((r) => belongsToNid(r, nid, known)) as WaradRow[];
   } catch {
     return [];
   }
@@ -228,13 +309,18 @@ export async function loadWaradRowsFor(nids: string[]): Promise<Map<string, Wara
     const sb: any = supabaseService;
     const { data, error } = await sb
       .from('incoming_insurance_records')
-      .select('national_id, form_type, insurance_status, record_date, subscription_start_date, subscription_end_date, crm_number, supply_method, job_title, termination_reason')
+      .select('national_id, raw_data, form_type, insurance_status, record_date, subscription_start_date, subscription_end_date, crm_number, supply_method, job_title, termination_reason')
       .in('national_id', clean)
       .limit(5000);
     if (error || !data) return out;
-    for (const r of data as Array<WaradRow & { national_id: string | null }>) {
-      const nid = String(r.national_id ?? '').trim();
-      if (!nid) continue;
+    const rows = data as Array<WaradRow & { national_id: string | null; raw_data?: unknown }>;
+    const known = await knownNationalIds(rows.map((r) => rowIdentityNid(r) ?? ''));
+    for (const r of rows) {
+      // The row is filed under the identity its own data carries, not under the
+      // copy in the column: a print row for one man must never surface on another
+      // man's card because a code was shared (Hassan, 2026-12-14).
+      const nid = rowIdentityNid(r, known);
+      if (!nid || !clean.includes(nid)) continue;
       const list = out.get(nid) ?? [];
       list.push(r);
       out.set(nid, list);

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { visibleAccountOf } from '@/lib/visibleAccounts';
-import { buildResolvedState, loadJobTitleFor, loadSocialS1For, type WaradRow } from '@/lib/employeeReconciliation';
+import { buildResolvedState, loadJobTitleFor, loadSocialS1For, loadWaradRowsFor } from '@/lib/employeeReconciliation';
 import { getOfficialPrintDate } from '@/lib/officialPrintRecord';
 import { supabaseService } from '@/lib/supabaseServer';
 import { getSnapshot, type EmpRow } from '@/lib/employeeSnapshot';
@@ -30,29 +30,6 @@ import { getSnapshot, type EmpRow } from '@/lib/employeeSnapshot';
  */
 const has = (v: unknown) => v !== null && v !== undefined && String(v).trim() !== '';
 const norm = (v: unknown) => String(v ?? '').toLowerCase();
-
-async function loadWaradRowsFor(nids: string[]): Promise<Map<string, WaradRow[]>> {
-  const out = new Map<string, WaradRow[]>();
-  if (!nids.length) return out;
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const sb: any = supabaseService;
-    const { data, error } = await sb
-      .from('incoming_insurance_records')
-      .select('national_id, form_type, insurance_status, record_date, subscription_start_date, subscription_end_date, crm_number')
-      .in('national_id', nids.slice(0, 300))
-      .limit(2000);
-    if (error || !data) return out;
-    for (const r of data as Array<WaradRow & { national_id: string }>) {
-      const list = out.get(r.national_id) || [];
-      list.push(r);
-      out.set(r.national_id, list);
-    }
-  } catch {
-    return out;
-  }
-  return out;
-}
 
 async function loadSupplyDatesFor(nids: string[]): Promise<Map<string, { supplyDate: string | null; date: string | null }>> {
   const out = new Map<string, { supplyDate: string | null; date: string | null }>();

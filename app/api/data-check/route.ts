@@ -18,9 +18,6 @@ import { parseAnyDate } from '@/lib/dates';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
-/** Attendance values that can be over a month: 29+ days. Text column, so an explicit list. */
-const HIGH_ATTENDANCE = Array.from({ length: 17 }, (_, i) => String(29 + i));
-
 export type ImpossibleRow = {
   kind: 'attendance' | 'date';
   account_id: number | null;
@@ -119,7 +116,12 @@ async function build() {
               .eq('account_id', accountId)
               .eq('period_year', mo.period_year)
               .eq('period_month', mo.period_month)
-              .in('attendance_days', HIGH_ATTENDANCE)
+              // A number with two digits or more, read as a number — never a list of
+              // guessed values. The old list stopped at 45, so a row saying 72 days
+              // was never read at all and fell out of the count (Hassan, 2026-12-14).
+              // Whether the number is more than the month holds is decided below by
+              // readAttendance, which is the one place that knows a month's length.
+              .filter('attendance_days', 'match', '^[0-9]{2,}$')
               .range(pFrom, pTo));
           } catch (e) {
             notes.push(`قراءة مرتبات ${mo.period_month}/${mo.period_year} فشلت: ${String((e as Error)?.message || e)}`);

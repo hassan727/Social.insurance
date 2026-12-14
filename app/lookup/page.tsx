@@ -9,12 +9,11 @@ import {
   Phone, MapPin, Building, Award, ShieldAlert, BadgeCheck, Stethoscope, Landmark
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { dmy } from '@/lib/dates';
+import { dmy, dmyOrEmpty } from '@/lib/dates';
 import { motion, AnimatePresence } from 'framer-motion';
 import * as XLSX from 'xlsx';
 import type { SearchCandidate, EmployeeDetailsResult, MonthAvailability } from '@/lib/lookupService';
 import { monthSourceLabel, monthStatusPhrase, type MonthSource } from '@/lib/monthLighting';
-import { computeS1Date } from '@/lib/subscriptionDates';
 import { searchIsReady } from '@/lib/searchInput';
 import { resolveChips, activityFromText } from '@/lib/employeeState';
 import StatusChips from '@/components/StatusChips';
@@ -205,8 +204,6 @@ export default function LookupPage() {
   // Interactive S1: per-employee month for the S1 start date. Pick an employee card
   // (circle on the card), then a green month at the top applies to that employee only.
   // In-memory only: no override = default (first joint month).
-  const [s1EmpMonths, setS1EmpMonths] = useState<Record<string, { year: number; month: number }>>({});
-  const [s1EmpSel, setS1EmpSel] = useState<string | null>(null);
   // Editable insurance profession per employee (Hassan, 2026-11-28): saved directly to
   // employees_master.insurance_job_title via /api/lookup/update-ins-job. Payroll
   // profession, sheets and the search log are never touched; a new official print
@@ -540,24 +537,9 @@ export default function LookupPage() {
       toast.info('شهر الفحص: أول شهر ظهور (تلقائي)');
     }
 
-    // Per-employee S1 month: the clicked month belongs to the picked employee only.
-    const effSelId = s1EmpSel || (candidates.length === 1 ? candidates[0].id : null);
-    if (newPeriod !== 'auto') {
-      const [yy, mm] = newPeriod.split('-');
-      const yNum = parseInt(yy, 10);
-      const mNum = parseInt(mm, 10);
-      if (effSelId && !isNaN(yNum) && !isNaN(mNum)) {
-        setS1EmpMonths((prev) => ({ ...prev, [effSelId]: { year: yNum, month: mNum } }));
-      } else if (!effSelId) {
-        toast.warning('لتخصيص شهر لموظف: اضغط الدائرة على بطاقته ثم اختر الشهر');
-      }
-    } else {
-      if (effSelId) {
-        setS1EmpMonths((prev) => { const n = { ...prev }; delete n[effSelId]; return n; });
-      } else {
-        setS1EmpMonths({});
-      }
-    }
+    // The month bar is the month under examination (حالة الشهر المستهدف). It is not
+    // a س1 source: س1 has one rule and one answer on every screen (Hassan,
+    // 2026-12-14), so clicking a month never rewrites the start date.
 
     const q = query.trim() || (candidates.length > 0 ? (candidates[0].national_id || '') : '');
     if (q.replace(/\D/g, '').length === 14) {
@@ -635,28 +617,9 @@ export default function LookupPage() {
     toast.info('تم تفريغ الشاشة والعودة إلى الوضع الافتراضي (أول ظهور تلقائي)');
   };
 
-  // Recompute the S1 start date from the month picked in the top month bar with the
-  // one formula the app has: days in month − attendance + 1 (lib/subscriptionDates.ts).
-  // Returns null on 'auto' (default behavior stays) or when the chosen month cannot
-  // yield a date (missing/zero/overflow attendance), in which case the default
-  // calculated value remains displayed.
-  const s1OverrideFor = (c: SearchCandidate): { date: string; formula: string; monthLabel?: string } | null => {
-    const sel = s1EmpMonths[c.id];
-    if (!sel || !c.s1_months) return null;
-    const rec = c.s1_months.find((mm) => mm.year === sel.year && mm.month === sel.month);
-    if (!rec) return null;
-    const calc = computeS1Date(sel.year, sel.month, rec.attendance_days, null);
-    if (calc.basis !== 'computed' || !calc.calculatedDate) return null;
-    const [yy, mm, dd] = calc.calculatedDate.split('-');
-    return { date: `${dd}/${mm}/${yy}`, formula: calc.formula, monthLabel: `${sel.month}/${sel.year}` };
-  };
-
-  // A month that yields no س1 keeps the default date on screen. No sentence about why:
-  // the card shows facts, not the app's reasoning (Hassan, 2026-12-09).
-
-  // Effective picked employee for the top month bar: explicit pick, or the only result.
-  const effS1SelId = s1EmpSel || (candidates.length === 1 && candidates[0] ? candidates[0].id : null);
-  const effS1Ov = effS1SelId ? s1EmpMonths[effS1SelId] : undefined;
+  // س1 comes from the card's own resolved answer (c.s1_info), the same one the
+  // employee file shows. There is no second computation here and no month that
+  // rewrites it (Hassan, 2026-12-14).
 
   const handleExportCurrentSearchResults = () => {
     if (!candidates || candidates.length === 0) {
@@ -665,7 +628,7 @@ export default function LookupPage() {
     }
 
     const exportRows = candidates.map((c, idx) => {
-      const s1Date = s1OverrideFor(c)?.date || c.s1_info?.calculatedDate || c.s1_info?.recordedDate || '—';
+      const s1Date = c.s1_info?.date || c.s1_info?.calculatedDate || '—';
       const s6Date = c.s6_info?.calculatedDate || c.s6_info?.message || '—';
 
       return {
@@ -684,7 +647,7 @@ export default function LookupPage() {
         'تاريخ بداية الاشتراك (س1)': s1Date,
         'تاريخ نهاية الاشتراك (س6)': s6Date,
         'رقم الهاتف': c.phone_number || '—',
-        'جاهزية س1': (s1OverrideFor(c) || c.s1_info?.status === 'calculated' || Boolean(c.s1_info?.recordedDate)) ? `جاهز (${s1OverrideFor(c)?.date || c.s1_info?.calculatedDate || c.s1_info?.recordedDate || ''})` : 'غير جاهز',
+        'جاهزية س1': (c.s1_info?.calculatedDate || c.s1_info?.recordedDate) ? `جاهز (${c.s1_info?.date || c.s1_info?.calculatedDate || c.s1_info?.recordedDate || ''})` : 'غير جاهز',
         'جاهزية س6': c.s6_info?.status === 'calculated' ? `جاهز س6 (${c.s6_info?.calculatedDate || ''})` : (c.s6_info?.message || '—'),
         'حالة التأمين': resolveChips({ resigned: c.has_resignation, resignationDate: c.resignation_date, insuranceStatus: c.insurance_status, insurance: c.insurance_state ? { state: c.insurance_state } : null }).insurance?.label || '—',
         'الحالة': resolveChips({ resigned: c.has_resignation, resignationDate: c.resignation_date, activity: (c.activity_state === 'active' || c.activity_state === 'not_active' || c.activity_state === 'resigned') ? c.activity_state : activityFromText(c.status) }).activity?.label || '—',
@@ -994,7 +957,7 @@ export default function LookupPage() {
                     <button
                       type="button"
                       onClick={() => handleTargetPeriodChange('auto')}
-                      aria-pressed={effS1Ov ? false : searchTargetPeriod === 'auto'}
+                      aria-pressed={searchTargetPeriod === 'auto'}
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
@@ -1002,15 +965,15 @@ export default function LookupPage() {
                         padding: '5px 12px',
                         borderRadius: 10,
                         fontSize: 11,
-                        fontWeight: (effS1Ov ? false : searchTargetPeriod === 'auto') ? 800 : 600,
-                        background: (effS1Ov ? false : searchTargetPeriod === 'auto') ? 'var(--brand-wash-3)' : 'var(--ink-wash-2)',
-                        border: (effS1Ov ? false : searchTargetPeriod === 'auto') ? '1.5px solid var(--primary)' : '1px solid var(--ink-wash-5)',
-                        color: (effS1Ov ? false : searchTargetPeriod === 'auto') ? 'var(--ink-0)' : 'var(--ink-4)',
+                        fontWeight: (searchTargetPeriod === 'auto') ? 800 : 600,
+                        background: (searchTargetPeriod === 'auto') ? 'var(--brand-wash-3)' : 'var(--ink-wash-2)',
+                        border: (searchTargetPeriod === 'auto') ? '1.5px solid var(--primary)' : '1px solid var(--ink-wash-5)',
+                        color: (searchTargetPeriod === 'auto') ? 'var(--ink-0)' : 'var(--ink-4)',
                         cursor: 'pointer',
                         transition: 'all 0.15s ease',
                       }}
                     >
-                      <Sparkles style={{ width: 12, height: 12, color: (effS1Ov ? false : searchTargetPeriod === 'auto') ? 'var(--primary)' : 'inherit' }} />
+                      <Sparkles style={{ width: 12, height: 12, color: (searchTargetPeriod === 'auto') ? 'var(--primary)' : 'inherit' }} />
                       أول شهر ظهور مشترك (تلقائي)
                       {hasAnyJointPeriod() && (
                         <span
@@ -1026,7 +989,7 @@ export default function LookupPage() {
 
                     {availablePeriods.map((p) => {
                       const val = `${p.year}-${p.month}`;
-                      const isActive = effS1Ov ? (effS1Ov.year === p.year && effS1Ov.month === p.month) : searchTargetPeriod === val;
+                      const isActive = searchTargetPeriod === val;
                       const litSrc = periodSource(p.year, p.month);
                       const isBoth = Boolean(litSrc) || isPeriodBothAvailable(p.year, p.month);
                       return (
@@ -1502,16 +1465,18 @@ export default function LookupPage() {
                       const targetMonthLabel = searchTargetPeriod !== 'auto'
                         ? `حالة شهر (${searchTargetPeriod.split('-')[1]}/${searchTargetPeriod.split('-')[0]})`
                         : '';
-                      const s1Ov = s1OverrideFor(c);
-                      // س1: the date the resolver decided, shown plain. No status label and
-                      // no sentence: the ✓/✗ line below already says whether the form is in
-                      // أرقام وارد التأمين (Hassan, 2026-12-09: data only, no commentary).
+                      // س1: the date the resolver decided, shown plain, with one word for
+                      // where it came from. A card with no date says so in words: the old
+                      // line printed «محسوب» next to «—» because '—' is a truthy string
+                      // (Hassan, 2026-12-14).
                       const s1Info = c.s1_info;
-                      const s1Date = dmy(s1Ov?.date || s1Info?.calculatedDate || '');
+                      const s1Iso = s1Info?.date || s1Info?.calculatedDate || null;
+                      const s1Date = dmyOrEmpty(s1Iso);
+                      const s1EmptyText = s1Info?.message || 'مفيش بيانات كفاية لحساب س1';
                       // Which case this date is: a س1 the توريد sheet carries, or his formula.
                       // The picked month at the top of the page always computes, so it is
                       // «محسوب» even when the sheet has a date (Hassan's rule, 2026-12-09).
-                      const s1Supplied = !s1Ov && s1Info?.basis === 'supplied';
+                      const s1Supplied = s1Info?.basis === 'supplied';
                       // No resignation record means no س6 date. The slot says that as a fact,
                       // never «مستمر».
                       const s6Date = c.s6_info?.calculatedDate ? dmy(c.s6_info.calculatedDate) : (c.s6_info?.message || '—');
@@ -1522,7 +1487,6 @@ export default function LookupPage() {
                           (selectedCandidate.employee_code && selectedCandidate.employee_code === c.employee_code)
                         ))
                       );
-                      const isEmpPicked = s1EmpSel === c.id || (!s1EmpSel && candidates.length === 1);
 
                       return (
                         <div
@@ -1535,7 +1499,7 @@ export default function LookupPage() {
                           className="glass-card-hover"
                           style={{
                             background: isRowSelected ? 'var(--brand-wash-1)' : 'var(--white-a03)',
-                            border: isEmpPicked ? '1.5px solid var(--primary-soft-a7)' : '1px solid var(--white-a12)',
+                            border: isRowSelected ? '1.5px solid var(--primary-soft-a7)' : '1px solid var(--white-a12)',
                             borderRadius: 16,
                             padding: '14px 16px',
                             display: 'flex',
@@ -1550,28 +1514,6 @@ export default function LookupPage() {
                           {/* Card Header: # + Name + Company */}
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
-                              <button
-                                type="button"
-                                onClick={(e) => { e.stopPropagation(); setS1EmpSel(s1EmpSel === c.id ? null : c.id); }}
-                                aria-label={`تحديد الموظف ${c.employee_name || ''} لـ Account شهر س1`}
-                                title={isEmpPicked ? 'الموظف محدد — الشهر الذي تضغط عليه من الشهور أعلاه سيُحتسب له' : 'اضغط لتحديد الموظف لاختيار شهر س1 من الشهور بالأعلى'}
-                                style={{
-                                  width: 20,
-                                  height: 20,
-                                  borderRadius: '50%',
-                                  flexShrink: 0,
-                                  cursor: 'pointer',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  padding: 0,
-                                  border: isEmpPicked ? '2px solid var(--primary)' : '2px solid var(--ink-a2)',
-                                  background: isEmpPicked ? 'var(--primary-soft-a35)' : 'transparent',
-                                  transition: 'all 0.15s ease',
-                                }}
-                              >
-                                {isEmpPicked && <Check style={{ width: 11, height: 11, color: 'var(--ink-0)' }} />}
-                              </button>
                               <span className="font-mono-pro" style={{ fontSize: 11, color: 'var(--ink-4)', background: 'var(--ink-wash-4)', padding: '2px 8px', borderRadius: 6, fontWeight: 800, flexShrink: 0 }}>
                                 #{idx + 1}
                               </span>
@@ -1754,9 +1696,13 @@ export default function LookupPage() {
                             <div style={{ background: 'var(--sky-a04)', border: '1px solid var(--sky-a18)', borderRadius: 12, padding: '8px 12px', minWidth: 0 }}>
                               <div style={{ fontSize: 10, color: 'var(--info)', marginBottom: 4, fontWeight: 700 }}>بداية الاشتراك (س1)</div>
                               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                                <span className="font-mono-pro" style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-0)' }}>
-                                  <CopyableCellNumber value={s1Date} label="تاريخ بداية الاشتراك (س1)" />
-                                </span>
+                                {s1Date ? (
+                                  <span className="font-mono-pro" style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-0)' }}>
+                                    <CopyableCellNumber value={s1Date} label="تاريخ بداية الاشتراك (س1)" />
+                                  </span>
+                                ) : (
+                                  <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--warn)' }}>{s1EmptyText}</span>
+                                )}
                                 {s1Date ? (
                                   <span
                                     style={{
@@ -1824,8 +1770,8 @@ export default function LookupPage() {
                               <FieldCard label="جاهزية س1 ✓" accent="var(--info)">
                                 {(() => {
                                   const st = c.s1_info?.status;
-                                  const dt = s1Ov?.date || c.s1_info?.calculatedDate || c.s1_info?.recordedDate;
-                                  if (s1Ov || st === 'calculated' || c.s1_info?.recordedDate) return (
+                                  const dt = c.s1_info?.calculatedDate || c.s1_info?.recordedDate;
+                                  if (st === 'calculated' || c.s1_info?.recordedDate) return (
                                     <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'rgba(56,189,248,0.15)', border: '1px solid rgba(56,189,248,0.4)', color: 'var(--info)' }}>
                                       ✅ جاهز ({dt ? dmy(dt) : ''})
                                     </span>

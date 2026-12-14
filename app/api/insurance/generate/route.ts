@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabaseService } from '@/lib/supabaseServer';
 import { loadReportRules } from '@/lib/reportSettings';
+import { knownNationalIds, rowIdentityNid } from '@/lib/employeeReconciliation';
 
 /**
  * POST /api/insurance/generate
@@ -62,16 +63,21 @@ export async function POST(request: Request) {
     // A) From incoming_insurance_records
     const { data: incomingData } = await supabaseService
       .from('incoming_insurance_records')
-      .select('employee_code, national_id, insurance_number, insurance_job_title, job_title');
+      .select('employee_code, national_id, raw_data, insurance_number, insurance_job_title, job_title');
 
+    // One key only: the national id the row itself carries. An employee code is
+    // a per-company label two men can share, so it never indexes an insurance
+    // row for a person (Hassan, 2026-12-14).
+    const incomingRows = (incomingData || []) as Array<Record<string, unknown> & { national_id?: string | null }>;
+    const incomingKnown = await knownNationalIds(incomingRows.map((r) => rowIdentityNid(r) ?? ''));
     const incomingMap = new Map<string, { insNum?: string; insJob?: string }>();
-    incomingData?.forEach((inc) => {
-      const item = {
-        insNum: inc.insurance_number || undefined,
-        insJob: inc.insurance_job_title || inc.job_title || undefined,
-      };
-      if (inc.national_id) incomingMap.set(inc.national_id.trim(), item);
-      if (inc.employee_code) incomingMap.set(inc.employee_code.trim(), item);
+    incomingRows.forEach((inc) => {
+      const nid = rowIdentityNid(inc, incomingKnown);
+      if (!nid) return;
+      incomingMap.set(nid, {
+        insNum: (inc.insurance_number as string) || undefined,
+        insJob: (inc.insurance_job_title as string) || (inc.job_title as string) || undefined,
+      });
     });
 
     // B) From all previous monthly_insurance_records (most recent months first)
@@ -169,7 +175,7 @@ export async function POST(request: Request) {
       const region = p.region || '';
 
       const hist = (nid ? historyWageMap.get(nid) : null) || (code ? historyWageMap.get(code) : null);
-      const inc = (nid ? incomingMap.get(nid) : null) || (code ? incomingMap.get(code) : null);
+      const inc = nid ? incomingMap.get(nid) : null;
 
       let insWage = default_wage;
       if (hist && hist.wage > 0) {
