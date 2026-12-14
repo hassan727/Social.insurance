@@ -1715,7 +1715,7 @@ export default function LookupPage() {
                                       color: s1Supplied ? 'var(--success)' : 'var(--ink-3)',
                                     }}
                                   >
-                                    {s1Supplied ? 'من أرقام وارد التأمين' : 'محسوب'}
+                                    {s1Supplied ? (s1Info?.source || 'أرقام وارد التأمين') : 'محسوب'}
                                   </span>
                                 ) : null}
                               </div>
@@ -1744,18 +1744,21 @@ export default function LookupPage() {
                               items={(() => {
                                 const f = c.warad_fields;
                                 const items: Array<{ label: string; value: string }> = [
-                                  { label: 'س1', value: c.warad_s1_date ? `✓ ${dmy(c.warad_s1_date)}` : '✗ مش متورد في أرقام وارد التأمين' },
+                                  { label: 'س1', value: c.warad_s1_date ? `✓ ${dmy(c.warad_s1_date)} — ${c.warad_s1_source || 'أرقام وارد التأمين'}` : '✗ مش متورد في أرقام وارد التأمين' },
                                   { label: 'س6', value: c.warad_s6_date ? `✓ ${dmy(c.warad_s6_date)}` : '✗ مش متورد في أرقام وارد التأمين' },
                                 ];
                                 const push = (label: string, raw?: string | null) => {
                                   const v = String(raw ?? '').trim();
                                   if (v && v !== '—') items.push({ label, value: v });
                                 };
-                                push('نوع الاستمارة', f?.formType);
-                                push('الحالة التأمينية', f?.insuranceStatus);
-                                push('تاريخ بداية الاشتراك', f?.startDate ? dmy(f.startDate) : null);
+                                // A column with no stored value says so. It never shows another
+                                // column's value under its name (Hassan, 2026-12-14).
+                                const MISSING = 'مش موجودة في المصدر';
+                                items.push({ label: 'نوع الاستمارة', value: String(f?.formType || '').trim() || MISSING });
+                                items.push({ label: 'الحالة التأمينية', value: String(f?.insuranceStatus || '').trim() || MISSING });
+                                items.push({ label: 'تاريخ بداية الاشتراك', value: f?.startDate ? dmy(f.startDate) : MISSING });
+                                items.push({ label: 'طريقة التوريد', value: String(f?.supplyMethod || '').trim() || MISSING });
                                 push('تاريخ نهاية الاشتراك', f?.endDate ? dmy(f.endDate) : null);
-                                push('طريقة التوريد', f?.supplyMethod);
                                 push('رقم الـ CRM', f?.crmNumber);
                                 push('التاريخ', f?.recordDate ? dmy(f.recordDate) : null);
                                 push('سبب الانتهاء', f?.terminationReason);
@@ -1966,7 +1969,7 @@ export default function LookupPage() {
                               return s1.date ? dmy(s1.date) : '—';
                             })(),
                             // One word, so the tile never shows a date without saying where it came from.
-                            note: details.resolved?.s1?.basis === 'supplied' ? 'من أرقام وارد التأمين' : details.resolved?.s1?.basis === 'computed' ? 'محسوب' : undefined,
+                            note: details.resolved?.s1?.basis === 'supplied' ? (details.resolved?.s1?.source || 'أرقام وارد التأمين') : details.resolved?.s1?.basis === 'computed' ? 'محسوب' : undefined,
                             mono: true,
                             colorFn: (_v?: string) => 'var(--info)',
                             copy: !!details.resolved?.s1?.date
@@ -2355,7 +2358,7 @@ export default function LookupPage() {
                           <div style={{ padding: '1.5rem 2rem' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
                               <ShieldCheck style={{ width: 15, height: 15, color: 'var(--primary)' }} />
-                              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>بيانات أرقام وارد التأمين — المصدر الرسمي</span>
+                              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>بيانات {details.resolved?.warad?.tab || 'أرقام وارد التأمين'} — المصدر الرسمي</span>
                             </div>
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10 }}>
                               {[

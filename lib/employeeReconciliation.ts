@@ -94,7 +94,11 @@ export interface ResolvedEmployeeState {
    * profile must show (Hassan, 2026-12-07), next to the system number.
    */
   warad: {
+    /** the tab the person's newest row actually came from */
+    tab: string | null;
     s1Date: string | null;
+    /** the tab that wrote the date: أرقام وارد التأمين / تاب Social.insurance (مناقضات) / برنت العمالة */
+    s1Source: string | null;
     s6Date: string | null;
     movement: Movement | null;
     /** every column his row in أرقام وارد التأمين actually holds, as the sheet has it */
@@ -117,7 +121,52 @@ export interface ResolvedEmployeeState {
   gapLine: string;
 }
 
+/**
+ * Which tab a row in أرقام وارد التأمين actually came from.
+ *
+ * The table collects several tabs of the workbook, and each tab has its own
+ * columns. Naming the tab on the card is the difference between «the warad sheet
+ * says 01/01/2026» and «the contradictions tab says 01/01/2026» (Hassan,
+ * 2026-12-14). Nothing is guessed: the row's own column names decide.
+ */
+export type WaradSourceTab = 'warad' | 'social' | 'print' | 'unknown';
+
+export function waradSourceTabOf(row: { form_type?: string | null; raw_data?: unknown }): WaradSourceTab {
+  if (String(row.form_type || '').includes('برنت')) return 'print';
+  const raw = (row.raw_data && typeof row.raw_data === 'object' ? row.raw_data : {}) as Record<string, unknown>;
+  const keys = Object.keys(raw);
+  // The Social.insurance tab: its own headers are «بلب», «طريقه التوريد»,
+  // «الحاله التامينيه», «تاريخ بدايه الاشتراك».
+  if (keys.some((k) => ['بلب', 'طريقه التوريد', 'طريقة التوريد', 'الحاله التامينيه', 'الحالة التأمينية', 'تاريخ بدايه الاشتراك', 'تاريخ بداية الاشتراك'].includes(k))) {
+    return 'social';
+  }
+  // The أرقام وارد التأمين tab: «الحساب», «الشركه», «الرقم التاميني».
+  if (keys.some((k) => ['الحساب', 'الشركه', 'الشركة', 'الرقم التاميني', 'الرقم التأميني'].includes(k))) return 'warad';
+  return 'unknown';
+}
+
+/** The name of that tab, as the card writes it. */
+export function waradSourceLabelOf(row: { form_type?: string | null; raw_data?: unknown }): string {
+  const tab = waradSourceTabOf(row);
+  if (tab === 'social') return 'تاب Social.insurance (مناقضات)';
+  if (tab === 'print') return 'برنت العمالة';
+  if (tab === 'warad') return 'أرقام وارد التأمين';
+  return 'أرقام وارد التأمين';
+}
+
+/**
+ * A contradiction marker is not an insurance status. The contradictions tab
+ * writes «مناقضه» in its «الحاله التامينيه» cell to say the row disagrees with
+ * another source — it says nothing about whether the man is insured (Hassan,
+ * 2026-12-14).
+ */
+export function isContradictionMarker(v: unknown): boolean {
+  return /مناقض|متناقض/.test(String(v ?? ''));
+}
+
 export interface WaradRow {
+  national_id?: string | null;
+  raw_data?: unknown;
   form_type: string | null;
   insurance_status: string | null;
   record_date: string | null;
@@ -438,7 +487,8 @@ export function waradFieldsOf(rows: WaradRow[]): WaradFields {
   };
   return {
     formType: cleanText(row.form_type) || null,
-    insuranceStatus: cleanText(row.insurance_status) || null,
+    // «مناقضه» is the contradictions tab's own marker, not an insurance status.
+    insuranceStatus: isContradictionMarker(row.insurance_status) ? null : cleanText(row.insurance_status) || null,
     startDate: dateOrRaw(row.subscription_start_date),
     endDate: dateOrRaw(row.subscription_end_date),
     supplyMethod: cleanText(row.supply_method) || null,
@@ -545,7 +595,7 @@ export function buildResolvedState(
   // The sheet's own words for his status, newest row first. Never invented: empty stays empty.
   const statusFacts = rows
     .map((r) => ({ value: String(r.insurance_status || '').trim(), date: ymd(r.record_date), source: 'وارد التأمين' }))
-    .filter((x) => x.value && x.value !== '—');
+    .filter((x) => x.value && x.value !== '—' && !isContradictionMarker(x.value));
   const sheetStatus = latestFact(statusFacts)?.value ?? null;
 
   const printRows = rows.filter((r) => String(r.form_type || '').includes('برنت'));
@@ -627,15 +677,21 @@ export function buildResolvedState(
   // which is kept here as evidence with its source named (Hassan, 2026-12-09).
   const s1Rows = rows.filter((r) => ymd(r.subscription_start_date));
   const s1Typed = s1Rows.filter((r) => normForm(r.form_type) === 'س1');
+  const s1Pool = s1Typed.length ? s1Typed : s1Rows;
   const waradS1 = latestFact(
-    (s1Typed.length ? s1Typed : s1Rows).map((r) => ({ value: 'س1', date: ymd(r.subscription_start_date), source: 'وارد التأمين' }))
+    s1Pool.map((r) => ({ value: 'س1', date: ymd(r.subscription_start_date), source: 'وارد التأمين' }))
   );
   const waradS1Date = waradS1 ? ymd(waradS1.date) : null;
-  const s1 = resolveS1(input.s1 ?? null, waradS1Date);
+  // The card names the tab the date was written in, never a generic sheet name
+  // (Hassan, 2026-12-14): a date from the contradictions tab is not a date from
+  // أرقام وارد التأمين.
+  const s1Row = waradS1Date ? s1Pool.find((r) => ymd(r.subscription_start_date) === waradS1Date) : null;
+  const s1SourceLabel = s1Row ? waradSourceLabelOf(s1Row) : null;
+  const s1 = resolveS1(input.s1 ?? null, waradS1Date, s1SourceLabel);
   // Notes carry facts and their source only. No sentence about how the date was
   // reached and no label describing it (Hassan, 2026-12-09).
   if (s1.date) {
-    dateNotes.push(`بداية الاشتراك (س1): ${fmtDMY(s1.date)} — ${s1.basis === 'supplied' ? 'وارد التأمين' : 'محسوب'}`);
+    dateNotes.push(`بداية الاشتراك (س1): ${fmtDMY(s1.date)} — ${s1.basis === 'supplied' ? (s1SourceLabel || 'وارد التأمين') : 'محسوب'}`);
   }
 
   // ── س6: latest of the movement in وارد التأمين, the computed month, the resignation ──
@@ -741,7 +797,11 @@ export function buildResolvedState(
     statusLine,
     gapLine,
     warad: {
+      tab: rows.length
+        ? waradSourceLabelOf((latestFact(rows.map((r) => ({ value: r, date: ymd(r.record_date), source: 'وارد التأمين' })))?.value ?? rows[0]))
+        : null,
       s1Date: waradS1Date,
+      s1Source: s1SourceLabel,
       s6Date: waradS6 ? ymd(waradS6.date) : null,
       movement: insurance.movement,
       fields: waradFieldsOf(rows),

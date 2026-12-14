@@ -111,8 +111,9 @@ export async function GET(request: Request) {
         // function the employee file uses. The candidate's own computed value (from
         // that month's attendance) is the computed side; his س1 row in أرقام وارد
         // التأمين, when there is one, is the supplied side and wins.
-        s1_info: resolveS1(r.s1_info ?? null, resolved.warad.s1Date),
+        s1_info: resolveS1(r.s1_info ?? null, resolved.warad.s1Date, resolved.warad.s1Source),
         warad_s1_date: resolved.warad.s1Date,
+        warad_s1_source: resolved.warad.s1Source,
         warad_s6_date: resolved.warad.s6Date,
         // كل عامود في صفه في أرقام وارد التأمين، لكارت في نتيجة البحث.
         warad_fields: resolved.warad.fields,

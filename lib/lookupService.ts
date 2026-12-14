@@ -67,6 +67,8 @@ export interface SearchCandidate {
   insurance_source_label?: string | null;
   /** س1 / س6 exactly as شيت وارد التأمينات carries them, for the card */
   warad_s1_date?: string | null;
+  /** the tab the supplied س1 date was written in (أرقام وارد التأمين / تاب Social.insurance) */
+  warad_s1_source?: string | null;
   warad_s6_date?: string | null;
   /** the columns of his row in أرقام وارد التأمين, one card each on the result */
   warad_fields?: {

@@ -172,22 +172,25 @@ const emptyS1 = (message: string, blocked: S1Blocked = null): S1CalculationInfo 
  */
 export function resolveS1(
   computed: S1CalculationInfo | null | undefined,
-  suppliedDate: string | null | undefined
+  suppliedDate: string | null | undefined,
+  /** the tab the supplied date was written in, named on the card as it is */
+  suppliedSource?: string | null
 ): S1Resolution {
   const supplied = parseAnyDate(suppliedDate);
   if (supplied) {
     const base = computed ?? emptyS1('—');
+    const source = (suppliedSource || '').trim() || 'أرقام وارد التأمين — س1';
     return {
       ...base,
       calculatedDate: supplied,
       recordedDate: supplied,
-      formula: 'تاريخ بداية الاشتراك المسجل في أرقام وارد التأمين',
+      formula: `تاريخ بداية الاشتراك المسجل في ${source}`,
       status: 'recorded',
       basis: 'supplied',
       blocked: null,
       date: supplied,
-      source: 'أرقام وارد التأمين — س1',
-      message: 'متورد في أرقام وارد التأمين',
+      source,
+      message: `متورد في ${source}`,
     };
   }
   const info = computed ?? emptyS1('مفيش شهر فيه مرتبات وتأمينات مع بعض', 'no_shared_month');
