@@ -135,9 +135,19 @@ export function waradSourceTabOf(row: { form_type?: string | null; raw_data?: un
   if (String(row.form_type || '').includes('برنت')) return 'print';
   const raw = (row.raw_data && typeof row.raw_data === 'object' ? row.raw_data : {}) as Record<string, unknown>;
   const keys = Object.keys(raw);
-  // The Social.insurance tab: its own headers are «بلب», «طريقه التوريد»,
-  // «الحاله التامينيه», «تاريخ بدايه الاشتراك».
-  if (keys.some((k) => ['بلب', 'طريقه التوريد', 'طريقة التوريد', 'الحاله التامينيه', 'الحالة التأمينية', 'تاريخ بدايه الاشتراك', 'تاريخ بداية الاشتراك'].includes(k))) {
+  // The Social.insurance tab, read either way: by its own Arabic headers, or by
+  // the keys the importer stores them under. It is the only tab whose rows carry
+  // a sequence number («بلب» / seq), a movement date («التاريخ» / date) and an
+  // insurance wage («الاجر التامينى» / insurance_salary) (checked against the
+  // production rows, 2026-12-14).
+  if (
+    keys.some((k) =>
+      ['بلب', 'طريقه التوريد', 'طريقة التوريد', 'الحاله التامينيه', 'الحالة التأمينية', 'تاريخ بدايه الاشتراك', 'تاريخ بداية الاشتراك'].includes(k)
+    ) ||
+    raw['seq'] !== undefined ||
+    raw['insurance_salary'] !== undefined ||
+    raw['date'] !== undefined
+  ) {
     return 'social';
   }
   // The أرقام وارد التأمين tab: «الحساب», «الشركه», «الرقم التاميني».
