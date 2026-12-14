@@ -10,6 +10,7 @@ import { fetchAllRows } from './pagedSelect';
 import * as XLSX from 'xlsx';
 import { invalidateReportsCache } from './reportsEngine';
 import type { Json, Database } from '@/types/supabase';
+import type { SourceType } from './excelParser';
 
 // Type aliases for clarity
 type IncomingInsertRow = Database['public']['Tables']['incoming_insurance_records']['Insert'];
@@ -628,6 +629,15 @@ export interface ImportRunOptions {
   dryRun?: boolean;
   /** Called when a tab starts and when it finishes, so callers can stream progress. */
   onTab?: (e: { phase: 'start' | 'done'; tab: string; index: number; total: number; rows_read?: number }) => void;
+  /**
+   * The source type the operator declared on the import screen. When set, it IS
+   * the kind of this file: the tab name is never consulted. Absent means the
+   * legacy /smart-import screen, which still reads the kind from the tab name.
+   */
+  sourceType?: SourceType | null;
+  /** The declared period of a monthly source. Never defaulted from today's date. */
+  periodYear?: number | null;
+  periodMonth?: number | null;
 }
 
 export async function importSheet(
@@ -1058,13 +1068,28 @@ export async function importSheet(
     const empRowNumberById = new Map<string, number>();
 
     const normSheet = normalizeText(sheetName).replace(/[\s.]/g, '');
+    // WHAT THIS FILE IS. When the operator declared the source type on the import
+    // screen, that declaration decides and the tab name is never read: a tab called
+    // Sheet1 in a payroll file is payroll, not a sheet of people. Without a
+    // declaration (legacy /smart-import) the tab-name rules below still apply.
+    const declared = options.sourceType ?? null;
+    const declaredMonthlyKind: 'payroll' | 'insurance' | null =
+      declared === 'monthly_payroll' ? 'payroll' : declared === 'monthly_insurance' ? 'insurance' : null;
     // The official insurance print (برنت) is an incoming-insurance source in its
     // own right: its rows carry «برنت تأمينات رسمي», and the print itself states
     // the person is insured. Same behaviour the old single-tab importer had.
-    const isOfficialPrintSheet = normSheet.includes('برنت');
-    const isIncomingSheet = isOfficialPrintSheet || normSheet.includes('وارد') || normSheet.includes('ارقاموارد') || normSheet === 'socialinsurance';
-    const isResignationSheet = normSheet.includes('res') || normSheet.includes('استقال');
-    const isMonthlyWorkSheet = normSheet.includes('شغلتامينات') || normSheet.includes('مرتبات') || normSheet.includes('رواتب') || normSheet.includes('payroll') || normSheet.includes('اجور');
+    const isOfficialPrintSheet = declared
+      ? declared === 'official_insurance_print'
+      : normSheet.includes('برنت');
+    const isIncomingSheet = declared
+      ? declared === 'official_insurance_print' || declared === 'incoming_insurance'
+      : isOfficialPrintSheet || normSheet.includes('وارد') || normSheet.includes('ارقاموارد') || normSheet === 'socialinsurance';
+    const isResignationSheet = declared
+      ? declared === 'res'
+      : normSheet.includes('res') || normSheet.includes('استقال');
+    const isMonthlyWorkSheet = declared
+      ? declaredMonthlyKind !== null
+      : normSheet.includes('شغلتامينات') || normSheet.includes('مرتبات') || normSheet.includes('رواتب') || normSheet.includes('payroll') || normSheet.includes('اجور');
 
     const incomingBatch: IncomingInsertRow[] = [];
     const resignationBatch: ResignationInsertRow[] = [];
@@ -1272,30 +1297,74 @@ export async function importSheet(
           const insWage = rowData['الاجر التامينى'] ?? rowData['الاجر التاميني'] ?? rowData['الاجر التأميني'];
           const insNum = rowData.insurance_number || rowData['الرقم التاميني'] || rowData['الرقم التأميني'];
 
-          const rowYear = Number(rowData['السنة'] ?? rowData.year ?? rowData.period_year) || new Date().getFullYear();
-          // Dynamically scan for all 12 months in this sheet
+          // THE PERIOD COMES FROM THE OPERATOR, NOT FROM TODAY. The declared year
+          // wins over the row; a row year is used only when nothing was declared.
+          // With neither, the row is refused visibly — it is never stamped with
+          // today's year, because that would file a 2025 payroll as this year's.
+          const declaredYear = options.periodYear ?? null;
+          const rowYearCell = Number(rowData['السنة'] ?? rowData.year ?? rowData.period_year);
+          const rowYear = declaredYear ?? (Number.isFinite(rowYearCell) && rowYearCell >= 2000 && rowYearCell <= 2100 ? rowYearCell : null);
+          if (rowYear === null) {
+            errors.push(`صف ${rowNumber}: لا توجد سنة للملف — لا في الصف ولا في الاختيار. اختر سنة الملف قبل الرفع؛ لم يُستورد الصف ولم تُكتب سنة من تاريخ اليوم.`);
+            processingFailures++;
+            skippedRows++;
+            continue;
+          }
+          const declaredMonth = options.periodMonth ?? null;
+          const hasDays = (v: unknown) => v !== null && v !== undefined && String(v).trim() !== '';
+          // Days for the declared month come from that month's own column; a sheet
+          // that carries one plain attendance column uses it instead. Nothing is
+          // assumed: an empty cell is a visible review row, never a silent zero.
+          const daysForMonth = (m: number): unknown => {
+            const cell = rowData[`شهر ${m}`] ?? rowData[`شهر${m}`] ?? rowData[`M${m}`] ?? rowData[`شهر_${m}`];
+            if (hasDays(cell)) return cell;
+            return rowData['عدد ايام الحضور'] ?? rowData['عدد أيام الحضور'] ?? rowData['ايام الحضور'] ?? rowData['attendance_days'];
+          };
           const monthEntries: Array<{ m: number; days: unknown; wage?: unknown }> = [];
-          for (let m = 1; m <= 12; m++) {
-            const days = rowData[`شهر ${m}`] ?? rowData[`شهر${m}`] ?? rowData[`M${m}`] ?? rowData[`شهر_${m}`];
-            const specificWage = rowData[`مرتب شهر ${m}`] ?? rowData[`مرتب شهر ${m}`] ?? rowData[`راتب_${m}`];
-            if (days !== null && days !== undefined && String(days).trim() !== '' && String(days).trim() !== '0') {
-              monthEntries.push({ m, days, wage: specificWage || totalWage });
+          if (declaredMonth !== null) {
+            const days = daysForMonth(declaredMonth);
+            const specificWage = rowData[`مرتب شهر ${declaredMonth}`] ?? rowData[`راتب_${declaredMonth}`];
+            // An insurance month is a contribution record, not an attendance sheet:
+            // it is stored for the declared month even when it carries no day count.
+            if (declaredMonthlyKind === 'insurance' || hasDays(days)) {
+              monthEntries.push({ m: declaredMonth, days, wage: specificWage || totalWage });
             }
+          } else {
+            // No declared month (legacy screen): the sheet's own month columns decide.
+            for (let m = 1; m <= 12; m++) {
+              const days = rowData[`شهر ${m}`] ?? rowData[`شهر${m}`] ?? rowData[`M${m}`] ?? rowData[`شهر_${m}`];
+              const specificWage = rowData[`مرتب شهر ${m}`] ?? rowData[`راتب_${m}`];
+              if (hasDays(days) && String(days).trim() !== '0') {
+                monthEntries.push({ m, days, wage: specificWage || totalWage });
+              }
+            }
+          }
+          if (monthEntries.length === 0) {
+            errors.push(
+              declaredMonth !== null
+                ? `صف ${rowNumber}: لا توجد أيام حضور لشهر ${declaredMonth} ولا عمود «عدد أيام الحضور» — لم يُستورد الصف؛ يحتاج مراجعة.`
+                : `صف ${rowNumber}: لا يوجد أي عمود شهر (شهر 1 … شهر 12) ولا عمود «عدد أيام الحضور» في هذه الورقة — لم يُستورد الصف؛ يحتاج مراجعة.`
+            );
+            processingFailures++;
+            skippedRows++;
+            continue;
           }
 
           for (const item of monthEntries) {
-            payrollBatch.push({
-              import_id: importLogId,
-              period_year: rowYear,
-              period_month: item.m,
-              employee_code: rawCode,
-              national_id: rawNatId,
-              employee_name: rawName,
-              attendance_days: String(item.days).trim(),
-              job_title: (rowData.job_title as string) || (rowData['الوظيفه'] as string) || (rowData['الوظيفة'] as string) || null,
-              raw_data: toJson({ ...rowData, wage: item.wage || totalWage, month: item.m }),
-            });
-            if (insNum || insWage) {
+            if (declaredMonthlyKind !== 'insurance') {
+              payrollBatch.push({
+                import_id: importLogId,
+                period_year: rowYear,
+                period_month: item.m,
+                employee_code: rawCode,
+                national_id: rawNatId,
+                employee_name: rawName,
+                attendance_days: String(item.days).trim(),
+                job_title: (rowData.job_title as string) || (rowData['الوظيفه'] as string) || (rowData['الوظيفة'] as string) || null,
+                raw_data: toJson({ ...rowData, wage: item.wage || totalWage, month: item.m }),
+              });
+            }
+            if (declaredMonthlyKind === 'insurance' || insNum || insWage) {
               insuranceBatch.push({
                 import_id: importLogId,
                 period_year: rowYear,
@@ -1861,13 +1930,18 @@ export async function importMultiSheetExcel(
     const results: Record<string, ImportResult> = {};
     const db = options.db ?? supabaseService;
 
-    // Create import log
+    // Create import log. The log records what the operator DECLARED (source type,
+    // period, sheet) so the audit trail names the real source instead of a generic
+    // "multi_sheet_import" that cannot be matched back to a month.
     const { data: importLog, error: logError } = await db
       .from('import_logs')
       .insert({
-        source_type: 'multi_sheet_import',
+        source_type: options.sourceType ?? 'multi_sheet_import',
         file_name: fileName,
         account_id: accountId ?? null,
+        sheet_name: selectedSheets.length === 1 ? selectedSheets[0] : null,
+        period_year: options.periodYear ?? null,
+        period_month: options.periodMonth ?? null,
         notes: `Multi-sheet import for ${companyAccount}: ${selectedSheets.join(', ')}`,
       })
       .select('id')
@@ -1897,10 +1971,12 @@ export async function importMultiSheetExcel(
     const totalNew = Object.values(results).reduce((sum, r) => sum + r.new_employees, 0);
     const totalUpdated = Object.values(results).reduce((sum, r) => sum + r.updated_employees, 0);
     const totalSkipped = Object.values(results).reduce((sum, r) => sum + r.skipped_rows, 0);
+    const totalRead = Object.values(results).reduce((sum, r) => sum + r.total_rows, 0);
 
     await db
       .from('import_logs')
       .update({
+        total_rows_read: totalRead,
         rows_accepted: totalNew + totalUpdated,
         rows_rejected: totalSkipped,
         notes: `Imported ${selectedSheets.length} sheets: ${totalNew} new, ${totalUpdated} updated, ${totalSkipped} skipped`,
