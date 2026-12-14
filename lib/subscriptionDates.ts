@@ -98,6 +98,48 @@ export function findCommonMonth(payrollMonths: string[], insuranceMonths: string
   return { year, month };
 }
 
+/**
+ * One reading of a month's attendance, shared by every calculation.
+ *
+ * Hassan's rule (2026-12-13): a month can never hold more attended days than the
+ * calendar gives it. When the file says 35 days in a 30-day month, the month is
+ * treated as a full month in every calculation (the extra is dropped from the
+ * maths, never from the sheet), and the row carries the fact in words:
+ * «مسجل 35 يوم في شهر 30».
+ */
+export type AttendanceReading = {
+  /** what the row says, as a number */
+  registered: number | null;
+  /** the calendar length of the month */
+  daysInMonth: number;
+  /** what every calculation must use: the registered count, capped at the month */
+  effective: number | null;
+  /** how many days over the month the file records (0 when it fits) */
+  over: number;
+  /** the one sentence that states the overage, or null */
+  overText: string | null;
+};
+
+export function readAttendance(
+  attendanceDays: number | string | null | undefined,
+  year: number | null | undefined,
+  month: number | null | undefined
+): AttendanceReading {
+  const registered = attendanceOf(attendanceDays);
+  const daysInMonth = getDaysInMonth(Number(year), Number(month));
+  if (registered === null) return { registered, daysInMonth, effective: null, over: 0, overText: null };
+  if (daysInMonth > 0 && registered > daysInMonth) {
+    return {
+      registered,
+      daysInMonth,
+      effective: daysInMonth,
+      over: registered - daysInMonth,
+      overText: `مسجل ${registered} يوم في شهر ${daysInMonth}`,
+    };
+  }
+  return { registered, daysInMonth, effective: registered, over: 0, overText: null };
+}
+
 /** Attendance as a number, or null when the row carries no usable count. */
 const attendanceOf = (v: unknown): number | null => {
   if (v === null || v === undefined) return null;
@@ -141,12 +183,13 @@ export function computeS1Date(
   const y = year ? Number(year) : null;
   const m = month ? Number(month) : null;
   const daysInMonth = y && m ? getDaysInMonth(y, m) : null;
-  const attended = attendanceOf(attendanceDays);
+  const reading = readAttendance(attendanceDays, y, m);
+  const attended = reading.effective;
   const base = {
     sourceMonth: m,
     sourceYear: y,
     daysInMonth,
-    workDays: attended,
+    workDays: reading.registered,
   };
 
   if (supplied) {
@@ -179,29 +222,23 @@ export function computeS1Date(
     };
   }
 
-  if (attended > daysInMonth) {
-    return {
-      ...emptyS1(
-        `شهر ${m}/${y}: الحضور ${attended} أكبر من أيام الشهر (${daysInMonth})`,
-        'attendance_out_of_range'
-      ),
-      sourceMonth: m,
-      sourceYear: y,
-      daysInMonth,
-      workDays: attended,
-    };
-  }
-
+  // A month with more attendance days than it has days is a full month, not a
+  // blocked one (Hassan, 2026-12-13). The extra days stay in the sheet; the maths
+  // uses the month's own length, and the message says what the file records.
   const day = daysInMonth - attended + 1;
   return {
     ...base,
     calculatedDate: isoDate(y, m, day),
     recordedDate: null,
-    formula: `${daysInMonth} − ${attended} + 1 = ${day}`,
+    formula: reading.over > 0
+      ? `شهر كامل (${daysInMonth} يوم) — الملف فيه ${reading.registered} يوم`
+      : `${daysInMonth} − ${attended} + 1 = ${day}`,
     status: 'calculated',
     basis: 'computed',
     blocked: null,
-    message: `محسوب من حضور شهر ${m}/${y}`,
+    message: reading.overText
+      ? `${reading.overText} — اتحسب شهر كامل`
+      : `محسوب من حضور شهر ${m}/${y}`,
   };
 }
 
@@ -250,13 +287,16 @@ export function computeS6Date(
   isActive: boolean,
   hasResignation: boolean
 ): S6CalculationInfo {
-  const attended = month?.attendance_days === null || month?.attendance_days === undefined ? null : Number(month?.attendance_days);
+  const attendedRaw = month?.attendance_days === null || month?.attendance_days === undefined ? null : Number(month?.attendance_days);
   const daysInMonth = month ? getDaysInMonth(Number(month.year), Number(month.month)) : null;
+  // س6 reads the same attendance: a month longer than the calendar is a full month.
+  const reading = readAttendance(attendedRaw, month ? Number(month.year) : null, month ? Number(month.month) : null);
+  const attended = reading.effective;
   const base = {
     sourceMonth: month ? Number(month.month) : null,
     sourceYear: month ? Number(month.year) : null,
     daysInMonth,
-    workDays: attended,
+    workDays: reading.registered,
   };
   // A س6 date is written only for a person who has a resignation recorded in the
   // resignations sheet (Hassan, 2026-12-09): «الس1 والس6 بتتحسب لما الموظف يكون
@@ -287,8 +327,59 @@ export function computeS6Date(
   return {
     ...base,
     calculatedDate: isoDate(Number(month.year), Number(month.month), day),
-    formula: `اليوم اللي بعد آخر يوم حضور (${attended}) في شهر ${Number(month.month)}/${Number(month.year)}`,
+    formula: reading.over > 0
+      ? `اليوم اللي بعد آخر يوم حضور في شهر كامل (${daysInMonth} يوم) — الملف فيه ${reading.registered} يوم`
+      : `اليوم اللي بعد آخر يوم حضور (${attended}) في شهر ${Number(month.month)}/${Number(month.year)}`,
     status: 'calculated',
     message: 'مسجل باستقالة',
+  };
+}
+
+/**
+ * س1 — قاعدة حسن (2026-12-13):
+ *   س١ = الأقدم بين: أول شهر مرتب للموظف، وأول شهر تأمين فيه رقم تأميني فعلي (مش صفر).
+ *   التاريخ = أول يوم في الشهر اللي كسب (الأقدم)، والمصدر بيتكتب معاه:
+ *   «من أول شهر مرتب 8/2026» أو «من أول شهر تأمين 9/2026».
+ *   لو مفيش مرتب ولا تأمين برقم: مفيش تاريخ، والكارت يقول كده.
+ *   تاريخ س١ المسجل في «أرقام وارد التأمين» بياخده هو من resolveS1، قبل أي حساب.
+ */
+export function firstMonthS1(
+  payrollMonths: { year: number; month: number }[],
+  insuranceMonths: { year: number; month: number; insuranceNumber?: string | null }[]
+): S1CalculationInfo {
+  const ok = (y: number, m: number) => Number(y) > 0 && Number(m) >= 1 && Number(m) <= 12;
+  const key = (y: number, m: number) => Number(y) * 12 + Number(m);
+  const pay = payrollMonths
+    .filter((m) => ok(m.year, m.month))
+    .sort((a, b) => key(a.year, a.month) - key(b.year, b.month));
+  const realNumber = (v: string | null | undefined) => {
+    const t = String(v ?? '').trim();
+    return t !== '' && !/^0+$/.test(t);
+  };
+  const ins = insuranceMonths
+    .filter((m) => ok(m.year, m.month) && realNumber(m.insuranceNumber))
+    .sort((a, b) => key(a.year, a.month) - key(b.year, b.month));
+
+  const payFirst = pay[0] ?? null;
+  const insFirst = ins[0] ?? null;
+  if (!payFirst && !insFirst) return emptyS1('مفيش شهر مرتب ولا شهر تأمين برقم تأميني');
+
+  const usePay = payFirst && (!insFirst || key(payFirst.year, payFirst.month) <= key(insFirst.year, insFirst.month));
+  const pick = usePay ? payFirst! : insFirst!;
+  const fromPayroll = Boolean(usePay);
+  return {
+    calculatedDate: isoDate(pick.year, pick.month, 1),
+    recordedDate: null,
+    formula: fromPayroll ? 'أول يوم في أول شهر مرتب' : 'أول يوم في أول شهر تأمين فيه رقم تأميني',
+    sourceMonth: pick.month,
+    sourceYear: pick.year,
+    daysInMonth: getDaysInMonth(pick.year, pick.month),
+    workDays: null,
+    status: 'calculated',
+    basis: 'computed',
+    blocked: null,
+    message: fromPayroll
+      ? `من أول شهر مرتب ${pick.month}/${pick.year}`
+      : `من أول شهر تأمين ${pick.month}/${pick.year}`,
   };
 }

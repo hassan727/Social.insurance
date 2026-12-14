@@ -28,6 +28,8 @@ const isoDateOrNull = (v: unknown): string | null => {
 // every existing importer keeps working.
 import {
   computeS1Date,
+  firstMonthS1,
+  readAttendance,
   computeS6Date,
   findCommonMonth,
   getDaysInMonth,
@@ -35,7 +37,7 @@ import {
   type S1CalculationInfo,
   type S6CalculationInfo,
 } from '@/lib/subscriptionDates';
-export { computeS1Date, computeS6Date, findCommonMonth, getDaysInMonth };
+export { computeS1Date, firstMonthS1, computeS6Date, findCommonMonth, getDaysInMonth };
 export type { CommonMonth, S1CalculationInfo, S6CalculationInfo };
 
 export interface SearchCandidate {
@@ -1027,6 +1029,11 @@ export interface EmployeeDetailsResult {
   };
   s1_calculation?: S1CalculationInfo;
   s6_calculation?: S6CalculationInfo;
+  /**
+   * Months whose attendance in the file is longer than the month itself.
+   * Read-only fact for the card: the row is marked, the sheet is never touched.
+   */
+  attendance_overages?: { year: number; month: number; registered: number; daysInMonth: number; text: string }[];
 }
 
 
@@ -1932,12 +1939,21 @@ export async function getEmployeeFullDetails(params: {
   const masterStatusStr = String(masterEmp?.current_status || '');
   const masterLooksInactive = /غير|not active|منته|ملغ/i.test(masterStatusStr);
   const masterLooksActive = /مستمر|active|نشط/i.test(masterStatusStr) && !/غير|not/i.test(masterStatusStr);
-  const s1Common = profileBothMonths.length
-    ? { year: profileBothMonths[0].year, month: profileBothMonths[0].month, attendance_days: profileBothMonths[0].attendanceDays }
-    : null;
   // The supplied س1 date comes from the person's own row in أرقام وارد التأمين and
-  // is applied inside buildResolvedState; here the attendance formula is computed.
-  const s1_calculation = computeS1Date(s1Common?.year, s1Common?.month, s1Common?.attendance_days, null);
+  // is applied inside buildResolvedState; here the date is computed.
+  // س1 — قاعدة حسن (2026-12-13): الأقدم بين أول شهر مرتب، وأول شهر تأمين فيه رقم
+  // تأميني فعلي (مش صفر). التاريخ = أول يوم في الشهر الأقدم، والمصدر يظهر مع التاريخ.
+  const payrollMonthsAll = (payrollRecords || [])
+    .map((r) => ({ year: Number(r.period_year || 0), month: Number(r.period_month || 0) }))
+    .filter((m) => m.year > 0 && m.month > 0);
+  const insuranceMonthsAll = (monthlyInsRecords || [])
+    .map((r) => ({
+      year: Number(r.period_year || 0),
+      month: Number(r.period_month || 0),
+      insuranceNumber: (r as { insurance_number?: string | null }).insurance_number ?? null,
+    }))
+    .filter((m) => m.year > 0 && m.month > 0);
+  const s1_calculation = firstMonthS1(payrollMonthsAll, insuranceMonthsAll);
 
   // ── S6 Calculation (س6 - نهاية الاشتراك): last month in both payroll and insurance ──
   const hasResignation = resignationRecords.length > 0;
@@ -2219,5 +2235,25 @@ export async function getEmployeeFullDetails(params: {
     // same screen can never be two different decisions (Hassan, 2026-12-09).
     s1_calculation: resolvedState.s1,
     s6_calculation,
+    attendance_overages: (() => {
+      const out: { year: number; month: number; registered: number; daysInMonth: number; text: string }[] = [];
+      for (const r of payrollRecords) {
+        const reading = readAttendance(
+          (r as { attendance_days?: string | number | null }).attendance_days,
+          Number((r as { period_year?: number }).period_year || 0),
+          Number((r as { period_month?: number }).period_month || 0)
+        );
+        if (reading.over > 0 && reading.registered !== null) {
+          out.push({
+            year: Number((r as { period_year?: number }).period_year || 0),
+            month: Number((r as { period_month?: number }).period_month || 0),
+            registered: reading.registered,
+            daysInMonth: reading.daysInMonth,
+            text: reading.overText ?? '',
+          });
+        }
+      }
+      return out;
+    })(),
   };
 }

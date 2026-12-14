@@ -165,6 +165,18 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                     {dmy(s1?.calculatedDate || '') || '—'}
                   </span>
                 </div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-3)', marginTop: 2 }}>
+                  {s1?.message || 'مفيش شهر مرتب ولا شهر تأمين برقم تأميني'}
+                </div>
+                {(details.attendance_overages || []).map((o) => (
+                  <div key={`${o.year}-${o.month}`} style={{
+                    display: 'inline-block', marginTop: 6, marginInlineEnd: 6, fontSize: 11, fontWeight: 900,
+                    padding: '3px 8px', borderRadius: 8, background: 'var(--pink-a15)',
+                    color: 'var(--danger)', border: '1px solid var(--pink-a3)'
+                  }}>
+                    ⚠ {o.month}/{o.year}: {o.text} — اتحسب شهر كامل
+                  </div>
+                ))}
               </div>
               {(s1?.calculatedDate || s1?.recordedDate) && (
                 <button

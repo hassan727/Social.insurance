@@ -74,7 +74,7 @@ export interface MatchResult {
   employee_id: string | null;
   // 'code_needs_account' = a code arrived with no account to hold it: no match,
   // the row goes to review (codes repeat across accounts).
-  match_type: 'code' | 'code_needs_account' | 'national_id' | 'insurance_number' | 'name' | 'new';
+  match_type: 'code' | 'code_needs_account' | 'code_needs_all_three' | 'national_id' | 'insurance_number' | 'name' | 'name_needs_all_three' | 'new' | 'code_name_nid' | 'needs_all_three';
   confidence: number;
 }
 
@@ -199,6 +199,14 @@ export function cleanPhoneNumber(val: unknown): string | null {
     return '0' + digits;
   }
   return digits;
+}
+
+/** Performance code as a comparable key: text, trimmed, leading zeros dropped. */
+function codeKey(value: unknown): string {
+  const t = String(value ?? '').trim();
+  if (!t) return '';
+  const stripped = t.replace(/^0+/, '');
+  return (stripped || '0').toLowerCase();
 }
 
 /**
@@ -329,50 +337,29 @@ export async function findMatchingEmployee(
 ): Promise<MatchResult> {
   const { row_code, row_national_id, row_name } = rowData;
   const innerData = (rowData.row_data || {}) as Record<string, unknown>;
-  const rawInsuranceNumber = (innerData.insurance_number as string) ||
-    (innerData['الرقم التاميني'] as string) ||
-    (innerData['الرقم التأميني'] as string) ||
-    (innerData['الرقم التامينى'] as string) ||
-    (innerData['الرقم التأمينى'] as string) || null;
-  const cleanInsNo = rawInsuranceNumber ? String(rawInsuranceNumber).trim() : null;
-
-  // Priority 1: Match by national_id (Global Sovereign Unique ID - 14 digits)
+  // Priority 1 — one identity, three keys together (owner rule, 2026-12-13):
+  // the performance code AND the exact name AND the national id must all agree.
+  // Two of the three is a hint for review, never a match: the national id alone
+  // put Modern people under Gas, and a shifted invoice column renamed a man.
   if (row_national_id && row_national_id.length === 14) {
     const { data: byNationalId } = await supabaseService
       .from('employees_master')
-      .select('id, company_account, employee_code')
+      .select('id, company_account, employee_code, employee_name')
       .eq('national_id', row_national_id)
       .maybeSingle();
 
     if (byNationalId) {
-      return {
-        matched: true,
-        employee_id: byNationalId.id,
-        match_type: 'national_id',
-        confidence: 100,
-      };
+      const sameCode = row_code ? String(byNationalId.employee_code ?? '').trim() === String(row_code).trim() : false;
+      const sameName = row_name ? normalizeText(byNationalId.employee_name) === normalizeText(row_name) : false;
+      if (sameCode && sameName) {
+        return { matched: true, employee_id: byNationalId.id, match_type: 'code_name_nid', confidence: 100 };
+      }
+      // The national id is on file but the code or the name is not the same man.
+      return { matched: false, employee_id: null, match_type: 'needs_all_three', confidence: 0 };
     }
   }
 
-  // Priority 2: Match by insurance_number (State insurance unique ID)
-  if (cleanInsNo && cleanInsNo.length >= 7) {
-    const { data: byIns } = await supabaseService
-      .from('employees_master')
-      .select('id, company_account, employee_code')
-      .eq('insurance_number', cleanInsNo)
-      .limit(2);
-
-    if (byIns && byIns.length === 1) {
-      return {
-        matched: true,
-        employee_id: byIns[0].id,
-        match_type: 'insurance_number',
-        confidence: 95,
-      };
-    }
-  }
-
-  // Priority 3: Match by employee_code — INSIDE the row's own account only.
+  // Priority 3: employee_code alone is a REVIEW HINT, never a match.
   // Codes repeat across accounts (1,685 of them, measured 2026-12-08), so a code
   // with no account is not an identity: the row goes to review instead.
   if (row_code) {
@@ -392,27 +379,18 @@ export async function findMatchingEmployee(
       .ilike('company_account', accountText)
       .limit(5);
 
-    if (byCodeList && byCodeList.length === 1) {
+    if (byCodeList && byCodeList.length >= 1) {
+      // Code found but the name or the national id did not confirm him.
       return {
-        matched: true,
-        employee_id: byCodeList[0].id,
-        match_type: 'code',
-        confidence: 92,
+        matched: false,
+        employee_id: null,
+        match_type: 'code_needs_all_three',
+        confidence: 0,
       };
-    } else if (byCodeList && byCodeList.length > 1) {
-      const sameAcc = byCodeList.find(e => e.company_account.toLowerCase() === companyAccount.toLowerCase());
-      if (sameAcc) {
-        return {
-          matched: true,
-          employee_id: sameAcc.id,
-          match_type: 'code',
-          confidence: 90,
-        };
-      }
     }
   }
 
-  // Priority 4: Match by normalized name
+  // Priority 4: name alone is a REVIEW HINT, never a match.
   if (row_name) {
     const normalizedInputName = normalizeText(row_name);
     const { data: byName } = await supabaseService
@@ -426,10 +404,10 @@ export async function findMatchingEmployee(
         const normalizedDbName = normalizeText(emp.employee_name);
         if (normalizedDbName === normalizedInputName) {
           return {
-            matched: true,
-            employee_id: emp.id,
-            match_type: 'name',
-            confidence: 70,
+            matched: false,
+            employee_id: null,
+            match_type: 'name_needs_all_three',
+            confidence: 0,
           };
         }
       }
@@ -663,6 +641,7 @@ export async function importSheet(
   let blankRows = 0;
   let nonEmptyRows = 0;        // rows with any identity content (trailing blank rows are benign)
   let processingFailures = 0;  // parse/write failures: block snapshot prune (fail closed)
+  let threeKeyHolds = 0;       // rows held for review: national id on file, code or name not the same man
 
   try {
     // 1. Get sheet definition from database (flexible matching for spaces and dots).
@@ -1292,6 +1271,9 @@ export async function importSheet(
               national_id: rawNatId,
               employee_name: rawName,
               attendance_days: String(item.days).trim(),
+              // The row's own line in the file, so a problem can be pointed at
+              // the sheet itself (Hassan, 2026-12-13).
+              source_row: rowNumber,
               job_title: (rowData.job_title as string) || (rowData['الوظيفه'] as string) || (rowData['الوظيفة'] as string) || null,
               raw_data: toJson({ ...rowData, wage: item.wage || totalWage, month: item.m }),
             });
@@ -1318,9 +1300,42 @@ export async function importSheet(
         // 14-digit NID identifies a person. (Account scope enforced by the
         // cross-account guard below.)
         let matchedEmp: EmployeeLookup | null = null;
-        if (rawNatId && rawNatId.length === 14) {
+        // No performance code in the row = not an identity candidate at all.
+        // That is normal (the New tab exists for people who do not have a code
+        // yet), so it is neither a match nor a conflict: the row is stored and
+        // counted, never held for review as a mismatch.
+        const hasCodeKey = codeKey(rawCode) !== '';
+        if (rawNatId && rawNatId.length === 14 && hasCodeKey) {
           const found = byNatIdMap.get(rawNatId);
-          if (found) matchedEmp = found;
+          if (found) {
+            // OWNER RULE (2026-12-13): identity is code + exact name + national
+            // id, all three together. The national id alone no longer matches:
+            // if the code or the name disagrees, the row is about someone else
+            // (a shifted column, a reused number, a wrong file) and goes to
+            // review instead of rewriting this person's master row. Insurance
+            // numbers never match anything.
+            const codeSame = codeKey(found.employee_code) !== '' && codeKey(found.employee_code) === codeKey(rawCode);
+            const nameSame = !!rawName && normalizeText(found.employee_name) === normalizeText(rawName);
+            if (codeSame && nameSame) {
+              matchedEmp = found;
+            } else {
+              await recordConflict('needs_all_three', {
+                employee_name: rawName || null,
+                national_id: rawNatId,
+                employee_code: rawCode || null,
+                existing_employee_name: found.employee_name || null,
+                existing_employee_code: found.employee_code || null,
+                existing_account: found.company_account,
+                import_account: effectiveAccText,
+                row_number: rowNumber,
+                employee_id: found.id,
+                action_required: 'الرقم القومي موجود في الماستر لكن كود الأداء أو الاسم مختلف — المطابقة بالتلاتة (كود + اسم + رقم قومي) والمطابقة أقل من كده بتروح مراجعة، مش تحديث',
+              });
+              threeKeyHolds++;
+              skippedRows++;
+              continue;
+            }
+          }
         }
 
         // Permanent number in the sheet (P-xxxxxxx / EG-xxxxxx): second key,
