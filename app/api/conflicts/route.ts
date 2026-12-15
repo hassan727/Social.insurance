@@ -145,6 +145,15 @@ const SPEC: Record<string, Spec> = {
     proposed: (d) => str(d.national_id),
     reviewNote: 'الرقم القومي في الشيت ناقص أو غير صحيح، فلم يُسجَّل الشخص. الرقم يُصحَّح في الشيت.',
   },
+  cross_account_national_id: {
+    label: 'رقم قومي لموظف في الشركة الأخرى',
+    column: 'الرقم القومي',
+    field: null,
+    current: () => 'لا توجد قيمة مسجلة',
+    proposed: (d) => str(d.national_id),
+    reviewNote:
+      'الرقم القومي مسجل بالفعل لموظف في الشركة الأخرى، فلم يُنقل ولا تغيرت بياناته. النقل بين الشركتين قرار مراجعة صريح.',
+  },
   duplicate_person_variant: {
     label: 'رقم قومي مكرر لنفس الشخص',
     column: 'الكود',

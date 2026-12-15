@@ -17,13 +17,14 @@ type WriteCount = { insert?: number; update?: number; upsert?: number };
 type TabReport = {
   tab: string; rows_read: number; skipped_rows: number; conflicts_written: number;
   new_employees: number; updated_employees: number;
+  imported_rows?: number; partial?: boolean; success?: boolean;
   would_write: Record<string, WriteCount> | null;
   errors: string[];
 };
 type RunPayload = {
   error?: string; message?: string; dry_run?: boolean;
   tabs?: TabReport[];
-  summary?: { total_rows_read: number; total_new_employees: number; total_updated_employees: number; total_skipped_rows: number; total_conflicts_written: number };
+  summary?: { total_rows_read: number; total_new_employees: number; total_updated_employees: number; total_skipped_rows: number; total_conflicts_written: number; sheets_success?: number; sheets_partial?: number; sheets_failed?: number };
   write_tally?: Record<string, WriteCount>;
 };
 type Progress = { stage: string; done: number; total: number };
@@ -193,6 +194,18 @@ export default function ImportPage() {
             { label: 'صفوف للمراجعة', value: s.total_skipped_rows, tone: 'warn' },
             { label: 'حالات للمراجعة', value: s.total_conflicts_written, tone: 'danger' },
           ]} />
+          {!!s.sheets_failed && (
+            <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink-3)', margin: '0 0 12px' }}>
+              {s.sheets_failed} ورقة لم تستورد صفوفها — السبب مكتوب تحت لكل ورقة.
+            </p>
+          )}
+          {!!s.sheets_partial && (
+            <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink-3)', margin: '0 0 12px' }}>
+              {s.sheets_partial} ورقة اتستوردت وفيها صفوف متخطاة — الصفوف نفسها محفوظة في{' '}
+              <a href="/matching-review" style={{ color: 'var(--primary)', textDecoration: 'underline' }}>قائمة المراجعة</a>{' '}
+              بعدد {s.total_skipped_rows} صف.
+            </p>
+          )}
           <SheetTable
             title="كل ورقة في الملف"
             caption="ما قرأته كل ورقة وما سيُحفظ منها"

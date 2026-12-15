@@ -88,6 +88,10 @@ export interface ImportResult {
   new_employees: number;
   updated_employees: number;
   skipped_rows: number;
+  /** Rows this tab actually loaded (total_rows minus skipped_rows). */
+  imported_rows?: number;
+  /** The tab loaded rows AND queued some for review: imported, not failed. */
+  partial?: boolean;
   /** Padding rows (only blanks or placeholder dashes): ignored, in no count. */
   blank_rows?: number;
   errors: string[];
@@ -611,6 +615,21 @@ export interface ImportRunOptions {
   onTab?: (e: { phase: 'start' | 'done'; tab: string; index: number; total: number; rows_read?: number }) => void;
 }
 
+/**
+ * A tab's outcome is structural, not per-row (Hassan, 2026-12-15): a sheet that
+ * loaded its rows is a success even when some rows were refused and queued for
+ * review. Only a sheet that loaded nothing while having rows, or that broke
+ * before it could read/write, is a failure. Skipped rows are reported as their
+ * own count and stay in the review queue, never as "the sheet failed".
+ */
+export function tabOutcome(
+  dataRows: number,
+  skippedRows: number
+): { success: boolean; partial: boolean; imported_rows: number } {
+  const imported = Math.max(0, dataRows - skippedRows);
+  return { success: imported > 0 || dataRows === 0, partial: imported > 0 && skippedRows > 0, imported_rows: imported };
+}
+
 export async function importSheet(
   companyAccount: string,
   sheetName: string,
@@ -629,12 +648,23 @@ export async function importSheet(
   // run report, so the review screen sees them (the queue is matching_conflicts).
   let conflictsWritten = 0;
   const recordConflict = async (conflictType: string, data: Record<string, unknown>) => {
-    conflictsWritten++;
-    await db.from('matching_conflicts').insert({
+    // The conflict carries the account and the import it came from, so the
+    // review queue can attribute it instead of dropping it from every
+    // per-account filter (2026-12-15: a skipped row was invisible there).
+    const { error } = await db.from('matching_conflicts').insert({
       conflict_type: conflictType,
-      conflict_data: { source_type: 'import', sheet: sheetName, ...data },
+      conflict_data: { source_type: 'import', sheet: sheetName, import_id: importLogId, company_account: companyAccount, ...data },
       resolved: false,
     });
+    if (error) {
+      // A row the engine refused must never disappear silently: a rejected
+      // queue write (for example a conflict_type outside the declared list)
+      // is reported in the run instead of being counted as queued.
+      errors.push(`صف لم يُستورد وتعذّر تسجيله في قائمة المراجعة (${error.message}) — يحتاج مراجعة يدوية.`);
+      return false;
+    }
+    conflictsWritten++;
+    return true;
   };
   const crossAccountConflicts: NonNullable<ImportResult['cross_account_conflicts']> = [];
   const seenInFile = new Map<string, Record<string, unknown>>(); // employee id -> first row_data in this file
@@ -735,7 +765,15 @@ export async function importSheet(
             .eq('id', legacyShared.id)
             .is('account_id', null);
           let claimed = false;
-          if (!claimErr) {
+          if (options.dryRun) {
+            // A dry run reports what the import WOULD do, so the claim it would
+            // make counts as made. Verifying it against the database would always
+            // fail there: the dry-run client turns the update into a counted
+            // no-op, so the row still reads account_id NULL. That false failure
+            // used to make a first-ever upload into a fresh database look broken
+            // (12 of 13 tabs "failed" on 2026-12-15 while the real import worked).
+            claimed = !claimErr;
+          } else if (!claimErr) {
             const { data: verify } = await db
               .from('dynamic_sheets')
               .select('account_id')
@@ -1158,7 +1196,7 @@ export async function importSheet(
           );
           if (!hasAnyContent) { blankRows++; continue; }
           if (hasAnyContent) {
-            await recordConflict('invalid_national_id', {
+            await recordConflict('import_no_national_id', {
               employee_name: rawName || null,
               employee_code: rawCode || null,
               national_id_raw: String(rowData.national_id ?? '') || null,
@@ -1889,8 +1927,11 @@ export async function importSheet(
         );
       }
 
+      const outcome = tabOutcome(dataRows.length, skippedRows);
       return {
-        success: errors.length === 0,
+        success: outcome.success,
+        imported_rows: outcome.imported_rows,
+        partial: outcome.partial,
         total_rows: dataRows.length,
         new_employees: newEmployees,
         updated_employees: updatedEmployees,

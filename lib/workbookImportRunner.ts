@@ -34,6 +34,8 @@ function tabReport(sheetName: string, result: ImportResult) {
     new_employees: result.new_employees,
     updated_employees: result.updated_employees,
     skipped_rows: result.skipped_rows,
+    imported_rows: result.imported_rows ?? Math.max(0, result.total_rows - result.skipped_rows),
+    partial: result.partial ?? false,
     blank_rows: result.blank_rows ?? 0,
     errors: result.errors,
     warnings: result.warnings ?? null,
@@ -124,6 +126,7 @@ export async function runWorkbookImport(formData: FormData, onTab?: (e: TabEvent
     total_cross_account_conflicts: 0,
     total_conflicts_written: 0,
     sheets_success: 0,
+    sheets_partial: 0,
     sheets_failed: 0,
   };
   for (const result of Object.values(results)) {
@@ -134,15 +137,16 @@ export async function runWorkbookImport(formData: FormData, onTab?: (e: TabEvent
     summary.total_errors += result.errors.length;
     summary.total_cross_account_conflicts += result.cross_account_conflicts?.length ?? 0;
     summary.total_conflicts_written += result.conflicts_written ?? 0;
-    if (result.success) summary.sheets_success++;
-    else summary.sheets_failed++;
+    if (!result.success) summary.sheets_failed++;
+    else if (result.partial) summary.sheets_partial++;
+    else summary.sheets_success++;
   }
 
   const message = dryRun
     ? `تجربة بدون كتابة: ${summary.total_sheets_imported} ورقة، ${summary.total_rows_read} صف مقروء، ${summary.total_new_employees} موظف جديد و${summary.total_updated_employees} تحديث كانوا هيتكتبوا`
     : summary.sheets_failed === 0
-      ? `تم استيراد ${summary.total_sheets_imported} ورقة بنجاح: ${summary.total_new_employees} موظف جديد، ${summary.total_updated_employees} موظف محدث`
-      : `تم استيراد ${summary.sheets_success} ورقة بنجاح، ${summary.sheets_failed} ورقة فشلت`;
+      ? `تم استيراد ${summary.total_sheets_imported} ورقة بنجاح: ${summary.total_new_employees} موظف جديد، ${summary.total_updated_employees} موظف محدث${summary.sheets_partial > 0 ? ` — ${summary.sheets_partial} ورقة فيها صفوف متخطاة محفوظة في قائمة المراجعة` : ''}`
+      : `تم استيراد ${summary.sheets_success + summary.sheets_partial} ورقة، ${summary.sheets_failed} ورقة لم تستورد صفوفها — راجع تفاصيل كل ورقة`;
 
   return {
     status: 200,
