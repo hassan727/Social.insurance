@@ -44,7 +44,12 @@ const failingCount = (out) => {
 const checks = readdirSync('tests').filter((f) => f.endsWith('.check.mjs')).sort().map((f) => `tests/${f}`);
 const pgTests = [
   'test/account-isolation.test.mjs',
+  // The conflict queue's closed type list against the types the import engine
+  // actually writes (a static check, no database), and the generalized manual
+  // override layer on real PostgreSQL.
+  'test/conflict-types-declared.test.mjs',
   'test/field-sources-override.test.mjs',
+  'test/generalized-overrides.test.mjs',
   'test/identity-code-not-identifier.test.mjs',
   'test/identity-matching.test.mjs',
   'test/identity-trigger-protocol.test.mjs',
