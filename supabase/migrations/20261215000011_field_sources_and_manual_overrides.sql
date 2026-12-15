@@ -279,6 +279,7 @@ create table if not exists public.employee_manual_overrides (
   restored_value           text,
   restored_sheet           text,
   note                     text,
+  master_value_when_set    text,
   imported_value_when_set  text,
   imported_sheet_when_set  text,
   imported_import_id_when_set uuid,
@@ -286,6 +287,11 @@ create table if not exists public.employee_manual_overrides (
   replaces_override_id     uuid references public.employee_manual_overrides(id) on delete set null,
   updated_at               timestamptz not null default now()
 );
+
+-- Also safe on a local database where an earlier revision of this migration ran.
+alter table public.employee_manual_overrides add column if not exists master_value_when_set text;
+comment on column public.employee_manual_overrides.master_value_when_set is
+  'قيمة الماستر قبل أول تعديل يدوي ساري في هذه السلسلة؛ يُرجع إليها إذا لم توجد قيمة مستوردة';
 
 comment on table public.employee_manual_overrides is
   'التعديل اليدوي لكل خانة: القيمة، مصدرها (تعديل يدوي أو قرار تعارض)، مين، إمتى، القيمة اللي الشيت كان شايلها وقتها، والقيمة اللي رجعت عند الإلغاء';
@@ -860,18 +866,21 @@ comment on function public.rebuild_employee_override_triggers() is
 --    log can never disagree.
 -- ─────────────────────────────────────────────────────────────────────────────
 
-create or replace function public.write_manual_value(
+create or replace function public.write_manual_value_with_baseline(
   p_employee_id uuid,
   p_field       text,
   p_value       text,
   p_by          text,
-  p_origin      text default 'manual_edit',
-  p_conflict_id uuid default null,
-  p_note        text default null)
+  p_origin      text,
+  p_conflict_id uuid,
+  p_note        text,
+  p_master_already_updated boolean,
+  p_master_before_update text)
 returns jsonb language plpgsql as $fn$
 declare
   m record;
   v_old text;
+  v_master_baseline text;
   v_prev_override record;
   v_imported text;
   v_imported_sheet text;
@@ -886,12 +895,18 @@ begin
     return jsonb_build_object('success', false, 'error', 'field_not_overridable', 'field', p_field);
   end if;
 
-  if not exists (select 1 from public.employees_master where id = p_employee_id) then
+  -- Both set and cancel lock the master first, then the active override.
+  perform 1 from public.employees_master where id = p_employee_id for update;
+  if not found then
     return jsonb_build_object('success', false, 'error', 'employee_not_found');
   end if;
 
-  execute format('select %I::text from public.employees_master where id = $1', m.master_column)
-     using p_employee_id into v_old;
+  if p_master_already_updated then
+    v_old := p_master_before_update;  -- AFTER UPDATE must take OLD, never NEW
+  else
+    execute format('select %I::text from public.employees_master where id = $1', m.master_column)
+      using p_employee_id into v_old;
+  end if;
 
   -- what the sheets carry right now: evidence on the row, and the target a
   -- cancel will restore
@@ -905,6 +920,9 @@ begin
    where employee_id = p_employee_id and field_name = p_field and status = 'active'
    for update;
 
+  -- Replacing an edit must inherit its original baseline, even when that was blank.
+  v_master_baseline := case when v_prev_override.id is not null
+    then v_prev_override.master_value_when_set else v_old end;
   if v_prev_override.id is not null then
     update public.employee_manual_overrides
        set status = 'cancelled', cancelled_by = btrim(p_by), cancelled_at = now()
@@ -913,10 +931,10 @@ begin
 
   insert into public.employee_manual_overrides
     (employee_id, field_name, value, status, origin, set_by, note,
-     imported_value_when_set, imported_sheet_when_set, imported_import_id_when_set,
+     master_value_when_set, imported_value_when_set, imported_sheet_when_set, imported_import_id_when_set,
      conflict_id, replaces_override_id)
   values (p_employee_id, p_field, p_value, 'active', coalesce(p_origin, 'manual_edit'), btrim(p_by), p_note,
-          v_imported, v_imported_sheet, v_imported_import,
+          v_master_baseline, v_imported, v_imported_sheet, v_imported_import,
           p_conflict_id, v_prev_override.id)
   returning id into v_new_id;
 
@@ -935,7 +953,7 @@ begin
           case when coalesce(p_origin, 'manual_edit') = 'conflict_decision'
                then 'conflict_decision_override' else 'manual_override' end,
           array[p_field],
-          jsonb_build_object(p_field, v_old)
+          jsonb_build_object(p_field, v_old, 'master_value_when_set', v_master_baseline)
             || case when v_prev_override.id is not null
                     then jsonb_build_object('replaced_override_id', v_prev_override.id,
                                             'replaced_override_value', v_prev_override.value)
@@ -955,9 +973,28 @@ begin
                             'replaced_override_id', v_prev_override.id,
                             'origin', coalesce(p_origin, 'manual_edit'),
                             'conflict_id', p_conflict_id,
+                            'master_value_when_set', v_master_baseline,
                             'imported_value_when_set', v_imported,
                             'imported_sheet_when_set', v_imported_sheet);
 end $fn$;
+
+revoke execute on function public.write_manual_value_with_baseline(uuid,text,text,text,text,uuid,text,boolean,text)
+  from public, anon, authenticated;
+grant execute on function public.write_manual_value_with_baseline(uuid,text,text,text,text,uuid,text,boolean,text)
+  to service_role;
+
+create or replace function public.write_manual_value(
+  p_employee_id uuid,
+  p_field       text,
+  p_value       text,
+  p_by          text,
+  p_origin      text default 'manual_edit',
+  p_conflict_id uuid default null,
+  p_note        text default null)
+returns jsonb language sql as $fn$
+  select public.write_manual_value_with_baseline(p_employee_id, p_field, p_value,
+    p_by, p_origin, p_conflict_id, p_note, false, null);
+$fn$;
 
 comment on function public.write_manual_value(uuid, text, text, text, text, uuid, text) is
   'الكاتب الوحيد للتعديل اليدوي: صف التعديل + عمود الماستر + سجل التغيير في مكان واحد';
@@ -987,16 +1024,16 @@ begin
   for m in select * from public.employee_field_map
             where master_column is not null and is_overridable loop
     v_new := nullif(btrim(to_jsonb(NEW) ->> m.master_column), '');
-    v_old := nullif(btrim(to_jsonb(OLD) ->> m.master_column), '');
-    continue when v_new is not distinct from v_old;
+    v_old := to_jsonb(OLD) ->> m.master_column;
+    continue when v_new is not distinct from nullif(btrim(v_old), '');
 
     if v_new is null then
       update public.employee_manual_overrides
          set status = 'cancelled', cancelled_by = v_by, cancelled_at = now()
        where employee_id = NEW.id and field_name = m.field_name and status = 'active';
     else
-      perform public.write_manual_value(NEW.id, m.field_name, v_new, v_by, 'manual_edit', null,
-                                        nullif(current_setting('app.change_reason', true), ''));
+      perform public.write_manual_value_with_baseline(NEW.id, m.field_name, v_new, v_by, 'manual_edit', null,
+        nullif(current_setting('app.change_reason', true), ''), true, v_old);
     end if;
   end loop;
 
@@ -1068,6 +1105,8 @@ declare
   v_imported text;
   v_imported_sheet text;
   v_imported_import uuid;
+  v_restore text;
+  v_restore_origin text;
 begin
   if nullif(btrim(coalesce(p_by, '')), '') is null then
     return jsonb_build_object('success', false, 'error', 'confirmed_by_required');
@@ -1077,8 +1116,13 @@ begin
   if not found then
     return jsonb_build_object('success', false, 'error', 'unknown_field', 'field', p_field);
   end if;
-  if m.master_column is null then
+  if m.master_column is null or not m.is_overridable then
     return jsonb_build_object('success', false, 'error', 'field_not_overridable', 'field', p_field);
+  end if;
+
+  perform 1 from public.employees_master where id = p_employee_id for update;
+  if not found then
+    return jsonb_build_object('success', false, 'error', 'employee_not_found');
   end if;
 
   select * into v_o from public.employee_manual_overrides
@@ -1097,9 +1141,19 @@ begin
   execute format('select %I::text from public.employees_master where id = $1', m.master_column)
      using p_employee_id into v_old;
 
+  v_restore := coalesce(v_imported, v_o.master_value_when_set);
+  v_restore_origin := case when v_imported is not null then 'sheet'
+    when v_o.master_value_when_set is not null then 'master' else 'none' end;
+
+  -- Older edits or edits of formerly empty fields may have no recoverable value.
+  -- Do not erase the current value or relabel it as master after a pretend cancel.
+  if v_restore is null and v_old is not null then
+    return jsonb_build_object('success', false, 'error', 'no_restorable_value', 'field', p_field);
+  end if;
+
   update public.employee_manual_overrides
      set status = 'cancelled', cancelled_by = btrim(p_by), cancelled_at = now(),
-         restored_value = v_imported, restored_sheet = v_imported_sheet
+         restored_value = v_restore, restored_sheet = v_imported_sheet
    where id = v_o.id;
 
   perform set_config('app.manual_edit', 'on', true);
@@ -1107,9 +1161,11 @@ begin
   perform set_config('app.confirmed_by', btrim(p_by), true);
   perform set_config('app.change_reason', 'manual override cancelled', true);
 
-  execute format('update public.employees_master set %I = $1, last_updated_at = now() where id = $2',
-                 m.master_column)
-     using v_imported, p_employee_id;
+  if v_restore is not null then
+    execute format('update public.employees_master set %I = $1, last_updated_at = now() where id = $2',
+                   m.master_column)
+      using v_restore, p_employee_id;
+  end if;
 
   insert into public.employee_history
     (employee_id, change_type, changed_fields, old_values, new_values, change_reason, confirmed_by, effective_date)
@@ -1117,15 +1173,18 @@ begin
           jsonb_build_object(p_field, v_old,
                              'cancelled_override_id', v_o.id,
                              'cancelled_override_value', v_o.value,
-                             'imported_value_when_set', v_o.imported_value_when_set),
-          jsonb_build_object(p_field, v_imported,
+                             'imported_value_when_set', v_o.imported_value_when_set,
+                             'master_value_when_set', v_o.master_value_when_set),
+          jsonb_build_object(p_field, v_restore,
+                             'restored_origin', v_restore_origin,
                              'restored_sheet', v_imported_sheet,
                              'restored_import_id', v_imported_import),
           'manual override cancelled', btrim(p_by), current_date);
 
   return jsonb_build_object('success', true, 'field', p_field,
                             'cancelled_value', v_o.value,
-                            'restored_value', v_imported,
+                            'restored_value', v_restore,
+                            'restored_origin', v_restore_origin,
                             'restored_from_sheet', v_imported_sheet,
                             'restored_import_id', v_imported_import,
                             'imported_value_when_set', v_o.imported_value_when_set,
@@ -1133,7 +1192,7 @@ begin
 end $fn$;
 
 comment on function public.cancel_manual_override(uuid, text, text) is
-  'إلغاء التعديل اليدوي لخانة واحدة والرجوع لآخر قيمة مستوردة وقت الإلغاء';
+  'إلغاء التعديل اليدوي لخانة واحدة والرجوع لآخر قيمة مستوردة، أو لقيمة الماستر قبل التعديل';
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- 8. The conflict screen: approving a value is a manual edit like any other, so

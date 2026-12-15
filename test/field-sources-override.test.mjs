@@ -132,6 +132,32 @@ const editedPhone = await masterOnlyField('phone_number');
 check('app override still wins over a master-only phone, with no sheet falsely credited',
   editedPhone.effective_value === '01212121212' && editedPhone.value_origin === 'manual' && editedPhone.is_manual && editedPhone.source_sheet === null && editedPhone.imported_value === null);
 
+const masterPhoneSnapshot = await one(`select master_value_when_set, imported_value_when_set from employee_manual_overrides
+  where employee_id = $1 and field_name = 'phone_number' and status = 'active'`, [masterOnly]);
+check('master-only override snapshots the actual pre-edit value',
+  masterPhoneSnapshot.master_value_when_set === '01010101010' && masterPhoneSnapshot.imported_value_when_set === null);
+// Replacing an override must not confuse the prior override with the original master data.
+await db.query(`select public.set_manual_override($1,'phone_number','01313131313','حسن')`, [masterOnly]);
+const masterCancel = (await one(`select public.cancel_manual_override($1,'phone_number','حسن') as r`, [masterOnly])).r;
+const restoredMaster = await masterOnlyField('phone_number');
+check('cancel restores original master-only phone even after a replacement edit',
+  masterCancel.success === true && masterCancel.restored_origin === 'master' && masterCancel.has_imported_value === false
+  && !masterCancel.restored_from_sheet && restoredMaster.effective_value === '01010101010'
+  && restoredMaster.source_sheet === 'السجل الأساسي للموظف' && !restoredMaster.is_manual, JSON.stringify(masterCancel));
+check('cancel also restores the actual stored master phone',
+  (await one(`select phone_number from employees_master where id = $1`,[masterOnly])).phone_number === '01010101010');
+const legacyEdit = (await one(`select public.edit_employee_profile($1, '{"phone_number":"01414141414"}'::jsonb, 'بطاقة الموظف') as r`, [masterOnly])).r;
+const legacyCancel = (await one(`select public.cancel_manual_override($1,'phone_number','حسن') as r`, [masterOnly])).r;
+check('edit_employee_profile AFTER trigger uses OLD, not the just-written phone',
+  legacyEdit.success && legacyCancel.success && legacyCancel.restored_value === '01010101010' && legacyCancel.restored_origin === 'master', JSON.stringify(legacyCancel));
+await db.query(`select public.set_manual_override($1,'address','عنوان يدوي','حسن')`, [masterOnly]);
+const unsafeCancel = (await one(`select public.cancel_manual_override($1,'address','حسن') as r`, [masterOnly])).r;
+const afterRefusal = await masterOnlyField('address');
+check('without a restorable value, cancel refuses rather than writing NULL over the current value',
+  unsafeCancel.success === false && unsafeCancel.error === 'no_restorable_value' && afterRefusal.is_manual
+  && afterRefusal.effective_value === 'عنوان يدوي'
+  && (await one(`select address from employees_master where id = $1`,[masterOnly])).address === 'عنوان يدوي');
+
 // nothing stored, nothing to keep in step
 const sourceTable = await one(
   `select count(*)::int n from information_schema.tables

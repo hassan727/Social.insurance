@@ -21,6 +21,7 @@ drop function if exists public.cancel_manual_override(uuid, text, text);
 drop function if exists public.set_manual_override(uuid, text, text, text, text);
 drop function if exists public.write_manual_value(uuid, text, text, text, text, uuid, text);
 drop function if exists public.record_manual_edit_as_override();
+drop function if exists public.write_manual_value_with_baseline(uuid,text,text,text,text,uuid,text,boolean,text);
 drop function if exists public.rebuild_employee_override_triggers();
 drop function if exists public.enforce_manual_overrides();
 drop function if exists public.employee_override_columns();
