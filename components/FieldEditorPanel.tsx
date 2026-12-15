@@ -42,7 +42,7 @@ const ERRORS: Record<string, string> = {
   old_national_id_taken: 'الرقم القديم بقى مسجل لموظف تاني — التراجع متوقف.',
 };
 
-export default function FieldEditorPanel({ employeeId }: { employeeId: string }) {
+export default function FieldEditorPanel({ employeeId, displayedNationalId }: { employeeId: string; displayedNationalId?: string | null }) {
   const [fields, setFields] = useState<FieldView[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -222,7 +222,9 @@ export default function FieldEditorPanel({ employeeId }: { employeeId: string })
             <ShieldAlert style={{ width: 12, height: 12, color: 'var(--warn)' }} /> الرقم القومي
           </div>
           <div className="font-mono-pro" style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-0)' }}>
-            {String(rows.find((f) => f.field_name === 'national_id')?.effective_value ?? '').trim() || 'لا توجد قيمة مسجلة'}
+            {/* One number for this employee everywhere on the card: the id the
+                resolver adopted, not the raw stored value (ChatGPT/Hassan, 2026-12-15). */}
+            {String(displayedNationalId ?? rows.find((f) => f.field_name === 'national_id')?.effective_value ?? '').trim() || 'لا توجد قيمة مسجلة'}
           </div>
           <FieldSourceLine source={rows.find((f) => f.field_name === 'national_id')} />
           {!nidOpen ? (

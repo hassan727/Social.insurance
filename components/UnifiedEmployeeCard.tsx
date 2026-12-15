@@ -308,7 +308,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
         </div>
 
         {/* ── Manual editing of every card field, with its source line ── */}
-        {details.master_id ? <FieldEditorPanel employeeId={details.master_id} /> : null}
+        {details.master_id ? <FieldEditorPanel employeeId={details.master_id} displayedNationalId={nidValue == null ? null : String(nidValue)} /> : null}
 
         {/* ── All Form 1 & Form 6 Required Fields Grid ── */}
         <div style={{ marginBottom: 12 }}>
@@ -392,7 +392,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 12 }}>
           <CopyableBadge label="الاسم" value={eff('employee_name', u?.employeeName)} source={src('employee_name')} />
           <CopyableBadge label="الرقم الوظيفي" value={eff('employee_code', details.identifiers.employee_code)} mono accent="var(--primary)" source={src('employee_code')} />
-          <CopyableBadge label="الرقم القومي" value={eff('national_id', details.identifiers.national_id)} mono accent="var(--info)" source={src('national_id')} />
+          <CopyableBadge label="الرقم القومي" value={nidValue} mono accent="var(--info)" source={src('national_id')} />
           <CopyableBadge label="الوظيفة الفعلية" value={eff('current_job_title', u?.jobTitle)} accent="var(--ink-0)" source={src('current_job_title')} />
           <CopyableBadge label="الشركة" value={u?.companyAccount || details.incomingInsurance.company_account} mono accent="var(--success)" source={companySource} />
           <CopyableBadge label="المنطقة / الفرع" value={eff('current_region', u?.region)} source={src('current_region')} />
