@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseService } from '@/lib/supabaseServer';
 import * as XLSX from 'xlsx';
+import { todayInSheets } from '@/lib/dateOnly.ts';
 
 // ── Types ──
 type AnyRecord = Record<string, unknown>;
@@ -257,12 +258,12 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
   // 2. Filter by date if requested
   let filtered = rawHistory;
   if (dateFilter === 'today') {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = todayInSheets();
     filtered = filtered.filter((r) => r.search_timestamp && r.search_timestamp.startsWith(todayStr));
   } else if (dateFilter === 'yesterday') {
     const yest = new Date();
     yest.setDate(yest.getDate() - 1);
-    const yestStr = yest.toISOString().split('T')[0];
+    const yestStr = todayInSheets(-1);
     filtered = filtered.filter((r) => r.search_timestamp && r.search_timestamp.startsWith(yestStr));
   }
 
@@ -341,7 +342,7 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
   // 5. Generate Excel workbook customized to the purpose!
   const workbook = XLSX.utils.book_new();
   const now = new Date();
-  const dateStr = now.toISOString().split('T')[0];
+  const dateStr = todayInSheets();
   const hours = now.getHours().toString().padStart(2, '0');
   const mins = now.getMinutes().toString().padStart(2, '0');
   const isCheckedOnly = targetIds.length > 0;

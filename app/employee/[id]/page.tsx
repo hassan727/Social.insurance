@@ -13,6 +13,7 @@ import {
   XCircle, Info, ChevronDown, ChevronUp, Hash,
 } from 'lucide-react';
 import { EmployeeCoreEditor, EmployeeTimeline } from '@/components/EmployeeCoreAndTimeline';
+import { todayInSheets } from '@/lib/dateOnly.ts';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -97,7 +98,7 @@ function StampCorrectionCard({ employeeId, currentCompany, onDone }: { employeeI
   const [target, setTarget] = useState('');
   const [reason, setReason] = useState('');
   const [reviewer, setReviewer] = useState('');
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => todayInSheets());
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -163,7 +164,7 @@ function StampCorrectionCard({ employeeId, currentCompany, onDone }: { employeeI
           </select>
         </label>
         <label style={{ fontSize: 11, color: 'var(--ink-3)' }}>يسري من
-          <input type="date" value={date} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setDate(e.target.value)} style={{ marginRight: 6, fontSize: 12, padding: '3px 6px', borderRadius: 6, background: 'var(--ink-wash-5)', border: '1px solid var(--ink-wash-8)', color: 'var(--ink-1)' }} />
+          <input type="date" value={date} max={todayInSheets()} onChange={(e) => setDate(e.target.value)} style={{ marginRight: 6, fontSize: 12, padding: '3px 6px', borderRadius: 6, background: 'var(--ink-wash-5)', border: '1px solid var(--ink-wash-8)', color: 'var(--ink-1)' }} />
         </label>
         <label style={{ fontSize: 11, color: 'var(--ink-3)' }}>اسم المُراجع
           <input type="text" value={reviewer} onChange={(e) => setReviewer(e.target.value)} placeholder="من يؤكد التصحيح" style={{ marginRight: 6, fontSize: 12, padding: '3px 6px', borderRadius: 6, background: 'var(--ink-wash-5)', border: '1px solid var(--ink-wash-8)', color: 'var(--ink-1)', width: 120 }} />

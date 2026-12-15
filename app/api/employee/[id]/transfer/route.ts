@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseServiceClient } from '@/lib/supabaseServer';
 import { getSessionRole } from '@/lib/auth';
+import { todayInSheets } from '@/lib/dateOnly.ts';
 
 /**
  * POST /api/employee/[id]/transfer
@@ -49,7 +50,7 @@ export async function POST(
     if (effective_date && !/^\d{4}-\d{2}-\d{2}$/.test(String(effective_date))) {
       return NextResponse.json({ error: 'effective_date must be YYYY-MM-DD' }, { status: 400 });
     }
-    if (effective_date && String(effective_date) > new Date().toISOString().slice(0, 10)) {
+    if (effective_date && String(effective_date) > todayInSheets()) {
       return NextResponse.json({ error: 'future_effective_date', message: 'النقل يُسجَّل بتاريخه الفعلي بعد حدوثه — لا تُقبل تواريخ مستقبلية' }, { status: 400 });
     }
 

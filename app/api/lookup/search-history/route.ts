@@ -11,6 +11,7 @@ import {
   type MasterMatch,
 } from '@/lib/personIdentity';
 import { visibleAccountOf } from '@/lib/visibleAccounts';
+import { todayInSheets } from '@/lib/dateOnly.ts';
 
 /**
  * The account a free-text company label names. The catalog is the source (code and
@@ -134,7 +135,7 @@ export async function GET(request: NextRequest) {
 
     // Date filtering in query if simple
     if (dateFilter === 'today') {
-      const todayStr = new Date().toISOString().split('T')[0];
+      const todayStr = todayInSheets();
       query = query.gte('search_timestamp', `${todayStr}T00:00:00.000Z`);
     } else if (dateFilter === 'week') {
       const d = new Date();
@@ -184,7 +185,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Today string
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = todayInSheets();
 
     // Compute system-wide stats before purpose filtering
     let todayCount = 0;
@@ -1080,7 +1081,7 @@ export async function DELETE(request: NextRequest) {
     }
 
     if (action === 'clear_today') {
-      const todayStr = new Date().toISOString().split('T')[0];
+      const todayStr = todayInSheets();
       const { error } = await supabaseService
         .from('search_history')
         .delete()

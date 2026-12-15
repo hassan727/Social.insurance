@@ -6,6 +6,7 @@
 import { supabaseService } from './supabaseServer';
 import { getSnapshot } from './employeeSnapshot';
 import * as XLSX from 'xlsx';
+import { todayInSheets } from './dateOnly.ts';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // TYPES
@@ -348,7 +349,7 @@ export async function generateDynamicReport(
   const buffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
 
   // Generate filename
-  const dateStr = new Date().toISOString().split('T')[0];
+  const dateStr = todayInSheets();
   const sanitizedTitle = report_title.replace(/[^a-zA-Z0-9_\u0600-\u06FF]/g, '_');
   const filename = `${sanitizedTitle}_${dateStr}.xlsx`;
 

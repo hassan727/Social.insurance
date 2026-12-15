@@ -1,4 +1,5 @@
 // Reading a برنت التأمينات file.
+import { dateOnly } from './dateOnly.ts';
 //
 // Nothing here is positional. Every column is found by its header text, after
 // the header has been normalized (spaces, tatweel, diacritics, alef/ya/ta
@@ -112,16 +113,8 @@ function cellText(value: unknown): string {
  *  text shapes these files use (24/10/2026, 2026-11-05, 14-12-2025). */
 export function toISODate(value: unknown): string | null {
   if (value === null || value === undefined || value === '') return null;
-  if (value instanceof Date) {
-    if (Number.isNaN(value.getTime())) return null;
-    return value.toISOString().slice(0, 10);
-  }
-  if (typeof value === 'number') {
-    if (!Number.isFinite(value) || value <= 0) return null;
-    const ms = Math.round((value - 25569) * 86400 * 1000);
-    const d = new Date(ms);
-    return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
-  }
+  // A day is a day (lib/dateOnly.ts): no toISOString, so Cairo does not lose one.
+  if (value instanceof Date || typeof value === 'number') return dateOnly(value);
   const text = String(value).trim();
   if (!text) return null;
   let m = text.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
@@ -134,8 +127,7 @@ export function toISODate(value: unknown): string | null {
     const [, d, mo, y] = m;
     return `${y}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`;
   }
-  const parsed = new Date(text);
-  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString().slice(0, 10);
+  return dateOnly(text);
 }
 
 export function normalizeNationalId(value: unknown): string | null {

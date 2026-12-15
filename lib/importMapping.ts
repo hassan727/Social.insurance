@@ -1,4 +1,5 @@
 // Header-tolerant column mapping for monthly files.
+import { dateOnly } from './dateOnly.ts';
 //
 // A file is never refused or mis-read because a header is written a little
 // differently. Each column is matched in this order, and the result says which
@@ -181,7 +182,7 @@ const AR_LETTER = /[\u0621-\u064A]/;
 
 function toText(v: unknown): string {
   if (v === null || v === undefined) return '';
-  if (v instanceof Date) return v.toISOString().slice(0, 10);
+  if (v instanceof Date) return dateOnly(v) ?? '';
   return String(v).trim();
 }
 

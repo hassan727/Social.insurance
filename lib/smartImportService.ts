@@ -3,6 +3,7 @@
  * Purpose: Intelligently import multi-sheet Excel files with automatic matching and update logic
  */
 
+import { dateOnly } from '@/lib/dateOnly.ts';
 import { supabaseService } from './supabaseServer';
 import { accountIdOfText } from './accountIdResolver';
 import { storeExactTab } from './exactSheetStore';
@@ -317,10 +318,9 @@ function formatCellValue(value: unknown, type: string, key?: string): unknown {
       return parseFloat(numStr) || null;
     }
     case 'date':
-      if (value instanceof Date) {
-        return value.toISOString().split('T')[0];
-      }
-      return String(value);
+      // A day stays the day the sheet shows (lib/dateOnly.ts). toISOString here
+      // moved every imported date one day back in Cairo.
+      return dateOnly(value) ?? String(value);
     default:
       return value;
   }

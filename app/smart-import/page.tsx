@@ -11,6 +11,7 @@ import { motion } from 'framer-motion';
 import { StatCards, SheetTable, NoteList } from '@/components/ImportReport';
 import ReviewCard from '@/components/ReviewCard';
 import ImportRowsPanel, { type DetailRow } from '@/components/ImportRowsPanel';
+import { todayInSheets } from '@/lib/dateOnly.ts';
 
 interface SheetInfo {
   excel_name: string;
@@ -78,7 +79,7 @@ interface ImportResult {
 // employee profile, never implied here.
 function CrossAccountConflictItem({ sheet, c }: { sheet: string; c: { national_id?: string | null; employee_name?: string | null; existing_account?: string; import_account?: string; employee_id?: string | null } }) {
   const [open, setOpen] = useState(false);
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => todayInSheets());
   const [reviewer, setReviewer] = useState('');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -147,7 +148,7 @@ function CrossAccountConflictItem({ sheet, c }: { sheet: string; c: { national_i
           <div style={{ fontSize: 11, color: 'var(--ink-3)' }}>نقل فعلي (الموظف انتقل فعلًا) — يُسجَّل بتاريخه الفعلي ويحتفظ بتاريخه في الشركة السابقة. إذا كانت الشركة الحالية مسجلة خطأً (وليس نقلًا حقيقيًا)، استخدم «تصحيح إسناد الشركة» من صفحة الموظف.</div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <label style={{ fontSize: 11, color: 'var(--ink-2)' }}>تاريخ النقل الفعلي
-              <input type="date" value={date} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setDate(e.target.value)} style={{ marginRight: 6, fontSize: 12, padding: '3px 6px', borderRadius: 6, background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-8)', color: 'var(--ink-1)' }} />
+              <input type="date" value={date} max={todayInSheets()} onChange={(e) => setDate(e.target.value)} style={{ marginRight: 6, fontSize: 12, padding: '3px 6px', borderRadius: 6, background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-8)', color: 'var(--ink-1)' }} />
             </label>
             <label style={{ fontSize: 11, color: 'var(--ink-2)' }}>اسم المُراجع
               <input type="text" value={reviewer} onChange={(e) => setReviewer(e.target.value)} placeholder="من يؤكد النقل" style={{ marginRight: 6, fontSize: 12, padding: '3px 6px', borderRadius: 6, background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-8)', color: 'var(--ink-1)', width: 130 }} />
@@ -487,7 +488,7 @@ export default function SmartImportPage() {
   function MasterFix({ r, toText }: { r: DetailRow; toText: string }) {
     const res = r.resolution!;
     const id = r.nid as string;
-    const st = masterFix[id] || { open: false, kind: 'stamp_correction', date: new Date().toISOString().slice(0, 10), who: reviewer, why: '', busy: false, done: null as string | null };
+    const st = masterFix[id] || { open: false, kind: 'stamp_correction', date: todayInSheets(), who: reviewer, why: '', busy: false, done: null as string | null };
     const set = (patch: Partial<typeof st>) => setMasterFix((m) => ({ ...m, [id]: { ...st, ...patch } }));
     const run = async () => {
       if (!st.who.trim()) { toast.error('أدخل اسم من يؤكد التعديل'); return; }

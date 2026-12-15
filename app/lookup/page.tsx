@@ -33,6 +33,7 @@ function headerStateOf(details: EmployeeDetailsResult) {
 }
 
 import SearchOperationsLogPanel from '@/components/SearchOperationsLogPanel';
+import { todayInSheets } from '@/lib/dateOnly.ts';
 
 /* ─── Status helpers ─── */
 // The colors are keyed on the month's own words, produced by the single
@@ -705,7 +706,7 @@ export default function LookupPage() {
     worksheet['!cols'] = maxCols;
 
     const queryClean = query.trim() || 'نتائج_البحث';
-    const filename = `استدعاء_موظفين_${queryClean}_${new Date().toISOString().split('T')[0]}.xlsx`;
+    const filename = `استدعاء_موظفين_${queryClean}_${todayInSheets()}.xlsx`;
     XLSX.writeFile(workbook, filename);
     toast.success(`تم تصدير ملف Excel: ${candidates.length} موظف`);
   };
@@ -737,7 +738,7 @@ export default function LookupPage() {
       const a = document.createElement('a');
       a.href = url;
       const disp = response.headers.get('Content-Disposition') || '';
-      let filename = `سجل_البحث_${searchPurpose}_${new Date().toISOString().split('T')[0]}.xlsx`;
+      let filename = `سجل_البحث_${searchPurpose}_${todayInSheets()}.xlsx`;
       if (disp.includes('filename=')) {
         const match = disp.match(/filename="?([^";]+)"?/);
         if (match && match[1]) filename = decodeURIComponent(match[1]);

@@ -7,6 +7,7 @@ import { checkNationalId } from '@/lib/nationalId';
 import { visibleAccountOf } from '@/lib/visibleAccounts';
 import { supabaseService } from '@/lib/supabaseServer';
 import { nidProblem, holdReason } from '@/lib/reviewFlags';
+import { todayInSheets } from '@/lib/dateOnly.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type JsonValue = any;
@@ -177,7 +178,7 @@ export async function GET(request: Request) {
         const userIp = request.headers.get('x-forwarded-for') ||
           request.headers.get('x-real-ip') ||
           'unknown';
-        const todayStr = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
+        const todayStr = todayInSheets(); // the Cairo day
 
         for (const result of results) {
           const natId = result.national_id?.trim() || null;
@@ -244,7 +245,7 @@ export async function GET(request: Request) {
         const userIp = request.headers.get('x-forwarded-for') ||
           request.headers.get('x-real-ip') ||
           'unknown';
-        const todayStr = new Date().toISOString().split('T')[0];
+        const todayStr = todayInSheets();
 
         // Deduplicate not-found logs for the same national ID on the same day
         const { data: existingNotFound } = await supabaseService

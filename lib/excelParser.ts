@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import { dateOnly } from './dateOnly.ts';
 
 export type SourceType = 'incoming_insurance' | 'res' | 'monthly_payroll' | 'monthly_insurance' | 'official_insurance_print';
 
@@ -119,7 +120,8 @@ export function formatCellValue(val: unknown): string {
     return Number.isInteger(val) ? val.toString() : val.toString();
   }
   if (val instanceof Date) {
-    return val.toISOString().split('T')[0];
+    // the sheet's day, never the UTC day (lib/dateOnly.ts)
+    return dateOnly(val) ?? '';
   }
   return String(val).trim();
 }

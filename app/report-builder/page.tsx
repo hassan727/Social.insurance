@@ -7,6 +7,7 @@ import {
   Database, Shield, Calendar, Bookmark, BookmarkCheck
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { todayInSheets } from '@/lib/dateOnly.ts';
 
 interface FilterRow {
   field: string;
@@ -174,7 +175,7 @@ export default function ReportBuilderPage() {
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${reportTitle}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      a.download = `${reportTitle}_${todayInSheets()}.xlsx`;
       document.body.appendChild(a);
       a.click();
       a.remove();
