@@ -709,7 +709,9 @@ export async function runOfficialPrintForensicAudit(
       || (newRecByNid?.row_data as Record<string, string> | undefined)?.['الاسم'] || 'بدون اسم';
     const compAccount = masterRec?.company_account || payRec?.companyAccount || printRec?.company_account || incomingRec?.company_account || '';
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const newRec: Record<string, any> | undefined = newRecByNid || newByName.get(squashNameKey(empName));
+    // A name never attaches a row to a person: two men can carry one name. The row
+    // is only joined on its national id; a New row with no id stays a New row.
+    const newRec: Record<string, any> | undefined = newRecByNid;
 
     if (targetAccount !== 'ALL' && compAccount.toUpperCase() !== targetAccount.toUpperCase()) {
       continue;

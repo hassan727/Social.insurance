@@ -1,4 +1,5 @@
 import { normalizeArabicText } from './arabicText';
+import { visibleAccountOf } from './visibleAccounts';
 
 /**
  * Two master rows can carry the same man under two national ids. Merging or
@@ -48,6 +49,13 @@ export function idDigitDistance(a: unknown, b: unknown): number {
   return d;
 }
 
+/** The company a label names, by the app's own two accounts; else the trimmed text. */
+export function accountIdentityOf(companyAccount: unknown): string {
+  const shown = visibleAccountOf(String(companyAccount ?? ''));
+  if (shown) return shown;
+  return String(companyAccount ?? '').trim().toUpperCase();
+}
+
 export interface PersonIdentity {
   national_id: string;
   employee_name: string | null;
@@ -73,7 +81,12 @@ export function classifySamePerson(target: PersonIdentity, candidate: PersonIden
   if (!target.national_id || !candidate.national_id || target.national_id === candidate.national_id) return null;
   const match = duplicateNameMatch(target.employee_name, candidate.employee_name);
   if (!match) return null;
-  if (target.company_account && candidate.company_account && target.company_account !== candidate.company_account) return null;
+  // Same account means the same account, not the same spelling: «E.G», «EG» and
+  // «EGYPT GAS» are one company, «MG» and «MODERN GAS» another. A label neither
+  // one names is compared as text, and only refuses a match — never makes one.
+  const accountA = accountIdentityOf(target.company_account);
+  const accountB = accountIdentityOf(candidate.company_account);
+  if (accountA && accountB && accountA !== accountB) return null;
   const distance = idDigitDistance(target.national_id, candidate.national_id);
   if (distance < 1 || distance > 2) return null;
   const targetCode = String(target.employee_code ?? '').trim();

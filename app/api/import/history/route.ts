@@ -23,9 +23,18 @@ export async function DELETE(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
+    const confirm = searchParams.get('confirm') ?? '';
 
     if (!id) {
       return NextResponse.json({ error: 'معرف العملية مطلوب' }, { status: 400 });
+    }
+    // Deleting a batch removes every row it brought in. It runs, but never by
+    // accident: the screen has to name the batch and repeat the phrase.
+    if (confirm !== 'DELETE-IMPORT') {
+      return NextResponse.json(
+        { error: 'تأكيد الحذف مطلوب: أرسل confirm=DELETE-IMPORT مع رقم الدفعة', code: 'CONFIRM_REQUIRED' },
+        { status: 400 }
+      );
     }
 
     // 1. Fetch log entry metadata first to determine target table

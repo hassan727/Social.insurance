@@ -4,6 +4,7 @@
  */
 
 import { supabaseService } from './supabaseServer';
+import { accountIdOfText } from './accountIdResolver';
 import { storeExactTab } from './exactSheetStore';
 import type { WriteTally } from './dryRunClient';
 import { fetchAllRows } from './pagedSelect';
@@ -364,8 +365,9 @@ export async function findMatchingEmployee(
   // Codes repeat across accounts (1,685 of them, measured 2026-12-08), so a code
   // with no account is not an identity: the row goes to review instead.
   if (row_code) {
-    const accountText = String(companyAccount || '').trim();
-    if (!accountText) {
+    // The account is matched by its id, so «E.G» and «EGYPT GAS» are one company.
+    const accountId = await accountIdOfText(companyAccount);
+    if (accountId === null) {
       return {
         matched: false,
         employee_id: null,
@@ -377,7 +379,7 @@ export async function findMatchingEmployee(
       .from('employees_master')
       .select('id, company_account, employee_code, employee_name')
       .eq('employee_code', row_code)
-      .ilike('company_account', accountText)
+      .eq('account_id', accountId)
       .limit(5);
 
     if (byCodeList && byCodeList.length >= 1) {

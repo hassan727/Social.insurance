@@ -1,4 +1,4 @@
--- Reversal of 20261215000001_field_sources_and_manual_overrides.sql
+-- Reversal of 20261215000011_field_sources_and_manual_overrides.sql
 --
 -- Removes the value-source layer and the manual override layer, and puts
 -- apply_conflict_decision back to its previous behaviour. The master columns

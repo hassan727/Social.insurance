@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseService } from '@/lib/supabaseServer';
+import { accountIdOfText } from '@/lib/accountIdResolver';
 
 /**
  * DELETE /api/import/delete
@@ -10,8 +11,14 @@ import { supabaseService } from '@/lib/supabaseServer';
  */
 export async function DELETE(request: Request) {
   try {
+    // This wipes a whole month of payroll or insurance: only inside one named
+    // account (the same period exists in both companies) and only with an explicit
+    // confirmation, so it can never run as a bare request.
     const body = await request.json();
-    const { source_type, period_year, period_month } = body as {
+    const { source_type, period_year, period_month, account_id, company_account, confirm } = body as {
+      account_id?: number | string;
+      company_account?: string;
+      confirm?: string;
       source_type: string;
       period_year: number;
       period_month: number;
@@ -20,6 +27,25 @@ export async function DELETE(request: Request) {
     if (!source_type || !period_year || !period_month) {
       return NextResponse.json(
         { error: 'يجب تحديد نوع الشيت (source_type) والسنة (period_year) والشهر (period_month)' },
+        { status: 400 }
+      );
+    }
+
+    // The screen sends the account it has selected («E.G» / «m.g»); a numeric id is
+    // accepted too. Either way it has to name exactly one company.
+    const accountId = Number.isInteger(Number(account_id)) && Number(account_id) > 0
+      ? Number(account_id)
+      : await accountIdOfText(company_account);
+    if (accountId === null || accountId <= 0) {
+      return NextResponse.json(
+        { error: 'لازم تحدد الـ Account: نفس الشهر موجود في الشركتين، والحذف من غير حساب بيمسح الاتنين' },
+        { status: 400 }
+      );
+    }
+
+    if (confirm !== 'DELETE-MONTH') {
+      return NextResponse.json(
+        { error: 'تأكيد الحذف مطلوب: أرسل confirm=DELETE-MONTH مع الشهر والحساب', code: 'CONFIRM_REQUIRED' },
         { status: 400 }
       );
     }
@@ -39,7 +65,8 @@ export async function DELETE(request: Request) {
       .from(targetTable as 'monthly_payroll_records')
       .delete({ count: 'exact' })
       .eq('period_year', period_year)
-      .eq('period_month', period_month);
+      .eq('period_month', period_month)
+      .eq('account_id', accountId);
 
     if (recordsDeleteError) {
       throw new Error(
@@ -53,7 +80,8 @@ export async function DELETE(request: Request) {
       .delete()
       .eq('source_type', source_type)
       .eq('period_year', period_year)
-      .eq('period_month', period_month);
+      .eq('period_month', period_month)
+      .eq('account_id', accountId);
 
     if (logDeleteError) {
       throw new Error(`فشل حذف سجلات سجل الاستيراد: ${logDeleteError.message}`);

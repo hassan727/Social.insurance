@@ -24,7 +24,7 @@ import { readFileSync, readdirSync } from 'fs';
 const N = Number(process.argv[2] || 1500);
 const BATCH = 250;
 const MIG_DIR = new URL('../supabase/migrations/', import.meta.url).pathname;
-const NEW_MIGRATION = '20261215000001_field_sources_and_manual_overrides.sql';
+const NEW_MIGRATION = '20261215000011_field_sources_and_manual_overrides.sql';
 const files = readdirSync(MIG_DIR).filter((f) => f.endsWith('.sql') && !f.endsWith('.down.sql')).sort();
 const baseline = files.filter((f) => f < NEW_MIGRATION);
 const layerSql = readFileSync(MIG_DIR + NEW_MIGRATION, 'utf8');

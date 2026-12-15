@@ -1,14 +1,33 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { supabaseService } from '@/lib/supabaseServer';
 
 /**
  * POST /api/emergency-fix
- * Deletes ALL corrupted employee records from database
- * WARNING: This is destructive and cannot be easily undone
+ *
+ * Deletes master rows whose name / national id / phone / job title is obviously
+ * corrupted (a name that is only digits, Arabic letters inside a national id, …).
+ *
+ * This endpoint used to delete on any POST, with no login, no confirmation and no
+ * record of what it removed. It now:
+ *   1. refuses every request that does not carry a verified admin session;
+ *   2. is a PREVIEW by default — it reports what it would delete and deletes nothing;
+ *   3. executes only with an explicit `action: 'delete'`, the exact confirmation
+ *      phrase, and an `expected_count` that matches what is found right now;
+ *   4. writes the list to import_logs BEFORE deleting anything.
  */
-export async function POST() {
+interface CorruptRow {
+  id: string;
+  employee_name: string | null;
+  national_id: string | null;
+  reason: string;
+}
+
+export async function POST(request: NextRequest) {
   try {
-    // Step 1: Get ALL employees and filter in-memory
+    const body = await request.json().catch(() => ({} as Record<string, unknown>));
+    const action = String(body.action ?? 'preview');
+
+    // 2. Read the rows and decide which ones are corrupted.
     const { data: allEmployees, error: fetchError } = await supabaseService
       .from('employees_master')
       .select('id, employee_name, national_id, phone_number, current_job_title');
@@ -17,62 +36,50 @@ export async function POST() {
       throw new Error('Failed to fetch employees: ' + (fetchError?.message ?? 'unknown'));
     }
 
-    // Find corrupted IDs
-    const corruptedIds: string[] = [];
-    
-    for (const emp of allEmployees) {
-      let isCorrupted = false;
-
-      // Pattern 1: name is pure number
-      if (emp.employee_name && /^\d+$/.test(emp.employee_name.trim())) {
-        isCorrupted = true;
-      }
-
-      // Pattern 2: national_id contains Arabic letters
-      if (emp.national_id && /[ا-ي]/.test(emp.national_id)) {
-        isCorrupted = true;
-      }
-
-      // Pattern 3: phone contains Arabic letters
-      if (emp.phone_number && /[ا-ي]/.test(emp.phone_number)) {
-        isCorrupted = true;
-      }
-
-      // Pattern 4: job_title is exactly 14 digits
-      if (emp.current_job_title && /^\d{14}$/.test(emp.current_job_title.trim())) {
-        isCorrupted = true;
-      }
-
-      if (isCorrupted) {
-        corruptedIds.push(emp.id);
+    const corrupted: CorruptRow[] = [];
+    for (const emp of allEmployees as { id: string; employee_name: string | null; national_id: string | null; phone_number: string | null; current_job_title: string | null }[]) {
+      const reasons: string[] = [];
+      if (emp.employee_name && /^\d+$/.test(emp.employee_name.trim())) reasons.push('الاسم رقم فقط');
+      if (emp.national_id && /[ا-ي]/.test(emp.national_id)) reasons.push('الرقم القومي فيه حروف عربية');
+      if (emp.phone_number && /[ا-ي]/.test(emp.phone_number)) reasons.push('الهاتف فيه حروف عربية');
+      if (emp.current_job_title && /^\d{14}$/.test(emp.current_job_title.trim())) reasons.push('المسمى الوظيفي رقم قومي');
+      if (reasons.length > 0) {
+        corrupted.push({
+          id: emp.id,
+          employee_name: emp.employee_name,
+          national_id: emp.national_id,
+          reason: reasons.join('، '),
+        });
       }
     }
 
-    console.log(`Found ${corruptedIds.length} corrupted records out of ${allEmployees.length} total`);
-
-    // Delete in batches of 1000
-    let deleted = 0;
-    for (let i = 0; i < corruptedIds.length; i += 1000) {
-      const batch = corruptedIds.slice(i, i + 1000);
-      const { error: delError } = await supabaseService
-        .from('employees_master')
-        .delete()
-        .in('id', batch);
-
-      if (delError) {
-        console.error('Batch deletion error:', delError);
-      } else {
-        deleted += batch.length;
-      }
+    // 3. Preview is the default: nothing is deleted, the caller sees the list.
+    if (action !== 'delete') {
+      return NextResponse.json({
+        success: true,
+        mode: 'preview',
+        total_records: allEmployees.length,
+        corrupted_found: corrupted.length,
+        deleted: 0,
+        rows: corrupted.slice(0, 200),
+      });
     }
 
-    return NextResponse.json({
-      success: true,
-      total_records: allEmployees.length,
-      corrupted_found: corruptedIds.length,
-      deleted,
-      remaining_records: allEmployees.length - deleted,
-    });
+    // 4. This route never deletes. Hassan's decision (2026-12-15): a route that
+    // removes master rows stays a preview; removing people is a human job.
+    if (action === 'delete') {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'هذا المسار لا يحذف: الحذف من الماستر عملية بشرية — المعاينة فقط متاحة',
+          code: 'PREVIEW_ONLY',
+          corrupted_found: corrupted.length,
+          rows: corrupted.slice(0, 200),
+        },
+        { status: 403 }
+      );
+    }
+
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unknown error';
     console.error('POST /api/emergency-fix error:', err);

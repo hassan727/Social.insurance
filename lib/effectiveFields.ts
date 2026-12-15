@@ -3,7 +3,7 @@ import { supabaseService } from './supabaseServer';
 
 /**
  * The value-source layer and the manual override layer (migration
- * 20261215000001). One read tells the card, for every field:
+ * 20261215000011). One read tells the card, for every field:
  *
  *   effective_value  what the card must show
  *   value_origin     'manual' | 'master' | 'sheet' | 'none'

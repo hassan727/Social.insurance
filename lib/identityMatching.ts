@@ -58,7 +58,7 @@ export type IdentityDecision =
  * it belongs to goes to review, it is never matched and never inserted as a new person.
  * (Old insurance numbers are 6-7 digits; those are NOT national IDs.)
  */
-export function nidKey(value: unknown): string | null {
+export function nidDigits(value: unknown): string | null {
   if (value === null || value === undefined || value === '') return null;
   let str: string;
   if (typeof value === 'number') {
@@ -73,7 +73,17 @@ export function nidKey(value: unknown): string | null {
   if (/^\d+\.0+$/.test(str)) str = str.slice(0, str.indexOf('.'));
   if (!/^\d[\d\s-]*$/.test(str)) return null;
   const digits = str.replace(/[\s-]/g, '');
-  return /^\d{14}$/.test(digits) ? digits : null;
+  return digits || null;
+}
+
+/**
+ * The national ID as a key: the cleaned digits, and ONLY when there are exactly 14 of
+ * them. One implementation of "what a national ID is" — the write paths
+ * (lib/personIdentity.ts) read it from here instead of normalizing again.
+ */
+export function nidKey(value: unknown): string | null {
+  const digits = nidDigits(value);
+  return digits && /^\d{14}$/.test(digits) ? digits : null;
 }
 
 /** The code as compared and stored: letters and digits only. */

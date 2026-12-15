@@ -7,6 +7,7 @@ import { resolveAccountRecord } from '@/lib/accountResolver';
 import { addAccountToPersonContext, computeActivity, loadActivityContext, loadActivityContextForPeople, type ActivityInput } from '@/lib/activityStatus';
 import { resignationDateOf } from '@/lib/sheetDates';
 import { checkNationalId } from '@/lib/nationalId';
+import { visibleAccountOf } from './visibleAccounts';
 import { buildLitMonths, monthKey, monthSource, monthSourceLabel, monthStatusPhrase, normCode, normNid, type MonthRow } from '@/lib/monthLighting';
 import {
   buildResolvedState,
@@ -147,10 +148,31 @@ type PersonDraft = {
   sources: Set<string>;
 };
 
-function getPersonKey(r: { national_id?: string | null; employee_code?: string | null; employee_name?: string | null }) {
+/**
+ * The key one search result row is grouped under.
+ *
+ * The national id is the identity, so it needs no account. A code repeats between
+ * the two companies, and a name repeats inside one company, so both are keyed
+ * inside the account the row belongs to: two people with one code, or two men with
+ * one name, never collapse into one card. A row whose account is unknown keeps the
+ * old unscoped key, because dropping it from the results would hide a person.
+ */
+function accountPartOf(companyAccount: string | null | undefined): string {
+  const shown = visibleAccountOf(companyAccount);
+  if (shown) return shown;
+  return String(companyAccount ?? '').trim().toUpperCase();
+}
+
+function getPersonKey(r: {
+  national_id?: string | null;
+  employee_code?: string | null;
+  employee_name?: string | null;
+  company_account?: string | null;
+}) {
   if (r.national_id && r.national_id.trim()) return `nat_${r.national_id.trim()}`;
-  if (r.employee_code && r.employee_code.trim()) return `code_${r.employee_code.trim()}`;
-  if (r.employee_name && r.employee_name.trim()) return `name_${r.employee_name.trim()}`;
+  const account = accountPartOf(r.company_account);
+  if (r.employee_code && r.employee_code.trim()) return account ? `code_${account}:${r.employee_code.trim()}` : `code_${r.employee_code.trim()}`;
+  if (r.employee_name && r.employee_name.trim()) return account ? `name_${account}:${r.employee_name.trim()}` : `name_${r.employee_name.trim()}`;
   return null;
 }
 
@@ -1037,7 +1059,7 @@ export interface EmployeeDetailsResult {
   unifiedProfile?: UnifiedEmployeeProfile;
   /**
    * Source of each displayed value: the sheet/tab it came from, or a manual
-   * edit made in the app (migration 20261215000001). Empty when the layer is
+   * edit made in the app (migration 20261215000011). Empty when the layer is
    * not applied — the card then prints no source line instead of a guess.
    */
   field_sources?: Record<string, FieldSourceView>;
@@ -1163,6 +1185,14 @@ export async function getEmployeeFullDetails(params: {
   };
   const requestedAccountId = (requestedAccount && requestedAccount !== '—') ? resolveAccountText(requestedAccount) : null;
 
+  // A code alone is not an identity: it repeats between the two companies. Without
+  // a national id and without a chosen account, a code matches nothing — the screen
+  // asks for the account instead of showing another company's person.
+  const codeOnlyWithoutAccount = !hasValidNid && Boolean(employee_code) && requestedAccountId === null;
+  if (codeOnlyWithoutAccount) {
+    conflicts.push('الكود لوحده مش معرّف: الكود بيتكرر بين الشركتين — اختر الـ Account أو ابحث بالرقم القومي');
+  }
+
   // ── Wave 1: the four reads that only need the search terms, together ───────
   // The master row, the warad rows, the resignation rows and the account probe of
   // the monthly sheets do not depend on each other. Awaiting them one after the
@@ -1195,11 +1225,14 @@ export async function getEmployeeFullDetails(params: {
           q = q.eq('employee_code', employee_code).or(aliasOr);
         } else if (requestedAccount && requestedAccount !== '—') {
           q = q.eq('employee_code', employee_code).ilike('company_account', requestedAccount);
-        } else {
-          ors.push(`employee_code.eq.${employee_code}`);
         }
+        // No account and no national id: the code is not used at all (it would
+        // reach the same code in the other company).
       }
-      if (ors.length > 0) q = q.or(ors.join(',')).order('created_at', { ascending: false });
+      // Nothing left to filter by: answer "nothing" instead of reading an
+      // unfiltered slice of the table and calling it this person's record.
+      if (ors.length === 0) return Promise.resolve({ data: [] as Record<string, unknown>[] });
+      q = q.or(ors.join(',')).order('created_at', { ascending: false });
     }
     return q.limit(10);
   };
@@ -1217,11 +1250,11 @@ export async function getEmployeeFullDetails(params: {
           q = q.eq('employee_code', employee_code).or(aliasOr);
         } else if (requestedAccount && requestedAccount !== '—') {
           q = q.eq('employee_code', employee_code).ilike('company_account', requestedAccount);
-        } else {
-          ors.push(`employee_code.eq.${employee_code}`);
         }
+        // Same rule as the warad query: a code needs its account.
       }
-      if (ors.length > 0) q = q.or(ors.join(','));
+      if (ors.length === 0) return Promise.resolve({ data: [] as Record<string, unknown>[] });
+      q = q.or(ors.join(','));
     }
     return q.limit(10);
   };
@@ -1229,11 +1262,11 @@ export async function getEmployeeFullDetails(params: {
   const buildProbeQuery = (table: 'monthly_payroll_records' | 'monthly_insurance_records') => {
     let q = supabaseService.from(table).select('account_id, period_year, period_month');
     if (hasValidNid) q = q.eq('national_id', cleanNid);
-    else if (employee_code) q = q.eq('employee_code', employee_code);
+    else if (employee_code && requestedAccountId !== null) q = q.eq('employee_code', employee_code).eq('account_id', requestedAccountId);
     return q.limit(5000);
   };
 
-  const probeWanted = hasValidNid || Boolean(employee_code);
+  const probeWanted = hasValidNid || (Boolean(employee_code) && requestedAccountId !== null);
   // A national id scopes the monthly rows on its own (every account he was paid
   // in), so those reads do not have to wait for the account probe. Started here
   // they land in the same round trip as wave 1; the code-only path still needs
@@ -1444,7 +1477,7 @@ export async function getEmployeeFullDetails(params: {
   // same as before — only the waiting is shared.
   let payrollRecords: Record<string, unknown>[] = [];
   let monthlyInsRecords: Record<string, unknown>[] = [];
-  const monthlyWanted = (hasValidNid || Boolean(employee_code)) && !withholdMonthly && !accountContradiction;
+  const monthlyWanted = (hasValidNid || (Boolean(employee_code) && requestedAccountId !== null)) && !withholdMonthly && !accountContradiction;
   if (monthlyWanted && earlyMonthlyP) {
     // Already in flight since wave 1.
     const { payData, miData, quarantinedPay, quarantinedIns } = await earlyMonthlyP;

@@ -8,6 +8,7 @@
  */
 
 import { supabaseService } from './supabaseServer';
+import { accountIdOfText } from './accountIdResolver';
 import { getSnapshot } from './employeeSnapshot';
 import { fetchAllRows } from './pagedSelect';
 import { checkNationalId } from './nationalId';
@@ -488,13 +489,13 @@ async function checkInInsuranceNotInMaster(): Promise<DiscrepancyRecord[]> {
     if (!found && rec.employee_code) {
       // A code alone crosses accounts: 1,685 codes belong to different men in EG
       // and MG. Only the record's own account may claim it (measured 2026-12-08).
-      const accountText = String(rec.company_account || '').trim();
-      const { data } = accountText
+      const accountId = await accountIdOfText(rec.company_account);
+      const { data } = accountId !== null
         ? await supabaseService
             .from('employees_master')
             .select('id')
             .eq('employee_code', rec.employee_code)
-            .ilike('company_account', accountText)
+            .eq('account_id', accountId)
             .limit(1)
         : { data: [] as Array<{ id: string }> };
       if (data && data.length > 0) found = true;

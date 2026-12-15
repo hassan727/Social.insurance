@@ -1,7 +1,8 @@
 // TRANSFER / STAMP-CORRECTION suite — real Postgres, synthetic fixtures.
 // Proves migration 20261125000006: explicit reviewed transfers with effective
-// dating, canonical company text, atomic master+history writes, UID-collision
-// rejection, backdated/out-of-order handling, future-date REJECTION (no
+// dating, canonical company text, atomic master+history writes, a shared code that
+// never blocks a transfer while a second row for the same person does, backdated/
+// out-of-order handling, future-date REJECTION (no
 // scheduler, no stale lists, no writes-on-read), concurrency guard, evidence
 // provenance, corrections alongside transfer chronology, and per-company fact
 // preservation. apply_due_company_transfers is exercised as the OPS-ONLY
@@ -31,7 +32,10 @@ const db = new pg.Client({ host: '127.0.0.1', port: 5548, user: 'postgres', pass
 await db.connect();
 await db.query(`CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN;`);
 
-for (const f of readdirSync(MIG_DIR).filter((f) => f.endsWith('.sql')).sort()) {
+for (const f of readdirSync(MIG_DIR).filter((f) => f.endsWith('.sql') && !f.endsWith('.down.sql')).sort()) {
+  // 20261128000005 reads the owner's original Excel imports and raises «source imports
+  // not found» on a fresh database; it is a one-off data fill, not schema.
+  if (f.startsWith('20261128000005')) { console.log('SKIP  data fill (needs source rows):', f); continue; }
   try {
     await db.query(readFileSync(MIG_DIR + f, 'utf8'));
   } catch (e) {
@@ -178,12 +182,36 @@ const re = await confirm(A, { to: 'E.G', eff: TODAY, by: 'hassan', expected: 'E.
 check('E: stale-view confirmation rejected (409-shaped)', re.success === false && re.error === 'concurrent_update' && re.actual_current_company === 'M.G', JSON.stringify(re));
 check('E: no history row written on concurrency rejection', (await hist(A)).length === 1, 'rows=' + (await hist(A)).length);
 
-// ── T-F: UID collision pre-check — explicit rejection, master untouched ─────
+// ── T-F: a shared code never blocks a transfer; the person does ─────────────
+// Owner decision 2026-12-15: two people in one account may legitimately share a
+// functional code (codes repeat), so a code collision must not stop a transfer.
+// What must be refused is a second row for the SAME person in the target account.
 const rf = await confirm(D, { to: 'm.g', eff: YESTERDAY, by: 'hassan' });
-check('F: UID collision rejected with candidate named', rf.success === false && rf.error === 'uid_collision' && rf.candidate_uid === 'MG-4004', JSON.stringify(rf));
+check('F: a shared code no longer blocks the transfer', rf.success === true && rf.applied_now === true, JSON.stringify(rf));
 const md = await master(D);
-check('F: master untouched on collision', md.company_account === 'E.G' && md.account_employee_uid === 'EG-4004', JSON.stringify(md));
-check('F: no history row written on collision', (await hist(D)).length === 0, '');
+check('F: the transfer applied and the code stays shared', md.company_account === 'M.G' && md.account_employee_uid === 'MG-4004', JSON.stringify(md));
+check('F: one history row written for the transfer', (await hist(D)).length === 1, 'rows=' + (await hist(D)).length);
+
+// The person rule: a second row for the same person in the target account is refused.
+// The unique index idx_employees_master_person_uid_account makes that state impossible
+// to reach through the app, so the test builds it inside a transaction that is rolled
+// back afterwards: the guard is exercised, the database is left as it was.
+await db.query('BEGIN');
+await db.query('DROP INDEX IF EXISTS public.idx_employees_master_person_uid_account, public.idx_employees_master_person_account');
+const L = (await db.query(
+  `INSERT INTO employees_master (company_account, account_id, national_id, employee_code, employee_name, current_status)
+   VALUES ('E.G', 1, '16161616161616', '8108', 'موظف لاختبار الشخص', 'Active') RETURNING id`)).rows[0].id;
+const personOfL = (await db.query(`SELECT person_id FROM employees_master WHERE id=$1`, [L])).rows[0].person_id;
+await db.query(
+  `INSERT INTO employees_master (company_account, account_id, person_id, employee_code, employee_name, current_status)
+   VALUES ('M.G', 2, $1, '8208', 'نفس الشخص في الحساب التاني', 'Active')`, [personOfL]);
+const rfPerson = await confirm(L, { to: 'm.g', eff: YESTERDAY, by: 'hassan' });
+check('F: a second row for the same person in the target account is refused',
+  rfPerson.success === false && rfPerson.error === 'person_already_in_account', JSON.stringify(rfPerson));
+const mL = (await db.query(`SELECT company_account, account_employee_uid FROM employees_master WHERE id=$1`, [L])).rows[0];
+check('F: master untouched on the person refusal', mL.company_account === 'E.G' && mL.account_employee_uid === 'EG-8108', JSON.stringify(mL));
+check('F: no history row written on the person refusal', (await hist(L)).length === 0, '');
+await db.query('ROLLBACK');
 
 // ── T-G/H/I/J: input validation ─────────────────────────────────────────────
 check('G: unknown target company rejected', (await confirm(G, { to: 'NOPE', eff: YESTERDAY, by: 'hassan' })).error === 'unknown_company_account', '');
@@ -202,8 +230,13 @@ check('L: correction-only history — resolver snapshot after effective date, pr
   (await resolve(G, TODAY)) === 'M.G' && (await resolve(G, DAY_BEFORE)) === 'E.G', '');
 
 // ── T-M: no events — resolver NULL, ops helper a no-op ──────────────────────
-check('M: resolver NULL with no events (master stays truth)', (await resolve(D, TODAY)) === null, '');
-const rm = await applyDue(D);
+// A person of his own: D carries a transfer event from T-F now, so "no events"
+// must be asked of a row that has never moved.
+const K = (await db.query(
+  `INSERT INTO employees_master (company_account, account_id, national_id, employee_code, employee_name, current_status)
+   VALUES ('E.G', 1, '15151515151515', '9009', 'موظف بلا أحداث', 'Active') RETURNING id`)).rows[0].id;
+check('M: resolver NULL with no events (master stays truth)', (await resolve(K, TODAY)) === null, '');
+const rm = await applyDue(K);
 check('M: apply_due no-op with no events', rm.changed === false && rm.reason === 'no_due_events', '');
 
 // ── T-N: ops helper — UID collision at apply time fails closed ──────────────
@@ -212,8 +245,24 @@ await db.query(
 await db.query(`INSERT INTO employees_master (company_account, account_id, national_id, employee_code, employee_name, current_status) VALUES ('m.g', 2, '13131313131313', '7007', 'موظف عاشر', 'Active')`);
 await db.query(`UPDATE employee_history SET effective_date=$2 WHERE employee_id=$1`, [H, YESTERDAY]);
 const rn = await applyDue(H);
-check('N: ops apply blocked by colliding row, fails closed', rn.changed === false && rn.error === 'uid_collision_at_maturity' && rn.candidate_uid === 'MG-7007', JSON.stringify(rn));
-check('N: stored snapshot kept on collision', (await master(H)).company_account === 'E.G', (await master(H)).company_account);
+check('N: ops apply is not blocked by a shared code', rn.changed === true && (await master(H)).company_account === 'M.G', JSON.stringify(rn));
+
+// The person rule at maturity, same construction: built in a transaction, rolled back.
+await db.query('BEGIN');
+await db.query('DROP INDEX IF EXISTS public.idx_employees_master_person_uid_account, public.idx_employees_master_person_account');
+const personOfK = (await db.query(`SELECT person_id FROM employees_master WHERE id=$1`, [K])).rows[0].person_id;
+await db.query(
+  `INSERT INTO employees_master (company_account, account_id, person_id, employee_code, employee_name, current_status)
+   VALUES ('M.G', 2, $1, '9109', 'نفس الشخص في م.ج', 'Active')`, [personOfK]);
+await db.query(
+  `INSERT INTO employee_history (employee_id, change_type, from_company_account, to_company_account, confirmed_by, effective_date)
+   VALUES ($1, 'account_transfer', 'E.G', 'M.G', 'ops', $2)`, [K, YESTERDAY]);
+const rn2 = await applyDue(K);
+check('N: ops apply refuses a second row for the same person, fails closed',
+  rn2.changed === false && rn2.error === 'person_already_in_account_at_maturity', JSON.stringify(rn2));
+const mK = (await db.query(`SELECT company_account FROM employees_master WHERE id=$1`, [K])).rows[0];
+check('N: stored snapshot kept on the person refusal', mK.company_account === 'E.G', mK.company_account);
+await db.query('ROLLBACK');
 
 await db.end();
 await ep.stop();

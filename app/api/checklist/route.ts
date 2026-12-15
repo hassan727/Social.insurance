@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseService } from '@/lib/supabaseServer';
+import { accountIdOfText } from '@/lib/accountIdResolver';
 
 // ══════════════════════════════════════════════════════════════════
 // GET /api/checklist?national_id=&employee_code=
@@ -11,40 +12,58 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const national_id   = searchParams.get('national_id') ?? '';
     const employee_code = searchParams.get('employee_code') ?? '';
+    const accountParam  = searchParams.get('account_id') ?? searchParams.get('company_account') ?? '';
 
     if (!national_id && !employee_code) {
       return NextResponse.json({ success: false, error: 'يجب تقديم الرقم القومي أو الرقم الوظيفي' }, { status: 400 });
     }
 
-    const orConds: string[] = [];
-    if (national_id)   orConds.push(`national_id.eq.${national_id}`);
-    if (employee_code) orConds.push(`employee_code.eq.${employee_code}`);
+    // The national id identifies the person. A code repeats between the two
+    // companies, so it is only used inside an account the caller names; with no
+    // account a code-only request answers «which company?» instead of reading
+    // whichever row came first.
+    const accountId = await accountIdOfText(accountParam);
+    if (!national_id && accountId === null) {
+      return NextResponse.json({
+        success: false,
+        error: 'الكود لوحده مش معرّف: حدد الـ Account أو استخدم الرقم القومي',
+        needs_account: true,
+      }, { status: 400 });
+    }
 
-    // Load from employees_master (insurance_status + meta)
-    const { data: master } = await supabaseService
+    let masterQuery = supabaseService
       .from('employees_master')
-      .select('id, insurance_status, current_status, insurance_number')
-      .or(orConds.join(','))
-      .limit(1)
-      .maybeSingle();
+      .select('id, insurance_status, current_status, insurance_number, national_id, employee_code, account_id');
+    masterQuery = national_id
+      ? masterQuery.eq('national_id', national_id)
+      : masterQuery.eq('employee_code', employee_code).eq('account_id', accountId as number);
+    const { data: masterRows } = await masterQuery.limit(2);
+    // Two master rows for one national id is a duplicate the program cannot choose
+    // between: it says so instead of showing one of them as the person.
+    const master = masterRows && masterRows.length === 1 ? masterRows[0] : null;
 
     // Load saved checklist from checklist_records table (best-effort)
+    // The saved checklist is found by the national id. The table carries no
+    // account column, so a code is only used when the caller named its account.
     const checklistOrConds: string[] = [];
-    if (national_id)   checklistOrConds.push(`national_id.eq.${national_id}`);
-    if (employee_code) checklistOrConds.push(`employee_code.eq.${employee_code}`);
+    if (national_id) checklistOrConds.push(`national_id.eq.${national_id}`);
+    else if (employee_code && accountId !== null) checklistOrConds.push(`employee_code.eq.${employee_code}`);
 
-    const { data: clRow } = await (supabaseService as unknown as { from: (table: string) => any })
-      .from('checklist_records')
-      .select('*')
-      .or(checklistOrConds.join(','))
-      .order('updated_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    const { data: clRow } = checklistOrConds.length > 0
+      ? await (supabaseService as unknown as { from: (table: string) => any })
+          .from('checklist_records')
+          .select('*')
+          .or(checklistOrConds.join(','))
+          .order('updated_at', { ascending: false })
+          .limit(1)
+          .maybeSingle()
+      : { data: null };
 
     return NextResponse.json({
       success: true,
       checklist: clRow ?? null,
       master: master ?? null,
+      master_ambiguous: Boolean(masterRows && masterRows.length > 1),
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'خطأ في جلب بيانات القائمة';

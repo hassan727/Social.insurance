@@ -441,6 +441,11 @@ export default function ReportsPage() {
   // Delete handler
   const handleDeleteConfirm = async () => {
     if (!deleteModal) return;
+    // A month is wiped inside one company only: the screen has to name it.
+    if (account === 'ALL') {
+      setDeleteResult({ error: 'اختر شركة الأول — الشهر بيتحذف من شركة واحدة بس' });
+      return;
+    }
     setDeleteLoading(true);
     setDeleteResult(null);
     try {
@@ -451,6 +456,8 @@ export default function ReportsPage() {
           source_type: deleteModal.sourceType,
           period_year: deleteModal.year,
           period_month: deleteModal.month,
+          company_account: account,
+          confirm: 'DELETE-MONTH',
         }),
       });
       const json = await res.json();

@@ -1,5 +1,5 @@
 -- =============================================================================
--- 20261215000001_field_sources_and_manual_overrides.sql
+-- 20261215000011_field_sources_and_manual_overrides.sql
 --
 -- The value-source layer and the manual override layer, for the employee card.
 --
@@ -51,7 +51,7 @@
 -- Safe to run twice: every object is created with IF NOT EXISTS / OR REPLACE and
 -- the seed upserts on the primary key. Nothing is written to employees_master,
 -- sheet_data or employee_history by this file.
--- Reversal: 20261215000001_field_sources_and_manual_overrides.down.sql
+-- Reversal: 20261215000011_field_sources_and_manual_overrides.down.sql
 -- =============================================================================
 
 begin;
@@ -1025,7 +1025,15 @@ BEGIN
                 RAISE EXCEPTION 'تعذّر اعتماد القيمة: %', v_res->>'error';
             END IF;
         ELSE
-            -- identity fields keep the plain write and the plain log row
+            -- identity fields keep the plain write and the plain log row. The write is
+            -- stated as a human decision first: the master guard (assign_employee_identity,
+            -- migration 20261215000005) refuses a change to a code that already has a value
+            -- unless app.manual_edit is on, and an approved conflict IS that decision —
+            -- without this the code would silently stay as it was while the decision was
+            -- logged as applied.
+            PERFORM set_config('app.manual_edit', 'on', true);
+            PERFORM set_config('app.confirmed_by', COALESCE(NULLIF(btrim(reviewed_by_param), ''), 'User'), true);
+            PERFORM set_config('app.change_reason', 'conflict decision', true);
             EXECUTE format(
                 'UPDATE employees_master SET %I = $1, last_updated_at = NOW() WHERE id = $2',
                 cf.field_name

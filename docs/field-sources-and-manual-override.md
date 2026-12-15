@@ -26,8 +26,8 @@
 ## 3. الملفات
 
 ```
-supabase/migrations/20261215000001_field_sources_and_manual_overrides.sql
-supabase/migrations/20261215000001_field_sources_and_manual_overrides.down.sql
+supabase/migrations/20261215000011_field_sources_and_manual_overrides.sql
+supabase/migrations/20261215000011_field_sources_and_manual_overrides.down.sql
 test/field-sources-override.test.mjs        46 فحص على PostgreSQL حقيقي
 test/import-benchmark.mjs                   قياس أثر الأداء (A/B/C) + تكلفة قراءة الكارت
 lib/effectiveFields.ts

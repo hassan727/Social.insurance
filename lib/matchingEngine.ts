@@ -16,6 +16,7 @@ import type { Json } from '@/types/supabase';
 // One implementation, in lib/arabicText.ts, so duplicate detection can use it
 // without pulling in the database client.
 import { normalizeArabicText } from './arabicText';
+import { accountIdOfText } from './accountIdResolver';
 export { normalizeArabicText };
 
 export type MatchConfidence = 'exact_national_id' | 'exact_account_code' | 'exact_insurance_no' | 'candidate_review' | 'no_match' | 'exact_three_keys' | 'needs_all_three';
@@ -132,13 +133,15 @@ export async function matchIncomingRow(params: {
     // A code identifies a person only inside one account: 1,685 codes belong to
     // different men in EG and MG (measured 2026-12-08). With no account there is
     // no hint to give, and with an account the hint never leaves it.
-    const accountText = String(account || '').trim();
-    const { data: byCodeAll } = accountText
+    // The account is matched by its id: «E.G», «EG» and «EGYPT GAS» are one
+    // account, so a text comparison both missed real hints and mixed spellings.
+    const accountId = await accountIdOfText(account);
+    const { data: byCodeAll } = accountId !== null
       ? await supabaseService
           .from('employees_master')
           .select('id, employee_code, national_id, employee_name, company_account, current_status, current_job_title, current_department')
           .eq('employee_code', code)
-          .ilike('company_account', accountText)
+          .eq('account_id', accountId)
           .limit(5)
       : { data: [] as Array<{ id: string; employee_code: string | null; national_id: string | null; employee_name: string; company_account: string; current_status: string | null; current_job_title: string | null; current_department: string | null }> };
 

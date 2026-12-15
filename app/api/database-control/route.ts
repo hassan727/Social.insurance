@@ -1,5 +1,53 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseService } from '@/lib/supabaseServer';
+import {
+  asAccountId,
+  matchMasterPerson,
+  normCode,
+  normNid,
+  type MasterCandidate,
+} from '@/lib/personIdentity';
+
+/**
+ * The account of a record is the account its file was uploaded into
+ * (import_logs.account_id). A free-text company cell is a label, never a filter.
+ */
+async function accountOfImports(importIds: (string | number | null | undefined)[]): Promise<Map<string, number>> {
+  const ids = [...new Set(importIds.filter((v) => v !== null && v !== undefined).map(String))];
+  const out = new Map<string, number>();
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data } = await supabaseService
+      .from('import_logs')
+      .select('id, account_id')
+      .in('id', ids.slice(i, i + 200));
+    for (const l of (data || []) as { id: string | number; account_id: number | null }[]) {
+      const aid = asAccountId(l.account_id);
+      if (aid !== null) out.set(String(l.id), aid);
+    }
+  }
+  return out;
+}
+
+/**
+ * Master rows that could be the people in these source rows: by national id and
+ * by code. The code query is deliberately wide; the decision below only accepts a
+ * code that is unique inside the row's own account.
+ */
+async function masterCandidatesFor(rows: { national_id?: string | null; employee_code?: string | null }[]): Promise<MasterCandidate[]> {
+  const nids = [...new Set(rows.map((r) => String(r.national_id ?? '').trim()).filter((v) => normNid(v).length > 0))];
+  const codes = [...new Set(rows.map((r) => normCode(r.employee_code)).filter((v) => v.length > 0))];
+  const out = new Map<string, MasterCandidate>();
+  const cols = 'id, account_id, national_id, employee_code, employee_name';
+  for (let i = 0; i < nids.length; i += 200) {
+    const { data } = await supabaseService.from('employees_master').select(cols).in('national_id', nids.slice(i, i + 200));
+    for (const m of (data || []) as MasterCandidate[]) out.set(String(m.id), m);
+  }
+  for (let i = 0; i < codes.length; i += 200) {
+    const { data } = await supabaseService.from('employees_master').select(cols).in('employee_code', codes.slice(i, i + 200));
+    for (const m of (data || []) as MasterCandidate[]) out.set(String(m.id), m);
+  }
+  return [...out.values()];
+}
 
 /**
  * GET /api/database-control
@@ -87,6 +135,21 @@ export async function POST(request: NextRequest) {
 
     // ── 1. Clear Table (Delete All Rows) ───────────────────────────────────
     if (action === 'clear_table') {
+      // Wiping a whole table is closed in production, whatever the session says:
+      // there is no undo, and the data is Hassan's only copy outside the sheets.
+      if (process.env.NODE_ENV === 'production') {
+        return NextResponse.json(
+          { success: false, error: 'مسح جدول كامل مقفول نهائياً في الإنتاج', code: 'CLEAR_TABLE_DISABLED' },
+          { status: 403 }
+        );
+      }
+      // clear_table is closed in every environment: wiping a table has no undo, and
+      // the rows Hassan needs are the ones this would remove. Use a scoped delete.
+      return NextResponse.json(
+        { success: false, error: 'مسح جدول كامل مقفول نهائياً — استخدم حذف دفعة محددة', code: 'CLEAR_TABLE_DISABLED' },
+        { status: 403 }
+      );
+
       const { table } = body;
       if (!table) return NextResponse.json({ error: 'اسم الجدول مطلوب' }, { status: 400 });
 
@@ -132,6 +195,10 @@ export async function POST(request: NextRequest) {
 
     // ── 2. Delete Specific Import Batch ───────────────────────────────────
     if (action === 'delete_import') {
+      // Deleting a batch removes every row it brought in: name it and confirm it.
+      if (String(body.confirm ?? '') !== 'DELETE-IMPORT') {
+        return NextResponse.json({ error: 'تأكيد الحذف مطلوب: confirm=DELETE-IMPORT مع import_id', code: 'CONFIRM_REQUIRED' }, { status: 400 });
+      }
       const { import_id } = body;
       if (!import_id) return NextResponse.json({ error: 'معرف العملية import_id مطلوب' }, { status: 400 });
 
@@ -165,11 +232,13 @@ export async function POST(request: NextRequest) {
       const limit = 1000;
       let hasMore = true;
       let matchedAndUpdated = 0;
+      const review: { national_id: string; code: string; reason: string }[] = [];
+      let reviewCount = 0;
 
       while (hasMore) {
         const { data: chunk, error } = await supabaseService
           .from('incoming_insurance_records')
-          .select('national_id, employee_code, company_account, insurance_number, insurance_status, insurance_job_title, subscription_start_date')
+          .select('import_id, national_id, employee_code, company_account, insurance_number, insurance_status, insurance_job_title, subscription_start_date')
           .not('insurance_number', 'is', null)
           .range(offset, offset + limit - 1);
 
@@ -178,42 +247,48 @@ export async function POST(request: NextRequest) {
           break;
         }
 
+        const rows = chunk as {
+          import_id: string | number | null;
+          national_id: string | null;
+          employee_code: string | null;
+          insurance_number: string | null;
+          insurance_status: string | null;
+          insurance_job_title: string | null;
+          subscription_start_date: string | null;
+        }[];
+        const accounts = await accountOfImports(rows.map((r) => r.import_id));
+        const candidates = await masterCandidatesFor(rows);
+
         // Process this chunk against employees_master in parallel batches of 25
-        for (let i = 0; i < chunk.length; i += 25) {
-          const sub = chunk.slice(i, i + 25);
+        for (let i = 0; i < rows.length; i += 25) {
+          const sub = rows.slice(i, i + 25);
           await Promise.all(
             sub.map(async (r) => {
-              const nid = r.national_id ? String(r.national_id).trim() : null;
-              const code = r.employee_code ? String(r.employee_code).trim() : null;
-
-              if (nid && nid.length >= 10) {
-                const { count } = await supabaseService
-                  .from('employees_master')
-                  .update({
-                    insurance_number: r.insurance_number,
-                    ...(r.insurance_status ? { insurance_status: r.insurance_status } : {}),
-                    ...(r.insurance_job_title ? { insurance_job_title: r.insurance_job_title } : {}),
-                    ...(r.subscription_start_date ? { insurance_start_date: r.subscription_start_date } : {}),
-                    last_updated_at: new Date().toISOString(),
-                  })
-                  .eq('national_id', nid)
-                  .is('insurance_number', null);
-                if (count && count > 0) matchedAndUpdated += count;
-              } else if (code && r.company_account) {
-                const { count } = await supabaseService
-                  .from('employees_master')
-                  .update({
-                    insurance_number: r.insurance_number,
-                    ...(r.insurance_status ? { insurance_status: r.insurance_status } : {}),
-                    ...(r.insurance_job_title ? { insurance_job_title: r.insurance_job_title } : {}),
-                    ...(r.subscription_start_date ? { insurance_start_date: r.subscription_start_date } : {}),
-                    last_updated_at: new Date().toISOString(),
-                  })
-                  .eq('company_account', r.company_account)
-                  .eq('employee_code', code)
-                  .is('insurance_number', null);
-                if (count && count > 0) matchedAndUpdated += count;
+              const accountId = r.import_id !== null ? accounts.get(String(r.import_id)) ?? null : null;
+              const match = matchMasterPerson(candidates, {
+                accountId,
+                nationalId: r.national_id,
+                code: r.employee_code,
+              });
+              if (!match.ok) {
+                reviewCount++;
+                if (review.length < 100) review.push({ national_id: String(r.national_id ?? ''), code: String(r.employee_code ?? ''), reason: match.message });
+                return;
               }
+              // One person, by the master row id: never a filter that could reach
+              // the same code in another account.
+              const { count } = await supabaseService
+                .from('employees_master')
+                .update({
+                  insurance_number: r.insurance_number,
+                  ...(r.insurance_status ? { insurance_status: r.insurance_status } : {}),
+                  ...(r.insurance_job_title ? { insurance_job_title: r.insurance_job_title } : {}),
+                  ...(r.subscription_start_date ? { insurance_start_date: r.subscription_start_date } : {}),
+                  last_updated_at: new Date().toISOString(),
+                })
+                .eq('id', match.person.id)
+                .is('insurance_number', null);
+              if (count && count > 0) matchedAndUpdated += count;
             })
           );
         }
@@ -224,54 +299,73 @@ export async function POST(request: NextRequest) {
 
       return NextResponse.json({
         success: true,
-        message: `تمت المزامنة بنجاح: تم تحديث الرقم التأميني لـ ${matchedAndUpdated} موظف في Master`,
+        message:
+          `تمت المزامنة بنجاح: تم تحديث الرقم التأميني لـ ${matchedAndUpdated} موظف في Master` +
+          (reviewCount > 0 ? ` — ${reviewCount} صف لم يُطابَق ولم يُعدَّل (مراجعة)` : ''),
         updatedCount: matchedAndUpdated,
+        reviewCount,
+        review,
       });
     }
 
     // ── 4. Sync Resignations to Employees Master ───────────────────────────
+    // The resignation file carries no account column: its account is the account
+    // the file was uploaded into. A code alone never reaches the master, because
+    // the same code sits on a different person in the other company.
     if (action === 'sync_resignation_to_master') {
       const { data: resList, error } = await supabaseService
         .from('resignation_records')
-        .select('national_id, employee_code, resignation_date, last_working_day, resignation_type')
+        .select('import_id, national_id, employee_code, resignation_date, last_working_day, resignation_type')
         .not('resignation_date', 'is', null);
 
       if (error) throw error;
 
-      let updatedCount = 0;
-      for (const r of (resList || [])) {
-        const nid = r.national_id ? String(r.national_id).trim() : null;
-        const code = r.employee_code ? String(r.employee_code).trim() : null;
+      const rows = (resList || []) as {
+        import_id: string | number | null;
+        national_id: string | null;
+        employee_code: string | null;
+        resignation_date: string | null;
+        last_working_day: string | null;
+      }[];
+      const accounts = await accountOfImports(rows.map((r) => r.import_id));
+      const candidates = await masterCandidatesFor(rows);
 
-        if (nid && nid.length >= 10) {
-          const { count } = await supabaseService
-            .from('employees_master')
-            .update({
-              resignation_date: r.resignation_date,
-              last_working_day: r.last_working_day || null,
-              current_status: 'مستقيل (RES)',
-              last_updated_at: new Date().toISOString(),
-            })
-            .eq('national_id', nid);
-          if (count && count > 0) updatedCount += count;
-        } else if (code) {
-          const { count } = await supabaseService
-            .from('employees_master')
-            .update({
-              resignation_date: r.resignation_date,
-              last_working_day: r.last_working_day || null,
-              current_status: 'مستقيل (RES)',
-              last_updated_at: new Date().toISOString(),
-            })
-            .eq('employee_code', code);
-          if (count && count > 0) updatedCount += count;
+      let updatedCount = 0;
+      const review: { national_id: string; code: string; reason: string }[] = [];
+      let reviewCount = 0;
+
+      for (const r of rows) {
+        const accountId = r.import_id !== null ? accounts.get(String(r.import_id)) ?? null : null;
+        const match = matchMasterPerson(candidates, {
+          accountId,
+          nationalId: r.national_id,
+          code: r.employee_code,
+        });
+        if (!match.ok) {
+          reviewCount++;
+          if (review.length < 100) review.push({ national_id: String(r.national_id ?? ''), code: String(r.employee_code ?? ''), reason: match.message });
+          continue;
         }
+        const { count } = await supabaseService
+          .from('employees_master')
+          .update({
+            resignation_date: r.resignation_date,
+            last_working_day: r.last_working_day || null,
+            current_status: 'مستقيل (RES)',
+            last_updated_at: new Date().toISOString(),
+          })
+          .eq('id', match.person.id);
+        if (count && count > 0) updatedCount += count;
       }
 
       return NextResponse.json({
         success: true,
-        message: `تمت مزامنة الاستقالات بنجاح: تم تحديث حالة ${updatedCount} موظف إلى مستقيل في Master`,
+        message:
+          `تمت مزامنة الاستقالات بنجاح: تم تحديث حالة ${updatedCount} موظف إلى مستقيل في Master` +
+          (reviewCount > 0 ? ` — ${reviewCount} صف لم يُطابَق ولم يُعدَّل (مراجعة)` : ''),
         updatedCount,
+        reviewCount,
+        review,
       });
     }
 

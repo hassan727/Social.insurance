@@ -5,6 +5,8 @@ import { loadReportRules } from './reportSettings';
 import { dmy } from './dates';
 import { resolvePeriod, DEFAULT_RULES } from './reportRules';
 import { readNumberField, readFieldValue } from './importMapping';
+import { asAccountId, codeKey, normCode, normNid } from './personIdentity';
+import { visibleAccountOf } from './visibleAccounts';
 
 // Type-safe table name — only tables that actually exist in Supabase
 type PublicTableName = keyof Database['public']['Tables'];
@@ -129,6 +131,7 @@ let cachedData: {
   payrollRecords: Record<string, unknown>[];
   resignationRecords: Record<string, unknown>[];
   masterEmployees: Record<string, unknown>[];
+  importLogs: Record<string, unknown>[];
   timestamp: number;
 } | null = null;
 
@@ -142,7 +145,7 @@ async function getCachedRawData() {
     return cachedData;
   }
 
-  const [incomingIns, monthlyIns, payrollRecords, resignationRecords, masterEmployees] = await Promise.all([
+  const [incomingIns, monthlyIns, payrollRecords, resignationRecords, masterEmployees, importLogs] = await Promise.all([
     // The current row of each incoming operation (one per process). Counting raw rows
     // counted a status change twice; the status now lives in incoming_status_events
     // (migration 20261215000009) and this view exposes the current one.
@@ -150,7 +153,8 @@ async function getCachedRawData() {
     fetchAllRecords('monthly_insurance_records'),
     fetchAllRecords('monthly_payroll_records'),
     fetchAllRecords('resignation_records'),
-    fetchAllRecords('employees_master', 'id, company_account, employee_code, national_id, employee_name, current_status, current_job_title, current_region, current_department, insurance_number, insurance_status, consolidated_data'),
+    fetchAllRecords('employees_master', 'id, account_id, company_account, employee_code, national_id, employee_name, current_status, current_job_title, current_region, current_department, insurance_number, insurance_status, consolidated_data'),
+    fetchAllRecords('import_logs', 'id, account_id'),
   ]);
 
   cachedData = {
@@ -159,6 +163,7 @@ async function getCachedRawData() {
     payrollRecords,
     resignationRecords,
     masterEmployees,
+    importLogs,
     timestamp: now,
   };
 
@@ -181,9 +186,42 @@ export async function generateReportData(
   const insWageHeader = `الأجر التأميني (${rules.insuranceWageMin}-${rules.insuranceWageMax})`;
   const minWageHeader = `المرتب الفعلي الشامل (≥ ${rules.minWage})`;
 
-  const { incomingIns, monthlyIns, payrollRecords, resignationRecords, masterEmployees } = await getCachedRawData();
+  const { incomingIns, monthlyIns, payrollRecords, resignationRecords, masterEmployees, importLogs } = await getCachedRawData();
+
+  // A source row's account: the account of its import batch, else its own account
+  // column, else the company label it carries when that label names a shown account.
+  // A code is only ever looked up inside one account, so this is what makes a code
+  // safe to use at all.
+  const accountOfImport = new Map<string, number>();
+  importLogs.forEach((l) => {
+    const aid = asAccountId(l.account_id);
+    if (aid !== null) accountOfImport.set(String(l.id), aid);
+  });
+  const accountOfRow = (r: Record<string, unknown>, label?: string): number | null => {
+    const direct = asAccountId(r.account_id);
+    if (direct !== null) return direct;
+    const viaImport = r.import_id !== null && r.import_id !== undefined ? accountOfImport.get(String(r.import_id)) : undefined;
+    if (viaImport !== undefined) return viaImport;
+    const shown = visibleAccountOf(label);
+    if (shown === 'EG') return 1;
+    if (shown === 'MG') return 2;
+    return null;
+  };
+
+  // One row per person: the national id when there is one, otherwise the code
+  // inside its account. A code on its own never merges two accounts' people into
+  // one row of the report.
+  const personKeyOf = (accountId: number | null, nid: string, code: string, name: string): string | null => {
+    if (nid) return `nid:${nid}`;
+    if (accountId !== null && code) return `acc:${accountId}:${code}`;
+    if (code) return `noacc:${code}:${name}`;
+    return name ? `name:${name}` : null;
+  };
 
   // 1. Build Global Reference Maps
+  // The national id is the identity key, so its map is global. A code is not an
+  // identity: its map is keyed by account + code, and a row with no account can
+  // never pick a code entry up.
   const globalByNid = new Map<string, Record<string, unknown>>();
   const globalByCode = new Map<string, Record<string, unknown>>();
 
@@ -225,7 +263,8 @@ export async function generateReportData(
 
     const info = { nid, code, name, job, insJob, subDate, insNum, companyAcc };
     if (nid) globalByNid.set(nid, info);
-    if (code) globalByCode.set(code, info);
+    const ck = codeKey(accountOfRow(r, companyAcc), code);
+    if (ck && !globalByCode.has(ck)) globalByCode.set(ck, info);
   });
 
   // Resignation Lookup Map
@@ -246,7 +285,8 @@ export async function generateReportData(
 
     const info = { resDate, lastDay, resType, supplyDate };
     if (nid) resignationMap.set(nid, info);
-    if (code) resignationMap.set(code, info);
+    const resCodeKey = codeKey(accountOfRow(r), code);
+    if (resCodeKey) resignationMap.set(resCodeKey, info);
   });
 
   // Insurance Wages Map: key -> { [month]: wage }
@@ -263,11 +303,17 @@ export async function generateReportData(
     const month = Number(r.period_month);
     const wage = parseAmount(raw['الاجر التاميني'] || raw['الاجر التامينى'] || 0);
 
-    const keys = [nid, code].filter(Boolean);
+    const keys = [nid].filter(Boolean);
     keys.forEach((k) => {
       if (!insWagesMap.has(k)) insWagesMap.set(k, {});
       insWagesMap.get(k)![month] = wage;
     });
+    // A code belongs to one account: its key says so.
+    const wageCodeKey = codeKey(accountOfRow(r), code);
+    if (wageCodeKey) {
+      if (!insWagesMap.has(wageCodeKey)) insWagesMap.set(wageCodeKey, {});
+      insWagesMap.get(wageCodeKey)![month] = wage;
+    }
   });
 
   // Payroll Aggregation Map
@@ -279,6 +325,8 @@ export async function generateReportData(
     department: string;
     region: string;
     companyAcc: string;
+    /** the account the person's row belongs to: what a code is scoped by */
+    accountId: number | null;
     salariesByMonth: Record<number, number>;
     attendanceByMonth: Record<number, number>;
   }
@@ -310,7 +358,8 @@ export async function generateReportData(
       if (!matchAcc) return;
     }
 
-    const key = nid || code || (r.employee_name as string);
+    const accountId = accountOfRow(r, companyAcc);
+    const key = personKeyOf(accountId, nid, code, ((r.employee_name as string) || raw['الاسم'] || '').trim());
     if (!key) return;
 
     if (!employeesMap.has(key)) {
@@ -322,6 +371,7 @@ export async function generateReportData(
         department: '',
         region: '',
         companyAcc,
+        accountId,
         salariesByMonth: {},
         attendanceByMonth: {},
       });
@@ -344,7 +394,8 @@ export async function generateReportData(
       if (!matchAcc) return;
     }
 
-    const key = nid || code || name;
+    const accountId = accountOfRow(emp, companyAcc);
+    const key = personKeyOf(accountId, nid, code, name);
     if (!key) return;
 
     if (!employeesMap.has(key)) {
@@ -356,6 +407,7 @@ export async function generateReportData(
         department: (emp.current_department as string) || raw['الاداره'] || raw['الإدارة'] || '',
         region: (emp.current_region as string) || raw['المنطقه'] || raw['المنطقة'] || '',
         companyAcc,
+        accountId,
         salariesByMonth: {},
         attendanceByMonth: {},
       });
@@ -383,9 +435,10 @@ export async function generateReportData(
           if (!insWagesMap.has(nid)) insWagesMap.set(nid, {});
           insWagesMap.get(nid)![m] = iVal;
         }
-        if (code) {
-          if (!insWagesMap.has(code)) insWagesMap.set(code, {});
-          insWagesMap.get(code)![m] = iVal;
+        const ledgerCodeKey = codeKey(accountId, code);
+        if (ledgerCodeKey) {
+          if (!insWagesMap.has(ledgerCodeKey)) insWagesMap.set(ledgerCodeKey, {});
+          insWagesMap.get(ledgerCodeKey)![m] = iVal;
         }
       }
     }
@@ -402,8 +455,9 @@ export async function generateReportData(
         companyAcc,
       });
     }
-    if (code && !globalByCode.has(code)) {
-      globalByCode.set(code, {
+    const masterCodeKey = codeKey(accountId, code);
+    if (masterCodeKey && !globalByCode.has(masterCodeKey)) {
+      globalByCode.set(masterCodeKey, {
         nid,
         code,
         name,
@@ -417,16 +471,19 @@ export async function generateReportData(
   });
 
   // Helper lookups
-  const getGlobal = (n?: string, c?: string): Record<string, unknown> => {
-    return (n ? globalByNid.get(n) : undefined) || (c ? globalByCode.get(c) : undefined) || {};
+  const getGlobal = (n?: string, c?: string, a?: number | null): Record<string, unknown> => {
+    const ck = codeKey(a ?? null, c);
+    return (n ? globalByNid.get(n) : undefined) || (ck ? globalByCode.get(ck) : undefined) || {};
   };
 
-  const getInsWages = (n?: string, c?: string): Record<number, number> => {
-    return (n ? insWagesMap.get(n) : undefined) || (c ? insWagesMap.get(c) : undefined) || {};
+  const getInsWages = (n?: string, c?: string, a?: number | null): Record<number, number> => {
+    const ck = codeKey(a ?? null, c);
+    return (n ? insWagesMap.get(n) : undefined) || (ck ? insWagesMap.get(ck) : undefined) || {};
   };
 
-  const getResignation = (n?: string, c?: string): Record<string, unknown> | undefined => {
-    return (n ? resignationMap.get(n) : undefined) || (c ? resignationMap.get(c) : undefined);
+  const getResignation = (n?: string, c?: string, a?: number | null): Record<string, unknown> | undefined => {
+    const ck = codeKey(a ?? null, c);
+    return (n ? resignationMap.get(n) : undefined) || (ck ? resignationMap.get(ck) : undefined);
   };
 
   // Populate payroll records
@@ -441,7 +498,8 @@ export async function generateReportData(
     let code = ((r.employee_code as string) || raw['الكود'] || '').trim();
     let name = ((r.employee_name as string) || raw['الاسم'] || '').trim();
 
-    const g = getGlobal(nid, code);
+    const rowAccountId = accountOfRow(r);
+    const g = getGlobal(nid, code, rowAccountId);
     if (g && Object.keys(g).length > 0) {
       if (!nid && g.nid) nid = g.nid as string;
       if (!code && g.code) code = g.code as string;
@@ -458,7 +516,8 @@ export async function generateReportData(
       if (!matchAcc) return;
     }
 
-    const key = nid || code || name;
+    const accountId = rowAccountId;
+    const key = personKeyOf(accountId, nid, code, name);
     if (!key) return;
 
     const month = Number(r.period_month);
@@ -476,6 +535,7 @@ export async function generateReportData(
         department: ((r.department as string) || raw['الادارة نهائي'] || '').trim(),
         region: ((r.region as string) || raw['المنطقة نهائي'] || '').trim(),
         companyAcc,
+        accountId,
         salariesByMonth: {},
         attendanceByMonth: {},
       });
@@ -559,11 +619,11 @@ export async function generateReportData(
     ];
 
     empList.forEach((emp) => {
-      const g = getGlobal(emp.nid, emp.code);
+      const g = getGlobal(emp.nid, emp.code, emp.accountId);
       const insJobTitle = (g.insJob as string) || '';
       const subStartDate = (g.subDate as string) || '';
 
-      const insWages = getInsWages(emp.nid, emp.code);
+      const insWages = getInsWages(emp.nid, emp.code, emp.accountId);
       
       // Dynamic Insurance Wage resolution for the period:
       let insWage = 0;
@@ -694,7 +754,7 @@ export async function generateReportData(
         const insRec = (emp.nid ? monthInsMap.get(emp.nid) : undefined) || (emp.code ? monthInsMap.get(emp.code) : undefined);
         const rawIns = insRec ? ((insRec.raw_data as Record<string, string>) || {}) : null;
 
-        const g = getGlobal(emp.nid, emp.code);
+        const g = getGlobal(emp.nid, emp.code, emp.accountId);
         // Field names come from the shared import mapping, so a sheet whose header is
         // written differently (الأجر الشهرى التأميني and the like) still reads its wage.
         const insNumber = String(readFieldValue(rawIns, 'insurance_number') ?? '') || (g.insNum as string) || '0';
@@ -741,11 +801,11 @@ export async function generateReportData(
       empList.forEach((emp) => {
         const salaryInMonth = emp.salariesByMonth[monthNum] || 0;
         if (salaryInMonth > 0) {
-          const g = getGlobal(emp.nid, emp.code);
+          const g = getGlobal(emp.nid, emp.code, emp.accountId);
           warningsCount++;
           totalPayroll += salaryInMonth;
 
-          const insWages = getInsWages(emp.nid, emp.code);
+          const insWages = getInsWages(emp.nid, emp.code, emp.accountId);
           let insWage = insWages[monthNum] || 0;
           if (!insWage) {
             for (let m = 12; m >= 1; m--) {
@@ -793,8 +853,8 @@ export async function generateReportData(
     ];
 
     empList.forEach((emp) => {
-      const g = getGlobal(emp.nid, emp.code);
-      const insWages = getInsWages(emp.nid, emp.code);
+      const g = getGlobal(emp.nid, emp.code, emp.accountId);
+      const insWages = getInsWages(emp.nid, emp.code, emp.accountId);
       let insWage = 0;
       for (let i = targetMonths.length - 1; i >= 0; i--) {
         const m = targetMonths[i];
@@ -879,8 +939,8 @@ export async function generateReportData(
     ];
 
     empList.forEach((emp) => {
-      const g = getGlobal(emp.nid, emp.code);
-      const insWages = getInsWages(emp.nid, emp.code);
+      const g = getGlobal(emp.nid, emp.code, emp.accountId);
+      const insWages = getInsWages(emp.nid, emp.code, emp.accountId);
       let insWage = 0;
       for (let i = targetMonths.length - 1; i >= 0; i--) {
         const m = targetMonths[i];
@@ -940,7 +1000,7 @@ export async function generateReportData(
     ];
 
     empList.forEach((emp) => {
-      const res = getResignation(emp.nid, emp.code);
+      const res = getResignation(emp.nid, emp.code, emp.accountId);
 
       if (res || Object.keys(emp.salariesByMonth).length > 0) {
         const lastDay = res ? (res.lastDay as string) : '';
@@ -999,8 +1059,8 @@ export async function generateReportData(
     ];
 
     empList.forEach((emp) => {
-      const g = getGlobal(emp.nid, emp.code);
-      const insWages = getInsWages(emp.nid, emp.code);
+      const g = getGlobal(emp.nid, emp.code, emp.accountId);
+      const insWages = getInsWages(emp.nid, emp.code, emp.accountId);
 
       let insWage = 0;
       for (let i = targetMonths.length - 1; i >= 0; i--) {

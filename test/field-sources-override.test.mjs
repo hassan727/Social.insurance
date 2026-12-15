@@ -1,4 +1,4 @@
-// REAL Postgres test for 20261215000001_field_sources_and_manual_overrides.sql
+// REAL Postgres test for 20261215000011_field_sources_and_manual_overrides.sql
 //
 // Embedded Postgres (actual PostgreSQL binaries, unprivileged local instance,
 // synthetic fixtures only, no external service, production never contacted).
@@ -17,8 +17,8 @@ import pg from 'pg';
 import { readFileSync, readdirSync } from 'fs';
 
 const MIG_DIR = new URL('../supabase/migrations/', import.meta.url).pathname;
-const NEW_MIGRATION = '20261215000001_field_sources_and_manual_overrides.sql';
-const DOWN_MIGRATION = '20261215000001_field_sources_and_manual_overrides.down.sql';
+const NEW_MIGRATION = '20261215000011_field_sources_and_manual_overrides.sql';
+const DOWN_MIGRATION = '20261215000011_field_sources_and_manual_overrides.down.sql';
 
 let failures = 0;
 const check = (name, cond, extra = '') => {
