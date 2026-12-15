@@ -8,7 +8,12 @@ import { readFileSync, readdirSync, rmSync } from 'fs';
 const MIG_DIR = new URL('../supabase/migrations/', import.meta.url).pathname;
 const all = readdirSync(MIG_DIR).filter((f) => f.endsWith('.sql') && !f.endsWith('.down.sql')).sort();   // .down.sql files are rollbacks, not migrations
 const NEW = ['20261125000001_account_period_isolation.sql', '20261125000002_blank_cell_no_erase_consolidation.sql', '20261125000003_fix_sheet_data_update_trigger.sql', '20261125000004_source_removal_recompute.sql', '20261125000005_account_scoped_sheet_catalog.sql', '20261125000006_transfer_effective_dating.sql', '20261125000007_lockdown_direct_db_access.sql'];
-const baseline = all.filter((f) => !NEW.includes(f));
+// The upgrade this test proves is the 25-November set, so the baseline is the schema those
+// migrations were written against: everything BEFORE 20261125000001. Taking every other
+// migration as "baseline" (the old shape) applied 20261128+ before 20261125000001 had added
+// account_id, which is why this test failed on 20261128000002 with «column r.account_id does
+// not exist» before it ever reached the upgrade it is about.
+const baseline = all.filter((f) => f < NEW[0]);
 const forward = all.filter((f) => NEW.includes(f));
 
 let pass = 0, fail = 0;

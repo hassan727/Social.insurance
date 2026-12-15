@@ -1,11 +1,17 @@
 // The delete guards, tested by CALLING the routes — not by reading their source.
-//   node --experimental-strip-types --import ./tests/_route-register.mjs tests/route-behavior.check.mjs
+//   node --experimental-strip-types tests/route-behavior.check.mjs
 //
 // These two checks used to be `source.includes('.delete()')` in
 // tests/identity-keys.check.mjs and tests/writeGuard.check.mjs: a text match cannot tell a
 // guard that works from a guard with dead delete code behind it (and there was exactly that
 // dead code in app/api/database-control/route.ts). Here the handler runs against a recording
 // stand-in for Supabase, so the assertion is about the calls it made.
+import { register } from 'node:module';
+// Registers the '@/' + 'next/server' resolver for the dynamic route imports below, so this
+// file runs on its own (`node --experimental-strip-types tests/route-behavior.check.mjs`)
+// with no external --import hook to remember.
+register('./_route-loader.mjs', import.meta.url);
+
 import { calls } from './_stub-supabase.mjs';
 
 let pass = 0;

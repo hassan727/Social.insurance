@@ -23,6 +23,14 @@ const DB = 'roundtrip';
 // part of the round trip. Same exclusion as scripts/verify-migrations.mjs.
 const NEEDS_REAL_DATA = new Set(['20261128000005_fill_empty_insurance_jobs.sql']);
 
+// Rollbacks that cannot run on a synthetic database by design, each with the precondition it
+// needs. They are reported as MANUAL, never counted as passing: the reverse pass proves
+// everything else, and these two need a step a human takes.
+const MANUAL_ROLLBACK = new Map([
+  ['20261205000028_restore_print_date.sql',
+    'data restore: its down reads backup_print_date_before_restore_{incoming,master}_20261205, which the manual backup step creates'],
+]);
+
 const all = readdirSync(MIG_DIR).filter((f) => f.endsWith('.sql')).sort();
 const up = all.filter((f) => !f.endsWith('.down.sql'));
 const downOf = (f) => f.replace(/\.sql$/, '.down.sql');
@@ -71,10 +79,21 @@ console.log('objects after up:', JSON.stringify(afterUp));
 
 console.log('\n── 2. down, in reverse order ─────────────────────────────────────────');
 const noDown = [];
+const manual = [];
 const rolledBack = [];
 for (const f of [...applied].reverse()) {
   const d = downOf(f);
   if (!existsSync(MIG_DIR + d)) { noDown.push(f); console.log('NO-DOWN', f); continue; }
+  if (MANUAL_ROLLBACK.has(f)) {
+    // It must REFUSE, not quietly skip: a rollback that reports success while restoring
+    // nothing is the failure mode this check exists to catch.
+    let refused = null;
+    try { await db.query(readFileSync(MIG_DIR + d, 'utf8')); } catch (e) { refused = String(e.message).split('\n')[0]; }
+    manual.push(f);
+    console.log(refused ? 'MANUAL' : 'FAIL  ', d, '—', refused || 'ran without the backup tables and reported success');
+    if (!refused) failed++;
+    continue;
+  }
   try {
     await db.query(readFileSync(MIG_DIR + d, 'utf8'));
     rolledBack.push(f);
@@ -87,6 +106,7 @@ for (const f of [...applied].reverse()) {
 const afterDown = await counts();
 console.log('objects after down:', JSON.stringify(afterDown));
 console.log(`migrations without a .down.sql: ${noDown.length}`);
+console.log(`rollbacks needing a manual precondition: ${manual.length}${manual.length ? ' — ' + manual.join(', ') : ''}`);
 
 console.log('\n── 3. up again (round trip) ─────────────────────────────────────────');
 // Only the migrations that were actually rolled back are re-applied: the baseline ones with

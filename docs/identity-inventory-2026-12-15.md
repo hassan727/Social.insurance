@@ -163,7 +163,7 @@
 
 **كود التطبيق:** `lib/identityMatching.ts` (جديد)، `lib/smartImportService.ts` (مطابقة + ترقية).
 
-**اختبارات:** `test/identity-code-not-identifier.test.mjs` (Postgres حقيقي محلي + كل المايجريشنز + 28 فحص)، `test/identity-matching.test.mjs` (19 فحص على القواعد نفسها).
+**اختبارات:** `test/identity-code-not-identifier.test.mjs` (Postgres حقيقي محلي + كل المايجريشنز + 59 فحص)، `test/identity-matching.test.mjs` (27 فحص على القواعد نفسها).
 
 ---
 
@@ -181,20 +181,21 @@
 | `tests/monthlyStatement.check.mjs` | 36 / 2 | 36 / 2 |
 | `tests/subscriptionDates.check.mjs` | 50 / 2 | 50 / 2 |
 | `test/real-pg-isolation.test.mjs` | مكسور من الأصل (بيشغّل ملفات `.down.sql` كأنها مايجريشنز ويستثني مايجريشنز 25 نوفمبر) | اتصلح، وبقى ناجح |
+| `test/upgrade-path.test.mjs` | فاشل من الأصل (`column r.account_id does not exist`) | اتصلح، وبقى ناجح (22/22) |
 
 الاختبارات الجديدة اللي بتغطي الشغل ده:
 
 | الاختبار | بيثبت إيه |
 |---|---|
-| `test/identity-code-not-identifier.test.mjs` | 28 فحص على قواعد الهوية على Postgres حقيقي |
-| `test/identity-matching.test.mjs` | 19 فحص على دوال المطابقة نفسها (بدون قاعدة) |
+| `test/identity-code-not-identifier.test.mjs` | 59 فحص على قواعد الهوية على Postgres حقيقي |
+| `test/identity-matching.test.mjs` | 27 فحص على دوال المطابقة نفسها (بدون قاعدة) |
 | `test/migration-rollback.test.mjs` | 000004..000007: السلوك القديم ← الجديد ← بعد كل `.down.sql` (نفس الإجابات) ← إعادة التطبيق (نفس الجديد) |
 | `test/incoming-row-key-rollback.test.mjs` | مفتاح 000008: الـdown بيرجّع نفس المفتاح بالحرف، ويفشل بصوت عالي لو الصفوف هتندمج |
 | `test/identity-trigger-protocol.test.mjs` | trigger الهوية: قديم ضد جديد على 13 مسار كتابة + كتابة متزامنة + فشل في نص المعاملة |
 | `scripts/verify-rollback.mjs` | كل المايجريشنز على قاعدة فاضية، كل `.down.sql` بالترتيب العكسي، ثم up تاني |
 | `scripts/measure-000008-lock.mjs` | قياس قفل 000008 على 20,003 صف و200,300 صف |
 
-كل الفحوصات اللي تحت (جدول 28 صف) ناجحة:
+كل الفحوصات اللي تحت ناجحة:
 
 | الاختبار | النتيجة |
 |---|---|

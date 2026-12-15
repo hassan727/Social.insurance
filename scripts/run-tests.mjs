@@ -11,13 +11,35 @@
 import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 
-const KNOWN_FAILING = new Set([
-  'test/account-isolation.test.mjs',      // 5 pass / 9 fail on master
-  'tests/exportStatement.check.mjs',      // 17 / 1
-  'tests/importMapping.check.mjs',        // 27 / 1
-  'tests/monthlyStatement.check.mjs',     // 36 / 2
-  'tests/subscriptionDates.check.mjs',    // 50 / 2
+// Failures that already existed on master (1a00c96), with the number of failing assertions
+// each one has there. The runner compares the live number to it:
+//   more failures than recorded -> FAIL (something got worse)
+//   fewer                        -> BETTER (reported, not a failure)
+// This is a budget, not an exemption: an extra failing assertion turns the run red.
+const KNOWN_FAILING = new Map([
+  ['test/account-isolation.test.mjs', 9],
+  ['tests/exportStatement.check.mjs', 1],
+  ['tests/importMapping.check.mjs', 1],
+  ['tests/monthlyStatement.check.mjs', 2],
+  ['tests/subscriptionDates.check.mjs', 2],
 ]);
+
+// Reads "RESULT pass=17 fail=1", "50 passed, 2 failed", "9 ASSERTION(S) FAILED", or counts
+// PASS/FAIL lines. Returns the number of failures, or null when the output says nothing.
+const failingCount = (out) => {
+  const patterns = [
+    /fail=(\d+)/,
+    /(\d+)\s+failed/i,
+    /(\d+)\s+ASSERTION\(S\) FAILED/i,
+  ];
+  for (const re of patterns) {
+    const m = out.match(re);
+    if (m) return Number(m[1]);
+  }
+  const fails = (out.match(/^FAIL\b/gm) || []).length;
+  const passes = (out.match(/^PASS\b/gm) || []).length;
+  return fails + passes > 0 ? fails : null;
+};
 
 const checks = readdirSync('tests').filter((f) => f.endsWith('.check.mjs')).sort().map((f) => `tests/${f}`);
 const pgTests = [
@@ -41,17 +63,29 @@ const run = (file) => {
   const r = spawnSync(process.execPath, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   const out = (r.stdout || '') + (r.stderr || '');
   const summary = out.split('\n').reverse().find((l) => /passed|PASSED|failed|FAILURE|applied|ROUND TRIP/i.test(l)) || '';
-  return { ok: r.status === 0, summary: summary.trim() };
+  return { ok: r.status === 0, out, summary: summary.trim() };
 };
 
 let failed = 0;
 let known = 0;
 for (const file of [...checks, ...pgTests, ...scripts]) {
-  const { ok, summary } = run(file);
-  const isKnown = KNOWN_FAILING.has(file);
-  if (ok) console.log(`PASS  ${file}`);
-  else if (isKnown) { known++; console.log(`KNOWN ${file}  (already failing on master)  ${summary}`); }
-  else { failed++; console.log(`FAIL  ${file}  ${summary}`); }
+  const { ok, out, summary } = run(file);
+  const budget = KNOWN_FAILING.get(file);
+  if (ok) {
+    if (budget !== undefined) console.log(`BETTER ${file}  (was ${budget} failing on master, now 0)`);
+    else console.log(`PASS  ${file}`);
+    continue;
+  }
+  const actual = failingCount(out);
+  if (budget !== undefined && actual !== null && actual <= budget) {
+    known++;
+    if (actual < budget) console.log(`BETTER ${file}  (was ${budget} failing on master, now ${actual})`);
+    else console.log(`KNOWN ${file}  (${actual} failing, same as master)  ${summary}`);
+    continue;
+  }
+  failed++;
+  const detail = budget !== undefined ? `expected at most ${budget} failing, got ${actual ?? 'unknown'}` : summary;
+  console.log(`FAIL  ${file}  ${detail}`);
 }
 
 console.log(`\n${failed} failing, ${known} known-failing (pre-existing), ${checks.length + pgTests.length + scripts.length} suites run`);

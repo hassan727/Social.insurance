@@ -1,28 +1,30 @@
 -- Re-apply the import-day values recorded before the restore.
 --
--- The two backup tables are written by the manual step that precedes this rollback
--- (20261205000028 is a data restore, not schema). On a database where that step never ran,
--- the tables do not exist — so each block is skipped with a notice instead of aborting the
--- whole rollback with «relation ... does not exist».
+-- 20261205000028 is a DATA restore, not schema: the two backup tables below are written by
+-- the manual step that precedes it. Their absence means the manual step never ran, so there
+-- is nothing to restore from — and this rollback FAILS LOUDLY instead of skipping. A
+-- rollback that quietly does nothing is worse than one that stops: the caller believes the
+-- import-day values came back when they did not.
 do $down$
+declare v_missing text[] := '{}';
 begin
-  if to_regclass('public.backup_print_date_before_restore_incoming_20261205') is not null then
-    update incoming_insurance_records t
-    set record_date = b.record_date
-    from backup_print_date_before_restore_incoming_20261205 b
-    where t.id = b.id;
-    raise notice 'incoming_insurance_records.record_date restored from backup_print_date_before_restore_incoming_20261205';
-  else
-    raise notice 'no backup_print_date_before_restore_incoming_20261205: nothing to restore for incoming rows';
+  if to_regclass('public.backup_print_date_before_restore_incoming_20261205') is null then
+    v_missing := v_missing || ARRAY['backup_print_date_before_restore_incoming_20261205']::text[];
+  end if;
+  if to_regclass('public.backup_print_date_before_restore_master_20261205') is null then
+    v_missing := v_missing || ARRAY['backup_print_date_before_restore_master_20261205']::text[];
+  end if;
+  if cardinality(v_missing) > 0 then
+    raise exception 'cannot roll 20261205000028 back: backup table(s) % not found — run the manual backup step first (see the migration header)', array_to_string(v_missing, ', ');
   end if;
 
-  if to_regclass('public.backup_print_date_before_restore_master_20261205') is not null then
-    update employees_master m
-    set consolidated_data = b.consolidated_data
-    from backup_print_date_before_restore_master_20261205 b
-    where m.id = b.id;
-    raise notice 'employees_master.consolidated_data restored from backup_print_date_before_restore_master_20261205';
-  else
-    raise notice 'no backup_print_date_before_restore_master_20261205: nothing to restore for master rows';
-  end if;
+  update incoming_insurance_records t
+  set record_date = b.record_date
+  from backup_print_date_before_restore_incoming_20261205 b
+  where t.id = b.id;
+
+  update employees_master m
+  set consolidated_data = b.consolidated_data
+  from backup_print_date_before_restore_master_20261205 b
+  where m.id = b.id;
 end $down$;
