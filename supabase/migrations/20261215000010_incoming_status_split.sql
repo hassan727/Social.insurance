@@ -127,6 +127,17 @@ FROM (SELECT id, public.incoming_status_split(insurance_status, status) v
 WHERE x.id = i.id;
 
 -- ── The current-status view now carries the split and the optional CRM reference ──
+-- PostgreSQL expands i.* at creation time. Expose the new split columns to lookup.
+CREATE OR REPLACE VIEW public.v_incoming_current AS
+SELECT i.*
+FROM public.incoming_insurance_records i
+JOIN (
+    SELECT DISTINCT ON (e.process_id) e.process_id, e.incoming_record_id
+    FROM public.incoming_status_events e
+    WHERE e.incoming_record_id IS NOT NULL
+    ORDER BY e.process_id, e.changed_at DESC, e.id DESC
+) c ON c.incoming_record_id = i.id;
+
 DROP VIEW IF EXISTS public.v_incoming_current_status;
 CREATE VIEW public.v_incoming_current_status AS
 SELECT e.process_id,

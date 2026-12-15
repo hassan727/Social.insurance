@@ -26,19 +26,20 @@ const check = (name, cond, extra = '') => {
   if (!cond) failures++;
 };
 
-rmSync('/tmp/pg-field-sources', { recursive: true, force: true });   // a second run must not find the last run's cluster
+const port = Number(process.env.FIELD_TEST_PORT || 5551);
+rmSync(`/tmp/pg-field-sources-${port}`, { recursive: true, force: true });
 const ep = new EmbeddedPostgres({
-  databaseDir: '/tmp/pg-field-sources',
+  databaseDir: `/tmp/pg-field-sources-${port}`,
   user: 'postgres',
   password: 'postgres',
-  port: 5551,
+  port,
   persistent: false,
   initdbFlags: ['--encoding=UTF8', '--locale=C'],
 });
 await ep.initialise();
 await ep.start();
 await ep.createDatabase('fields');
-const db = new pg.Client({ host: '127.0.0.1', port: 5551, user: 'postgres', password: 'postgres', database: 'fields' });
+const db = new pg.Client({ host: '127.0.0.1', port, user: 'postgres', password: 'postgres', database: 'fields' });
 await db.connect();
 await db.query(`CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN;`);
 
@@ -78,11 +79,16 @@ await db.query(
           ($3, 'Database', 'قاعدة البيانات', '[]'::jsonb, '{}')`,
   [S_WARAD, S_SOCIAL, S_DB]
 );
-await db.query(
-  `insert into import_logs (id, import_type, file_name, records_processed, records_imported, status)
-   values ('99999999-9999-9999-9999-999999999999', 'sheet', 'gas.xlsx', 3, 3, 'completed')
-   on conflict (id) do nothing`
-).catch(() => {}); // import_logs shape differs per baseline; the id is optional evidence
+const addPayroll = async (month, title, insuranceTitle, accountId = 1) => {
+  const log = (await db.query(`insert into import_logs (source_type, file_name, sheet_name, account_id)
+     values ('monthly_payroll','Payroll fixture.xlsx','مرتبات تجريبية',$1) returning id`, [accountId])).rows[0].id;
+  await db.query(`insert into monthly_payroll_records
+    (import_id, period_year, period_month, account_id, national_id, employee_name, job_title, raw_data)
+    values ($1, 2026, $2, $3, '29001011201234', 'موظف تجريبي', $4, $5)`,
+    [log, month, accountId, title, JSON.stringify({ insurance_job_title: insuranceTitle })]);
+};
+await addPayroll(9, 'فني', 'مساعد فني');
+await addPayroll(10, 'ليست نفس الشركة', 'يتجاهلها', 2);
 await db.query(
   `insert into sheet_data (sheet_id, employee_id, row_data, row_number, is_latest, created_at)
    values ($1, $4, '{"الوظيفه":"فني","الرقم التامينى":"1234567","تاريخ استلام العمل":"2019-05-01","رقم الهاتف":""}'::jsonb, 5, true, now() - interval '3 days'),
@@ -130,23 +136,70 @@ check('last imported value + its tab, computed on read', c.imported_value === '�
 check('agreement across tabs is not a disagreement', c.has_disagreement === false);
 
 let e = await eff('current_job_title');
-check(
-  'effective value comes from the sheet while the master column is empty',
-  e.effective_value === 'فني' && e.value_origin === 'sheet' && e.source_sheet === c.imported_sheet,
-  `${e.effective_value} / ${e.value_origin} / ${e.source_sheet}`
-);
-
-// rule 1: the label is the tab that carried the value the master holds
-await db.query(`update employees_master set current_job_title = 'فني' where id = $1`, [EMP]);
-e = await eff('current_job_title');
-check('master value is labelled with the tab that carried it',
-  e.value_origin === 'master' && e.source_sheet === c.imported_sheet, `${e.value_origin} / ${e.source_sheet}`);
-
-// rule 1: no sheet carries it -> no label, never a guess
+check('job title uses payroll in the employee account, regardless of a newer row in another account',
+  e.effective_value === 'فني' && e.value_origin === 'sheet' && e.source_sheet === 'مرتبات تجريبية',
+  `${e.effective_value} / ${e.value_origin} / ${e.source_sheet}`);
 await db.query(`update employees_master set current_job_title = 'محاسب' where id = $1`, [EMP]);
 e = await eff('current_job_title');
-check('a value no sheet carries gets no source line (no guessing)',
-  e.value_origin === 'master' && e.source_sheet === null, `${e.value_origin} / ${String(e.source_sheet)}`);
+check('a stale non-manual master title does not displace payroll',
+  e.effective_value === 'فني' && e.source_sheet === 'مرتبات تجريبية');
+const S_NEW = (await db.query(`insert into dynamic_sheets (sheet_name, display_name, column_definitions, matching_keys)
+  values ('New','الجدد','[]','{}') returning id`)).rows[0].id;
+await db.query(`insert into sheet_data (sheet_id, employee_id, row_data, row_number, is_latest)
+  values ($1, $3, '{"رقم الهاتف":"","المنطقه":"القاهرة"}', 15, true),
+         ($2, $3, '{"رقم الهاتف":"01099","المنطقه":"الجيزة"}', 16, true)`, [S_DB, S_NEW, EMP]);
+const region = await eff('current_region');
+const phone = await eff('phone_number');
+check('Database wins over New for a populated basic field', region.effective_value === 'القاهرة' && region.source_sheet === 'Database');
+check('a blank Database phone falls back to the real New value and label', phone.effective_value === '01099' && phone.source_sheet === 'New');
+await db.query(`update sheet_data set row_data = row_data || '{"رقم الهاتف":"01111"}'::jsonb
+ where employee_id = $1 and sheet_id = $2 and row_number = 15`, [EMP,S_DB]);
+const phoneConflict = await eff('phone_number');
+check('conflicting Database and New phones flag review without changing precedence',
+  phoneConflict.effective_value === '01111' && phoneConflict.source_sheet === 'Database' && phoneConflict.has_disagreement);
+await db.query(`insert into sheet_data (sheet_id, employee_id, row_data, row_number, is_latest)
+ values ($1,$3,'{"الرقم التامينى":"2222222"}',17,true),
+        ($2,$3,'{"الرقم التامينى":"3333333","الوظيفه في التامينات":"مهنة من السوشيال"}',18,true)`, [S_NEW,S_SOCIAL,EMP]);
+const expectedField = async (field,value,source) => {
+  const r = await eff(field);
+  return r.effective_value === value && r.source_sheet === source;
+};
+check('without a print number, New beats Social.insurance', await expectedField('insurance_number','2222222','New'));
+check('insurance job falls back to Social.insurance, not a payroll job',
+  await expectedField('insurance_job_title','مهنة من السوشيال','Social.insurance'));
+await db.query(`update sheet_data set row_data = '{"الرقم التامينى":"0"}' where employee_id = $1 and sheet_id = $2 and row_number = 17`, [EMP,S_NEW]);
+check('zero in New is missing and Social.insurance supplies the number', await expectedField('insurance_number','3333333','Social.insurance'));
+const print = (await db.query(`insert into official_print_imports (file_name,sheet_name) values ('Official.xlsx','برنت تجريبي') returning id`)).rows[0].id;
+await db.query(`insert into official_print_rows (import_id,national_id,insurance_number,insurance_job_title,company_account)
+ values ($1,'29001011201234','1111111','مهنة رسمية','E.G')`, [print]);
+check('official print wins for number and insurance occupation and names the tab',
+  await expectedField('insurance_number','1111111','برنت تجريبي') && await expectedField('insurance_job_title','مهنة رسمية','برنت تجريبي'));
+await db.query(`insert into official_print_rows (import_id,national_id,insurance_number,company_account)
+ values ($1,'29001011201234','9999999','E.G')`, [print]);
+check('an unresolved conflict in official print does not pick a row or fall through to unofficial data',
+  await expectedField('insurance_number',null,null));
+const archive = (await db.query(`insert into dynamic_sheets (sheet_name,display_name,column_definitions,matching_keys)
+ values ('Archives','أرشيف','[]','{}') returning id`)).rows[0].id;
+await db.query(`insert into sheet_data (sheet_id,row_data,row_national_id,row_number,is_latest)
+ values ($1,'{"الاسم":"موظف من الأرشيف","الرقم القومي":"29802029999999"}','29802029999999',20,true)`, [archive]);
+const oldEmployee = await one(`select * from public.field_source_value(null,'29802029999999',null) where field_name='employee_name'`);
+check('an employee with no master row can get exact-NID evidence from Archives',
+  oldEmployee?.value === 'موظف من الأرشيف' && oldEmployee?.source_sheet === 'Archives');
+
+await db.query(`insert into incoming_insurance_records
+  (company_account, national_id, employee_name, form_type, insurance_status, record_date, subscription_start_date, process_id)
+  values ('E.G','29001011201234','موظف تجريبي','س1','مؤمن عليه','2026-09-20','2026-09-01','fixture-eg-s1'),
+         ('M.G','29001011201234','موظف تجريبي','س1','غير مؤمن','2026-10-20','2026-10-01','fixture-mg-s1'),
+         ('E.G','29001011201234','موظف تجريبي','س6','غير مؤمن','2026-11-20',null,'fixture-eg-s6'),
+         ('E.G','29001011201234','موظف تجريبي','س6','تم التوريد','2026-11-21',null,'fixture-eg-supply')`);
+const status = await eff('insurance_status');
+const s1 = await eff('insurance_start_date');
+const supply = await eff('supply_status');
+const activity = await eff('payroll_activity');
+check('insurance state comes from latest valid Warad state in the employee account', status.effective_value === 'غير مؤمن' && status.source_sheet === 'أرقام وارد التأمينات');
+check('S1 date comes from the same-account S1 operation only', s1.effective_value === '2026-09-01' && s1.source_sheet === 'أرقام وارد التأمينات');
+check('supply is the derived state, not the method', supply.effective_value === 'تم التوريد' && supply.source_sheet === 'أرقام وارد التأمينات', JSON.stringify(supply));
+check('activity carries payroll provenance', activity.effective_value === 'Active' && activity.source_sheet === 'المرتبات');
 
 // rule 2 + 5: the manual edit is stored with what the sheet said at that moment
 const setRes = await one(`select public.set_manual_override($1, 'current_job_title', 'مهندس', 'حسن', 'تصحيح يدوي') as r`, [EMP]);
@@ -168,13 +221,15 @@ check('the manual edit is in the change log',
 await db.query(
   `insert into sheet_data (sheet_id, employee_id, row_data, row_number, is_latest, created_at)
    values ($1, $2, '{"الوظيفه":"سائق"}'::jsonb, 11, true, now())`, [S_WARAD, EMP]);
+await addPayroll(11, 'سائق', null);
+await addPayroll(12, '', null);
 e = await eff('current_job_title');
 check('manual value still wins after an import (rule 3)',
   e.effective_value === 'مهندس' && e.is_manual === true, e.effective_value);
 check('import did not touch the master column (rule 3)',
   (await one(`select current_job_title c from employees_master where id = $1`, [EMP])).c === 'مهندس');
 check('the newer sheet value is visible as the last imported value (rule 5)',
-  (await computed('current_job_title')).imported_value === 'سائق');
+  e.imported_value === 'سائق' && e.imported_sheet === 'مرتبات تجريبية');
 
 // rule 6: a blank cell never erases
 const beforeBlank = (await computed('current_job_title')).imported_value;
@@ -226,7 +281,7 @@ check('the override still remembers what the sheet said when the edit was made',
 const cancelRes = await one(`select public.cancel_manual_override($1, 'current_job_title', 'حسن') as r`, [EMP]);
 e = await eff('current_job_title');
 check('cancel restores the last imported value with its tab',
-  cancelRes.r.success === true && e.effective_value === 'سائق' && e.source_sheet === 'ارقام وارد التامين',
+  cancelRes.r.success === true && e.effective_value === 'سائق' && e.source_sheet === 'مرتبات تجريبية',
   `${e.effective_value} / ${e.source_sheet}`);
 check('the cancel is in the change log',
   (await one(`select count(*)::int n from employee_history where employee_id = $1 and change_type = 'manual_override_cancelled'`, [EMP])).n === 1);

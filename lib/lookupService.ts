@@ -17,7 +17,7 @@ import {
   type ResolvedEmployeeState,
 } from '@/lib/employeeReconciliation';
 import { getOfficialPrintDate } from '@/lib/officialPrintRecord';
-import { getEffectiveFields, toFieldSourceView, type FieldSourceView } from './effectiveFields';
+import { getEffectiveFields, getUnregisteredFieldSources, toFieldSourceView, type FieldSourceView } from './effectiveFields';
 import { parseAnyDate } from '@/lib/dates';
 
 /** A date cell from any source as yyyy-mm-dd; other values keep their text. */
@@ -724,6 +724,21 @@ async function enrichPersonDrafts(
  *  1. Exactly 14 digits National ID (single query)
  *  2. Multiple 14-digit National IDs separated by commas or newlines (batch query)
  */
+async function findArchiveAndRequestCandidates(personMap: Map<string, PersonDraft>, nationalIds: string[]) {
+  if (nationalIds.length === 0) return;
+  const { data } = await supabaseService.from('sheet_data')
+    .select('id,row_national_id,row_name,row_code,dynamic_sheets!inner(sheet_name)')
+    .in('row_national_id', nationalIds)
+    .in('dynamic_sheets.sheet_name', ['Archives', 'Requests'])
+    .eq('is_latest', true);
+  for (const line of (data ?? [])) {
+    if (!line.row_national_id || !nationalIds.includes(line.row_national_id)) continue;
+    if (!line.dynamic_sheets?.sheet_name) continue;
+    mergeIntoPersonMap(personMap, [{ id: line.id, national_id: line.row_national_id,
+      employee_name: line.row_name, employee_code: line.row_code }], line.dynamic_sheets.sheet_name);
+  }
+}
+
 export async function searchEmployees(
   query: string,
   targetYear?: number,
@@ -762,6 +777,7 @@ export async function searchEmployees(
       mergeIntoPersonMap(personMap, miRes.data || [], 'التأمينات');
       mergeIntoPersonMap(personMap, rRes.data || [], 'الاستقالات');
 
+      await findArchiveAndRequestCandidates(personMap, batchNatIds);
       const distinct = Array.from(personMap.values()).slice(0, 100);
       return enrichPersonDrafts(distinct, targetYear, targetMonth);
     }
@@ -790,6 +806,7 @@ export async function searchEmployees(
     mergeIntoPersonMap(personMap, miRes.data || [], 'التأمينات');
     mergeIntoPersonMap(personMap, resRes.data || [], 'الاستقالات');
 
+    await findArchiveAndRequestCandidates(personMap, [digitsOnly]);
     // Strict filter: only people who actually have this exact 14-digit national ID
     const distinct = Array.from(personMap.values()).filter(p => p.national_id === digitsOnly);
     if (distinct.length > 0) {
@@ -872,6 +889,7 @@ export interface UnifiedEmployeeProfile {
   found: boolean;
   masterId?: string | null;
   companyAccount?: string | null;
+  companySource?: string | null;
   employeeCode?: string | null;
   employeeName?: string | null;
   nationalId?: string | null;
@@ -1927,6 +1945,8 @@ export async function getEmployeeFullDetails(params: {
     masterId: masterEmp?.id as string || null,
     // The master is the settled account; the warad company cell is a label from its tab.
     companyAccount: (masterEmp?.company_account as string) || (incomingRecord?.company_account as string) || (requestedAccount && requestedAccount !== '—' ? requestedAccount : null), // no default: unknown stays unknown
+    companySource: masterEmp?.company_account ? 'السجل الأساسي للموظف'
+      : incomingRecord?.company_account ? 'أرقام وارد التأمينات' : null,
     employeeCode: cleanDbCode || targetCode,
     employeeName: cleanDbName || (masterEmp?.employee_name as string) || targetName,
     nationalId: cleanDbNid || targetNid,
@@ -1951,6 +1971,29 @@ export async function getEmployeeFullDetails(params: {
       Object.entries(sheetsByName).map(([k, v]) => [k, v[0] || {}])
     ),
   };
+
+  // The source layer's effective value is what every screen shows. The unified profile
+  // is assembled from the consolidated row and the sheets, so a manual edit could sit in
+  // the master while the profile still carried the imported value (the card then printed
+  // «فني» under «تعديل يدوي» while the edit was «مهندس أول»). One read settles both.
+  const fieldSources = masterEmp?.id
+    ? toFieldSourceView(await getEffectiveFields(String(masterEmp.id)))
+    : await getUnregisteredFieldSources(hasValidNid ? cleanNid : '', resolvedAccountId);
+  {
+    const effOf = <T extends string | null | undefined>(field: string, fallback: T): T | string | null => {
+      const evidence = fieldSources[field];
+      return evidence ? evidence.effective_value : fallback;
+    };
+    unifiedProfile.employeeName = effOf('employee_name', unifiedProfile.employeeName);
+    unifiedProfile.nationalId = effOf('national_id', unifiedProfile.nationalId);
+    unifiedProfile.employeeCode = effOf('employee_code', unifiedProfile.employeeCode);
+    unifiedProfile.jobTitle = effOf('current_job_title', unifiedProfile.jobTitle);
+    unifiedProfile.region = effOf('current_region', unifiedProfile.region);
+    unifiedProfile.department = effOf('current_department', unifiedProfile.department);
+    unifiedProfile.hireDate = effOf('hire_date', unifiedProfile.hireDate);
+    unifiedProfile.phoneNumber = effOf('phone_number', unifiedProfile.phoneNumber);
+    unifiedProfile.address = effOf('address', unifiedProfile.address);
+  }
 
   // Company account: only evidence-supported sources. No fallback.
   // The master's account is the settled one; the warad row's company cell is a label
@@ -2248,12 +2291,13 @@ export async function getEmployeeFullDetails(params: {
         job_title: (incomingRecord?.job_title as string) || (masterEmp?.current_job_title as string) || cleanDbJob || null,
         insurance_job_title: (incomingRecord?.insurance_job_title as string) || (masterEmp?.insurance_job_title as string) || (socialInsData?.insuranceJobTitle as string) || null,
         status: (incomingRecord?.status as string) || null, // warad record's own status only — master status is reported separately
-        // The screen shows the derived insured state; the raw sheet word travels beside it.
-        insurance_status: (incomingRecord?.insurance_state as string) || (incomingRecord?.insurance_status as string) || null,
+        // Display exact source values; classifications remain a separate field for rules.
+        insurance_status: (incomingRecord?.insurance_status as string | null) ?? null,
         insurance_status_raw: (incomingRecord?.insurance_status as string) || null,
         procedure_status: (incomingRecord?.procedure_status as string) || null,
         supply_status: (incomingRecord?.supply_status as string) || null,
-        activity_state: (incomingRecord?.activity_state as string) || null,
+        activity_state: (incomingRecord?.status_raw as string | null) ?? (incomingRecord?.status as string | null) ?? null,
+        activity_classification: (incomingRecord?.activity_state as string | null) ?? null,
         has_contradiction: (incomingRecord?.has_contradiction as boolean) || false,
         contradiction_reason: (incomingRecord?.contradiction_reason as string) || null,
         subscription_start_date: (incomingRecord?.subscription_start_date as string) || (masterEmp?.insurance_start_date as string) || (socialInsData?.subscriptionStartDate as string) || null,
@@ -2293,7 +2337,7 @@ export async function getEmployeeFullDetails(params: {
     activity: resolvedState.activity,
     resolved: resolvedState,
     unifiedProfile,
-    field_sources: toFieldSourceView(await getEffectiveFields((masterEmp?.id as string) ?? null)),
+    field_sources: fieldSources,
     // One answer for س1: the resolved state's, so the date and the ✓/✗ line on the
     // same screen can never be two different decisions (Hassan, 2026-12-09).
     s1_calculation: resolvedState.s1,

@@ -28,6 +28,8 @@ drop function if exists public.employee_effective_fields(uuid);
 drop function if exists public.preview_field_sources(integer);
 drop function if exists public.employee_field_import_history(uuid, text);
 drop function if exists public.computed_field_sources(uuid);
+drop function if exists public.field_source_value(uuid,text,integer);
+drop function if exists public.employee_card_source_rule(text);
 drop function if exists public.computed_field_sources(uuid[]);
 drop function if exists public.refresh_field_keys(text);
 drop function if exists public.employee_field_map_keep_keys();

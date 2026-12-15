@@ -19,6 +19,7 @@ FROM (
     ORDER BY process_id, changed_at DESC, id DESC
 ) e
 JOIN public.incoming_insurance_records i ON i.id = e.incoming_record_id;
+DROP VIEW IF EXISTS public.v_incoming_current;
 ALTER TABLE public.incoming_insurance_records
     DROP CONSTRAINT IF EXISTS chk_incoming_insurance_state,
     DROP CONSTRAINT IF EXISTS chk_incoming_procedure_status,
@@ -31,5 +32,18 @@ ALTER TABLE public.incoming_insurance_records
     DROP COLUMN IF EXISTS contradiction_reason,
     DROP COLUMN IF EXISTS status_raw,
     DROP COLUMN IF EXISTS activity_state;
+CREATE OR REPLACE VIEW public.v_incoming_current AS
+SELECT i.*
+FROM public.incoming_insurance_records i
+JOIN (
+    SELECT DISTINCT ON (e.process_id) e.process_id, e.incoming_record_id
+    FROM public.incoming_status_events e
+    WHERE e.incoming_record_id IS NOT NULL
+    ORDER BY e.process_id, e.changed_at DESC, e.id DESC
+) c ON c.incoming_record_id = i.id;
+
+COMMENT ON VIEW public.v_incoming_current IS
+  'Current row of each incoming operation, including the columns available on the table.';
+
 DROP FUNCTION IF EXISTS public.incoming_status_split(TEXT, TEXT);
 COMMIT;

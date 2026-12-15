@@ -37,14 +37,34 @@ export type EffectiveField = {
 
 export type FieldSourcesMap = Record<string, EffectiveField>;
 
-/** What the card needs to print one line under a value. */
-export type FieldSourceView = { source_sheet: string | null; is_manual: boolean; imported_value: string | null };
+/**
+ * What the card needs to print one line under a value — and the value itself.
+ *
+ * effective_value is what the card MUST show: the manual edit when there is one,
+ * otherwise the master value, otherwise the sheet's. Without it the card fell back
+ * to whatever column it happened to read (the unified profile, the incoming row) and
+ * printed the imported value under a «تعديل يدوي» line while the manual value was
+ * different (found in the 2026-12-15 visual check).
+ */
+export type FieldSourceView = {
+  source_sheet: string | null;
+  is_manual: boolean;
+  imported_value: string | null;
+  effective_value: string | null;
+  has_disagreement?: boolean;
+};
 
 /** Compact form for the details payload: only what a card prints. */
 export function toFieldSourceView(fields: FieldSourcesMap): Record<string, FieldSourceView> {
   const out: Record<string, FieldSourceView> = {};
   for (const [name, f] of Object.entries(fields)) {
-    out[name] = { source_sheet: f.source_sheet, is_manual: f.is_manual, imported_value: f.imported_value };
+    out[name] = {
+      source_sheet: f.source_sheet,
+      is_manual: f.is_manual,
+      imported_value: f.imported_value,
+      effective_value: f.effective_value,
+      has_disagreement: f.has_disagreement,
+    };
   }
   return out;
 }
@@ -80,6 +100,21 @@ export async function getEffectiveFields(employeeId: string | null | undefined):
     console.warn('[field-source] read failed:', err instanceof Error ? err.message : err);
     return {};
   }
+}
+
+/** Exact-NID evidence for people whose only existing record is a sheet row. */
+export async function getUnregisteredFieldSources(nationalId: string, accountId: number | null): Promise<Record<string, FieldSourceView>> {
+  if (!/^[0-9]{14}$/.test(nationalId)) return {};
+  const { data, error } = await (supabaseService as any).rpc('field_source_value', {
+    p_employee_id: null, p_national_id: nationalId, p_account_id: accountId,
+  });
+  if (error) return {};
+  const out: Record<string, FieldSourceView> = {};
+  for (const r of (data ?? [])) {
+    out[r.field_name] = { source_sheet: r.source_sheet, is_manual: false, imported_value: r.value,
+      effective_value: r.value, has_disagreement: r.has_disagreement };
+  }
+  return out;
 }
 
 export type OverrideResult = {

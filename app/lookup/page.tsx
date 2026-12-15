@@ -687,7 +687,7 @@ export default function LookupPage() {
         'جاهزية س١': (s1OverrideFor(c) || c.s1_info?.status === 'calculated' || Boolean(c.s1_info?.recordedDate)) ? `جاهز (${s1OverrideFor(c)?.date || c.s1_info?.calculatedDate || c.s1_info?.recordedDate || ''})` : 'غير جاهز',
         'جاهزية س٦': c.s6_info?.status === 'calculated' ? `جاهز س٦ (${c.s6_info?.calculatedDate || ''})` : (c.s6_info?.message || 'لا توجد قيمة مسجلة'),
         'حالة التأمين': resolveChips({ resigned: c.has_resignation, resignationDate: c.resignation_date, insuranceStatus: c.insurance_status, insurance: c.insurance_state ? { state: c.insurance_state } : null }).insurance?.label || 'لا توجد قيمة مسجلة',
-        'حالة العمل': resolveChips({ resigned: c.has_resignation, resignationDate: c.resignation_date, activity: (c.activity_state === 'active' || c.activity_state === 'not_active' || c.activity_state === 'resigned') ? c.activity_state : activityFromText(c.status) }).activity?.label || 'لا توجد قيمة مسجلة',
+        'حالة العمل': resolveChips({ resigned: c.has_resignation, resignationDate: c.resignation_date, activityText: c.status, activity: (c.activity_state === 'active' || c.activity_state === 'not_active' || c.activity_state === 'resigned') ? c.activity_state : activityFromText(c.status) }).activity?.label || 'لا توجد قيمة مسجلة',
       };
     });
 
@@ -1787,7 +1787,7 @@ export default function LookupPage() {
                             </FieldCard>
 
                                                         <FieldCard label="الموقف">
-                              <StatusChips chips={resolveChips({ resigned: c.has_resignation, resignationDate: c.resignation_date, insuranceStatus: c.insurance_status, insurance: c.insurance_state ? { state: c.insurance_state } : null, activity: (c.activity_state === 'active' || c.activity_state === 'not_active' || c.activity_state === 'resigned') ? c.activity_state : activityFromText(c.status) })} />
+                              <StatusChips chips={resolveChips({ resigned: c.has_resignation, resignationDate: c.resignation_date, insuranceStatus: c.insurance_status, insurance: c.insurance_state ? { state: c.insurance_state } : null, activityText: c.status, activity: (c.activity_state === 'active' || c.activity_state === 'not_active' || c.activity_state === 'resigned') ? c.activity_state : activityFromText(c.status) })} />
                             </FieldCard>
 </div>
 

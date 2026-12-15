@@ -145,7 +145,7 @@ insert into public.employee_field_map (field_name, label_ar, master_column, is_o
      array['employee_name','الاسم','اسم الموظف','name']),
   ('national_id',        'الرقم القومي',             'national_id',        false,  20,
      array['national_id','الرقم القومى','الرقم القومي','national id']),
-  ('employee_code',      'كود الأداء',               'employee_code',      false,  30,
+  ('employee_code',      'الرقم الوظيفي',           'employee_code',      false,  30,
      array['employee_code','الكود','code']),
   -- profile fields the app edits by hand today (edit_employee_profile)
   ('current_job_title',  'الوظيفة',                  'current_job_title',  true,   40,
@@ -179,7 +179,10 @@ insert into public.employee_field_map (field_name, label_ar, master_column, is_o
   -- values the card shows straight from the sheet row (no master column)
   ('supply_method',      'طريقة التوريد',            null,                 false, 200,
      array['supply_method','طريقة التوريد','طريقه التوريد']),
-  ('crm_number',         'رقم الـ CRM',              null,                 false, 210,
+  ('payroll_activity', 'الحالة الوظيفية',          null,                 false,  75, array[]::text[]),
+  ('supply_status',    'حالة التوريد',              null,                 false, 205,
+     array['supply_status','حالة التوريد']),
+  ('crm_number',         'الرقم المرجعي',           null,                 false, 210,
      array['crm_number','رقم ال CRM','رقم CRM']),
   ('termination_reason', 'سبب انتهاء الخدمة',        null,                 false, 220,
      array['termination_reason','سبب الانتهاء'])
@@ -531,6 +534,161 @@ comment on function public.preview_field_sources(integer) is
 --    else             -> nothing, origin 'none'
 -- ─────────────────────────────────────────────────────────────────────────────
 
+-- ─────────────────────────────────────────────────────────────────────────────
+-- 4b. WHICH source a field is read from, in order (owner map, 2026-12-15 10:18).
+--
+--   1. basic employee data (name, code, national id, phone, address, region,
+--      department, hire date)  -> Database, then New
+--   2. actual job -> payroll; insurance occupation -> official print, then Social.insurance
+--      insurance number -> official print, then New, then Social.insurance
+--   3. insurance state, supply state, س١ date -> أرقام وارد التأمينات
+--   4. active / not active -> المرتبات
+--
+--   The line under a value always names the sheet the value actually came from:
+--   when the first source is empty and a later one carries the value, the value is
+--   taken from that later one and its name is printed (a Gas phone number is empty in
+--   Database and present in New -> the card prints «New», not «Database»).
+-- ─────────────────────────────────────────────────────────────────────────────
+
+-- Read policy only. Nothing is persisted besides the existing manual edits.
+create or replace function public.employee_card_source_rule(p_field text)
+returns text language sql immutable as $fn$
+  select case
+    when p_field in ('employee_name','employee_code','national_id','phone_number','address',
+                     'current_region','current_department','hire_date') then 'basic'
+    when p_field = 'current_job_title' then 'payroll'
+    when p_field in ('insurance_number','insurance_job_title') then 'official_print'
+    when p_field = 'payroll_activity' then 'payroll'
+    when p_field in ('insurance_status','supply_status','insurance_start_date') then 'incoming_only'
+  end;
+$fn$;
+
+create or replace function public.field_source_value(p_employee_id uuid, p_national_id text default null, p_account_id integer default null)
+returns table (field_name text, value text, source_sheet text, source_at timestamptz, source_import_id uuid, has_disagreement boolean)
+language sql stable as $fn$
+  with emp as (
+    select id, person_id, national_id, account_id, company_account
+    from public.employees_master where id = p_employee_id
+    union all
+    select null::uuid, null::uuid, p_national_id, p_account_id,
+           (select account_code from public.company_accounts where id = p_account_id)
+    where p_employee_id is null and p_national_id ~ '^[0-9]{14}$'
+  ),
+  payroll_window as (
+    select distinct r.period_year, r.period_month
+    from public.monthly_payroll_records r join emp on r.account_id = emp.account_id
+    where emp.national_id ~ '^[0-9]{14}$' and r.period_year is not null and r.period_month between 1 and 12
+    order by r.period_year desc, r.period_month desc limit 2
+  ),
+  latest_print as (
+    select id, file_name, sheet_name, uploaded_at
+    from public.official_print_imports order by uploaded_at desc, id desc limit 1
+  ),
+  print_fields as (
+    select k.field_name, case when count(distinct btrim(k.value)) = 1 then min(btrim(k.value)) end as value,
+           coalesce(nullif(btrim(p.sheet_name), ''), nullif(btrim(p.file_name), ''), 'برنت العمالة') as source_sheet,
+           p.uploaded_at, p.id
+    from latest_print p
+    join public.official_print_rows r on r.import_id = p.id
+    join emp on emp.national_id ~ '^[0-9]{14}$' and r.national_id = emp.national_id
+    cross join lateral (values ('insurance_number', r.insurance_number), ('insurance_job_title', r.insurance_job_title)) k(field_name,value)
+    where nullif(btrim(k.value), '') is not null
+      and (k.field_name <> 'insurance_number' or btrim(k.value) !~ '^0+$')
+      and (k.field_name <> 'insurance_job_title' or nullif(btrim(r.company_account), '') is null
+           or public.canonical_company_text(r.company_account) = public.canonical_company_text(emp.company_account))
+    group by k.field_name, p.sheet_name, p.file_name, p.uploaded_at, p.id
+  ),
+  candidates as (
+    select k.field_name, e.value #>> '{}' as value, ds.sheet_name as source_sheet,
+           sd.created_at as source_at, sd.import_id as source_import_id,
+           case ds.sheet_name when 'Database' then 0 when 'New' then 1 else 2 end as priority,
+           0::integer as period, sd.row_number, sd.id::text as stable_key
+    from emp
+    join public.sheet_data sd on sd.is_latest is true
+      and (sd.employee_id = emp.id or (emp.national_id ~ '^[0-9]{14}$' and sd.row_national_id = emp.national_id and (sd.employee_id is null or emp.id is null)))
+    join public.dynamic_sheets ds on ds.id = sd.sheet_id
+    left join public.import_logs l on l.id = sd.import_id
+    cross join lateral jsonb_each(sd.row_data) e
+    join public.employee_field_key k on k.norm_key = public.norm_sheet_key(e.key)
+    where (public.employee_card_source_rule(k.field_name) = 'basic'
+        or (k.field_name = 'insurance_number' and ds.sheet_name in ('New','Social.insurance'))
+        or (k.field_name = 'insurance_job_title' and ds.sheet_name = 'Social.insurance'))
+      and (k.field_name <> 'insurance_number' or btrim(e.value #>> '{}') !~ '^0+$')
+      and (k.field_name <> 'phone_number' or (ds.sheet_name in ('Database','New') and btrim(e.value #>> '{}') !~ '^0+$'))
+      and (ds.account_id is null or ds.account_id = emp.account_id)
+      and (l.account_id is null or l.account_id = emp.account_id)
+      and (sd.employee_id = emp.id
+           or coalesce(l.account_id, ds.account_id) = emp.account_id
+           or (emp.id is null and ds.sheet_name in ('Archives','Requests') and k.field_name in ('national_id','employee_name','employee_code')))
+      and (sd.row_national_id is null or sd.row_national_id !~ '^[0-9]{14}$' or sd.row_national_id = emp.national_id)
+      and jsonb_typeof(e.value) in ('string','number')
+      and (k.field_name <> 'national_id' or regexp_replace(e.value #>> '{}', '[^0-9]', '', 'g') = emp.national_id)
+    union all
+    select k.field_name, k.value, coalesce(nullif(btrim(l.sheet_name), ''), 'المرتبات'),
+           r.created_at, r.import_id, 0, r.period_year * 12 + r.period_month, r.source_row, r.id::text
+    from emp
+    join public.monthly_payroll_records r on r.account_id = emp.account_id
+     and (r.person_id = emp.person_id or (r.person_id is null and emp.national_id ~ '^[0-9]{14}$' and r.national_id = emp.national_id))
+    left join public.import_logs l on l.id = r.import_id
+    cross join lateral (values ('current_job_title', r.job_title)) k(field_name, value)
+    union all
+    select p.field_name, p.value, p.source_sheet, p.uploaded_at, p.id, -1, 0, 0, p.id::text
+    from print_fields p
+    union all
+    -- Show a payroll status cell in its original wording when it states an activity status.
+    select 'payroll_activity', e.value #>> '{}', coalesce(nullif(btrim(l.sheet_name), ''), 'المرتبات'),
+           r.created_at, r.import_id, -2, r.period_year * 12 + r.period_month, r.source_row, r.id::text
+    from emp join public.monthly_payroll_records r on r.account_id = emp.account_id
+      and (r.person_id = emp.person_id or (r.person_id is null and r.national_id = emp.national_id))
+    join payroll_window w using (period_year, period_month)
+    left join public.import_logs l on l.id = r.import_id
+    cross join lateral jsonb_each(coalesce(r.raw_data, '{}'::jsonb)) e
+    join public.employee_field_key fk on fk.norm_key = public.norm_sheet_key(e.key) and fk.field_name = 'current_status'
+    where lower(btrim(e.value #>> '{}')) in ('active','not active')
+    union all
+    select 'payroll_activity', case when exists (
+      select 1 from public.monthly_payroll_records r
+      join payroll_window w using (period_year, period_month)
+      where r.account_id = emp.account_id
+        and (r.person_id = emp.person_id or (r.person_id is null and r.national_id = emp.national_id))
+    ) then 'Active' else 'Not Active' end, 'المرتبات', null::timestamptz, null::uuid, 0, 0, 0, ''
+    from emp where exists (select 1 from payroll_window)
+    union all
+    select k.field_name, k.value, 'أرقام وارد التأمينات', v.status_since, null::uuid,
+           0, case when v.record_date::text ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+               then replace(v.record_date::text, '-', '')::integer else 0 end, 0, v.process_id
+    from emp
+    join public.v_incoming_current_status v on emp.national_id ~ '^[0-9]{14}$' and v.national_id = emp.national_id
+     and public.canonical_company_text(v.company_account) = public.canonical_company_text(emp.company_account)
+    cross join lateral (values
+      ('insurance_status', case when v.insurance_state is not null then v.raw_insurance_status end),
+      ('supply_status', case when v.supply_status in ('تم التوريد','لم يتم') then v.raw_insurance_status end),
+      ('insurance_start_date', case when regexp_replace(translate(v.form_type, '١', '1'), '[[:space:]]', '', 'g') = 'س1'
+        then v.subscription_start_date::text end)
+    ) k(field_name, value)
+  ),
+  first_per_phone_tab as (
+    select distinct on (source_sheet) value
+    from candidates where field_name = 'phone_number' and nullif(btrim(value),'') is not null
+    order by source_sheet, source_at desc nulls last, row_number desc nulls last, stable_key
+  ),
+  phone_disagreement as (
+    select count(distinct regexp_replace(value, '[[:space:]-]', '', 'g')) > 1 as flagged from first_per_phone_tab
+  )
+  select distinct on (c.field_name) c.field_name, c.value,
+    case when c.value is not null then c.source_sheet end, c.source_at, c.source_import_id,
+    case when c.field_name = 'phone_number' then d.flagged else false end
+  from candidates c cross join phone_disagreement d
+  -- A conflicting official print emits a null sentinel and blocks fallback.
+  where c.priority = -1 or nullif(btrim(c.value), '') is not null
+  order by c.field_name, c.priority, c.period desc, c.source_at desc nulls last,
+           c.row_number desc nulls last, c.stable_key;
+$fn$;
+
+-- The exact-NID RPC is used from the server only. No direct client grants.
+revoke execute on function public.field_source_value(uuid,text,integer) from public, anon, authenticated;
+grant execute on function public.field_source_value(uuid,text,integer) to service_role;
+
 create or replace function public.employee_effective_fields(p_employee_id uuid)
 returns table (
   field_name     text,
@@ -565,44 +723,52 @@ language sql stable as $fn$
   -- one computation for the whole card, not one per field
   cs as (
     select * from public.computed_field_sources(array[p_employee_id])
+  ),
+  -- the declared source order for this employee (owner map, 2026-12-15 10:18)
+  pv as (
+    select * from public.field_source_value(p_employee_id)
   )
   select m.field_name,
          m.label_ar,
          case
            when act.field_name is not null then act.value
-           when mv.master_value is not null then mv.master_value
-           else nullif(btrim(s.imported_value), '')
+           when policy.rule is not null then pv.value
+           else coalesce(mv.master_value, s.imported_value)
          end as effective_value,
          case
            when act.field_name is not null then 'manual'
+           when policy.rule is not null then case when pv.value is null then 'none' else 'sheet' end
            when mv.master_value is not null then 'master'
-           when nullif(btrim(s.imported_value), '') is not null then 'sheet'
+           when s.imported_value is not null then 'sheet'
            else 'none'
          end as value_origin,
          case
            when act.field_name is not null then null
+           when policy.rule is not null then case when pv.value is not null then pv.source_sheet end
            when mv.master_value is not null then s.source_sheet
            else s.imported_sheet
          end as source_sheet,
          act.field_name is not null as is_manual,
-         s.imported_value,
-         s.imported_sheet,
-         s.imported_at,
-         s.imported_import_id,
-         coalesce(s.has_disagreement, false),
+         case when policy.rule is not null then pv.value else s.imported_value end,
+         case when policy.rule is not null then case when pv.value is not null then pv.source_sheet end else s.imported_sheet end,
+         case when policy.rule is not null then pv.source_at else s.imported_at end,
+         case when policy.rule is not null then pv.source_import_id else s.imported_import_id end,
+         case when m.field_name = 'phone_number' then coalesce(pv.has_disagreement, false) else coalesce(s.has_disagreement, false) end,
          m.is_overridable,
          act.imported_value_when_set,
          act.imported_sheet_when_set
     from public.employee_field_map m
     cross join em
+    cross join lateral (select public.employee_card_source_rule(m.field_name) as rule) policy
     left join act on act.field_name = m.field_name
     left join mv on mv.field_name = m.field_name
     left join cs s on s.field_name = m.field_name
+    left join pv on pv.field_name = m.field_name
    order by m.sort_order;
 $fn$;
 
 comment on function public.employee_effective_fields(uuid) is
-  'القيمة الفعالة لكل خانة: التعديل اليدوي لو موجود، وإلا الماستر، وإلا آخر قيمة مستوردة — ومعاها اسم الورقة';
+  'القيمة الفعالة: التعديل اليدوي أولاً، ثم خريطة المصدر للخانة؛ واسم المصدر المطابق للقيمة';
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- 5. Rule 3 in one place: a write that is not a deliberate manual edit can
@@ -738,7 +904,7 @@ begin
   -- cancel will restore
   select c.imported_value, c.imported_sheet, c.imported_import_id
     into v_imported, v_imported_sheet, v_imported_import
-    from public.computed_field_sources(p_employee_id) c
+    from public.employee_effective_fields(p_employee_id) c
    where c.field_name = p_field;
 
   select * into v_prev_override
@@ -932,7 +1098,7 @@ begin
   -- the last imported value NOW (not the one stored when the edit was made)
   select c.imported_value, c.imported_sheet, c.imported_import_id
     into v_imported, v_imported_sheet, v_imported_import
-    from public.computed_field_sources(p_employee_id) c
+    from public.employee_effective_fields(p_employee_id) c
    where c.field_name = p_field;
 
   execute format('select %I::text from public.employees_master where id = $1', m.master_column)

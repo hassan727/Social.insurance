@@ -47,6 +47,7 @@ export function resolveChips(input: {
   /** resolved from the print, then وارد التأمين — wins when present */
   insurance?: InsuranceInput | null;
   activity?: Activity | null;
+  activityText?: string | null;
   /** the resignation date the resignation sheet records for him (ISO), when it records one */
   resignationDate?: string | null;
 }): EmployeeChips {
@@ -66,7 +67,14 @@ export function resolveChips(input: {
   // when it records exactly one (Hassan, 2026-12-09).
   if (input.resigned || input.activity === 'resigned') activity = { label: resignationChipLabel(input.resignationDate), tone: 'danger' };
   else if (input.activity === 'active') activity = { label: 'Active', tone: 'success' };
-  else if (input.activity === 'not_active') activity = { label: 'Not active', tone: 'danger' };
+  else if (input.activity === 'not_active') activity = { label: 'Not Active', tone: 'danger' };
+  // Classification sets the color; it must not rewrite a value from the source.
+  const rawInsurance = input.insuranceStatus;
+  if (insurance && rawInsurance && insuredFromText(rawInsurance) !== null) insurance = { ...insurance, label: rawInsurance };
+  const rawActivity = input.activityText;
+  if (activity && rawActivity && /^(active|not active)$/i.test(rawActivity.trim()) && input.activity !== 'resigned' && !input.resigned) {
+    activity = { ...activity, label: rawActivity };
+  }
   return { insurance, activity, resigned: !!input.resigned };
 }
 
