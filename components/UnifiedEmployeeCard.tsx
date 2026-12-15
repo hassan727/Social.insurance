@@ -349,6 +349,29 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
           </div>
         </div>
 
+        {/* ── تفاصيل المراجعة: the value that was rejected, and why ──
+            Kept out of the field itself and out of a permanent bar, never deleted
+            from the record (ChatGPT/Hassan, 2026-12-15). */}
+        {details.national_id_resolution && (details.national_id_resolution.failing.length > 0 || details.national_id_resolution.conflicts.length > 0) ? (
+          <details style={{ marginBottom: 12 }}>
+            <summary style={{ cursor: 'pointer', fontSize: 12, fontWeight: 700, color: 'var(--ink-2)' }}>
+              تفاصيل المراجعة (الرقم القومي)
+            </summary>
+            <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, color: 'var(--ink-2)' }}>
+              {details.national_id_resolution.failing.map((f, i) => (
+                <div key={'nf' + i}>
+                  قيمة مستبعدة: <span className="font-mono-pro">{f.nationalId || '—'}</span> · المصدر: {f.source} · السبب: {f.reason}
+                </div>
+              ))}
+              {details.national_id_resolution.conflicts.map((cf, i) => (
+                <div key={'nc' + i}>
+                  رقم صالح آخر لنفس الكود: <span className="font-mono-pro">{cf.nationalId}</span> · المصدر: {cf.source}
+                </div>
+              ))}
+            </div>
+          </details>
+        ) : null}
+
       </div>
 
       {/* ── 1. Core Employment Card (Database & New) ── */}

@@ -1635,7 +1635,19 @@ export default function LookupPage() {
                               )}
                             </FieldCard>
                             <FieldCard label="الرقم القومي" span={2} nowrap>
-                              <CopyableCellNumber value={c.national_id} label="الرقم القومي" />
+                              {/* One number for the same person everywhere: the id the
+                                  resolver adopted for this employee, never the failing
+                                  original (ChatGPT/Hassan, 2026-12-15). */}
+                              <CopyableCellNumber
+                                value={(() => {
+                                  const res = details?.national_id_resolution;
+                                  if (!res || res.basis !== 'majority' || !res.chosen) return c.national_id;
+                                  const replaced = (res.failing || []).map((f) => f.nationalId);
+                                  const same = isEmpPicked || c.national_id === details?.identifiers?.national_id || replaced.includes(String(c.national_id || ''));
+                                  return same ? res.chosen : c.national_id;
+                                })()}
+                                label="الرقم القومي"
+                              />
                             </FieldCard>
                             <FieldCard label="رقم التأمين">
                               <InsJobEditField value={c.insurance_number} label="رقم التأمين" saving={insJobSaving} placeholder="اكتب رقم التأمين…" onSave={(v) => saveMasterField(c.id, c.national_id || '', 'insurance_number', v)} />
