@@ -123,7 +123,7 @@ export function decide(inp: InputRow, dated: DatedRec[], undated: UndatedRec[], 
   if (rec && (status === 'certain' || status === 'probable')) {
     const nameOk = !rec.name || sameName(rec.name, inp.name);
     const codeOk = !inp.code || !rec.code || String(rec.code).trim() === inp.code;
-    if (nameOk && codeOk) ev.push(inp.code ? 'الرقم القومي والكود والاسم متطابقة' : 'الرقم القومي والاسم متطابقان (لا يوجد كود في الصف)');
+    if (nameOk && codeOk) ev.push(inp.code ? 'الرقم القومي والكود والاسم متطابقة' : 'الرقم القومي والاسم متطابقان (لا يوجد رقم وظيفي في الصف)');
     else {
       if (!nameOk) ev.push(`الاسم مختلف: في الملف "${inp.name}" وفي النظام "${rec.name}"`);
       if (!codeOk) ev.push(`الكود مختلف: في الملف ${inp.code} وفي النظام ${rec.code}`);

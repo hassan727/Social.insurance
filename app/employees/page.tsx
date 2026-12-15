@@ -72,7 +72,7 @@ function activityBadge(activity: ActivityInfo | null | undefined) {
   if (state === 'active') return { text: 'Active', bg: 'var(--success-a12-2)', color: 'var(--success)', border: 'var(--success-a3-2)' };
   if (state === 'not_active') return { text: 'Not active', bg: 'var(--white-tone-2)', color: 'var(--danger-tone-2)', border: 'var(--danger)' };
   if (state === 'resigned') return { text: 'استقالة', bg: 'var(--pink-a12)', color: 'var(--danger)', border: 'var(--pink-a3-2)' };
-  return { text: 'لا توجد بيانات مرتبات للـ Account', bg: 'var(--slate-a15)', color: 'var(--ink-3)', border: 'var(--slate-a3)' };
+  return { text: 'لا توجد بيانات مرتبات للشركة', bg: 'var(--slate-a15)', color: 'var(--ink-3)', border: 'var(--slate-a3)' };
 }
 
 function statusBadge(status: string | null) {
@@ -247,11 +247,11 @@ export default function EmployeesListPage() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <h1 style={{ fontSize: 22, fontWeight: 900, color: 'var(--ink-0)', margin: 0 }}>الدليل الموحد للموظفين</h1>
             <span style={{ padding: '3px 10px', borderRadius: 9999, fontSize: 12, fontFamily: "'JetBrains Mono', monospace", fontWeight: 700, background: 'var(--brand-wash-3)', color: 'var(--primary)', border: '1px solid var(--brand-wash-4)' }}>
-              {loading && total === 0 ? 'جارٍ التحميل…' : loadError ? '—' : total.toLocaleString('en-US')} سجل موحد
+              {loading && total === 0 ? 'جارٍ التحميل…' : loadError ? 'تعذر التحميل' : total.toLocaleString('en-US')} سجل موحد
             </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 6, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 12, color: 'var(--ink-4)' }}>المرجع الشامل لاستمارات س1 وس6 والمطابقة الرقمية وفحص الموظف الشامل</span>
+            <span style={{ fontSize: 12, color: 'var(--ink-4)' }}>المرجع الشامل لاستمارات س١ وس٦ والمطابقة الرقمية وفحص الموظف الشامل</span>
           </div>
         </div>
 
@@ -298,7 +298,7 @@ export default function EmployeesListPage() {
             type="text"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="بحث بالاسم الكامل، الرقم القومي (14 رقمًا)، كود الأداء، أو الرقم التأميني..."
+            placeholder="بحث بالاسم الكامل، الرقم القومي (14 رقمًا)، الرقم الوظيفي، أو الرقم التأميني..."
             style={{
               width: '100%',
               padding: '11px 40px 11px 36px',
@@ -363,7 +363,7 @@ export default function EmployeesListPage() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12, marginBottom: 16, padding: '16px', borderRadius: 14, background: 'var(--surface)', border: '1px solid var(--slate-wash-4)' }}>
           {/* Computed activity status (fixed rule, last two months) */}
           <div>
-            <label htmlFor="f-activity" style={{ display: 'block', fontSize: 11, fontWeight: 700, color: 'var(--ink-3)', marginBottom: 4 }}>الحالة (محسوبة من آخر شهرين)</label>
+            <label htmlFor="f-activity" style={{ display: 'block', fontSize: 11, fontWeight: 700, color: 'var(--ink-3)', marginBottom: 4 }}>حالة العمل (محسوبة من آخر شهرين)</label>
             <select
               id="f-activity"
               value={activityF}
@@ -371,7 +371,7 @@ export default function EmployeesListPage() {
               style={{ width: '100%', padding: '8px 10px', borderRadius: 8, background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-6)', color: 'var(--ink-0)', fontSize: 12, fontFamily: 'inherit' }}
             >
               <option value="">كل الحالات</option>
-              {([['active', 'Active'], ['not_active', 'Not active'], ['resigned', 'استقالة'], ['no_data', 'لا توجد بيانات مرتبات للـ Account']] as const).map(([k, label]) => (
+              {([['active', 'Active'], ['not_active', 'Not active'], ['resigned', 'استقالة'], ['no_data', 'لا توجد بيانات مرتبات للشركة']] as const).map(([k, label]) => (
                 <option key={k} value={k}>{label}{aggregates.by_activity ? ` (${aggregates.by_activity[k] ?? 0})` : ''}</option>
               ))}
             </select>
@@ -379,7 +379,7 @@ export default function EmployeesListPage() {
 
           {/* Status */}
           <div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-3)', marginBottom: 4 }}>الحالة المخزنة في السجل</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-3)', marginBottom: 4 }}>حالة العمل المخزنة في السجل</div>
             <select
               value={status}
               onChange={(e) => { setStatus(e.target.value); setOffset(0); }}
@@ -442,7 +442,7 @@ export default function EmployeesListPage() {
           columns={[
             {
               key: 'employee_code',
-              label: 'كود الأداء / Account',
+              label: 'الرقم الوظيفي / الشركة',
               width: '15%',
               sortable: true,
               render: (emp) => (
@@ -485,7 +485,7 @@ export default function EmployeesListPage() {
             },
             {
               key: 'insurance_number',
-              label: 'بيانات التأمين (س1/س6)',
+              label: 'بيانات التأمين (س١/س٦)',
               width: '17%',
               sortable: true,
               render: (emp) => (
@@ -522,7 +522,7 @@ export default function EmployeesListPage() {
               render: (emp) => (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
                   <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {emp.job_title_resolved ?? emp.current_job_title ?? '—'}
+                    {emp.job_title_resolved ?? emp.current_job_title ?? 'لا توجد قيمة مسجلة'}
                   </span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--ink-4)', minWidth: 0 }}>
                     {emp.current_department && (
@@ -554,12 +554,12 @@ export default function EmployeesListPage() {
                     <span style={{ fontSize: 11, color: 'var(--ink-3)' }}>لا يوجد هاتف</span>
                   )}
                   {emp.resignation_date ? (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--danger)', fontFamily: 'monospace' }} title="تاريخ الاستقالة (س6)">
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--danger)', fontFamily: 'monospace' }} title="تاريخ الاستقالة (س٦)">
                       <Calendar style={{ width: 12, height: 12, flexShrink: 0 }} />
                       <span>استقالة: {dmy(emp.resignation_date)}</span>
                     </div>
                   ) : emp.hire_date ? (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--ink-3)', fontFamily: 'monospace' }} title="تاريخ التعيين (س1)">
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--ink-3)', fontFamily: 'monospace' }} title="تاريخ التعيين (س١)">
                       <Calendar style={{ width: 12, height: 12, color: 'var(--ink-4)', flexShrink: 0 }} />
                       <span>تعيين: {dmy(emp.hire_date)}</span>
                     </div>
@@ -575,7 +575,7 @@ export default function EmployeesListPage() {
             },
             {
               key: 'current_status',
-              label: 'الحالة',
+              label: 'حالة العمل',
               width: '11%',
               align: 'center',
               sortable: true,
@@ -711,7 +711,7 @@ export default function EmployeesListPage() {
                     {emp.insurance_number ? (
                       <CopyPill text={emp.insurance_number} label="الرقم التأميني" />
                     ) : (
-                      <span style={{ fontSize: 10, color: 'var(--ink-4)' }}>—</span>
+                      <span style={{ fontSize: 10, color: 'var(--ink-4)' }}>لا توجد قيمة مسجلة</span>
                     )}
                   </div>
                 </div>
@@ -753,12 +753,12 @@ export default function EmployeesListPage() {
 
                   {emp.resignation_date ? (
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4, borderTop: '1px solid var(--ink-wash-3)', color: 'var(--danger)', fontSize: 11 }}>
-                      <span>تاريخ الاستقالة (س6):</span>
+                      <span>تاريخ الاستقالة (س٦):</span>
                       <span style={{ fontFamily: 'monospace' }}>{dmy(emp.resignation_date)}</span>
                     </div>
                   ) : emp.hire_date ? (
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4, borderTop: '1px solid var(--ink-wash-3)', color: 'var(--ink-3)', fontSize: 11 }}>
-                      <span>تاريخ التعيين (س1):</span>
+                      <span>تاريخ التعيين (س١):</span>
                       <span style={{ fontFamily: 'monospace', color: 'var(--ink-1)' }}>{dmy(emp.hire_date)}</span>
                     </div>
                   ) : null}
@@ -877,7 +877,7 @@ export default function EmployeesListPage() {
 
             <div style={{ fontSize: 12, color: 'var(--ink-2)', lineHeight: '1.7', display: 'flex', flexDirection: 'column', gap: 14 }}>
               <p style={{ margin: 0 }}>
-                تُحسب نسبة الاكتمال برمجياً في قاعدة البيانات (دالة <code style={{ color: 'var(--primary)', fontFamily: 'monospace' }}>calculate_employee_completeness</code>) بناءً على <strong style={{ color: 'var(--warn)' }}>14 حقلاً تشغيلياً وتأمينياً أساسياً</strong> مطلوبة لمعاملات التأمينات الاجتماعية (س1 وس6) وشؤون العاملين:
+                تُحسب نسبة الاكتمال برمجياً في قاعدة البيانات (دالة <code style={{ color: 'var(--primary)', fontFamily: 'monospace' }}>calculate_employee_completeness</code>) بناءً على <strong style={{ color: 'var(--warn)' }}>14 حقلاً تشغيلياً وتأمينياً أساسياً</strong> مطلوبة لمعاملات التأمينات الاجتماعية (س١ وس٦) وشؤون العاملين:
               </p>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
@@ -885,7 +885,7 @@ export default function EmployeesListPage() {
                 <div style={{ padding: 12, borderRadius: 12, background: 'var(--shadow-wash)', border: '1px solid var(--ink-wash-5)' }}>
                   <div style={{ fontWeight: 800, color: 'var(--primary)', marginBottom: 6, fontSize: 12 }}>1. الهوية الأساسية (3 حقول = 21.4%)</div>
                   <ul style={{ margin: 0, paddingRight: 16, fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.6 }}>
-                    <li>كود الأداء (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>employee_code</code>)</li>
+                    <li>الرقم الوظيفي (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>employee_code</code>)</li>
                     <li>الرقم القومي 14 رقم (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>national_id</code>)</li>
                     <li>اسم الموظف الرباعي (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>employee_name</code>)</li>
                   </ul>
@@ -895,7 +895,7 @@ export default function EmployeesListPage() {
                 <div style={{ padding: 12, borderRadius: 12, background: 'var(--shadow-wash)', border: '1px solid var(--ink-wash-5)' }}>
                   <div style={{ fontWeight: 800, color: 'var(--info)', marginBottom: 6, fontSize: 12 }}>2. البيانات الوظيفية (5 حقول = 35.7%)</div>
                   <ul style={{ margin: 0, paddingRight: 16, fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.6 }}>
-                    <li>الحالة الوظيفية (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>current_status</code>)</li>
+                    <li>حالة العمل (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>current_status</code>)</li>
                     <li>المسمى الوظيفي (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>current_job_title</code>)</li>
                     <li>منطقة العمل (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>current_region</code>)</li>
                     <li>الإدارة أو المشروع (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>current_department</code>)</li>

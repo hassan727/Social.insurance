@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
       .limit(1);
     if (error) throw new Error(error.message);
     const emp = rows && rows[0] ? rows[0] : null;
-    if (!emp) return NextResponse.json({ success: false, error: 'لا يوجد سجل ماستر بهذا الرقم القومي' }, { status: 404 });
+    if (!emp) return NextResponse.json({ success: false, error: 'لا يوجد السجل الأساسي للموظف بهذا الرقم القومي' }, { status: 404 });
 
     const { data: other } = await supabaseService
       .from('employees_master')

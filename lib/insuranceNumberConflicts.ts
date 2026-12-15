@@ -136,7 +136,7 @@ export async function findInsuranceNumberConflicts(): Promise<Collected> {
     const nid = nidOf(m.national_id);
     const value = insOf(m.insurance_number);
     if (!nid || !value) continue;
-    pairs.push({ nid, value, ref: { label: 'الماستر', sheet: null, row: null } });
+    pairs.push({ nid, value, ref: { label: 'السجل الأساسي للموظف', sheet: null, row: null } });
   }
 
   // 2) The insurance invoices, one month at a time: a filtered month is a few
@@ -242,7 +242,7 @@ export async function findInsuranceNumberConflicts(): Promise<Collected> {
   cache = {
     at: Date.now(),
     conflicts,
-    scanned: { people: byPerson.size, rows: pairs.length, sources: ['الماستر', 'فواتير التأمينات', ...TABS.map((t) => t.name)] },
+    scanned: { people: byPerson.size, rows: pairs.length, sources: ['السجل الأساسي للموظف', 'فواتير التأمينات', ...TABS.map((t) => t.name)] },
   };
   return cache;
 }

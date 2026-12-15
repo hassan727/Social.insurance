@@ -51,7 +51,7 @@ export async function GET(request: NextRequest) {
       .select('id, national_id, employee_code, employee_name, company_account, current_job_title, insurance_number, hire_date, current_status')
       .in('account_id', VISIBLE_ACCOUNT_IDS as unknown as number[])
       .limit(PER_SOURCE), 'employee_name');
-    if (master.error) { console.error('person-search master:', master.error.message); throw new Error('قراءة الماستر فشلت'); }
+    if (master.error) { console.error('person-search master:', master.error.message); throw new Error('قراءة السجل الأساسي للموظف فشلت'); }
     counts.master = (master.data ?? []).length;
     for (const r of master.data ?? []) put(people, digitsOf(r.national_id), { name: r.employee_name ?? '', employeeCode: r.employee_code ?? '', companyAccount: r.company_account ?? '' }, 'master', {
       code: r.employee_code, account: r.company_account, jobTitle: r.current_job_title,
@@ -64,7 +64,7 @@ export async function GET(request: NextRequest) {
       const pr = await match(db.from('official_print_rows')
         .select('national_id, employee_name, insurance_number, insurance_job_title, company_account, insurance_salary, subscription_start_date, status')
         .eq('import_id', importId).limit(PER_SOURCE), 'employee_name');
-      if (pr.error) { console.error('person-search print:', pr.error.message); throw new Error('قراءة البرنت فشلت'); }
+      if (pr.error) { console.error('person-search print:', pr.error.message); throw new Error('قراءة بيان التأمينات الاجتماعية فشلت'); }
       counts.print = (pr.data ?? []).length;
       for (const r of pr.data ?? []) put(people, digitsOf(r.national_id), { name: r.employee_name ?? '', companyAccount: r.company_account ?? '' }, 'print', {
         insuranceNumber: r.insurance_number, insuranceJobTitle: r.insurance_job_title, account: r.company_account,
@@ -86,7 +86,7 @@ export async function GET(request: NextRequest) {
         .limit(400), 'employee_name');
       if (pay.error) { console.error('person-search payroll:', pay.error.message); throw new Error('قراءة المرتبات فشلت'); }
     } catch (e) {
-      warnings.push('المرتبات لم تُقرأ في هذا البحث، جرّب تاني');
+      warnings.push('المرتبات لم تُقرأ في هذا البحث، أعد المحاولة');
       pay = { data: [] };
       counts.payroll = -1;
     }
@@ -171,6 +171,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ query: raw, mode, people: list.slice(0, 100), total: list.length, counts, warnings });
   } catch (error) {
     console.error('person-search failed:', error instanceof Error ? error.message : String(error));
-    return NextResponse.json({ error: 'بحث الأشخاص فشل، جرّب تاني' }, { status: 500 });
+    return NextResponse.json({ error: 'بحث الأشخاص فشل، أعد المحاولة' }, { status: 500 });
   }
 }

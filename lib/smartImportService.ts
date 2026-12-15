@@ -680,7 +680,7 @@ export async function importSheet(
           new_employees: 0,
           updated_employees: 0,
           skipped_rows: 0,
-          errors: [`ورقة "${sheetName}" لها أكثر من تعريف محتمل لهذا الـ Account (${scopedMatches.map((a) => `"${a.sheet_name}"`).join('، ')}) — لم تُستورد حتى تُراجع التعريفات. لم يُختر أي تعريف تلقائيًا.`],
+          errors: [`ورقة "${sheetName}" لها أكثر من تعريف محتمل لهذا الشركة (${scopedMatches.map((a) => `"${a.sheet_name}"`).join('، ')}) — لم تُستورد حتى تُراجع التعريفات. لم يُختر أي تعريف تلقائيًا.`],
           import_id: importLogId,
         };
       }
@@ -748,7 +748,7 @@ export async function importSheet(
               new_employees: 0,
               updated_employees: 0,
               skipped_rows: 0,
-              errors: [`تعذر تثبيت تعريف ورقة "${sheetName}" لهذا الـ Account (تعارض مع تعريف آخر أو مطالبة متزامنة) — لم تُستورد ولم تُربط بمصدر مشترك حتى تُراجع.`],
+              errors: [`تعذر تثبيت تعريف ورقة "${sheetName}" لهذا الشركة (تعارض مع تعريف آخر أو مطالبة متزامنة) — لم تُستورد ولم تُربط بمصدر مشترك حتى تُراجع.`],
               import_id: importLogId,
             };
           }
@@ -759,7 +759,7 @@ export async function importSheet(
         // import to it and do NOT split it. Create a private account-scoped
         // source and leave the shared row for review.
         sheetDef = null; // falls through to auto-register (account-scoped)
-        warnings.push(`الورقة "${sheetName}" كانت مسجلة كمصدر مشترك قديم بين الـ Accounts — أُنشئ مصدر خاص بهذا الـ Account، والمصدر المشترك يحتاج مراجعة يدوية.`);
+        warnings.push(`الورقة "${sheetName}" كانت مسجلة كمصدر مشترك قديم بين الشركات — أُنشئ مصدر خاص بهذا الشركة، والمصدر المشترك يحتاج مراجعة يدوية.`);
       }
     }
 
@@ -1239,7 +1239,7 @@ export async function importSheet(
             insurance_number: (rowData.insurance_number as string) || (rowData['الرقم التاميني'] as string) || (rowData['الرقم التأميني'] as string) || (rowData['الرقم التامينى'] as string) || (rowData['الرقم التأمينى'] as string) || null,
             insurance_status: (rowData.insurance_status as string) || (rowData['الحاله التامينية'] as string) || (rowData['الحالة التأمينية'] as string) || (rowData['الحاله التامينيه'] as string) || (rowData['الحالة التأمينية'] as string) || (isOfficialPrintSheet ? 'مؤمن عليه' : null),
             termination_reason: (rowData.termination_reason as string) || (rowData['سبب الانتهاء'] as string) || null,
-            form_type: (rowData.form_type as string) || (rowData['نوع الاستماره'] as string) || (rowData['نوع الاستمارة'] as string) || (isOfficialPrintSheet ? 'برنت تأمينات رسمي' : null),
+            form_type: (rowData.form_type as string) || (rowData['نوع الاستماره'] as string) || (rowData['نوع الاستمارة'] as string) || (isOfficialPrintSheet ? 'بيان التأمينات الاجتماعية رسمي' : null),
             insurance_job_title: (rowData.insurance_job_title as string) || (rowData['الوظيفه في التامينات'] as string) || null,
             subscription_start_date: (rowData.subscription_start_date as string) || (rowData['تاريخ بدايه الاشتراك'] as string) || null,
             subscription_end_date: (rowData.subscription_end_date as string) || (rowData['تاريخ نهاية الاشتراك'] as string) || null,
@@ -1334,7 +1334,7 @@ export async function importSheet(
             matchedEmp = decision.employee as unknown as EmployeeLookup;
             promotion = decision.promotion;
             if (decision.codeDiffers) {
-              warnings.push(`صف ${rowNumber}: كود الأداء في الشيت (${rawCode}) مختلف عن الماستر (${matchedEmp.employee_code}) لنفس الرقم القومي — الكود قيمة والماستر ما بيتغيرش من الرفع؛ لو الكود الجديد هو الصح عدّله من الماستر`);
+              warnings.push(`صف ${rowNumber}: الرقم الوظيفي في الشيت (${rawCode}) مختلف عن السجل الأساسي للموظف (${matchedEmp.employee_code}) لنفس الرقم القومي — الرقم الوظيفي قيمة والسجل الأساسي ما بيتغيرش من الرفع؛ لو الرقم الجديد هو الصح عدّله من السجل الأساسي للموظف`);
             }
             if (decision.nameDiffers) {
               warnings.push(`صف ${rowNumber}: الاسم في الشيت (${rawName}) مختلف عن الماستر (${matchedEmp.employee_name}) لنفس الرقم القومي — الاسم تنبيه مش شرط مطابقة`);
@@ -1393,7 +1393,7 @@ export async function importSheet(
             }
             if (!matchedEmp) {
               matchedEmp = byNo; // linked by the permanent number; the master national ID is NOT changed by an upload
-              warnings.push(`صف ${rowNumber}: الرقم القومي في الشيت (${rawNatId || '—'}) مختلف عن الماستر (${byNo.national_id || '—'}) للرقم الموحد ${rowPersonNo} (${byNo.employee_name}). اتربط الصف بالرقم الموحد، والماستر ما اتغيرش. تغيير الرقم القومي يتم من الماستر فقط.`);
+              warnings.push(`صف ${rowNumber}: الرقم القومي في الشيت (${rawNatId || 'لا توجد قيمة مسجلة'}) مختلف عن السجل الأساسي للموظف (${byNo.national_id || 'لا توجد قيمة مسجلة'}) للرقم الموحد ${rowPersonNo} (${byNo.employee_name}). اتربط الصف بالرقم الموحد، والسجل الأساسي للموظف ما اتغيرش. تغيير الرقم القومي يتم من السجل الأساسي للموظف فقط.`);
             }
           }
         }
@@ -1546,9 +1546,9 @@ export async function importSheet(
                 held_by_person_uid: holder?.person_uid || null,
                 held_by_national_id: holder?.national_id || null,
                 row_number: rowNumber,
-                action_required: 'نفس الكود برقم قومي مختلف في نفس الحساب — لم يُستورد ويحتاج مراجعة',
+                action_required: 'نفس الرقم الوظيفي برقم قومي مختلف في نفس الحساب — لم يُستورد ويحتاج مراجعة',
               });
-              errors.push(`صف ${rowNumber}: كود الأداء ${rawCode || '—'} مستخدم بالفعل${holder ? ` للموظف ${holder.employee_name} (${holder.person_uid || '—'}، رقم قومي ${holder.national_id || '—'})` : ' لموظف آخر'} برقم قومي مختلف في نفس الـ Account — لم يُستورد. إذا كان هذا تصحيحًا لرقمه القومي: أضف عمود "الرقم الموحد" بقيمة ${holder?.person_uid || 'رقمه'} أو اعتمد التصحيح صراحةً؛ لا توجد مطابقة بالكود ولا نقل تلقائي`);
+              errors.push(`صف ${rowNumber}: الرقم الوظيفي ${rawCode || 'لا توجد قيمة مسجلة'} مستخدم بالفعل${holder ? ` للموظف ${holder.employee_name} (${holder.person_uid || 'لا توجد قيمة مسجلة'}، رقم قومي ${holder.national_id || 'لا توجد قيمة مسجلة'})` : ' لموظف آخر'} برقم قومي مختلف في نفس الشركة — لم يُستورد. إذا كان هذا تصحيحًا لرقمه القومي: أضف عمود "الرقم الموحد" بقيمة ${holder?.person_uid || 'رقمه'} أو اعتمد التصحيح صراحةً؛ لا توجد مطابقة بالرقم الوظيفي ولا نقل تلقائي`);
               processingFailures++;
               skippedRows++;
               continue;
@@ -1833,7 +1833,7 @@ export async function importSheet(
               db.from('employees_master').select('id').eq('account_id', acct).order('id').range(from, to) as unknown as PromiseLike<{ data: Array<{ id: string }> | null; error: { message: string } | null }>
             );
           } catch (accErr) {
-            warnings.push(`تعذر تحديد موظفي الـ Account لتطبيق لقطة الورقة: ${accErr instanceof Error ? accErr.message : String(accErr)}`);
+            warnings.push(`تعذر تحديد موظفي الشركة لتطبيق لقطة الورقة: ${accErr instanceof Error ? accErr.message : String(accErr)}`);
             continue;
           }
           const staleEmpIds = (accEmps || [])
@@ -1856,14 +1856,14 @@ export async function importSheet(
           }
         }
       } else if (currentSheetId && accountId === null) {
-        warnings.push('تعذر تحديد الـ Account بدقة — تم الاحتفاظ بلقطة الورقة السابقة دون حذف أي صفوف قديمة.');
+        warnings.push('تعذر تحديد الشركة بدقة — تم الاحتفاظ بلقطة الورقة السابقة دون حذف أي صفوف قديمة.');
       } else if (currentSheetId && processingFailures === 0 && nonEmptyRows > 0 && incompleteMapping) {
         // (warning already pushed above — keep this branch so no generic
         // message contradicts it)
       } else if (currentSheetId && crossAccountConflicts.length > 0) {
         // Blocked cross-account rows mean this import is NOT a verified full
         // snapshot of the sheet: never prune old rows on a partial sync.
-        warnings.push(`${crossAccountConflicts.length} صف/صفوف محجوبة لتعارض الـ Account — الاستيراد جزئي لهذه الورقة، ولم تُعتبر لقطة كاملة (لم تُحذف أي صفوف قديمة).`);
+        warnings.push(`${crossAccountConflicts.length} صف/صفوف محجوبة لتعارض الشركة — الاستيراد جزئي لهذه الورقة، ولم تُعتبر لقطة كاملة (لم تُحذف أي صفوف قديمة).`);
       } else if (currentSheetId && processingFailures > 0) {
         warnings.push(`المزامنة لم تكتمل: ${processingFailures} صف/عملية فشلت — تم الاحتفاظ بلقطة الورقة السابقة دون حذف أي صفوف قديمة، وراجع الأخطاء أعلاه.`);
       } else if (currentSheetId && nonEmptyRows === 0) {
@@ -1883,7 +1883,7 @@ export async function importSheet(
 
       if (crossAccountConflicts.length > 0) {
         warnings.push(
-          `${crossAccountConflicts.length} صف/صفوف تطابق موظفين مسجلين بـ Account آخر — لم يُعد إسنادهم تلقائيًا ولم تتغير بياناتهم؛ نقل الموظف بين الحسابات يتم فقط بقرار مراجعة صريح منك.`
+          `${crossAccountConflicts.length} صف/صفوف تطابق موظفين مسجلين بـ الشركة آخر — لم يُعد إسنادهم تلقائيًا ولم تتغير بياناتهم؛ نقل الموظف بين الحسابات يتم فقط بقرار مراجعة صريح منك.`
         );
       }
 

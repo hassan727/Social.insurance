@@ -15,8 +15,8 @@ interface Timeline {
 }
 
 const KIND: Record<string, string> = {
-  name_change: 'تعديل الاسم', identity_change: 'تعديل الرقم القومي / كود الأداء', account_transfer: 'نقل بين الـ Accounts',
-  stamp_correction: 'تصحيح الـ Account', initial_import: 'أول تسجيل', data_update: 'تحديث بيانات', profile_change: 'تعديل بيانات الملف', insurance_job_change: 'تعديل المهنة التأمينية',
+  name_change: 'تعديل الاسم', identity_change: 'تعديل الرقم القومي / الرقم الوظيفي', account_transfer: 'نقل بين الشركات',
+  stamp_correction: 'تصحيح الشركة', initial_import: 'أول تسجيل', data_update: 'تحديث بيانات', profile_change: 'تعديل بيانات الملف', insurance_job_change: 'تعديل الوظيفة في التأمينات',
   'source_update:monthly_payroll_records': 'تحديث صف مرتبات', 'source_update:monthly_insurance_records': 'تحديث صف تأمين شهري',
   'source_update:incoming_insurance_records': 'تحديث صف الوارد', 'source_update:resignation_records': 'تحديث صف استقالة',
   'source_row_added:monthly_payroll_records': 'صف مرتبات جديد', 'source_row_added:monthly_insurance_records': 'صف تأمين شهري جديد',
@@ -25,16 +25,16 @@ const KIND: Record<string, string> = {
 const LATEST: Record<string, string> = { payroll: 'آخر مرتبات', monthly_insurance: 'آخر تأمين شهري', incoming: 'آخر وارد', resignation: 'آخر استقالة' };
 const box: React.CSSProperties = { background: 'var(--ink-wash-2)', border: '1px solid var(--ink-wash-6)', borderRadius: 12, padding: 14 };
 const inp: React.CSSProperties = { width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--ink-wash-8)', background: 'var(--surface-2)', color: 'var(--ink-1)', fontSize: 13 };
-const show = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v));
+const show = (v: unknown) => (v === null || v === undefined || v === '' ? 'لا توجد قيمة مسجلة' : typeof v === 'object' ? JSON.stringify(v) : String(v));
 
-const CORE_FIELDS: [string, string][] = [['employee_name', 'الاسم'], ['national_id', 'الرقم القومي'], ['employee_code', 'كود الأداء في الـ Account'], ['insurance_job_title', 'المهنة التأمينية (ثابتة، تتغير بتعديلك فقط)']];
+const CORE_FIELDS: [string, string][] = [['employee_name', 'الاسم'], ['national_id', 'الرقم القومي'], ['employee_code', 'الرقم الوظيفي في الشركة'], ['insurance_job_title', 'الوظيفة في التأمينات (ثابتة، تتغير بتعديلك فقط)']];
 const PROFILE_FIELDS: [string, string][] = [['current_job_title', 'المهنة (المرتبات)'], ['current_region', 'المنطقة'],
   ['current_department', 'القسم'], ['insurance_number', 'الرقم التأميني'], ['insurance_status', 'حالة التأمين'], ['insurance_salary', 'الأجر التأميني'],
   ['insurance_start_date', 'بداية الاشتراك'], ['hire_date', 'تاريخ التعيين'], ['resignation_date', 'تاريخ الاستقالة'], ['last_working_day', 'آخر يوم عمل'],
   ['phone_number', 'التليفون'], ['address', 'العنوان']];
 
 const STATUS_AR: Record<string, string> = { active: 'Active', 'not active': 'Not active', not_active: 'Not active', inactive: 'غير نشط', resigned: 'استقالة', new: 'جديد' };
-const statusAr = (v: unknown) => { const s = String(v ?? '').trim(); return s ? STATUS_AR[s.toLowerCase()] ?? s : '—'; };
+const statusAr = (v: unknown) => { const s = String(v ?? '').trim(); return s ? STATUS_AR[s.toLowerCase()] ?? s : 'لا توجد قيمة مسجلة'; };
 
 export function EmployeeCoreEditor({ id, employee, onSaved }: { id: string; employee: Record<string, unknown>; onSaved?: () => void }) {
   const init = () => Object.fromEntries([...CORE_FIELDS, ...PROFILE_FIELDS].map(([k]) => [k, employee[k] === null || employee[k] === undefined ? '' : String(employee[k])]));
@@ -62,13 +62,13 @@ export function EmployeeCoreEditor({ id, employee, onSaved }: { id: string; empl
     </label>);
   return (
     <details style={{ ...box, marginBottom: 16 }} dir="rtl">
-      <summary style={{ cursor: 'pointer', fontWeight: 800, fontSize: 13, color: 'var(--ink-2)' }}>سجل الماستر المخزن — للمراجعة فقط، ليس مصدر الحقيقة</summary>
+      <summary style={{ cursor: 'pointer', fontWeight: 800, fontSize: 13, color: 'var(--ink-2)' }}>سجل السجل الأساسي للموظف المخزن — للمراجعة فقط، ليس مصدر الحقيقة</summary>
       <div style={{ fontSize: 12, color: 'var(--ink-3)', margin: '8px 0' }}>
-        الحالة المخزنة: {statusAr(employee.current_status)} · القيم هنا كما هي في الماستر، والحالة المعتمدة هي الظاهرة في البطاقات أدناه.
+        حالة العمل المخزنة: {statusAr(employee.current_status)} · القيم هنا كما هي في السجل الأساسي للموظف، والحالة المعتمدة هي الظاهرة في البطاقات أدناه.
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
         <label style={{ fontSize: 12 }}>الرقم الموحد (ثابت)<input style={{ ...inp, opacity: 0.7 }} value={String(employee.operating_no || employee.person_uid || '')} readOnly /></label>
-        <label style={{ fontSize: 12 }}>Account (يتغير بالنقل فقط)<input style={{ ...inp, opacity: 0.7 }} value={String(employee.company_account || '')} readOnly /></label>
+        <label style={{ fontSize: 12 }}>الشركة (يتغير بالنقل فقط)<input style={{ ...inp, opacity: 0.7 }} value={String(employee.company_account || '')} readOnly /></label>
         {CORE_FIELDS.map(([k, l]) => field(k, l))}
       </div>
       <div style={{ fontWeight: 700, fontSize: 13, margin: '12px 0 6px' }}>باقي البيانات</div>

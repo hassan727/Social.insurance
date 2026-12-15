@@ -50,11 +50,11 @@ const KEEP_RUNS = 3; // a run is ~10k rows; three is enough history to compare
 export const FILTER_TESTS: Record<Exclude<AuditFilter, 'all'>, (r: MatchedForensicRecord) => boolean> = {
   matched: (r) => r.finalForensicStatus === 'مطابق ومعتمد',
   uninsured: (r) =>
-    r.finalForensicStatus === 'مخالفة تأمينية مؤكدة (غير مؤمن عليه ولم يُرصد له توريد س1)',
+    r.finalForensicStatus === 'مخالفة تأمينية مؤكدة (غير مؤمن عليه ولم يُرصد له توريد س١)',
   supplied_s1: (r) =>
-    r.finalForensicStatus === 'تم توريد س1 بوارد التأمين وجارٍ الاعتماد' ||
-    r.finalForensicStatus === 'تم توريد س1 بعد تاريخ البرنت',
-  new_hires: (r) => r.finalForensicStatus === 'تعيين جديد بعد تاريخ البرنت',
+    r.finalForensicStatus === 'تم توريد س١ بوارد التأمين وجارٍ الاعتماد' ||
+    r.finalForensicStatus === 'تم توريد س١ بعد تاريخ بيان التأمينات الاجتماعية',
+  new_hires: (r) => r.finalForensicStatus === 'تعيين جديد بعد تاريخ بيان التأمينات الاجتماعية',
   job_conflicts: (r) => r.jobConflictStatus === 'تعارض مسميات',
   missing_payroll: (r) => r.foundInPrint && !r.foundInPayroll,
   discrepancy: (r) =>

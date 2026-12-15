@@ -93,7 +93,7 @@ export default function DataCheckPage() {
         <h1 style={{ fontSize: 26, fontWeight: 900, color: 'var(--ink-0)', margin: 0 }}>فحص البيانات</h1>
         <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-3)', margin: '6px 0 0' }}>
           قيم مستحيلة موجودة في الشيتات نفسها: أيام حضور أكبر من أيام الشهر، وقيمة في عمود تاريخ مش تاريخ.
-          الصفحة بتقرأ بس — مفيش أي تعديل على الداتا أو الشيت.
+          الصفحة بتقرأ بس — لا يوجد أي تعديل على الداتا أو الشيت.
         </p>
       </header>
 
@@ -134,7 +134,7 @@ export default function DataCheckPage() {
 
           <section style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 14 }}>
             <label style={{ fontSize: 12, fontWeight: 800, color: 'var(--ink-2)' }}>
-              الأكونت{' '}
+              الشركة{' '}
               <select value={account} onChange={(e) => setAccount(e.target.value)} style={sel}>
                 <option>الكل</option>
                 {accounts.map((a) => <option key={a}>{a}</option>)}
@@ -172,7 +172,7 @@ export default function DataCheckPage() {
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
               <thead>
                 <tr style={{ background: 'var(--white-tone-2)', textAlign: 'right' }}>
-                  {['الأكونت', 'الشهر', 'الاسم', 'الكود', 'الرقم القومي', 'العمود', 'القيمة', 'السبب', 'رقم الصف في الملف'].map((h) => (
+                  {['الشركة', 'الشهر', 'الاسم', 'الرقم الوظيفي', 'الرقم القومي', 'العمود', 'القيمة', 'السبب', 'رقم الصف في الملف'].map((h) => (
                     <th key={h} style={{ padding: '10px 12px', fontWeight: 900, color: 'var(--ink-1)', whiteSpace: 'nowrap' }}>{h}</th>
                   ))}
                 </tr>
@@ -181,18 +181,18 @@ export default function DataCheckPage() {
                 {shown.map((r, i) => (
                   <tr key={`${r.table}-${r.national_id}-${r.year}-${r.month}-${r.column}-${i}`} style={{ borderTop: '1px solid var(--line-1)' }}>
                     <td style={td}>{r.account_label}</td>
-                    <td style={{ ...td, whiteSpace: 'nowrap' }} className="font-mono-pro">{r.year ? `${r.month}/${r.year}` : '—'}</td>
-                    <td style={{ ...td, fontWeight: 800 }}>{r.employee_name || '—'}</td>
-                    <td style={td} className="font-mono-pro">{r.employee_code || '—'}</td>
-                    <td style={td} className="font-mono-pro">{r.national_id || '—'}</td>
+                    <td style={{ ...td, whiteSpace: 'nowrap' }} className="font-mono-pro">{r.year ? `${r.month}/${r.year}` : 'لا توجد قيمة مسجلة'}</td>
+                    <td style={{ ...td, fontWeight: 800 }}>{r.employee_name || 'لا توجد قيمة مسجلة'}</td>
+                    <td style={td} className="font-mono-pro">{r.employee_code || 'لا توجد قيمة مسجلة'}</td>
+                    <td style={td} className="font-mono-pro">{r.national_id || 'لا توجد قيمة مسجلة'}</td>
                     <td style={td}>{r.column}</td>
                     <td style={{ ...td, fontWeight: 900, color: r.kind === 'attendance' ? 'var(--danger)' : 'var(--warn)' }} className="font-mono-pro">{r.value}</td>
                     <td style={td}>{r.reason}</td>
-                    <td style={{ ...td, color: 'var(--ink-3)' }} className="font-mono-pro">{r.source_row ?? '—'}</td>
+                    <td style={{ ...td, color: 'var(--ink-3)' }} className="font-mono-pro">{r.source_row ?? 'لا توجد قيمة مسجلة'}</td>
                   </tr>
                 ))}
                 {!shown.length && (
-                  <tr><td colSpan={9} style={{ ...td, textAlign: 'center', color: 'var(--ink-3)' }}>مفيش صفوف مطابقة للفلتر</td></tr>
+                  <tr><td colSpan={9} style={{ ...td, textAlign: 'center', color: 'var(--ink-3)' }}>لا يوجد صفوف مطابقة للفلتر</td></tr>
                 )}
               </tbody>
             </table>

@@ -123,7 +123,7 @@ export default function HomePage() {
               </div>
             </div>
             <div style={{ fontSize: 30, fontWeight: 900, color: 'var(--white)', fontFamily: 'monospace' }}>
-              {loading ? '—' : stats.totalEmployees.toLocaleString()}
+              {loading ? 'جارٍ التحميل…' : stats.totalEmployees.toLocaleString()}
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, fontSize: 12, color: 'var(--success-tone-2)' }}>
               <TrendingUp style={{ width: 14, height: 14 }} /> قاعدة بيانات موحدة
@@ -133,32 +133,32 @@ export default function HomePage() {
           {/* Card 2: E.G Account */}
           <div style={{ background: 'var(--on-dark-wash-1)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 20 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-              <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-faint)' }}>Account غاز مصر (E.G)</span>
+              <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-faint)' }}>الشركة غاز مصر (E.G)</span>
               <div style={{ width: 36, height: 36, borderRadius: 10, background: 'var(--sky-a15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <Building2 style={{ width: 18, height: 18, color: 'var(--accent-sky)' }} />
               </div>
             </div>
             <div style={{ fontSize: 30, fontWeight: 900, color: 'var(--accent-sky)', fontFamily: 'monospace' }}>
-              {loading ? '—' : stats.egCount.toLocaleString()}
+              {loading ? 'جارٍ التحميل…' : stats.egCount.toLocaleString()}
             </div>
             <div style={{ marginTop: 8, fontSize: 12, color: 'var(--text-muted)' }}>
-              Accounts منفصلة
+              الشركات منفصلة
             </div>
           </div>
 
           {/* Card 3: m.g Account */}
           <div style={{ background: 'var(--on-dark-wash-1)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 20 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-              <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-faint)' }}>Account مودرن جاز (m.g)</span>
+              <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-faint)' }}>الشركة مودرن جاز (m.g)</span>
               <div style={{ width: 36, height: 36, borderRadius: 10, background: 'var(--violet-a15-2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <Building2 style={{ width: 18, height: 18, color: 'var(--violet-tone-2)' }} />
               </div>
             </div>
             <div style={{ fontSize: 30, fontWeight: 900, color: 'var(--violet-tone-2)', fontFamily: 'monospace' }}>
-              {loading ? '—' : stats.mgCount.toLocaleString()}
+              {loading ? 'جارٍ التحميل…' : stats.mgCount.toLocaleString()}
             </div>
             <div style={{ marginTop: 8, fontSize: 12, color: 'var(--text-muted)' }}>
-              Accounts منفصلة
+              الشركات منفصلة
             </div>
           </div>
 
@@ -171,7 +171,7 @@ export default function HomePage() {
               </div>
             </div>
             <div style={{ fontSize: 30, fontWeight: 900, color: 'var(--success-tone-2)', fontFamily: 'monospace' }}>
-              {loading ? '—' : stats.insuredCount.toLocaleString()}
+              {loading ? 'جارٍ التحميل…' : stats.insuredCount.toLocaleString()}
             </div>
             <div style={{ marginTop: 8, fontSize: 12, color: 'var(--text-muted)' }}>
               تأمينات اجتماعية نشطة
@@ -265,7 +265,7 @@ export default function HomePage() {
                   دليل وسجل الموظفين الموحد
                 </h3>
                 <p style={{ fontSize: 13, color: 'var(--text-faint)', margin: 0, lineHeight: 1.5 }}>
-                  استعراض جميع الموظفين مع فلاتر الـ Account والوظيفة والحالة، والاطلاع على الملف الموحد 360° لكل موظف.
+                  استعراض جميع الموظفين مع فلاتر الشركة والوظيفة وحالة العمل، والاطلاع على الملف الموحد 360° لكل موظف.
                 </p>
               </div>
             </Link>
@@ -287,7 +287,7 @@ export default function HomePage() {
                   استدعاء وتدقيق موظف
                 </h3>
                 <p style={{ fontSize: 13, color: 'var(--text-faint)', margin: 0, lineHeight: 1.5 }}>
-                  بحث فوري بالرقم القومي أو الكود أو الاسم، وسحب بيانات الموظف من كافة الشيتات التاريخية والمالية.
+                  بحث فوري بالرقم القومي أو الرقم الوظيفي أو الاسم، وسحب بيانات الموظف من كافة الشيتات التاريخية والمالية.
                 </p>
               </div>
             </Link>
@@ -331,7 +331,7 @@ export default function HomePage() {
                   مركز جودة البيانات والتعارضات
                 </h3>
                 <p style={{ fontSize: 13, color: 'var(--text-faint)', margin: 0, lineHeight: 1.5 }}>
-                  فحص تلقائي يكشف تناقضات الحالة، الأرقام القومية المكررة، غياب الأرقام التأمينية، وفجوات الاشتراك.
+                  فحص تلقائي يكشف تناقضات حالة العمل، الأرقام القومية المكررة، غياب الأرقام التأمينية، وفجوات الاشتراك.
                 </p>
               </div>
             </Link>

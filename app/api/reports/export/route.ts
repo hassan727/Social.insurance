@@ -74,46 +74,46 @@ export async function GET(request: Request) {
           'عدد العاملين المسجلين بالتأمينات',
           comp.hasPreviousData ? comp.previousEmployees : 'غير متوفر',
           comp.currentEmployees,
-          comp.hasPreviousData ? (comp.diffEmployees >= 0 ? `+${comp.diffEmployees}` : `${comp.diffEmployees}`) : '—',
+          comp.hasPreviousData ? (comp.diffEmployees >= 0 ? `+${comp.diffEmployees}` : `${comp.diffEmployees}`) : 'لا توجد قيمة مسجلة',
           comp.hasPreviousData
             ? (comp.diffEmployees >= 0 ? `زيادة صافية في العمالة (+${comp.diffEmployees} موظف)` : `انخفاض صافي في العمالة (${comp.diffEmployees} موظف)`)
             : 'لا توجد بيانات سابقة للمقارنة',
         ],
         [
           'إجمالي الأجر التأميني (ج.م)',
-          comp.hasPreviousData ? comp.previousInsWage : '—',
+          comp.hasPreviousData ? comp.previousInsWage : 'لا توجد قيمة مسجلة',
           comp.currentInsWage,
-          comp.hasPreviousData ? (comp.diffInsWage >= 0 ? `+${comp.diffInsWage.toFixed(2)}` : comp.diffInsWage.toFixed(2)) : '—',
+          comp.hasPreviousData ? (comp.diffInsWage >= 0 ? `+${comp.diffInsWage.toFixed(2)}` : comp.diffInsWage.toFixed(2)) : 'لا توجد قيمة مسجلة',
           comp.hasPreviousData
             ? (comp.diffInsWage >= 0 ? `زيادة في كتلة الأجور (+${comp.diffInsWage.toFixed(2)})` : `انخفاض في كتلة الأجور (${comp.diffInsWage.toFixed(2)})`)
-            : '—',
+            : 'لا توجد قيمة مسجلة',
         ],
         [
           'حصة صاحب العمل (18.75%)',
-          comp.hasPreviousData ? comp.previousEmployer1875 : '—',
+          comp.hasPreviousData ? comp.previousEmployer1875 : 'لا توجد قيمة مسجلة',
           comp.currentEmployer1875,
-          comp.hasPreviousData ? (comp.diffEmployer1875 >= 0 ? `+${comp.diffEmployer1875.toFixed(2)}` : comp.diffEmployer1875.toFixed(2)) : '—',
+          comp.hasPreviousData ? (comp.diffEmployer1875 >= 0 ? `+${comp.diffEmployer1875.toFixed(2)}` : comp.diffEmployer1875.toFixed(2)) : 'لا توجد قيمة مسجلة',
           comp.hasPreviousData
             ? (comp.diffEmployer1875 >= 0 ? `زيادة في التزام الشركة (+${comp.diffEmployer1875.toFixed(2)})` : `انخفاض في التزام الشركة (${comp.diffEmployer1875.toFixed(2)})`)
-            : '—',
+            : 'لا توجد قيمة مسجلة',
         ],
         [
           'حصة العامل المستقطعة (11%)',
-          comp.hasPreviousData ? comp.previousWorker11 : '—',
+          comp.hasPreviousData ? comp.previousWorker11 : 'لا توجد قيمة مسجلة',
           comp.currentWorker11,
-          comp.hasPreviousData ? (comp.diffWorker11 >= 0 ? `+${comp.diffWorker11.toFixed(2)}` : comp.diffWorker11.toFixed(2)) : '—',
+          comp.hasPreviousData ? (comp.diffWorker11 >= 0 ? `+${comp.diffWorker11.toFixed(2)}` : comp.diffWorker11.toFixed(2)) : 'لا توجد قيمة مسجلة',
           comp.hasPreviousData
             ? (comp.diffWorker11 >= 0 ? `زيادة في استقطاعات العاملين (+${comp.diffWorker11.toFixed(2)})` : `انخفاض في استقطاعات العاملين (${comp.diffWorker11.toFixed(2)})`)
-            : '—',
+            : 'لا توجد قيمة مسجلة',
         ],
         [
           'إجمالي المطالبة التأمينية (29.75%)',
-          comp.hasPreviousData ? comp.previousTotal2975 : '—',
+          comp.hasPreviousData ? comp.previousTotal2975 : 'لا توجد قيمة مسجلة',
           comp.currentTotal2975,
-          comp.hasPreviousData ? (comp.diffTotal2975 >= 0 ? `+${comp.diffTotal2975.toFixed(2)}` : comp.diffTotal2975.toFixed(2)) : '—',
+          comp.hasPreviousData ? (comp.diffTotal2975 >= 0 ? `+${comp.diffTotal2975.toFixed(2)}` : comp.diffTotal2975.toFixed(2)) : 'لا توجد قيمة مسجلة',
           comp.hasPreviousData
             ? (comp.diffTotal2975 >= 0 ? `إجمالي الفارق بالزيادة (+${comp.diffTotal2975.toFixed(2)})` : `إجمالي الفارق بالنقص (${comp.diffTotal2975.toFixed(2)})`)
-            : '—',
+            : 'لا توجد قيمة مسجلة',
         ],
         [
           'حركة المعينين الجدد (دخلوا التأمينات هذا الشهر)',

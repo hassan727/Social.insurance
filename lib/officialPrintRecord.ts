@@ -72,7 +72,7 @@ export async function updateOfficialPrintRecord(input: {
       if (error) return { ok: false, error: error.message };
       return { ok: true };
     }
-    const { error } = await sb.from('official_prints').insert({ ...payload, file_name: name || 'برنت العمالة' });
+    const { error } = await sb.from('official_prints').insert({ ...payload, file_name: name || 'بيان التأمينات الاجتماعية' });
     if (error) return { ok: false, error: error.message };
     return { ok: true };
   } catch (e) {

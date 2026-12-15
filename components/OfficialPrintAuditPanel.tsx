@@ -66,15 +66,15 @@ function getStatusBadge(status: MatchedForensicRecord['finalForensicStatus']): {
   switch (status) {
     case 'مطابق ومعتمد':
       return { bg: 'var(--success-a12)', border: 'var(--success-a4)', color: 'var(--success)', icon: <CheckCircle2 size={13} />, label: 'مطابق' };
-    case 'تعيين جديد بعد تاريخ البرنت':
-      return { bg: 'var(--warn-a12)', border: 'var(--warn-a4)', color: 'var(--warn)', icon: <Clock size={13} />, label: 'تعيين جديد 🆕' };
-    case 'تم توريد س1 بوارد التأمين وجارٍ الاعتماد':
-      return { bg: 'var(--primary-soft-a12)', border: 'var(--primary-soft-a4)', color: 'var(--info)', icon: <FileText size={13} />, label: 'تم توريد س1 📋' };
-    case 'تم توريد س1 بعد تاريخ البرنت':
-      return { bg: 'var(--sky-a12)', border: 'var(--sky-a4)', color: 'var(--primary)', icon: <Clock size={13} />, label: 'توريد س1 بعد البرنت 📋' };
+    case 'تعيين جديد بعد تاريخ بيان التأمينات الاجتماعية':
+      return { bg: 'var(--warn-a12)', border: 'var(--warn-a4)', color: 'var(--warn)', icon: <Clock size={13} />, label: 'تعيين جديد ' };
+    case 'تم توريد س١ بوارد التأمين وجارٍ الاعتماد':
+      return { bg: 'var(--primary-soft-a12)', border: 'var(--primary-soft-a4)', color: 'var(--info)', icon: <FileText size={13} />, label: 'تم توريد س١ ' };
+    case 'تم توريد س١ بعد تاريخ بيان التأمينات الاجتماعية':
+      return { bg: 'var(--sky-a12)', border: 'var(--sky-a4)', color: 'var(--primary)', icon: <Clock size={13} />, label: 'توريد س١ بعد بيان التأمينات الاجتماعية ' };
     case 'مستقيل في شيت الاستقالات (RES)':
       return { bg: 'var(--slate-a12)', border: 'var(--slate-a4)', color: 'var(--ink-3)', icon: <UserX size={13} />, label: 'مستقيل' };
-    case 'مخالفة تأمينية مؤكدة (غير مؤمن عليه ولم يُرصد له توريد س1)':
+    case 'مخالفة تأمينية مؤكدة (غير مؤمن عليه ولم يُرصد له توريد س١)':
       return { bg: 'var(--danger-a15)', border: 'var(--danger-a5)', color: 'var(--danger)', icon: <AlertTriangle size={13} />, label: 'مخالفة مؤكدة' };
     case 'مسجل بالتأمينات ولا يتقاضى راتباً بالمرتبات':
       return { bg: 'var(--violet-a12)', border: 'var(--violet-a4)', color: 'var(--violet)', icon: <UserCheck size={13} />, label: 'بلا مرتبات' };
@@ -237,11 +237,11 @@ export default function OfficialPrintAuditPanel() {
         body: JSON.stringify({ print_date: printDateDraft, file_name: printRecord?.file_name }),
       });
       const json = await res.json();
-      if (!json.success) throw new Error(json.error || 'تعذر حفظ تاريخ البرنت');
+      if (!json.success) throw new Error(json.error || 'تعذر حفظ تاريخ بيان التأمينات الاجتماعية');
       setPrintRecord(json.printRecord ?? null);
       fetchSummary(account, selectedFilter, true);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'تعذر حفظ تاريخ البرنت');
+      setError(err instanceof Error ? err.message : 'تعذر حفظ تاريخ بيان التأمينات الاجتماعية');
     } finally {
       setSavingPrintDate(false);
     }
@@ -280,7 +280,7 @@ export default function OfficialPrintAuditPanel() {
       // The numbers on the cards come from a saved run: they move on the next
       // audit, not on this edit, so say so instead of leaving a stale count
       // looking live.
-      setNotice('تم حفظ التعديل في الماستر واتسجل في سجل الموظف. أرقام الكروت هتتحدث مع التدقيق الجاي.');
+      setNotice('تم حفظ التعديل في السجل الأساسي للموظف وسُجّل في سجل الموظف. أرقام الكروت ستُحدَّث مع التدقيق القادم.');
     } catch (err: unknown) {
       setEditError(err instanceof Error ? err.message : 'تعذر حفظ التعديل');
     } finally {
@@ -308,7 +308,7 @@ export default function OfficialPrintAuditPanel() {
         const j = await res.json().catch(() => null);
         throw new Error(j?.error || 'فشل تصدير الملف');
       }
-      let filename = `تقرير_التدقيق_الجنائي_برنت_التامينات_2026_${account}.xlsx`;
+      let filename = `تقرير_التدقيق_الجنائي_بيان التأمينات الاجتماعية_التامينات_2026_${account}.xlsx`;
       const disp = res.headers.get('content-disposition');
       if (disp) {
         const m = disp.match(/filename\*?=(?:UTF-8'')?([^;]+)/i);
@@ -380,7 +380,7 @@ export default function OfficialPrintAuditPanel() {
             </div>
             <div>
               <h2 style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--ink-0)', margin: 0 }}>
-                التدقيق الجنائي لبرنت التأمينات الاجتماعية
+                التدقيق الجنائي لبيان التأمينات الاجتماعية
               </h2>
               <span style={{ fontSize: '0.82rem', color: 'var(--ink-3)' }}>
                 مطابقة شاملة بجميع الشيتات
@@ -399,9 +399,9 @@ export default function OfficialPrintAuditPanel() {
                 <>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem 1.25rem', alignItems: 'baseline' }}>
                     <Fact label="الملف" value={printSource.fileName} />
-                    <Fact label="تاريخ البرنت" value={printSource.printReferenceDate || printSource.printDateUsed || '—'} />
-                    <Fact label="تاريخ التشغيل" value={summary?.auditDate || '—'} />
-                    <Fact label="صفوف البرنت" value={String(printSource.rows)} />
+                    <Fact label="تاريخ بيان التأمينات الاجتماعية" value={printSource.printReferenceDate || printSource.printDateUsed || 'لا توجد قيمة مسجلة'} />
+                    <Fact label="تاريخ التشغيل" value={summary?.auditDate || 'لا توجد قيمة مسجلة'} />
+                    <Fact label="صفوف بيان التأمينات الاجتماعية" value={String(printSource.rows)} />
                   </div>
                   <button
                     type="button"
@@ -415,22 +415,22 @@ export default function OfficialPrintAuditPanel() {
                   </button>
                   {showRunDetails && (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem 1.25rem', borderTop: '1px solid var(--border)', paddingTop: 8 }}>
-                      <Fact label="أحدث بداية مدة في الملف" value={printSource.latestPeriodStart || '—'} />
+                      <Fact label="أحدث بداية مدة في الملف" value={printSource.latestPeriodStart || 'لا توجد قيمة مسجلة'} />
                       <Fact label="أرقام قومية" value={String(printSource.rowsWithNationalId)} />
                       <Fact label="مكررة" value={String(printSource.duplicateNationalIds)} />
                       <Fact label="مرتبات" value={String(inputCounts?.monthly_payroll_records ?? 0)} />
                       <Fact label="تأمينات شهرية" value={String(inputCounts?.monthly_insurance_records ?? 0)} />
                       <Fact label="وارد التأمين" value={String(inputCounts?.incoming_insurance_records ?? 0)} />
                       <Fact label="استقالات" value={String(inputCounts?.resignation_records ?? 0)} />
-                      <Fact label="ماستر" value={String(inputCounts?.employees_master ?? 0)} />
-                      <Fact label="حركات س1 بعد البرنت" value={String(summary?.suppliedS1AfterPrintCount ?? 0)} />
+                      <Fact label="السجل الأساسي للموظف" value={String(inputCounts?.employees_master ?? 0)} />
+                      <Fact label="حركات س١ بعد بيان التأمينات الاجتماعية" value={String(summary?.suppliedS1AfterPrintCount ?? 0)} />
                       <Fact label="مسميات غير مصنفة" value={String(summary?.unclassifiedJobCount ?? 0)} />
                     </div>
                   )}
                 </>
               ) : (
                 <span style={{ fontSize: '0.84rem', color: 'var(--warn)', fontWeight: 700 }}>
-                  لا يوجد برنت تأمينات مرفوع بعد. ارفع ملف البرنت أولًا ليتم احتساب الأرقام عليه.
+                  لا يوجد بيان التأمينات الاجتماعية مرفوع بعد. ارفع ملف بيان التأمينات الاجتماعية أولًا ليتم احتساب الأرقام عليه.
                 </span>
               )}
             </div>
@@ -522,11 +522,11 @@ export default function OfficialPrintAuditPanel() {
                   {[
                     { id: 'all', label: '📑 المصنف الشامل الكامل (7 شيتات)', icon: FileSpreadsheet, color: 'var(--primary)' },
                     { id: 'job_conflicts', label: '💼 تقرير التعارض الوظيفي وتعديل المهن', icon: Briefcase, color: 'var(--warn)' },
-                    { id: 'matched', label: '👥 تقرير المطابقة التامة بين البرنت والمرتبات', icon: CheckCircle2, color: 'var(--success)' },
-                    { id: 'missing_in_print', label: '⚠️ تقرير غير المسجلين بالبرنت والمخالفات وس1', icon: AlertTriangle, color: 'var(--danger)' },
-                    { id: 'missing_in_payroll', label: '🚪 تقرير المسجلين بلا مرتبات وس6', icon: UserX, color: 'var(--violet)' },
+                    { id: 'matched', label: 'تقرير المطابقة التامة بين بيان التأمينات الاجتماعية والمرتبات', icon: CheckCircle2, color: 'var(--success)' },
+                    { id: 'missing_in_print', label: 'تقرير غير المسجلين ببيان التأمينات الاجتماعية والمخالفات وس١', icon: AlertTriangle, color: 'var(--danger)' },
+                    { id: 'missing_in_payroll', label: 'تقرير المسجلين بلا مرتبات وس٦', icon: UserX, color: 'var(--violet)' },
                     { id: 'discrepancies', label: '🔄 تقرير تناقض البيانات والأجور والشركات', icon: XCircle, color: 'var(--danger)' },
-                    { id: 'actions', label: '📋 تقرير الإجراءات التنفيذية ونماذج التعديل', icon: FileText, color: 'var(--violet-tone-1)' },
+                    { id: 'actions', label: 'تقرير الإجراءات التنفيذية ونماذج التعديل', icon: FileText, color: 'var(--violet-tone-1)' },
                   ].map((item) => (
                     <button
                       key={item.id}
@@ -588,7 +588,7 @@ export default function OfficialPrintAuditPanel() {
           <div style={{ fontSize: '2rem', marginBottom: 10 }}>⚙️</div>
           <div style={{ fontWeight: 700, fontSize: '1rem' }}>جاري تشغيل محرك التدقيق الجنائي...</div>
           <div style={{ fontSize: '0.82rem', marginTop: 6, color: 'var(--ink-4)' }}>
-            بيقرأ ٦ مصادر بيانات وصفوف برنت التأمينات المرفوع، وبياخد لحد دقيقتين
+            يقرأ ٦ مصادر بيانات وصفوف بيان التأمينات الاجتماعية المرفوع، ويستغرق لحد دقيقتين
           </div>
         </div>
       )}
@@ -607,11 +607,11 @@ export default function OfficialPrintAuditPanel() {
               isActive={selectedFilter === 'all'}
             />
             <SummaryCard
-              label="مطابق ومعتمد ✓"
+              label="مطابق ومعتمد "
               value={summary.matchedCount}
               color="var(--success-tone-2)" bg="var(--success-a1)" border="var(--success-a3)"
               icon={<CheckCircle2 size={16} />}
-              subtitle="موجود بالبرنت والمرتبات"
+              subtitle="موجود ببيان التأمينات الاجتماعية والمرتبات"
               onClick={() => handleFilterClick('matched')}
               isActive={selectedFilter === 'matched'}
             />
@@ -625,34 +625,34 @@ export default function OfficialPrintAuditPanel() {
               isActive={selectedFilter === 'resigned'}
             />
             <SummaryCard
-              label="مخالفة تأمينية مؤكدة ⚠️"
+              label="مخالفة تأمينية مؤكدة "
               value={summary.confirmedUninsuredCount}
               color="var(--pink-tone-2)" bg="var(--danger-a12)" border="var(--danger-a4)"
               icon={<AlertTriangle size={16} />}
-              subtitle="يلزم تقديم س1 عاجل"
+              subtitle="يلزم تقديم س١ عاجل"
               onClick={() => handleFilterClick('uninsured')}
               isActive={selectedFilter === 'uninsured'}
             />
             <SummaryCard
-              label="تم توريد س1 📋"
+              label="تم توريد س١ "
               value={summary.suppliedS1Count}
               color="var(--sky-tone-1)" bg="var(--primary-soft-a1)" border="var(--primary-soft-a3)"
               icon={<FileText size={16} />}
-              subtitle="وارد التأمين برقم CRM"
+              subtitle="وارد التأمين بالرقم المرجعي"
               onClick={() => handleFilterClick('supplied_s1')}
               isActive={selectedFilter === 'supplied_s1'}
             />
             <SummaryCard
-              label="تعيين جديد 🆕"
+              label="تعيين جديد "
               value={summary.hiredAfterPrintDateCount}
               color="var(--warn-tone-3)" bg="var(--warn-a1)" border="var(--warn-a3)"
               icon={<Clock size={16} />}
-              subtitle="بعد تاريخ البرنت"
+              subtitle="بعد تاريخ بيان التأمينات الاجتماعية"
               onClick={() => handleFilterClick('new_hires')}
               isActive={selectedFilter === 'new_hires'}
             />
             <SummaryCard
-              label="تعارض مسميات ⚠️"
+              label="تعارض مسميات "
               value={summary.jobTitleConflictCount}
               color="var(--warn-tone-4)" bg="var(--warn-a1-2)" border="var(--warn-a3-2)"
               icon={<Briefcase size={16} />}
@@ -690,11 +690,11 @@ export default function OfficialPrintAuditPanel() {
             fontSize: '0.8rem', color: 'var(--ink-4)',
           }}>
             <span>تاريخ التدقيق: <strong style={{ color: 'var(--ink-3)' }}>{summary.auditDate}</strong></span>
-            {summary.printReferenceDate ? <span>مرجع البرنت: <strong style={{ color: 'var(--danger)' }}>{summary.printReferenceDate}</strong></span> : null}
+            {summary.printReferenceDate ? <span>مرجع بيان التأمينات الاجتماعية: <strong style={{ color: 'var(--danger)' }}>{summary.printReferenceDate}</strong></span> : null}
             <span>إجمالي السجلات المحللة: <strong style={{ color: 'var(--primary)', fontFamily: 'IBM Plex Mono, monospace' }}>{recordsCount}</strong></span>
             <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
               <Building2 size={12} />
-              {account === 'ALL' ? 'جميع الـ Accounts (E.G + m.g)' : `حساب: ${account}`}
+              {account === 'ALL' ? 'جميع الشركات (E.G + m.g)' : `حساب: ${account}`}
             </span>
           </div>
 
@@ -709,20 +709,20 @@ export default function OfficialPrintAuditPanel() {
           }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <FileText size={14} />
-              ملف البرنت: <strong style={{ color: 'var(--line)' }}>{printSource?.fileName || printRecord?.file_name || '—'}</strong>
+              ملف بيان التأمينات الاجتماعية: <strong style={{ color: 'var(--line)' }}>{printSource?.fileName || printRecord?.file_name || 'لا توجد قيمة مسجلة'}</strong>
               {printSource?.fileName && printRecord?.file_name && printSource.fileName !== printRecord.file_name && (
                 <span style={{ fontSize: '0.72rem', color: 'var(--ink-4)' }}>
-                  (تاريخ البرنت مسجل على ملف: {printRecord.file_name})
+                  (تاريخ بيان التأمينات الاجتماعية مسجل على ملف: {printRecord.file_name})
                 </span>
               )}
             </span>
             <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              تاريخ البرنت:
+              تاريخ بيان التأمينات الاجتماعية:
               <input
                 type="date"
                 value={printDateDraft}
                 onChange={(e) => setPrintDateDraft(e.target.value)}
-                aria-label="تاريخ البرنت"
+                aria-label="تاريخ بيان التأمينات الاجتماعية"
                 style={{ padding: '4px 8px', borderRadius: 8, background: 'var(--surface)', border: '1px solid var(--slate-a25)', color: 'var(--line)', fontSize: '0.8rem' }}
               />
             </span>
@@ -735,9 +735,9 @@ export default function OfficialPrintAuditPanel() {
                 color: 'var(--white)', fontSize: '0.78rem', fontWeight: 800,
               }}
             >
-              {savingPrintDate ? 'جارٍ الحفظ…' : 'حفظ تاريخ البرنت'}
+              {savingPrintDate ? 'جارٍ الحفظ…' : 'حفظ تاريخ بيان التأمينات الاجتماعية'}
             </button>
-            <span style={{ fontSize: '0.72rem', color: 'var(--ink-4)' }}>كل القواعد التي تقرأ تاريخ البرنت تأخذه من هنا.</span>
+            <span style={{ fontSize: '0.72rem', color: 'var(--ink-4)' }}>كل القواعد التي تقرأ تاريخ بيان التأمينات الاجتماعية تأخذه من هنا.</span>
           </div>
 
           {/* ── Violation Alert Banner (if any) ──────────────────────────── */}
@@ -755,8 +755,8 @@ export default function OfficialPrintAuditPanel() {
                   🚨 تنبيه: {summary.confirmedUninsuredCount} موظف بمخالفة تأمينية مؤكدة
                 </div>
                 <div style={{ fontSize: '0.8rem', color: 'var(--ink-3)', marginTop: 3 }}>
-                  هؤلاء الموظفون يتقاضون مرتبات وليس لهم أي سجل بالبرنت أو وارد التأمين أو استقالة.
-                  يستلزم الأمر تقديم س1 لكل منهم فوراً.
+                  هؤلاء الموظفون يتقاضون مرتبات وليس لهم أي سجل ببيان التأمينات الاجتماعية أو وارد التأمين أو استقالة.
+                  يستلزم الأمر تقديم س١ لكل منهم فوراً.
                 </div>
               </div>
             </div>
@@ -778,14 +778,14 @@ export default function OfficialPrintAuditPanel() {
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                 <div style={{ fontWeight: 800, color: 'var(--ink-0)', fontSize: '0.95rem' }}>
-                  {selectedFilter === 'all' && '📋 جميع السجلات المحللة'}
-                  {selectedFilter === 'matched' && '👥 السجلات المطابقة والمعتمدة ✓'}
+                  {selectedFilter === 'all' && 'جميع السجلات المحللة'}
+                  {selectedFilter === 'matched' && 'السجلات المطابقة والمعتمدة '}
                   {selectedFilter === 'resigned' && '✋ مستقيلون في شيت الاستقالات (RES)'}
-                  {selectedFilter === 'uninsured' && '⚠️ مخالفات تأمينية مؤكدة (غير مؤمن عليهم)'}
-                  {selectedFilter === 'supplied_s1' && '📋 تم توريد س1 بوارد التأمين'}
-                  {selectedFilter === 'new_hires' && '🆕 تعيينات جديدة بعد تاريخ البرنت'}
+                  {selectedFilter === 'uninsured' && 'مخالفات تأمينية مؤكدة (غير مؤمن عليهم)'}
+                  {selectedFilter === 'supplied_s1' && 'تم توريد س١ بوارد التأمين'}
+                  {selectedFilter === 'new_hires' && 'تعيينات جديدة بعد تاريخ بيان التأمينات الاجتماعية'}
                   {selectedFilter === 'job_conflicts' && '💼 تعارض مسميات وظيفية رسمي'}
-                  {selectedFilter === 'missing_payroll' && '🔍 مسجلون بالتأمينات بلا مرتبات'}
+                  {selectedFilter === 'missing_payroll' && 'مسجلون بالتأمينات بلا مرتبات'}
                   {selectedFilter === 'discrepancy' && '🔴 تناقض أرقام تأمينية وأسماء'}
                 </div>
                 <span style={{
@@ -824,9 +824,9 @@ export default function OfficialPrintAuditPanel() {
                       'الشركة',
                       'الرقم القومي',
                       'الاسم (الشركة)',
-                      'الاسم (البرنت)',
+                      'الاسم (بيان التأمينات الاجتماعية)',
                       'الوظيفة الفعلية',
-                      'المهنة بالتأمينات',
+                      'الوظيفة في التأمينات',
                       'الحالة التأمينية',
                       'التصنيف الجنائي',
                       'ملف الموظف',
@@ -873,7 +873,7 @@ export default function OfficialPrintAuditPanel() {
                               fontSize: '0.73rem', color: 'var(--primary)',
                               fontVariantNumeric: 'tabular-nums slashed-zero',
                             }}>
-                              {rec.compositeKey || '—'}
+                              {rec.compositeKey || 'لا توجد قيمة مسجلة'}
                             </span>
                           </td>
 
@@ -885,7 +885,7 @@ export default function OfficialPrintAuditPanel() {
                               color: rec.companyAccount === 'E.G' ? 'var(--primary)' : 'var(--warn)',
                               fontSize: '0.72rem', fontWeight: 700,
                             }}>
-                              {rec.companyAccount || '—'}
+                              {rec.companyAccount || 'لا توجد قيمة مسجلة'}
                             </span>
                           </td>
 
@@ -897,14 +897,14 @@ export default function OfficialPrintAuditPanel() {
                               fontVariantNumeric: 'tabular-nums slashed-zero',
                               letterSpacing: '0.03em',
                             }}>
-                              {rec.nationalId || '—'}
+                              {rec.nationalId || 'لا توجد قيمة مسجلة'}
                             </span>
                           </td>
 
                           {/* الاسم بالشركة */}
                           <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--slate-wash-3)', maxWidth: 160 }}>
                             <span style={{ color: 'var(--ink-0)', fontWeight: 600, fontSize: '0.78rem' }}>
-                              {rec.employeeName || '—'}
+                              {rec.employeeName || 'لا توجد قيمة مسجلة'}
                             </span>
                           </td>
 
@@ -912,8 +912,8 @@ export default function OfficialPrintAuditPanel() {
                           <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--slate-wash-3)', maxWidth: 160 }}>
                             <span style={{
                               color: rec.nameMatchConfidence === 'متطابق' ? 'var(--success)'
-                                : rec.nameMatchConfidence === 'غير مسجل بالبرنت' ? 'var(--danger)'
-                                : rec.nameMatchConfidence === 'غير مسجل بالماستر' ? 'var(--ink-3)'
+                                : rec.nameMatchConfidence === 'غير مسجل ببيان التأمينات الاجتماعية' ? 'var(--danger)'
+                                : rec.nameMatchConfidence === 'غير مسجل بالسجل الأساسي للموظف' ? 'var(--ink-3)'
                                 : 'var(--warn)',
                               fontSize: '0.78rem',
                             }}>
@@ -924,7 +924,7 @@ export default function OfficialPrintAuditPanel() {
                           {/* الوظيفة الفعلية */}
                           <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--slate-wash-3)' }}>
                             <span style={{ color: 'var(--ink-3)', fontSize: '0.78rem' }}>
-                              {rec.actualJobTitle || '—'}
+                              {rec.actualJobTitle || 'لا توجد قيمة مسجلة'}
                             </span>
                           </td>
 
@@ -934,7 +934,7 @@ export default function OfficialPrintAuditPanel() {
                               color: rec.jobConflictStatus === 'تعارض مسميات' ? 'var(--warn)' : 'var(--ink-3)',
                               fontSize: '0.78rem', fontWeight: rec.jobConflictStatus === 'تعارض مسميات' ? 700 : 400,
                             }}>
-                              {rec.insuranceJobTitle || '—'}
+                              {rec.insuranceJobTitle || 'لا توجد قيمة مسجلة'}
                             </span>
                           </td>
 
@@ -945,7 +945,7 @@ export default function OfficialPrintAuditPanel() {
                               fontSize: '0.72rem',
                               color: rec.foundInPrint ? 'var(--success)' : 'var(--ink-4)',
                             }}>
-                              {rec.foundInPrint ? '✓ بالبرنت' : '✗ غير موجود'}
+                              {rec.foundInPrint ? 'ببيان التأمينات الاجتماعية' : 'غير موجود'}
                             </span>
                           </td>
 
@@ -1114,25 +1114,25 @@ export default function OfficialPrintAuditPanel() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <span style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--ink-0)' }}>تعديل المسمى الوظيفي</span>
               <span style={{ fontSize: '0.8rem', color: 'var(--ink-3)' }}>
-                {editing.employeeName} · كود {editing.employeeCode || '—'} · {editing.companyAccount || '—'}
+                {editing.employeeName} · كود {editing.employeeCode || 'لا توجد قيمة مسجلة'} · {editing.companyAccount || 'لا توجد قيمة مسجلة'}
               </span>
             </div>
 
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
               <div style={{ flex: 1, minWidth: 150, background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 10, padding: '0.6rem 0.8rem' }}>
-                <div style={{ fontSize: '0.72rem', color: 'var(--ink-4)' }}>المسمى الحالي (المرتبات / الماستر)</div>
-                <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--ink-0)' }}>{editing.actualJobTitle || '—'}</div>
+                <div style={{ fontSize: '0.72rem', color: 'var(--ink-4)' }}>المسمى الحالي (المرتبات / السجل الأساسي للموظف)</div>
+                <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--ink-0)' }}>{editing.actualJobTitle || 'لا توجد قيمة مسجلة'}</div>
               </div>
               <div style={{ flex: 1, minWidth: 150, background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 10, padding: '0.6rem 0.8rem' }}>
-                <div style={{ fontSize: '0.72rem', color: 'var(--ink-4)' }}>المسمى في برنت التأمينات</div>
-                <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--ink-0)' }}>{editing.insuranceJobTitle || '—'}</div>
+                <div style={{ fontSize: '0.72rem', color: 'var(--ink-4)' }}>المسمى في بيان التأمينات الاجتماعية</div>
+                <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--ink-0)' }}>{editing.insuranceJobTitle || 'لا توجد قيمة مسجلة'}</div>
               </div>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <span style={{ fontSize: '0.78rem', color: 'var(--ink-3)' }}>الحقل المطلوب تعديله</span>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {([{ key: 'current_job_title', label: 'المسمى الفعلي (الماستر)' }, { key: 'insurance_job_title', label: 'المهنة التأمينية (الماستر)' }] as const).map((opt) => (
+                {([{ key: 'current_job_title', label: 'المسمى الفعلي (السجل الأساسي للموظف)' }, { key: 'insurance_job_title', label: 'الوظيفة في التأمينات (السجل الأساسي للموظف)' }] as const).map((opt) => (
                   <button
                     key={opt.key}
                     type="button"
@@ -1210,7 +1210,7 @@ export default function OfficialPrintAuditPanel() {
                   fontSize: '0.85rem', fontWeight: 800, cursor: savingEdit ? 'wait' : 'pointer',
                 }}
               >
-                {savingEdit ? 'جاري الحفظ...' : 'حفظ في الماستر'}
+                {savingEdit ? 'جاري الحفظ...' : 'حفظ في السجل الأساسي للموظف'}
               </button>
               <button
                 type="button"
@@ -1226,7 +1226,7 @@ export default function OfficialPrintAuditPanel() {
               </button>
             </div>
             <span style={{ fontSize: '0.72rem', color: 'var(--ink-4)' }}>
-              الحفظ بيمشي على نفس مسار تعديل الماستر (فحص القيمة، منع التكرار، وسجل باسم من عدّل).
+              الحفظ بيمشي على نفس مسار تعديل السجل الأساسي للموظف (فحص القيمة، منع التكرار، وسجل باسم من عدّل).
               في قاعدة بيانات البرنامج فقط — شيتات جوجل لا تُكتب من هنا.
             </span>
           </div>

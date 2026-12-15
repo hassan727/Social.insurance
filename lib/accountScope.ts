@@ -29,7 +29,7 @@ export function requireAccountId(value: unknown): AccountId {
     const n = Number(value.trim());
     if (Number.isInteger(n) && n > 0) return n;
   }
-  throw new AccountScopeError('Account مطلوب: لا توجد أي قراءة أو كتابة بدون رقم Account واضح');
+  throw new AccountScopeError('الشركة مطلوب: لا توجد أي قراءة أو كتابة بدون رقم الشركة واضح');
 }
 
 /** True when a value can be used as an account id. */
@@ -72,7 +72,7 @@ export function operatingNoOf(row: { operating_no?: unknown }): string {
 
 /** The sentence shown on screen and in the report, so the rule is never a secret. */
 export const ACCOUNT_RULE =
-  'كل صف تابع للـ Account الذي رُفع عليه. الـ Account لا يُستنتج من كود ولا اسم ولا نص شركة، وكل قراءة وكل كتابة تُصفّى على account_id.';
+  'كل صف تابع للشركة الذي رُفع عليه. الشركة لا تُستنتج من رقم وظيفي ولا اسم ولا نص شركة، وكل قراءة وكل كتابة تُصفّى على account_id.';
 
 /** Columns that look like an account but must never be filtered on. */
 export const NEVER_FILTER_COLUMNS = ['company_account'] as const;

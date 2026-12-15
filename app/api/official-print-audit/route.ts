@@ -23,7 +23,7 @@ export async function GET(request: Request) {
     if (action === 'export') {
       const buffer = await generateOfficialPrintForensicWorkbook(account, subset);
       
-      let filename = `تقرير_التدقيق_الجنائي_لبرنت_التامينات_2026_${account}.xlsx`;
+      let filename = `تقرير_التدقيق_الجنائي_لبيان التأمينات الاجتماعية_التامينات_2026_${account}.xlsx`;
       if (subset === 'job_conflicts') {
         filename = `تقرير_التعارض_الوظيفي_وتعديل_المهن_${account}.xlsx`;
       } else if (subset === 'matched') {
@@ -31,7 +31,7 @@ export async function GET(request: Request) {
       } else if (subset === 'discrepancies') {
         filename = `تقرير_تناقض_البيانات_${account}.xlsx`;
       } else if (subset === 'missing_in_print') {
-        filename = `تقرير_غير_المسجلين_بالبرنت_والمخالفات_${account}.xlsx`;
+        filename = `تقرير_غير_المسجلين_ببيان التأمينات الاجتماعية_والمخالفات_${account}.xlsx`;
       } else if (subset === 'missing_in_payroll') {
         filename = `تقرير_المسجلين_بلا_مرتبات_واستمارة_6_${account}.xlsx`;
       } else if (subset === 'data_quality') {
@@ -63,11 +63,11 @@ export async function GET(request: Request) {
       matched: (r) => r.finalForensicStatus === 'مطابق ومعتمد',
       resigned: (r) => r.finalForensicStatus === 'مستقيل في شيت الاستقالات (RES)',
       uninsured: (r) =>
-        r.finalForensicStatus === 'مخالفة تأمينية مؤكدة (غير مؤمن عليه ولم يُرصد له توريد س1)',
+        r.finalForensicStatus === 'مخالفة تأمينية مؤكدة (غير مؤمن عليه ولم يُرصد له توريد س١)',
       supplied_s1: (r) =>
-        r.finalForensicStatus === 'تم توريد س1 بوارد التأمين وجارٍ الاعتماد' ||
-        r.finalForensicStatus === 'تم توريد س1 بعد تاريخ البرنت',
-      new_hires: (r) => r.finalForensicStatus === 'تعيين جديد بعد تاريخ البرنت',
+        r.finalForensicStatus === 'تم توريد س١ بوارد التأمين وجارٍ الاعتماد' ||
+        r.finalForensicStatus === 'تم توريد س١ بعد تاريخ بيان التأمينات الاجتماعية',
+      new_hires: (r) => r.finalForensicStatus === 'تعيين جديد بعد تاريخ بيان التأمينات الاجتماعية',
       job_conflicts: (r) => r.jobConflictStatus === 'تعارض مسميات',
       missing_payroll: (r) => r.foundInPrint && !r.foundInPayroll,
       discrepancy: (r) =>
@@ -93,7 +93,7 @@ export async function GET(request: Request) {
     });
   } catch (error: unknown) {
     console.error('Error running official print forensic audit:', error);
-    const message = error instanceof Error ? error.message : 'حدث خطأ أثناء إجراء التدقيق الجنائي لبرنت التأمينات';
+    const message = error instanceof Error ? error.message : 'حدث خطأ أثناء إجراء التدقيق الجنائي لبيان التأمينات الاجتماعية';
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }
@@ -111,11 +111,11 @@ export async function POST(request: Request) {
     const current = await getOfficialPrintRecord();
     const result = await updateOfficialPrintRecord({ id: current?.id ?? null, print_date: printDate, file_name: fileName });
     if (!result.ok) {
-      return NextResponse.json({ success: false, error: result.error || 'تعذر حفظ تاريخ البرنت' }, { status: 400 });
+      return NextResponse.json({ success: false, error: result.error || 'تعذر حفظ تاريخ بيان التأمينات الاجتماعية' }, { status: 400 });
     }
     const saved = await getOfficialPrintRecord();
     return NextResponse.json({ success: true, printRecord: saved });
   } catch {
-    return NextResponse.json({ success: false, error: 'تعذر حفظ تاريخ البرنت' }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'تعذر حفظ تاريخ بيان التأمينات الاجتماعية' }, { status: 500 });
   }
 }

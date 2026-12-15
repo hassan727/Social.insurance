@@ -54,7 +54,7 @@ const INSURANCE_STATUS_OPTIONS = [
   { value: 'تم التجهيز', label: 'تم التجهيز', color: 'var(--success)', bg: 'var(--success-a15-2)', border: 'var(--success-a4-3)' },
   { value: 'جاري التأمين', label: 'جارٍ التأمين', color: 'var(--info)', bg: 'var(--sky-a15)', border: 'var(--sky-a4)' },
   { value: 'مؤمن عليه', label: 'مؤمن عليه', color: 'var(--violet)', bg: 'var(--violet-a15)', border: 'var(--violet-a4-2)' },
-  { value: 'مناقضة', label: '⚠️ مناقضة', color: 'var(--warn)', bg: 'var(--warn-wash)', border: 'var(--warn-a4-3)' },
+  { value: 'مناقضة', label: 'مناقضة', color: 'var(--warn)', bg: 'var(--warn-wash)', border: 'var(--warn-a4-3)' },
   { value: 'تم التوريد', label: 'تم التوريد', color: 'var(--primary)', bg: 'var(--primary-soft-a15-2)', border: 'var(--primary-soft-a4-3)' },
 ];
 
@@ -63,7 +63,7 @@ function CopyableNumber({ value, label }: { value?: string | null; label?: strin
   const [copied, setCopied] = useState(false);
   const str = value && value !== '—' ? String(value).trim() : '';
 
-  if (!str) return <span style={{ color: 'var(--ink-0)', opacity: 0.5 }}>—</span>;
+  if (!str) return <span style={{ color: 'var(--ink-0)', opacity: 0.5 }}>لا توجد قيمة مسجلة</span>;
 
   return (
     <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -233,7 +233,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
     const labelMap: Record<string, string> = {
       all: 'سجل العمليات الشامل',
       s1: 'استمارات سن 1 - تسجيل جديد',
-      s6: 'استمارات س6 - إنهاء اشتراك',
+      s6: 'استمارات س٦ - إنهاء اشتراك',
       discrepancy: 'شيت المناقضات',
       supplied: 'أرقام وارد التأمين - تم التوريد',
       archives: 'سجل الأرشيف والمستندات',
@@ -484,7 +484,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
       });
       const data = await res.json();
       if (data.success) {
-        toast.success('✅ تم تحديث بيانات الموظف في جميع الجداول بنجاح');
+        toast.success('تم تحديث بيانات الموظف في جميع الجداول بنجاح');
         setEditingItem(null);
         fetchData();
       } else {
@@ -500,7 +500,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
   // ─── Save Manual Add (CRUD: Create) ─────────────────────────
   const handleSaveAdd = async () => {
     if (!addForm.employee_name && !addForm.national_id && !addForm.employee_code) {
-      toast.info('يرجى إدخال اسم الموظف أو الرقم القومي أو الكود');
+      toast.info('يرجى إدخال اسم الموظف أو الرقم القومي أو الرقم الوظيفي');
       return;
     }
     setSavingAdd(true);
@@ -542,8 +542,8 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
         {[
           { label: 'إجمالي سجل البحث', val: stats.total, color: 'var(--primary)', bg: 'var(--primary-a05)', border: 'var(--brand-wash-3)', icon: Search },
           { label: 'عمليات اليوم', val: stats.today, color: 'var(--info)', bg: 'var(--info-a06)', border: 'var(--info-a08)', icon: Calendar, badge: 'اليوم' },
-          { label: 'جاهز س1 (تسجيل جديد)', val: stats.s1_ready, color: 'var(--success)', bg: 'var(--success-a1-2)', border: 'var(--success-a25-2)', icon: FileSpreadsheet },
-          { label: 'جاهز س6 / مستقيل', val: stats.s6_ready, color: 'var(--danger)', bg: 'var(--pink-a1)', border: 'var(--pink-a25-3)', icon: AlertTriangle },
+          { label: 'جاهز س١ (تسجيل جديد)', val: stats.s1_ready, color: 'var(--success)', bg: 'var(--success-a1-2)', border: 'var(--success-a25-2)', icon: FileSpreadsheet },
+          { label: 'جاهز س٦ / مستقيل', val: stats.s6_ready, color: 'var(--danger)', bg: 'var(--pink-a1)', border: 'var(--pink-a25-3)', icon: AlertTriangle },
           { label: 'مناقضات تحتاج استيفاء', val: stats.discrepancies, color: 'var(--warn)', bg: 'var(--warn-a1-3)', border: 'var(--warn-a25)', icon: AlertTriangle },
           { label: 'تم التوريد فعلياً', val: stats.supplied, color: 'var(--violet)', bg: 'var(--violet-a1-2)', border: 'var(--violet-a25)', icon: ShieldCheck },
         ].map((c, i) => (
@@ -577,12 +577,12 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
 
         {[
           { key: 'all', label: 'الكل (All)', emoji: '🌐', color: 'var(--ink-0)' },
-          { key: 's1', label: 'س1 — تسجيل جديد', emoji: '📋', color: 'var(--success)' },
-          { key: 's6', label: 'س6 — إنهاء اشتراك', emoji: '🔴', color: 'var(--danger)' },
-          { key: 'discrepancy', label: 'شيت المناقضات', emoji: '⚠️', color: 'var(--warn)' },
+          { key: 's1', label: 'س١ — تسجيل جديد', emoji: '', color: 'var(--success)' },
+          { key: 's6', label: 'س٦ — إنهاء اشتراك', emoji: '🔴', color: 'var(--danger)' },
+          { key: 'discrepancy', label: 'شيت المناقضات', emoji: '', color: 'var(--warn)' },
           { key: 'supplied', label: 'تم التوريد', emoji: '📤', color: 'var(--primary)' },
-          { key: 'archives', label: 'الأرشيف والمستندات', emoji: '📁', color: 'var(--info)' },
-          { key: 'general', label: 'بحث عام', emoji: '🔍', color: 'var(--ink-2)' },
+          { key: 'archives', label: 'الأرشيف والمستندات', emoji: '', color: 'var(--info)' },
+          { key: 'general', label: 'بحث عام', emoji: '', color: 'var(--ink-2)' },
           { key: 'details', label: 'تفاصيل موظف', emoji: '👤', color: 'var(--violet)' },
         ].map((tab) => {
           const isActive = activeTab === tab.key;
@@ -623,7 +623,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
               type="text"
               value={tableSearch}
               onChange={(e) => setTableSearch(e.target.value)}
-              placeholder="فلترة بالاسم أو الكود أو الرقم القومي أو الهاتف..."
+              placeholder="فلترة بالاسم أو الرقم الوظيفي أو الرقم القومي أو الهاتف..."
               style={{
                 width: '100%', padding: '8px 36px 8px 12px', borderRadius: 10,
                 background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-6)',
@@ -788,7 +788,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                   }}
                   title="تحديد كافة الموظفين الظاهرين في الجدول حالياً"
                 >
-                  ✓ تحديد جميع الـ ({records.length}) الظاهرين
+                  تحديد جميع الـ ({records.length}) الظاهرين
                 </button>
               )}
             </div>
@@ -807,7 +807,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                   }}
                 >
                   <Edit3 style={{ width: 12, height: 12 }} />
-                  <span>تعديل الحالة للمحدد</span>
+                  <span>تعديل الحالة التأمينية للمحدد</span>
                   <ChevronDown style={{ width: 12, height: 12 }} />
                 </button>
 
@@ -906,23 +906,23 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                 </th>
                 <th style={{ padding: '12px 10px', width: 40, color: 'var(--ink-0)', fontWeight: 800 }}>#</th>
                 <th style={{ padding: '12px 14px', color: 'var(--ink-0)', fontWeight: 800 }}>اسم الموظف</th>
-                <th style={{ padding: '12px 12px', color: 'var(--ink-0)', fontWeight: 800 }}>الكود</th>
+                <th style={{ padding: '12px 12px', color: 'var(--ink-0)', fontWeight: 800 }}>الرقم الوظيفي</th>
                 <th style={{ padding: '12px 12px', color: 'var(--ink-0)', fontWeight: 800 }}>الرقم القومي</th>
                 <th style={{ padding: '12px 12px', color: 'var(--ink-0)', fontWeight: 800 }}>الرقم التأميني</th>
 
                 {/* ── Dynamic Columns based on activeTab ── */}
                 {activeTab === 's1' ? (
                   <>
-                    <th style={{ padding: '12px 12px', color: 'var(--ink-0)', fontWeight: 800 }}>مهنة التأمينات</th>
-                    <th style={{ padding: '12px 12px', color: 'var(--info)', fontWeight: 800 }}>بداية الاشتراك (س1)</th>
-                    <th style={{ padding: '12px 14px', color: 'var(--success)', fontWeight: 800 }}>جاهزية س1</th>
+                    <th style={{ padding: '12px 12px', color: 'var(--ink-0)', fontWeight: 800 }}>الوظيفة في التأمينات</th>
+                    <th style={{ padding: '12px 12px', color: 'var(--info)', fontWeight: 800 }}>بداية الاشتراك (س١)</th>
+                    <th style={{ padding: '12px 14px', color: 'var(--success)', fontWeight: 800 }}>جاهزية س١</th>
                     <th style={{ padding: '12px 14px', color: 'var(--ink-0)', fontWeight: 800 }}>الحالة التأمينية</th>
                     <th style={{ padding: '12px 12px', color: 'var(--ink-0)', fontWeight: 800 }}>الشركة</th>
                     <th style={{ padding: '12px 12px', color: 'var(--ink-0)', fontWeight: 800 }}>أيام الحضور</th>
                   </>
                 ) : activeTab === 's6' ? (
                   <>
-                    <th style={{ padding: '12px 14px', color: 'var(--danger)', fontWeight: 800 }}>حالة س6</th>
+                    <th style={{ padding: '12px 14px', color: 'var(--danger)', fontWeight: 800 }}>حالة س٦</th>
                     <th style={{ padding: '12px 12px', color: 'var(--ink-0)', fontWeight: 800 }}>تاريخ الاستقالة</th>
                     <th style={{ padding: '12px 12px', color: 'var(--ink-0)', fontWeight: 800 }}>آخر يوم عمل</th>
                     <th style={{ padding: '12px 12px', color: 'var(--danger)', fontWeight: 800 }}>نهاية الاشتراك</th>
@@ -1053,7 +1053,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
 
                     {/* Code (Copyable) */}
                     <td style={{ padding: '10px 12px' }}>
-                      <CopyableNumber value={r.employee_code} label="كود الأداء" />
+                      <CopyableNumber value={r.employee_code} label="الرقم الوظيفي" />
                     </td>
 
                     {/* National ID (Copyable) */}
@@ -1070,10 +1070,10 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                     {activeTab === 's1' ? (
                       <>
                         <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>
-                          {r.job_title || '—'}
+                          {r.job_title || 'لا توجد قيمة مسجلة'}
                         </td>
                         <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }} className="font-mono-pro">
-                          {r.s1_readiness.includes('(') ? r.s1_readiness.split('(')[1].replace(')', '') : '—'}
+                          {r.s1_readiness.includes('(') ? r.s1_readiness.split('(')[1].replace(')', '') : 'لا توجد قيمة مسجلة'}
                         </td>
                         <td style={{ padding: '10px 14px', color: 'var(--success)', fontWeight: 800 }}>
                           {r.s1_readiness}
@@ -1083,8 +1083,8 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                             {statusOpt.label}
                           </span>
                         </td>
-                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{r.company_account || '—'}</td>
-                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 800 }} className="font-mono-pro">{r.attendance_days ? `${r.attendance_days} يوم` : '—'}</td>
+                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{r.company_account || 'لا توجد قيمة مسجلة'}</td>
+                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 800 }} className="font-mono-pro">{r.attendance_days ? `${r.attendance_days} يوم` : 'لا توجد قيمة مسجلة'}</td>
                       </>
                     ) : activeTab === 's6' ? (
                       <>
@@ -1092,12 +1092,12 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                           {r.s6_readiness}
                         </td>
                         <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }} className="font-mono-pro">
-                          {r.has_resignation ? 'مسجل' : '—'}
+                          {r.has_resignation ? 'مسجل' : 'لا توجد قيمة مسجلة'}
                         </td>
-                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }} className="font-mono-pro">—</td>
-                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }} className="font-mono-pro">—</td>
+                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }} className="font-mono-pro">لا توجد قيمة مسجلة</td>
+                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }} className="font-mono-pro">لا توجد قيمة مسجلة</td>
                         <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>يدوي</td>
-                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{r.company_account || '—'}</td>
+                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{r.company_account || 'لا توجد قيمة مسجلة'}</td>
                       </>
                     ) : activeTab === 'discrepancy' ? (
                       <>
@@ -1109,10 +1109,10 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                         </td>
                         <td style={{ padding: '10px 14px' }}>
                           <span style={{ display: 'inline-block', fontSize: 11, fontWeight: 800, padding: '3px 10px', borderRadius: 8, background: 'var(--warn-a2-2)', color: 'var(--ink-0)', border: '1px solid var(--warn)' }}>
-                            ⚠️ مناقضة
+                            مناقضة
                           </span>
                         </td>
-                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{r.company_account || '—'}</td>
+                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{r.company_account || 'لا توجد قيمة مسجلة'}</td>
                         <td style={{ padding: '10px 12px' }}>
                           <CopyableNumber value={r.phone_number} label="رقم الهاتف" />
                         </td>
@@ -1127,13 +1127,13 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                           {r.archives_supply_date || formattedDate}
                         </td>
                         <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>يدوي / وارد التأمينات</td>
-                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{r.company_account || '—'}</td>
-                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{r.job_title || '—'}</td>
+                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{r.company_account || 'لا توجد قيمة مسجلة'}</td>
+                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{r.job_title || 'لا توجد قيمة مسجلة'}</td>
                       </>
                     ) : activeTab === 'archives' ? (
                       <>
                         <td style={{ padding: '10px 14px', color: 'var(--info)', fontWeight: 800 }}>
-                          {r.archives_status || '—'}
+                          {r.archives_status || 'لا توجد قيمة مسجلة'}
                         </td>
                         <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }} className="font-mono-pro">
                           {r.archives_supply_date || formattedDate}
@@ -1142,26 +1142,26 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                           مستوفى
                         </td>
                         <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>
-                          {r.checklist_note || '—'}
+                          {r.checklist_note || 'لا توجد قيمة مسجلة'}
                         </td>
                       </>
                     ) : activeTab === 'general' ? (
                       <>
-                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{r.job_title || '—'}</td>
-                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{r.company_account || '—'}</td>
+                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{r.job_title || 'لا توجد قيمة مسجلة'}</td>
+                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{r.company_account || 'لا توجد قيمة مسجلة'}</td>
                         <td style={{ padding: '10px 14px' }}>
                           <span style={{ display: 'inline-block', fontSize: 11, fontWeight: 800, padding: '3px 10px', borderRadius: 8, background: statusOpt.bg, color: 'var(--ink-0)', border: `1px solid ${statusOpt.color}` }}>
                             {statusOpt.label}
                           </span>
                         </td>
-                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 800 }} className="font-mono-pro">{r.attendance_days ? `${r.attendance_days} يوم` : '—'}</td>
+                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 800 }} className="font-mono-pro">{r.attendance_days ? `${r.attendance_days} يوم` : 'لا توجد قيمة مسجلة'}</td>
                         <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 800 }}>{r.has_resignation ? 'نعم' : 'لا'}</td>
                         <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{formattedDate}</td>
                       </>
                     ) : (
                       <>
                         <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>
-                          {r.company_account || '—'}
+                          {r.company_account || 'لا توجد قيمة مسجلة'}
                         </td>
                         <td style={{ padding: '10px 12px' }}>
                           <span style={{ fontSize: 11, fontWeight: 800, padding: '3px 8px', borderRadius: 6, background: 'var(--ink-wash-5)', border: '1px solid var(--ink-wash-9)', color: 'var(--ink-0)' }}>
@@ -1188,7 +1188,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                           ) : r.checklist_note ? (
                             <span style={{ color: 'var(--ink-0)', fontSize: 12, fontWeight: 700 }}>{r.checklist_note}</span>
                           ) : (
-                            <span style={{ color: 'var(--ink-0)', opacity: 0.5 }}>—</span>
+                            <span style={{ color: 'var(--ink-0)', opacity: 0.5 }}>لا توجد قيمة مسجلة</span>
                           )}
                         </td>
                         <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontSize: 11, whiteSpace: 'nowrap', fontWeight: 700 }}>
@@ -1310,7 +1310,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                     />
                   </div>
                   <div>
-                    <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-1)', display: 'block', marginBottom: 4 }}>كود الأداء:</label>
+                    <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-1)', display: 'block', marginBottom: 4 }}>الرقم الوظيفي:</label>
                     <input
                       type="text"
                       value={editForm.employee_code}
@@ -1485,7 +1485,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
               {editForm.insurance_status === 'مناقضة' && (
                 <div>
                   <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--warn)', display: 'block', marginBottom: 6 }}>
-                    ⚠️ نوع / سبب المناقضة:
+                    نوع / سبب المناقضة:
                   </label>
                   <textarea
                     value={editForm.discrepancy_note}
@@ -1517,11 +1517,11 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                     }}
                   >
                     <option value="general" style={{ background: 'var(--surface)' }}>بحث عام</option>
-                    <option value="s1" style={{ background: 'var(--surface)' }}>س1 — تسجيل جديد</option>
-                    <option value="s6" style={{ background: 'var(--surface)' }}>س6 — إنهاء اشتراك</option>
-                    <option value="discrepancy" style={{ background: 'var(--surface)' }}>شيت المناقضات ⚠️</option>
+                    <option value="s1" style={{ background: 'var(--surface)' }}>س١ — تسجيل جديد</option>
+                    <option value="s6" style={{ background: 'var(--surface)' }}>س٦ — إنهاء اشتراك</option>
+                    <option value="discrepancy" style={{ background: 'var(--surface)' }}>شيت المناقضات </option>
                     <option value="supplied" style={{ background: 'var(--surface)' }}>تم التوريد</option>
-                    <option value="archives" style={{ background: 'var(--surface)' }}>الأرشيف والمستندات 📁</option>
+                    <option value="archives" style={{ background: 'var(--surface)' }}>الأرشيف والمستندات </option>
                     <option value="details" style={{ background: 'var(--surface)' }}>تفاصيل كاملة</option>
                   </select>
                 </div>
@@ -1577,7 +1577,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                     display: 'flex', alignItems: 'center', gap: 8,
                   }}
                 >
-                  {savingEdit ? '⏳ جارٍ الحفظ...' : '💾 حفظ وتحديث جميع الجداول'}
+                  {savingEdit ? 'جارٍ الحفظ...' : 'حفظ وتحديث جميع الجداول'}
                 </button>
               </div>
             </motion.div>
@@ -1644,7 +1644,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                 </div>
                 <div>
                   <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-0)', display: 'block', marginBottom: 4 }}>
-                    كود الأداء:
+                    الرقم الوظيفي:
                   </label>
                   <input
                     type="text"
@@ -1710,11 +1710,11 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                     }}
                   >
                     <option value="general" style={{ background: 'var(--surface)' }}>بحث عام</option>
-                    <option value="s1" style={{ background: 'var(--surface)' }}>س1 — تسجيل جديد</option>
-                    <option value="s6" style={{ background: 'var(--surface)' }}>س6 — إنهاء اشتراك</option>
-                    <option value="discrepancy" style={{ background: 'var(--surface)' }}>شيت المناقضات ⚠️</option>
+                    <option value="s1" style={{ background: 'var(--surface)' }}>س١ — تسجيل جديد</option>
+                    <option value="s6" style={{ background: 'var(--surface)' }}>س٦ — إنهاء اشتراك</option>
+                    <option value="discrepancy" style={{ background: 'var(--surface)' }}>شيت المناقضات </option>
                     <option value="supplied" style={{ background: 'var(--surface)' }}>تم التوريد</option>
-                    <option value="archives" style={{ background: 'var(--surface)' }}>الأرشيف والمستندات 📁</option>
+                    <option value="archives" style={{ background: 'var(--surface)' }}>الأرشيف والمستندات </option>
                     <option value="details" style={{ background: 'var(--surface)' }}>تفاصيل كاملة</option>
                   </select>
                 </div>
@@ -1741,7 +1741,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
               {addForm.insurance_status === 'مناقضة' && (
                 <div>
                   <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--warn)', display: 'block', marginBottom: 4 }}>
-                    ⚠️ سبب أو نوع المناقضة:
+                    سبب أو نوع المناقضة:
                   </label>
                   <input
                     type="text"

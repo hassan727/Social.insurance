@@ -47,7 +47,7 @@ const NAV_GROUPS: NavGroup[] = [
       {
         href: '/employees',
         label: 'دليل الموظفين',
-        desc: 'استعراض السجلات والتصفية حسب الـ Account والحالة والتصدير',
+        desc: 'استعراض السجلات والتصفية حسب الشركة وحالة العمل والتصدير',
         icon: Users,
         badge: 'الدليل',
         badgeColor: 'var(--primary-2)',
@@ -78,8 +78,8 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       {
         href: '/reports/statement',
-        label: 'الكشف الشهري (Account وشهر)',
-        desc: 'Account واحد وشهر واحد، وكل رقم من قاعدة البيانات، مع تصدير Excel',
+        label: 'الكشف الشهري (الشركة وشهر)',
+        desc: 'الشركة واحد وشهر واحد، وكل رقم من قاعدة البيانات، مع تصدير Excel',
         icon: FileSpreadsheet,
         badge: 'جديد',
         badgeColor: 'var(--slate-tone-1)',
@@ -93,8 +93,8 @@ const NAV_GROUPS: NavGroup[] = [
       },
       {
         href: '/reports?tab=official_print_audit',
-        label: 'التدقيق الجنائي لبرنت التأمينات',
-        desc: 'مطابقة برنت التأمينات مع المرتبات، وكشف التعارض الوظيفي، وتعديل المهن',
+        label: 'التدقيق الجنائي لبيان التأمينات الاجتماعية',
+        desc: 'مطابقة بيان التأمينات الاجتماعية مع المرتبات، وكشف التعارض الوظيفي، وتعديل المهن',
         icon: ShieldCheck,
         badge: 'جديد',
         badgeColor: 'var(--pink-tone-3)',

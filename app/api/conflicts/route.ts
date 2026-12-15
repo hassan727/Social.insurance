@@ -80,31 +80,31 @@ const SPEC: Record<string, Spec> = {
     proposed: (d) => str(d.actual_job_title),
   },
   import_name_differs: {
-    label: 'الاسم في الملف يختلف عن الماستر',
+    label: 'الاسم في الملف يختلف عن السجل الأساسي للموظف',
     column: 'الاسم',
     field: 'employee_name',
     current: (d, emp) => str(emp?.employee_name) || str(d.master_name),
     proposed: (d) => str(d.file_name),
   },
   import_code_conflict: {
-    label: 'كود الموظف يختلف',
+    label: 'الرقم الوظيفي يختلف',
     column: 'الكود',
     field: 'employee_code',
     needsMasterCode: true,
     current: (d, emp) => str(d.master_code) || str(emp?.employee_code),
     proposed: (d) => str(d.file_code) || str(d.incoming_employee_code),
     reviewNote:
-      'الكود الموجود في الملف مسجل بالفعل لشخص آخر في نفس الحساب، فلا توجد قيمة تُعتمد على هذا الموظف من هنا. الكود يُصحَّح في الشيت نفسه.',
+      'الرقم الوظيفي الموجود في الملف مسجل بالفعل لشخص آخر في نفس الحساب، فلا توجد قيمة تُعتمد على هذا الموظف من هنا. الرقم الوظيفي يُصحَّح في الشيت نفسه.',
   },
   code_source_disagreement: {
-    label: 'الكود يختلف بين مصدرين',
+    label: 'الرقم الوظيفي يختلف بين مصدرين',
     column: 'الكود',
     field: 'employee_code',
     current: (d) => str(d.master_code),
     proposed: (d) => str(d.other_code),
   },
   code_nid_conflict: {
-    label: 'نفس الكود برقمين قوميين',
+    label: 'نفس الرقم الوظيفي برقمين قوميين',
     column: 'الرقم القومي',
     field: 'national_id',
     current: (d) => str(d.existing_national_id),
@@ -114,34 +114,34 @@ const SPEC: Record<string, Spec> = {
     label: 'صف مرتبات بدون رقم قومي',
     column: 'الرقم القومي',
     field: null,
-    current: () => '—',
+    current: () => 'لا توجد قيمة مسجلة',
     proposed: (d) => str(d.national_id),
     reviewNote:
-      'الصف محفوظ بالكود والاسم فقط، وبدون رقم قومي لا يمكن ربطه بشخص في الماستر. الرقم يُضاف في ملف المرتبات نفسه ثم يُرفع الملف من جديد.',
+      'الصف محفوظ بالرقم الوظيفي والاسم فقط، وبدون رقم قومي لا يمكن ربطه بشخص في السجل الأساسي للموظف. الرقم يُضاف في ملف المرتبات نفسه ثم يُرفع الملف من جديد.',
   },
   import_unmatched_person: {
-    label: 'رقم قومي غير موجود في الماستر',
+    label: 'رقم قومي غير موجود في السجل الأساسي للموظف',
     column: 'الرقم القومي',
     field: null,
-    current: () => '—',
+    current: () => 'لا توجد قيمة مسجلة',
     proposed: (d) => str(d.national_id),
     reviewNote:
-      'الصف محفوظ، لكن رقمه القومي غير موجود في الماستر. يحتاج تسجيل الشخص في الماستر من الشيت، وليس من هذه الصفحة.',
+      'الصف محفوظ، لكن رقمه القومي غير موجود في السجل الأساسي للموظف. يحتاج تسجيل الشخص في السجل الأساسي للموظف من الشيت، وليس من هذه الصفحة.',
   },
   register_code_taken: {
     label: 'كود مستخدم بالفعل',
     column: 'الكود',
     field: null,
-    current: () => '—',
+    current: () => 'لا توجد قيمة مسجلة',
     proposed: (d) => str(d.code),
     reviewNote:
-      'الكود مسجل لشخص آخر في تابات الحساب، فلم يُسجَّل هذا الشخص بكود مكرر. الكود يُراجع في الشيت.',
+      'الرقم الوظيفي مسجل لشخص آخر في تابات الحساب، فلم يُسجَّل هذا الشخص برقم وظيفي مكرر. الرقم الوظيفي يُراجع في الشيت.',
   },
   register_bad_or_missing_nid: {
     label: 'رقم قومي ناقص أو غير صحيح',
     column: 'الرقم القومي',
     field: null,
-    current: () => '—',
+    current: () => 'لا توجد قيمة مسجلة',
     proposed: (d) => str(d.national_id),
     reviewNote: 'الرقم القومي في الشيت ناقص أو غير صحيح، فلم يُسجَّل الشخص. الرقم يُصحَّح في الشيت.',
   },
@@ -149,7 +149,7 @@ const SPEC: Record<string, Spec> = {
     label: 'رقم قومي مكرر لنفس الشخص',
     column: 'الكود',
     field: null,
-    current: () => '—',
+    current: () => 'لا توجد قيمة مسجلة',
     proposed: (d) => `${str(d.keep_national_id)}${d.keep_code ? ` — كود ${str(d.keep_code)}` : ''}`,
     reviewNote: 'الرقم المكرر لا يحمل بيانات، والرقم الآخر هو الذي يحملها. لا دمج ولا حذف من هنا.',
   },
@@ -157,15 +157,15 @@ const SPEC: Record<string, Spec> = {
     label: 'بلا كود في أي مصدر',
     column: 'الكود',
     field: null,
-    current: () => '—',
-    proposed: () => 'لا يوجد كود في أي مصدر',
-    reviewNote: 'لا يوجد كود لهذا الرقم في الماستر ولا في وارد التأمينات ولا في الريزاين ولا في المرتبات.',
+    current: () => 'لا توجد قيمة مسجلة',
+    proposed: () => 'لا يوجد رقم وظيفي في أي مصدر',
+    reviewNote: 'لا يوجد رقم وظيفي لهذا الرقم في السجل الأساسي للموظف ولا في وارد التأمينات ولا في الريزاين ولا في المرتبات.',
   },
   namesake_person_review: {
     label: 'اسمان متشابهان لشخصين',
     column: 'الاسم',
     field: null,
-    current: () => '—',
+    current: () => 'لا توجد قيمة مسجلة',
     proposed: (d) => str(d.other_national_id),
     reviewNote:
       'اسمان متشابهان لشخصين مختلفين، برقم قومي وكود مختلفين. لا دمج ولا حذف، والمراجعة فقط.',
@@ -174,8 +174,8 @@ const SPEC: Record<string, Spec> = {
     label: 'صف مرتبات بدون بيانات',
     column: '',
     field: null,
-    current: () => '—',
-    proposed: () => '—',
+    current: () => 'لا توجد قيمة مسجلة',
+    proposed: () => 'لا توجد قيمة مسجلة',
     reviewNote: 'صف فارغ في ملف المرتبات. لا يوجد ما يُعتمد.',
   },
 };
@@ -419,18 +419,18 @@ export async function GET(request: NextRequest) {
       if (identityMismatch) field = null;
 
       const reviewNote = alreadyMatches
-        ? 'الماستر يحمل هذه القيمة بالفعل، فالتعارض قديم. المراجعة تغلقه دون تغيير أي شيء.'
+        ? 'السجل الأساسي للموظف يحمل هذه القيمة بالفعل، فالتعارض قديم. المراجعة تغلقه دون تغيير أي شيء.'
         : identityMismatch
           ? 'الاسم في الملف لشخص آخر، وليس اختلافًا في الكتابة. لا يُعتمد الاسم من هنا؛ الرقم القومي هو ما يحتاج مراجعة.'
           : !field
-            ? spec?.reviewNote || 'هذا التعارض للمراجعة فقط، ولا تُعتمد منه قيمة في الماستر.'
+            ? spec?.reviewNote || 'هذا التعارض للمراجعة فقط، ولا تُعتمد منه قيمة في السجل الأساسي للموظف.'
             : '';
 
       return {
         id: c.id,
         type: c.conflict_type,
         typeLabel: spec?.label || c.conflict_type,
-        account: visibleAccountOf(empAccount) || empAccount || '—',
+        account: visibleAccountOf(empAccount) || empAccount || 'لا توجد قيمة مسجلة',
         field,
         canReview: !field,
         reviewNote,
@@ -438,8 +438,8 @@ export async function GET(request: NextRequest) {
         employee: emp
           ? { id: emp.id, name: emp.employee_name, code: emp.employee_code, nationalId: emp.national_id, account: emp.company_account }
           : { id: null, name: str(data.employee_name) || null, code: str(data.employee_code) || null, nationalId: str(data.national_id) || null, account: empAccount || null },
-        currentValue: currentValue || '—',
-        proposedValue: proposedValue || '—',
+        currentValue: currentValue || 'لا توجد قيمة مسجلة',
+        proposedValue: proposedValue || 'لا توجد قيمة مسجلة',
         note: [str(data.note) || str(data.action_required) || '', str(data.repeat_summary) || ''].filter(Boolean).join(' · '),
         provenance,
         resolved: Boolean(c.resolved),
@@ -479,7 +479,7 @@ async function markReviewed(id: string, note: string) {
       resolved_by: 'conflicts-page',
       resolved_at: new Date().toISOString(),
       resolution_action: 'reviewed_no_change',
-      resolution_notes: note || 'تمت المراجعة ولم يُغيَّر شيء في الماستر',
+      resolution_notes: note || 'تمت المراجعة ولم يُغيَّر شيء في السجل الأساسي للموظف',
     })
     .eq('id', id);
   if (resolveError) throw new Error(resolveError.message);
@@ -530,7 +530,7 @@ export async function POST(request: NextRequest) {
         .limit(1);
       employeeId = emp && emp[0] ? String(emp[0].id) : '';
     }
-    if (!employeeId) return NextResponse.json({ success: false, error: 'لا يوجد سجل ماستر لهذا التعارض' }, { status: 400 });
+    if (!employeeId) return NextResponse.json({ success: false, error: 'لا يوجد السجل الأساسي للموظف لهذا التعارض' }, { status: 400 });
 
     // A national id is a person's identity: it must be 14 digits and must not
     // already belong to someone else in the master.
@@ -573,7 +573,7 @@ export async function POST(request: NextRequest) {
         resolved_by: 'conflicts-page',
         resolved_at: new Date().toISOString(),
         resolution_action: 'set_from_page',
-        resolution_notes: note || `تم اعتماد «${finalValue}» وحفظها في الماستر`,
+        resolution_notes: note || `تم اعتماد «${finalValue}» وحفظها في السجل الأساسي للموظف`,
       })
       .eq('id', id);
     if (resolveError) throw new Error(resolveError.message);

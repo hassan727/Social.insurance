@@ -67,12 +67,12 @@ const SEVERITY_LABELS: Record<string, string> = {
 };
 
 const TYPE_LABELS: Record<string, string> = {
-  active_in_db_resigned_in_res: 'أكتيف في الماستر ومستقيل في الاستقالات',
+  active_in_db_resigned_in_res: 'أكتيف في السجل الأساسي للموظف ومستقيل في الاستقالات',
   active_no_insurance_number: 'أكتيف بلا رقم تأميني',
   national_id_multiple_codes: 'رقم قومي متكرر في أكثر من كود',
   insurance_number_multiple_employees: 'رقم تأميني لأكثر من موظف',
-  in_insurance_not_in_db: 'في التأمينات وغير موجود في الماستر',
-  in_db_not_in_insurance: 'في الماستر وغير موجود في التأمينات',
+  in_insurance_not_in_db: 'في التأمينات وغير موجود في السجل الأساسي للموظف',
+  in_db_not_in_insurance: 'في السجل الأساسي للموظف وغير موجود في التأمينات',
   duplicate_bank_account: 'حساب بنكي مكرر',
   multiple_job_titles: 'أكثر من وظيفة بين الملفات',
   insurance_ended_still_active: 'انتهى التأمين والموظف لا يزال أكتيف',
@@ -82,8 +82,8 @@ const TYPE_LABELS: Record<string, string> = {
   missing_phone: 'بلا رقم هاتف',
   missing_hire_date: 'بلا تاريخ استلام عمل',
   missing_insurance_number: 'بلا رقم تأميني',
-  name_variation_same_code: 'تغيير اسم لنفس كود الأداء',
-  code_in_insurance_not_in_master: 'كود في التأمينات غير موجود في الماستر',
+  name_variation_same_code: 'تغيير اسم لنفس الرقم الوظيفي',
+  code_in_insurance_not_in_master: 'كود في التأمينات غير موجود في السجل الأساسي للموظف',
   invalid_national_id: 'رقم قومي لا يجتاز الفحص',
 };
 
@@ -224,7 +224,7 @@ export default function DataQualityPage() {
         {lastRunResult && (
           <div style={{ marginBottom: 20, padding: '14px 18px', borderRadius: 12, background: lastRunResult.success ? 'var(--success-wash)' : 'var(--pink-a08-3)', border: `1px solid ${lastRunResult.success ? 'var(--success-a25-2)' : 'var(--pink-a25-4)'}` }}>
             <div style={{ fontSize: 13, fontWeight: 700, color: lastRunResult.success ? 'var(--success)' : 'var(--danger)', marginBottom: 6 }}>
-              {lastRunResult.success ? '✅' : '⚠️'} نتيجة الفحص — {lastRunResult.duration_ms}ms
+              {lastRunResult.success ? '' : ''} نتيجة الفحص — {lastRunResult.duration_ms}ms
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, fontSize: 12, color: 'var(--ink-4)' }}>
               <span>موظفين تم فحصهم: <strong style={{ color: 'var(--ink-1)' }}>{lastRunResult.total_employees_checked}</strong></span>
@@ -287,9 +287,9 @@ export default function DataQualityPage() {
             const color = SEVERITY_COLORS[d.severity] ?? 'var(--ink-3)';
             const isExpanded = expanded === d.id;
             const emp = d.employees_master;
-            const empName = emp?.employee_name ?? d.raw_employee_name ?? '—';
-            const empCode = emp?.employee_code ?? d.raw_employee_code ?? '—';
-            const empAccount = emp?.company_account ?? '—';
+            const empName = emp?.employee_name ?? d.raw_employee_name ?? 'لا توجد قيمة مسجلة';
+            const empCode = emp?.employee_code ?? d.raw_employee_code ?? 'لا توجد قيمة مسجلة';
+            const empAccount = emp?.company_account ?? 'لا توجد قيمة مسجلة';
 
             return (
               <div key={d.id} style={{ background: `${color}06`, border: `1px solid ${color}25`, borderRadius: 12, overflow: 'hidden' }}>
@@ -368,7 +368,7 @@ export default function DataQualityPage() {
                         onClick={() => resolve(d.id, 'resolved')}
                         style={{ padding: '5px 12px', borderRadius: 7, background: 'var(--success-wash)', border: '1px solid var(--success-line)', color: 'var(--success)', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
                       >
-                        ✅ تم الحل
+                        تم الحل
                       </button>
                       <button
                         onClick={() => resolve(d.id, 'ignored')}

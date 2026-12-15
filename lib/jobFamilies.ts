@@ -192,7 +192,7 @@ export function compareJobTitles(actualTitle: string, insuranceTitle: string): J
   if (!a || !b) {
     return {
       status: 'غير محدد',
-      details: !b ? 'المهنة غير مسجلة ببرنت التأمينات' : 'الوظيفة غير محددة بالمرتبات',
+      details: !b ? 'المهنة غير مسجلة ببيان التأمينات الاجتماعية' : 'الوظيفة غير محددة بالمرتبات',
       actualFamily: null,
       insuranceFamily: null,
     };

@@ -43,7 +43,7 @@ const QUARTERS = [
 
 type PrintedRow = { code: string; name: string; nid: string; entity: string; quarter: string; amount: number; date: string };
 
-const REQUESTS_HEADERS = ['الكود', 'الاسم', 'الرقم القومى ', 'الطلب', 'الحاله', 'التاريخ ', 'المستلم ', 'ملاحضات '];
+const REQUESTS_HEADERS = ['الرقم الوظيفي', 'الاسم', 'الرقم القومى ', 'الطلب', 'الحاله', 'التاريخ ', 'المستلم ', 'ملاحضات '];
 
 const card: CSSProperties = {
   background: 'var(--ink-wash-2)',
@@ -89,7 +89,7 @@ function LetterPreview({ letter, assets }: { letter: Preview['letter']; assets: 
     fontFamily: 'Arial, sans-serif', boxSizing: 'border-box',
   };
   const line: CSSProperties = { fontSize: 14, fontWeight: 700, lineHeight: 1.9, margin: '0 0 6px' };
-  const labels = ['المحافظة', 'المنطقة', 'الإدارة', 'تاريخ الطباعة', 'الأكونت'];
+  const labels = ['المحافظة', 'المنطقة', 'الإدارة', 'تاريخ الطباعة', 'الشركة'];
   const values = [letter.governorate, letter.region, letter.department, letter.printDate, letter.accountName];
   return (
     <div id="hr-letter-preview">
@@ -127,7 +127,7 @@ function LetterPreview({ letter, assets }: { letter: Preview['letter']; assets: 
         <div style={{ position: 'absolute', bottom: 40, right: 40, left: 40 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)' }}>
             {labels.map((l) => <div key={l} style={{ ...faint, fontWeight: 700 }}>{l}</div>)}
-            {values.map((v, i) => <div key={i} style={faint}>{v || '—'}</div>)}
+            {values.map((v, i) => <div key={i} style={faint}>{v || 'لا توجد قيمة مسجلة'}</div>)}
           </div>
         </div>
       </div>
@@ -297,12 +297,12 @@ export default function HrLetterPage() {
               </span>
             )}
             <br />
-            الوظيفة (المرتبات): <b style={{ color: 'var(--ink-0)' }}>{preview.employee.job || '—'}</b>
+            الوظيفة (المرتبات): <b style={{ color: 'var(--ink-0)' }}>{preview.employee.job || 'لا توجد قيمة مسجلة'}</b>
             {preview.employee.insJob && <> &nbsp;|&nbsp; الوظيفة في التأمينات: <b style={{ color: 'var(--ink-0)' }}>{preview.employee.insJob}</b></>}
             <br />
-            <span style={{ color: 'var(--ink-3)' }}>تاريخ التعيين:</span> {preview.employee.hireDate || '—'}
-            <span style={{ color: 'var(--ink-3)' }}> &nbsp;|&nbsp; المنطقة:</span> {preview.employee.region || '—'}
-            <span style={{ color: 'var(--ink-3)' }}> &nbsp;|&nbsp; الإدارة:</span> {preview.employee.department || '—'}
+            <span style={{ color: 'var(--ink-3)' }}>تاريخ التعيين:</span> {preview.employee.hireDate || 'لا توجد قيمة مسجلة'}
+            <span style={{ color: 'var(--ink-3)' }}> &nbsp;|&nbsp; المنطقة:</span> {preview.employee.region || 'لا توجد قيمة مسجلة'}
+            <span style={{ color: 'var(--ink-3)' }}> &nbsp;|&nbsp; الإدارة:</span> {preview.employee.department || 'لا توجد قيمة مسجلة'}
           </div>
         )}
       </div>
@@ -396,7 +396,7 @@ export default function HrLetterPage() {
             </button>
           </div>
           <p style={{ fontSize: 12, color: 'var(--ink-4)', margin: '10px 0 0' }}>
-            المعاينة فوق هي الورقتين زي ما هيطلعوا. «تحميل PDF» بينزّل الورقتين ملف جاهز من السيستم نفسه — من غير وقت طباعة ولا لينك ولا رقم صفحة بتوع المتصفح، و«طباعة وورد» بتنزل ملف وورد: الوش الخطاب، والضهر الأبيض عليه سطر خفيف فيه المحافظة والمنطقة والإدارة وتاريخ الطباعة والأكونت. Excel بنفس أعمدة شيت الطلبات.
+            المعاينة فوق هي الورقتين زي ما هيطلعوا. «تحميل PDF» بينزّل الورقتين ملف جاهز من السيستم نفسه — من غير وقت طباعة ولا لينك ولا رقم صفحة بتوع المتصفح، و«طباعة وورد» بتنزل ملف وورد: الوش الخطاب، والضهر الأبيض عليه سطر خفيف فيه المحافظة والمنطقة والإدارة وتاريخ الطباعة والشركة. Excel بنفس أعمدة شيت الطلبات.
           </p>
         </div>
       )}

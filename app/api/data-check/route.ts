@@ -99,7 +99,7 @@ async function build() {
           .limit(1);
         earliest = (lo || [])[0] || null;
       } catch (e) {
-        notes.push(`قراءة شهور الأكونت ${accountId} فشلت: ${String((e as Error)?.message || e)}`);
+        notes.push(`قراءة شهور الشركة ${accountId} فشلت: ${String((e as Error)?.message || e)}`);
         return;
       }
       if (!latest || !earliest) return;

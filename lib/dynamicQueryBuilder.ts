@@ -69,7 +69,7 @@ const ACTIVITY_LABEL: Record<string, string> = {
   active: 'Active',
   not_active: 'Not active',
   resigned: 'استقالة',
-  no_data: 'لا توجد بيانات مرتبات للـ Account',
+  no_data: 'لا توجد بيانات مرتبات للشركة',
 };
 
 export async function executeQuery(request: QueryRequest): Promise<QueryResult> {

@@ -254,11 +254,11 @@ export default function MatchingReviewPage() {
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
                         <div>
                           <span style={{ color: 'var(--ink-3)' }}>الاسم: </span>
-                          <span style={{ fontWeight: 800, color: 'var(--white)' }}>{c.raw_name || '—'}</span>
+                          <span style={{ fontWeight: 800, color: 'var(--white)' }}>{c.raw_name || 'لا توجد قيمة مسجلة'}</span>
                         </div>
                         <div>
-                          <span style={{ color: 'var(--ink-3)' }}>الكود: </span>
-                          <span style={{ fontWeight: 700, color: 'var(--ink-1)' }}><CopyValue value={c.raw_code} label="الكود" /></span>
+                          <span style={{ color: 'var(--ink-3)' }}>الرقم الوظيفي: </span>
+                          <span style={{ fontWeight: 700, color: 'var(--ink-1)' }}><CopyValue value={c.raw_code} label="الرقم الوظيفي" /></span>
                         </div>
                         <div>
                           <span style={{ color: 'var(--ink-3)' }}>الرقم القومي: </span>
@@ -297,9 +297,9 @@ export default function MatchingReviewPage() {
                             <span style={{ fontWeight: 800, color: 'var(--white)' }}>{emp.employee_name}</span>
                           </div>
                           <div>
-                            <span style={{ color: 'var(--ink-3)' }}>كود الأداء وAccount: </span>
+                            <span style={{ color: 'var(--ink-3)' }}>الرقم الوظيفي والشركة: </span>
                             <span style={{ fontFamily: 'monospace', fontWeight: 700, color: 'var(--success)' }}>
-                              [{emp.company_account}] <CopyValue value={emp.employee_code} label="الكود" />
+                              [{emp.company_account}] <CopyValue value={emp.employee_code} label="الرقم الوظيفي" />
                             </span>
                           </div>
                           <div>
@@ -307,8 +307,8 @@ export default function MatchingReviewPage() {
                             <span style={{ fontWeight: 700, color: 'var(--ink-1)' }}><CopyValue value={emp.national_id} label="الرقم القومي" /></span>
                           </div>
                           <div>
-                            <span style={{ color: 'var(--ink-3)' }}>الوظيفة / الحالة: </span>
-                            <span style={{ color: 'var(--ink-2)' }}>{emp.current_job_title || '—'} ({emp.activity_state === 'active' ? 'Active' : emp.activity_state === 'not_active' ? 'Not active' : emp.activity_state === 'resigned' ? 'استقالة' : (emp.current_status || '—')})</span>
+                            <span style={{ color: 'var(--ink-3)' }}>الوظيفة / حالة العمل: </span>
+                            <span style={{ color: 'var(--ink-2)' }}>{emp.current_job_title || 'لا توجد قيمة مسجلة'} ({emp.activity_state === 'active' ? 'Active' : emp.activity_state === 'not_active' ? 'Not active' : emp.activity_state === 'resigned' ? 'استقالة' : (emp.current_status || 'لا توجد قيمة مسجلة')})</span>
                           </div>
                         </div>
                       ) : (

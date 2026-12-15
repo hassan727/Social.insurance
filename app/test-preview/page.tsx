@@ -16,7 +16,7 @@ const FIXTURE_ACCOUNTS = [
 ];
 
 const FIXTURE_FIELDS = [
-  { icon: '🗂️', label: 'حالة وارد التأمين (مصدره)', value: 'Active', color: 'var(--line)' },
+  { icon: '', label: 'حالة وارد التأمين (مصدره)', value: 'Active', color: 'var(--line)' },
   { icon: '🛡️', label: 'الحالة التأمينية (وارد)', value: 'مؤمن عليه', color: 'var(--white-tone-6)' },
   { icon: '📇', label: 'حالة الدليل (Database)', value: 'Not Active', color: 'var(--field-border-invalid)' },
   { icon: '📇', label: 'التأمين في الدليل', value: 'غير مؤمن', color: 'var(--field-border-invalid)' },
@@ -25,7 +25,7 @@ const FIXTURE_FIELDS = [
 const FIXTURE_CONFLICTS = [
   'تعارض حالة: يوجد 1 سجل استقالة بينما حالة وارد التأمين "Active" — يحتاج مراجعة',
   'تعارض حالة: حالة الدليل "Not Active" بينما حالة وارد التأمين "Active" — يحتاج مراجعة',
-  '3 سجل مرتبات شهري للموظف بلا Account مؤكد — أُقصيت من العرض وتحتاج مراجعة',
+  '3 سجل مرتبات شهري للموظف بلا الشركة مؤكد — أُقصيت من العرض وتحتاج مراجعة',
 ];
 
 export default function TestPreviewPage() {
@@ -43,8 +43,8 @@ export default function TestPreviewPage() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <Calendar style={{ width: 18, height: 18, color: 'var(--primary-soft-tone-1)' }} />
           <div>
-            <p style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-on-dark)', margin: 0 }}>الـ Account وفترة الملف الشهري</p>
-            <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: 0 }}>اختر الـ Account والسنة والشهر الذين ينتمي لهم هذا الملف — بلا أي افتراض تلقائي</p>
+            <p style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-on-dark)', margin: 0 }}>الشركة وفترة الملف الشهري</p>
+            <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: 0 }}>اختر الشركة والسنة والشهر الذين ينتمي لهم هذا الملف — بلا أي افتراض تلقائي</p>
           </div>
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -55,7 +55,7 @@ export default function TestPreviewPage() {
               onChange={(e) => setSelectedAccount(e.target.value)}
               style={{ background: 'transparent', border: 'none', color: 'var(--text-on-dark)', fontSize: 13, fontWeight: 700, cursor: 'pointer', outline: 'none', maxWidth: 220 }}
             >
-              <option value="" style={{ background: 'var(--ink-tone-3)' }}>اختر Account…</option>
+              <option value="" style={{ background: 'var(--ink-tone-3)' }}>اختر الشركة…</option>
               {FIXTURE_ACCOUNTS.map((a) => (
                 <option key={a.id} value={a.account_code} style={{ background: 'var(--ink-tone-3)' }}>{a.account_name}</option>
               ))}
@@ -80,7 +80,7 @@ export default function TestPreviewPage() {
             </div>
           ))}
           {monthlyContextMissing && (
-            <span style={{ fontSize: 11, color: 'var(--field-border-invalid)', alignSelf: 'center' }}>Account والشهر والسنة مطلوبون قبل الاستيراد</span>
+            <span style={{ fontSize: 11, color: 'var(--field-border-invalid)', alignSelf: 'center' }}>الشركة والشهر والسنة مطلوبون قبل الاستيراد</span>
           )}
         </div>
       </div>
@@ -90,7 +90,7 @@ export default function TestPreviewPage() {
         <div style={{ padding: '10px 18px', borderBottom: '1px solid var(--slate-wash-2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-on-dark)' }}>موظف اختبار (بيانات تجريبية)</span>
           <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'var(--pink-a18)', border: '1.5px solid var(--pink-a5-3)', color: 'var(--field-border-invalid)' }}>
-            ⚠️ شيت الرزاين: مسجل (1 سجل)
+            شيت الرزاين: مسجل (1 سجل)
           </span>
         </div>
         <div style={{ padding: '10px 18px', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 8 }}>

@@ -135,14 +135,14 @@ function* walk(workbook: XLSX.WorkBook, ctx: Ctx, onlySheet?: string): Generator
       }
       const key = `${nid}|${acc}`;
       base.import_account = ctx.accText(acc);
-      if (seen.has(key)) { yield { sheet: name, hasNid: true, notes: [], dataRows: 0, row: { ...base, category: 'duplicate', reason: `نفس الرقم القومي والـ Account مكرر، أول ظهور في الصف ${seen.get(key)}` } }; continue; }
+      if (seen.has(key)) { yield { sheet: name, hasNid: true, notes: [], dataRows: 0, row: { ...base, category: 'duplicate', reason: `نفس الرقم القومي والشركة مكرر، أول ظهور في الصف ${seen.get(key)}` } }; continue; }
       seen.set(key, rowNo);
       const hits = ctx.byNid.get(nid);
       if (!hits) { yield { sheet: name, hasNid: true, notes: [], dataRows: 0, row: { ...base, category: 'new', reason: 'الرقم القومي غير موجود في النظام، سيُنشأ موظف جديد' } }; continue; }
       const same = hits.find((h) => h.account_id === acc);
-      if (same) { yield { sheet: name, hasNid: true, notes: [], dataRows: 0, row: { ...base, category: 'matched', employee_id: same.id, reason: 'موجود بنفس الـ Account، سيُحدَّث' } }; continue; }
+      if (same) { yield { sheet: name, hasNid: true, notes: [], dataRows: 0, row: { ...base, category: 'matched', employee_id: same.id, reason: 'موجود بنفس الشركة، سيُحدَّث' } }; continue; }
       const h0 = hits[0];
-      yield { sheet: name, hasNid: true, notes: [], dataRows: 0, row: { ...base, category: 'held_other_account', employee_id: h0.id, existing_account: h0.company_account, reason: `موجود في Account آخر (${h0.company_account || 'غير معروف'})، لن يُنقل تلقائيًا` } };
+      yield { sheet: name, hasNid: true, notes: [], dataRows: 0, row: { ...base, category: 'held_other_account', employee_id: h0.id, existing_account: h0.company_account, reason: `موجود في الشركة آخر (${h0.company_account || 'غير معروف'})، لن يُنقل تلقائيًا` } };
     }
   }
 }
@@ -249,7 +249,7 @@ export async function validateOverrides(workbook: XLSX.WorkBook, accountId: numb
     if (!x || !inp) { rejected.push({ national_id: nid, reason: 'الرقم القومي ليس في صفوف الشركة غير المعروفة في هذا الملف' }); continue; }
     const normalOk = x.approvable && x.suggested_account_id === w.account_id;
     const manualOk = !!w.manual && x.status === 'conflict' && x.candidate_accounts.includes(w.account_id);
-    if (!normalOk && !manualOk) { rejected.push({ national_id: nid, reason: 'الدليل لا يدعم هذا الـ Account' }); continue; }
+    if (!normalOk && !manualOk) { rejected.push({ national_id: nid, reason: 'الدليل لا يدعم هذا الشركة' }); continue; }
     ok.set(nid, w.account_id);
     verified.push({ national_id: nid, account_id: w.account_id, manual: manualOk && !normalOk, name: inp.name, code: inp.code, status: x.status, evidence: x.evidence });
   }

@@ -108,7 +108,7 @@ function lightCell(text: string, bold: boolean): string {
 export function backFooterXml(f: LetterFields): string {
   const nb = ['top','left','bottom','right','insideH','insideV']
     .map(s => `<w:${s} w:val="none" w:sz="0" w:space="0" w:color="auto" />`).join('');
-  const labels = ['المحافظة', 'المنطقة', 'الإدارة', 'تاريخ الطباعة', 'الأكونت'];
+  const labels = ['المحافظة', 'المنطقة', 'الإدارة', 'تاريخ الطباعة', 'الشركة'];
   const values = [f.governorate, f.region, f.department, noBreakDate(f.printDate), f.accountName];
   const row1 = '<w:tr>' + labels.map(t => lightCell(t, true)).join('') + '</w:tr>';
   const row2 = '<w:tr>' + values.map(v => lightCell(v, false)).join('') + '</w:tr>';

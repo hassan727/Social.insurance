@@ -325,13 +325,13 @@ export default function HistoryPage() {
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span style={{ color: 'var(--ink-3)' }}>سجلات بأرقام تأمينية صالحة:</span>
                       <strong style={{ color: 'var(--success)', fontFamily: 'monospace' }}>
-                        {stats ? stats.incoming_insurance.valid_insurance_number.toLocaleString('en-GB') : '—'}
+                        {stats ? stats.incoming_insurance.valid_insurance_number.toLocaleString('en-GB') : 'لا توجد قيمة مسجلة'}
                       </strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span style={{ color: 'var(--ink-3)' }}>سجلات بدون أرقام تأمينية:</span>
                       <strong style={{ color: 'var(--danger)', fontFamily: 'monospace' }}>
-                        {stats ? stats.incoming_insurance.null_insurance_number.toLocaleString('en-GB') : '—'}
+                        {stats ? stats.incoming_insurance.null_insurance_number.toLocaleString('en-GB') : 'لا توجد قيمة مسجلة'}
                       </strong>
                     </div>
                   </div>
@@ -344,7 +344,7 @@ export default function HistoryPage() {
                     style={{ width: '100%', padding: '10px 16px', borderRadius: 10, background: 'var(--primary-soft-a18)', border: '1px solid var(--brand-wash-5)', color: 'var(--primary-2)', fontWeight: 800, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
                   >
                     <ArrowRightLeft style={{ width: 16, height: 16 }} />
-                    مزامنة الأرقام التأمينية مع الماستر الآن
+                    مزامنة الأرقام التأمينية مع السجل الأساسي للموظف الآن
                   </button>
 
                   <button
@@ -379,13 +379,13 @@ export default function HistoryPage() {
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span style={{ color: 'var(--ink-3)' }}>استقالات مسجل بها تاريخ فعلي:</span>
                       <strong style={{ color: 'var(--warn)', fontFamily: 'monospace' }}>
-                        {stats ? stats.resignation.with_date.toLocaleString('en-GB') : '—'}
+                        {stats ? stats.resignation.with_date.toLocaleString('en-GB') : 'لا توجد قيمة مسجلة'}
                       </strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span style={{ color: 'var(--ink-3)' }}>موظفون مسجلون كمستقيلين في الماستر:</span>
+                      <span style={{ color: 'var(--ink-3)' }}>موظفون مسجلون كمستقيلين في السجل الأساسي للموظف:</span>
                       <strong style={{ color: 'var(--pink-tone-3)', fontFamily: 'monospace' }}>
-                        {stats ? stats.employees_master.resigned_count.toLocaleString('en-GB') : '—'}
+                        {stats ? stats.employees_master.resigned_count.toLocaleString('en-GB') : 'لا توجد قيمة مسجلة'}
                       </strong>
                     </div>
                   </div>
@@ -398,7 +398,7 @@ export default function HistoryPage() {
                     style={{ width: '100%', padding: '10px 16px', borderRadius: 10, background: 'var(--warn-a18)', border: '1px solid var(--warn-a4-4)', color: 'var(--warn)', fontWeight: 800, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
                   >
                     <ArrowRightLeft style={{ width: 16, height: 16 }} />
-                    مزامنة وتحديث حالة المستقيلين في الماستر
+                    مزامنة وتحديث حالة المستقيلين في السجل الأساسي للموظف
                   </button>
 
                   <button
@@ -433,13 +433,13 @@ export default function HistoryPage() {
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span style={{ color: 'var(--ink-3)' }}>الصفوف النشطة المفعلة (أحدث رفع):</span>
                       <strong style={{ color: 'var(--info)', fontFamily: 'monospace' }}>
-                        {stats ? stats.sheet_data.active_latest.toLocaleString('en-GB') : '—'}
+                        {stats ? stats.sheet_data.active_latest.toLocaleString('en-GB') : 'لا توجد قيمة مسجلة'}
                       </strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span style={{ color: 'var(--ink-3)' }}>الصفوف المكررة السابقة (غير نشطة):</span>
                       <strong style={{ color: stats && stats.sheet_data.duplicates_inactive > 0 ? 'var(--danger)' : 'var(--success)', fontFamily: 'monospace' }}>
-                        {stats ? stats.sheet_data.duplicates_inactive.toLocaleString('en-GB') : '—'}
+                        {stats ? stats.sheet_data.duplicates_inactive.toLocaleString('en-GB') : 'لا توجد قيمة مسجلة'}
                       </strong>
                     </div>
                   </div>
@@ -474,7 +474,7 @@ export default function HistoryPage() {
                         <ShieldCheck style={{ width: 20, height: 20 }} />
                       </div>
                       <div>
-                        <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>الدليل الموحد الشامل (الماستر)</h3>
+                        <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>الدليل الموحد الشامل (السجل الأساسي للموظف)</h3>
                         <span style={{ fontSize: 11, color: 'var(--ink-4)', fontFamily: 'monospace' }}>employees_master</span>
                       </div>
                     </div>
@@ -487,13 +487,13 @@ export default function HistoryPage() {
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span style={{ color: 'var(--ink-3)' }}>موظفون برقم تأميني مكتمل:</span>
                       <strong style={{ color: 'var(--success)', fontFamily: 'monospace' }}>
-                        {stats ? stats.employees_master.with_insurance_number.toLocaleString('en-GB') : '—'}
+                        {stats ? stats.employees_master.with_insurance_number.toLocaleString('en-GB') : 'لا توجد قيمة مسجلة'}
                       </strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span style={{ color: 'var(--ink-3)' }}>موظفون بدون رقم تأميني:</span>
                       <strong style={{ color: stats && stats.employees_master.null_insurance_number > 0 ? 'var(--danger)' : 'var(--success)', fontFamily: 'monospace' }}>
-                        {stats ? stats.employees_master.null_insurance_number.toLocaleString('en-GB') : '—'}
+                        {stats ? stats.employees_master.null_insurance_number.toLocaleString('en-GB') : 'لا توجد قيمة مسجلة'}
                       </strong>
                     </div>
                   </div>
@@ -549,7 +549,7 @@ export default function HistoryPage() {
                         {(log.rows_accepted || 0).toLocaleString('en-GB')}
                       </td>
                       <td style={{ padding: '16px 20px', color: 'var(--ink-4)', fontSize: 12, maxWidth: 300 }}>
-                        {log.notes || '—'}
+                        {log.notes || 'لا توجد قيمة مسجلة'}
                       </td>
                       <td style={{ padding: '16px 20px', textAlign: 'center' }}>
                         <button

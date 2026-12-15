@@ -39,10 +39,10 @@ export interface EnrichedSearchHistoryRecord {
 
 const PURPOSE_LABELS: Record<string, string> = {
   general: 'بحث عام',
-  s1: 'س1 — تسجيل جديد',
-  s6: 'س6 — إنهاء اشتراك',
+  s1: 'س١ — تسجيل جديد',
+  s6: 'س٦ — إنهاء اشتراك',
   details: 'تفاصيل كاملة',
-  discrepancy: 'مناقضة ⚠️',
+  discrepancy: 'مناقضة ',
   supplied: 'تم التوريد',
   archives: 'الأرشيف',
 };
@@ -164,7 +164,7 @@ export async function GET(request: NextRequest) {
 
       // S1 Readiness
       let s1Readiness = '—';
-      if (s1Info.status === 'calculated') s1Readiness = `جاهز س1 (${str(s1Info.calculatedDate || s1Info.recordedDate)})`;
+      if (s1Info.status === 'calculated') s1Readiness = `جاهز س١ (${str(s1Info.calculatedDate || s1Info.recordedDate)})`;
       else if (s1Info.status === 'recorded') s1Readiness = `مسجل (${str(s1Info.recordedDate || s1Info.calculatedDate)})`;
       else if (s1Info.status === 'manual_review') s1Readiness = 'يحتاج مراجعة';
 
@@ -173,7 +173,7 @@ export async function GET(request: NextRequest) {
       if (cl.res_supplied_s6) s6Readiness = 'تم التوريد فعلياً';
       else if (cl.res_ready_for_s6) s6Readiness = 'جاهز للتوريد';
       else if (record.has_resignation) s6Readiness = 'مسجل بالاستقالات';
-      else if (s6Info.status === 'active') s6Readiness = 'مفيش استقالة مسجلة';
+      else if (s6Info.status === 'active') s6Readiness = 'لا توجد استقالة مسجلة';
 
       // Insurance eligibility
       let eligibility = 'غير محدد';
@@ -183,7 +183,7 @@ export async function GET(request: NextRequest) {
         eligibilityNote = 'مسجل في الاستقالات';
       } else if (insuranceStatus.includes('مؤمن عليه')) {
         eligibility = 'مؤمن عليه';
-        eligibilityNote = 'مسجل ببرنت التأمينات';
+        eligibilityNote = 'مسجل ببيان التأمينات الاجتماعية';
       } else if (insuranceStatus.includes('مناقضة')) {
         eligibility = 'مناقضة';
         eligibilityNote = discrepancyNote || 'يحتاج استيفاء';
@@ -228,7 +228,7 @@ export async function GET(request: NextRequest) {
     // Filter by purpose if specified
     if (purposeFilter && purposeFilter !== 'all') {
       if (purposeFilter === 's1') {
-        enriched = enriched.filter((r) => r.search_purpose === 's1' || r.s1_readiness.includes('س1') || r.insurance_status?.includes('تجهيز'));
+        enriched = enriched.filter((r) => r.search_purpose === 's1' || r.s1_readiness.includes('س١') || r.insurance_status?.includes('تجهيز'));
       } else if (purposeFilter === 's6') {
         enriched = enriched.filter((r) => r.search_purpose === 's6' || r.has_resignation || r.s6_readiness.includes('توريد') || r.s6_readiness.includes('استقالات'));
       } else if (purposeFilter === 'discrepancy' || purposeFilter === 'مناقضة') {
@@ -736,10 +736,10 @@ async function syncEmployeeWithDatabase(params: {
         p_by: 'شاشة البحث',
         p_reason: 'تعديل من شاشة البحث',
       });
-      if (coreErr) throw new Error(`فشل تعديل الماستر: ${coreErr.message}`);
+      if (coreErr) throw new Error(`فشل تعديل السجل الأساسي للموظف: ${coreErr.message}`);
       const res = core as unknown as { success?: boolean; error?: string; holder_name?: string } | null;
       if (!res || res.success !== true) {
-        throw new Error(`لم يتم تعديل الماستر (${res?.error ?? 'unknown'})${res?.holder_name ? ` — مسجل باسم ${res.holder_name}` : ''}`);
+        throw new Error(`لم يتم تعديل السجل الأساسي للموظف (${res?.error ?? 'unknown'})${res?.holder_name ? ` — مسجل باسم ${res.holder_name}` : ''}`);
       }
     }
   } else {

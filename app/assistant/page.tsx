@@ -20,7 +20,7 @@ type AssistantAnswer = {
 type Turn = { question: string; answer: AssistantAnswer };
 
 const SUGGESTIONS = [
-  'كم موظف في كل Account؟',
+  'كم موظف في كل الشركة؟',
   'من الموظفون الذين ليس لهم رقم تأميني؟',
   'من استقال الشهر الماضي؟',
   'هل توجد أرقام قومية مكررة؟',
@@ -39,11 +39,11 @@ function columnsOf(rows: AssistantRow[]): string[] {
 const COLUMN_LABELS: Record<string, string> = {
   account: 'Account',
   employees: 'عدد الموظفين',
-  employee_code: 'الكود',
+  employee_code: 'الرقم الوظيفي',
   employee_name: 'الاسم',
   company_account: 'Account',
-  current_status: 'الحالة',
-  status: 'الحالة',
+  current_status: 'حالة العمل',
+  status: 'حالة العمل',
   insurance_number: 'رقم التأمين',
   insurance_status: 'حالة التأمين',
   insurance_start_date: 'بداية التأمين',
@@ -68,7 +68,7 @@ const COLUMN_LABELS: Record<string, string> = {
 };
 
 function cell(value: unknown): string {
-  if (value === null || value === undefined) return '—';
+  if (value === null || value === undefined) return 'لا توجد قيمة مسجلة';
   if (typeof value === 'boolean') return value ? 'نعم' : 'لا';
   if (typeof value === 'object') return JSON.stringify(value);
   return String(value);
@@ -287,7 +287,7 @@ export default function AssistantPage() {
           }}
           rows={3}
           maxLength={500}
-          placeholder="مثال: كام موظف في مودرن جاز مالهمش رقم تأميني؟"
+          placeholder="مثال: كم موظف في مودرن جاز بلا رقم تأميني؟"
           className="input-dark"
           style={{
             padding: '0.85rem 1rem',

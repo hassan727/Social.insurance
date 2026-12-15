@@ -97,7 +97,7 @@ function CrossAccountConflictItem({ sheet, c }: { sheet: string; c: { national_i
           to_company_account: c.import_account,
           effective_date: date,
           change_type: 'account_transfer',
-          change_reason: reason.trim() || `تأكيد نقل بعد تعارض الـ Accounts في استيراد ورقة ${sheet}`,
+          change_reason: reason.trim() || `تأكيد نقل بعد تعارض الشركات في استيراد ورقة ${sheet}`,
           confirmed_by: reviewer.trim(),
           expected_current_company: c.existing_account ?? null,
         }),
@@ -129,7 +129,7 @@ function CrossAccountConflictItem({ sheet, c }: { sheet: string; c: { national_i
   return (
     <div style={{ margin: '0 0 4px' }}>
       <p style={{ fontSize: 12, color: 'var(--danger)', margin: 0, lineHeight: 1.6 }}>
-        [{sheet}] تعارض الـ Accounts: {c.employee_name || c.national_id || 'صف'} — السجل الحالي {c.existing_account || ''} والصف {c.import_account || ''}؛ لم يُنقل تلقائيًا
+        [{sheet}] تعارض الشركات: {c.employee_name || c.national_id || 'صف'} — السجل الحالي {c.existing_account || ''} والصف {c.import_account || ''}؛ لم يُنقل تلقائيًا
       </p>
       {done ? (
         <p style={{ fontSize: 12, color: 'var(--success)', margin: '4px 0 0', lineHeight: 1.6 }}>{done}</p>
@@ -252,7 +252,7 @@ export default function SmartImportPage() {
       return;
     }
     if (!companyAccount) {
-      toast.error('يرجى اختيار Account الشركة صراحةً أولاً');
+      toast.error('يرجى اختيار الشركة صراحةً أولاً');
       return;
     }
 
@@ -449,7 +449,7 @@ export default function SmartImportPage() {
     const chosen = approvals.get(nid);
     const chosenText = chosen !== undefined ? (res.candidate_texts[String(chosen)] || res.suggested_account_text) : null;
     const undo = (
-      <button type="button" onClick={() => unapproveOne(nid)} aria-label={`إلغاء اختيار Account ${r.name || nid}`} style={{ fontSize: 12, padding: '6px 12px', borderRadius: 8, border: '1px solid var(--success)', background: 'var(--success-a1-3)', color: 'var(--success)', fontWeight: 800, cursor: 'pointer' }}>
+      <button type="button" onClick={() => unapproveOne(nid)} aria-label={`إلغاء اختيار الشركة ${r.name || nid}`} style={{ fontSize: 12, padding: '6px 12px', borderRadius: 8, border: '1px solid var(--success)', background: 'var(--success-a1-3)', color: 'var(--success)', fontWeight: 800, cursor: 'pointer' }}>
         تم {manualNids.has(nid) ? 'الاختيار اليدوي' : 'الاعتماد'} ({chosenText}). إلغاء
       </button>
     );
@@ -457,13 +457,13 @@ export default function SmartImportPage() {
     if (chosen !== undefined) main = undo;
     else if (res.approvable) {
       main = (
-        <button type="button" className="btn-primary" onClick={() => approveOne(r)} aria-label={`اعتماد Account ${res.suggested_account_text} للموظف ${r.name || nid}`} style={{ fontSize: 12, padding: '6px 12px', borderRadius: 8, fontWeight: 800, cursor: 'pointer' }}>
+        <button type="button" className="btn-primary" onClick={() => approveOne(r)} aria-label={`اعتماد الشركة ${res.suggested_account_text} للموظف ${r.name || nid}`} style={{ fontSize: 12, padding: '6px 12px', borderRadius: 8, fontWeight: 800, cursor: 'pointer' }}>
           اعتماد الحساب {res.suggested_account_text}
         </button>
       );
     } else if (res.status === 'conflict' && res.candidate_accounts.length > 0) {
       main = (
-        <div role="group" aria-label={`اختيار يدوي لـ Account ${r.name || nid}`} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div role="group" aria-label={`اختيار يدوي لـ الشركة ${r.name || nid}`} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <span style={{ fontSize: 12, color: 'var(--ink-2)' }}>تعارض. راجع المصادر ثم اختر بنفسك:</span>
           {res.candidate_accounts.map((a) => (
             <button key={a} type="button" onClick={() => approveOne(r, { id: a, text: res.candidate_texts[String(a)] || String(a) })} aria-label={`اختيار يدوي: حساب ${res.candidate_texts[String(a)]} للموظف ${r.name || nid}`} style={{ fontSize: 12, padding: '6px 12px', borderRadius: 8, border: '1px solid var(--primary)', background: 'var(--surface)', color: 'var(--ink-1)', fontWeight: 800, cursor: 'pointer' }}>
@@ -492,30 +492,30 @@ export default function SmartImportPage() {
     const run = async () => {
       if (!st.who.trim()) { toast.error('أدخل اسم من يؤكد التعديل'); return; }
       if (st.kind === 'account_transfer' && !st.date) { toast.error('حدد تاريخ النقل الفعلي'); return; }
-      if (!window.confirm(`سيتم تغيير حساب ${r.name || id} في الماستر من ${res.master_company_text} إلى ${toText}، مع تسجيل القيمة القديمة والجديدة. تأكيد؟`)) return;
+      if (!window.confirm(`سيتم تغيير حساب ${r.name || id} في السجل الأساسي للموظف من ${res.master_company_text} إلى ${toText}، مع تسجيل القيمة القديمة والجديدة. تأكيد؟`)) return;
       set({ busy: true });
       try {
         const resp = await fetch(`/api/employee/${res.master_employee_id}/transfer`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ to_company_account: toText, effective_date: st.kind === 'account_transfer' ? st.date : null, change_type: st.kind, change_reason: st.why.trim() || `تعديل الـ Account في الماستر بعد مراجعة تعارض مصادر (استيراد ${selectedFile?.name || ''})`, confirmed_by: st.who.trim(), expected_current_company: res.master_company_text ?? null }),
+          body: JSON.stringify({ to_company_account: toText, effective_date: st.kind === 'account_transfer' ? st.date : null, change_type: st.kind, change_reason: st.why.trim() || `تعديل الشركة في السجل الأساسي للموظف بعد مراجعة تعارض مصادر (استيراد ${selectedFile?.name || ''})`, confirmed_by: st.who.trim(), expected_current_company: res.master_company_text ?? null }),
         });
         const data = await resp.json().catch(() => ({}));
-        if (resp.ok && data.success) { set({ busy: false, done: `تم. Account الماستر الآن: ${data.current_company}. القيمة القديمة (${res.master_company_text}) محفوظة في سجل التاريخ.` }); toast.success('تم تعديل الماستر وتسجيل القديم والجديد'); }
-        else { set({ busy: false }); toast.error(resp.status === 401 ? 'يجب تسجيل الدخول أولًا' : (data.message || data.error || 'فشل تعديل الماستر')); }
+        if (resp.ok && data.success) { set({ busy: false, done: `تم. الشركة السجل الأساسي للموظف الآن: ${data.current_company}. القيمة القديمة (${res.master_company_text}) محفوظة في سجل التاريخ.` }); toast.success('تم تعديل السجل الأساسي للموظف وتسجيل القديم والجديد'); }
+        else { set({ busy: false }); toast.error(resp.status === 401 ? 'يجب تسجيل الدخول أولًا' : (data.message || data.error || 'فشل تعديل السجل الأساسي للموظف')); }
       } catch { set({ busy: false }); toast.error('فشل الاتصال بالخادم'); }
     };
     if (st.done) return <span role="status" style={{ fontSize: 12, color: 'var(--success)', fontWeight: 700 }}>{st.done}</span>;
     if (!st.open) {
       return (
-        <button type="button" onClick={() => set({ open: true })} aria-label={`تعديل Account ${r.name || id} في الماستر من ${res.master_company_text} إلى ${toText}`} style={{ fontSize: 12, padding: '6px 12px', borderRadius: 8, border: '1px dashed var(--warning, var(--warn))', background: 'var(--surface)', color: 'var(--ink-1)', fontWeight: 800, cursor: 'pointer' }}>
-          الماستر يقول {res.master_company_text}. تعديل الماستر إلى {toText}
+        <button type="button" onClick={() => set({ open: true })} aria-label={`تعديل الشركة ${r.name || id} في السجل الأساسي للموظف من ${res.master_company_text} إلى ${toText}`} style={{ fontSize: 12, padding: '6px 12px', borderRadius: 8, border: '1px dashed var(--warning, var(--warn))', background: 'var(--surface)', color: 'var(--ink-1)', fontWeight: 800, cursor: 'pointer' }}>
+          السجل الأساسي للموظف يقول {res.master_company_text}. تعديل السجل الأساسي للموظف إلى {toText}
         </button>
       );
     }
     const inp = { fontSize: 12, padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border-2)', background: 'var(--surface)', color: 'var(--ink-1)', width: '100%' } as const;
     return (
-      <div role="group" aria-label="تعديل الماستر" style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 8, border: '1px solid var(--border)', borderRadius: 8 }}>
-        <span style={{ fontSize: 12, color: 'var(--ink-1)' }}>تعديل الماستر منفصل عن الاستيراد. القديم: {res.master_company_text}. الجديد: {toText}.</span>
+      <div role="group" aria-label="تعديل السجل الأساسي للموظف" style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 8, border: '1px solid var(--border)', borderRadius: 8 }}>
+        <span style={{ fontSize: 12, color: 'var(--ink-1)' }}>تعديل السجل الأساسي للموظف منفصل عن الاستيراد. القديم: {res.master_company_text}. الجديد: {toText}.</span>
         <label style={{ fontSize: 12 }}>نوع التعديل
           <select value={st.kind} onChange={(e) => set({ kind: e.target.value })} style={inp}>
             <option value="stamp_correction">تصحيح خطأ تسجيل سابق</option>
@@ -526,7 +526,7 @@ export default function SmartImportPage() {
         <label style={{ fontSize: 12 }}>اسم من يؤكد<input value={st.who} onChange={(e) => set({ who: e.target.value })} style={inp} /></label>
         <label style={{ fontSize: 12 }}>السبب (اختياري)<input value={st.why} onChange={(e) => set({ why: e.target.value })} style={inp} /></label>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button type="button" className="btn-primary" disabled={st.busy} onClick={run} style={{ fontSize: 12, padding: '6px 12px', borderRadius: 8, fontWeight: 800 }}>{st.busy ? 'جاري التنفيذ...' : 'تأكيد تعديل الماستر'}</button>
+          <button type="button" className="btn-primary" disabled={st.busy} onClick={run} style={{ fontSize: 12, padding: '6px 12px', borderRadius: 8, fontWeight: 800 }}>{st.busy ? 'جاري التنفيذ...' : 'تأكيد تعديل السجل الأساسي للموظف'}</button>
           <button type="button" disabled={st.busy} onClick={() => set({ open: false })} style={{ fontSize: 12, padding: '6px 12px', borderRadius: 8, border: '1px solid var(--border-2)', background: 'var(--surface)', color: 'var(--ink-1)', fontWeight: 800 }}>إغلاق</button>
         </div>
       </div>
@@ -536,7 +536,7 @@ export default function SmartImportPage() {
   const saveDecisions = async () => {
     if (approvals.size === 0) return;
     if (!reviewer.trim()) { toast.error('اكتب اسم من يؤكد القرارات'); return; }
-    if (!window.confirm(`سيتم حفظ ${approvals.size} قرار في جدول قرارات المراجعة فقط. الماستر وملف الاستيراد لا يتغيران. تأكيد؟`)) return;
+    if (!window.confirm(`سيتم حفظ ${approvals.size} قرار في جدول قرارات المراجعة فقط. السجل الأساسي للموظف وملف الاستيراد لا يتغيران. تأكيد؟`)) return;
     try {
       const fd = new FormData();
       fd.append('action', 'save');
@@ -550,7 +550,7 @@ export default function SmartImportPage() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'تعذر حفظ القرارات');
       const rej = (data.rejected || []).length;
-      setSavedNote(`تم حفظ ${data.saved} قرار في جدول قرارات المراجعة${rej ? `. تم رفض ${rej} لأن الدليل لا يدعمها` : ''}. الماستر لم يتغير.`);
+      setSavedNote(`تم حفظ ${data.saved} قرار في جدول قرارات المراجعة${rej ? `. تم رفض ${rej} لأن الدليل لا يدعمها` : ''}. السجل الأساسي للموظف لم يتغير.`);
       toast.success('تم حفظ القرارات');
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'تعذر حفظ القرارات');
@@ -594,7 +594,7 @@ export default function SmartImportPage() {
         </div>
         <div role="group" aria-label="حفظ القرارات" style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 8 }}>
           <p style={{ margin: 0, fontSize: 13, lineHeight: 1.8, color: 'var(--ink-1)' }}>
-            حفظ القرارات يكتب في جدول قرارات المراجعة فقط (من قرر، أي Account، والدليل وقتها). لا يغيّر الماستر ولا الملف. {manualNids.size > 0 ? `منها ${manualNids.size} اختيار يدوي.` : ''}
+            حفظ القرارات يكتب في جدول قرارات المراجعة فقط (من قرر، أي الشركة، والدليل وقتها). لا يغيّر السجل الأساسي للموظف ولا الملف. {manualNids.size > 0 ? `منها ${manualNids.size} اختيار يدوي.` : ''}
           </p>
           <label style={{ fontSize: 13, fontWeight: 700 }}>اسم من يؤكد
             <input value={reviewer} onChange={(e) => setReviewer(e.target.value)} style={{ display: 'block', marginTop: 4, padding: '8px 10px', borderRadius: 10, border: '1px solid var(--border-2)', background: 'var(--surface)', color: 'var(--ink-1)', width: '100%', maxWidth: 360 }} />
@@ -676,7 +676,7 @@ export default function SmartImportPage() {
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
             <Building2 style={{ width: 20, height: 20, color: 'var(--primary)' }} />
-            <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--ink-1)' }}>اختر Account الشركة:</span>
+            <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--ink-1)' }}>اختر الشركة الشركة:</span>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
@@ -790,28 +790,28 @@ export default function SmartImportPage() {
                   <div role="status" aria-live="polite" style={{ margin: '0 0 18px', padding: '12px 16px', borderRadius: 12, border: '1px solid var(--border)', background: approvals.size > 0 ? 'var(--success-wash)' : 'var(--surface)', fontSize: 14, lineHeight: 1.8, color: 'var(--ink-1)' }}>
                     {approvals.size > 0
                       ? `تم اعتماد حساب ${approvals.size} شخص. لم يُكتب شيء بعد. سيُطبق الاعتماد فقط عند تنفيذ الاستيراد، ويُعاد التحقق منه وقتها.`
-                      : 'لا توجد اعتمادات Accounts. صفوف الشركة غير المعروفة ستبقى معلّقة ولن تُستورد.'}
+                      : 'لا توجد اعتمادات الشركات. صفوف الشركة غير المعروفة ستبقى معلّقة ولن تُستورد.'}
                   </div>
                   <StatCards label="ملخص المعاينة" selectedKey={openCategory} onSelect={(k) => setOpenCategory((cur) => (cur === k ? null : k))} items={[
                     { key: 'new', label: 'جديد', value: t.new_people, tone: 'success', hint: 'رقم قومي غير موجود في النظام' },
-                    { key: 'matched', label: 'مطابق', value: t.matched, tone: 'primary', hint: 'موجود بنفس الـ Account' },
-                    { key: 'held_other_account', label: 'معلّق لـ Account آخر', value: t.held_other_account, tone: 'warn', hint: 'موجود في Account مختلف ويحتاج مراجعة' },
+                    { key: 'matched', label: 'مطابق', value: t.matched, tone: 'primary', hint: 'موجود بنفس الشركة' },
+                    { key: 'held_other_account', label: 'معلّق لـ الشركة آخر', value: t.held_other_account, tone: 'warn', hint: 'موجود في الشركة مختلف ويحتاج مراجعة' },
                     { key: 'held_company_cell', label: 'معلّق: شركة غير معروفة', value: t.held_company_cell, tone: 'warn', hint: 'خلية الشركة فارغة أو غير معروفة' },
                     { key: 'no_valid_nid', label: 'بدون رقم قومي صحيح', value: t.rows_without_valid_nid, tone: 'danger', hint: 'لن يتم استيرادها' },
-                    { key: 'duplicate', label: 'مكرر داخل الملف', value: t.duplicate_rows_in_file, tone: 'muted', hint: 'نفس الرقم القومي والـ Account مرة أخرى' },
+                    { key: 'duplicate', label: 'مكرر داخل الملف', value: t.duplicate_rows_in_file, tone: 'muted', hint: 'نفس الرقم القومي والشركة مرة أخرى' },
                     { label: 'أخطاء قراءة الملف', value: 0, tone: 'muted', hint: 'تمت قراءة الملف كاملًا' },
                     { label: 'إجمالي الصفوف', value: t.data_rows, tone: 'muted', hint: `${previewData.analysis.sheets.length} ورقة` },
                   ]} />
                   {openCategory && (() => {
-                    const labels: Record<string, string> = { new: 'جديد', matched: 'مطابق', held_other_account: 'معلّق لـ Account آخر', held_company_cell: 'معلّق: شركة غير معروفة', no_valid_nid: 'بدون رقم قومي صحيح', duplicate: 'مكرر داخل الملف' };
+                    const labels: Record<string, string> = { new: 'جديد', matched: 'مطابق', held_other_account: 'معلّق لـ الشركة آخر', held_company_cell: 'معلّق: شركة غير معروفة', no_valid_nid: 'بدون رقم قومي صحيح', duplicate: 'مكرر داخل الملف' };
                     return (
                       <ImportRowsPanel
                         title={labels[openCategory]}
                         categoryKey={openCategory}
                         statusOptions={openCategory === 'held_company_cell' ? [{ value: 'certain', label: 'مؤكد' }, { value: 'probable', label: 'محتمل' }, { value: 'review', label: 'يحتاج مراجعة' }, { value: 'conflict', label: 'تعارض' }, { value: 'none', label: 'بدون دليل' }] : undefined}
                         extraColumns={openCategory === 'held_company_cell' ? [
-                          { header: 'الـ Account المقترح', render: (r: DetailRow) => r.resolution ? <strong>{r.resolution.suggested_account_text && r.resolution.suggested_account_id ? r.resolution.suggested_account_text : 'لا يوجد اقتراح'} ({STATUS_WORD[r.resolution.status] || r.resolution.status})</strong> : '-' },
-                          { header: 'مصدر كل دليل', render: (r: DetailRow) => r.resolution && r.resolution.sources.length ? <ul style={{ margin: 0, paddingInlineStart: 16, lineHeight: 1.7 }}>{r.resolution.sources.map((x, i) => <li key={i}>{x.source}: حساب {x.account_text || '-'}. الملف: {x.file_name || 'غير معروف'}. الورقة: {x.sheet_name || 'غير محددة'}. {x.months ? `الأشهر: ${x.months}. ` : ''}{x.detail ? `الحالة: ${x.detail}. ` : ''}{x.imported_at ? `استُورد في ${x.imported_at}. ` : ''}{x.row_text ? `رقم الصف في الورقة: ${x.row_text}.` : 'رقم الصف: غير متوفر لهذا النوع من السجلات.'}</li>)}</ul> : '-' },
+                          { header: 'الشركة المقترح', render: (r: DetailRow) => r.resolution ? <strong>{r.resolution.suggested_account_text && r.resolution.suggested_account_id ? r.resolution.suggested_account_text : 'لا يوجد اقتراح'} ({STATUS_WORD[r.resolution.status] || r.resolution.status})</strong> : '-' },
+                          { header: 'مصدر كل دليل', render: (r: DetailRow) => r.resolution && r.resolution.sources.length ? <ul style={{ margin: 0, paddingInlineStart: 16, lineHeight: 1.7 }}>{r.resolution.sources.map((x, i) => <li key={i}>{x.source}: حساب {x.account_text || '-'}. الملف: {x.file_name || 'غير معروف'}. الورقة: {x.sheet_name || 'غير محددة'}. {x.months ? `الأشهر: ${x.months}. ` : ''}{x.detail ? `التفصيل: ${x.detail}. ` : ''}{x.imported_at ? `استُورد في ${x.imported_at}. ` : ''}{x.row_text ? `رقم الصف في الورقة: ${x.row_text}.` : 'رقم الصف: غير متوفر لهذا النوع من السجلات.'}</li>)}</ul> : '-' },
                           { header: 'الدليل', render: (r: DetailRow) => r.resolution ? <ul style={{ margin: 0, paddingInlineStart: 16, lineHeight: 1.7 }}>{r.resolution.evidence.map((e, i) => <li key={i}>{e}</li>)}</ul> : '-' },
                         ] : undefined}
                         renderCard={openCategory === 'held_company_cell' ? (r, act) => <ReviewCard r={r} statusWord={r.resolution ? (STATUS_WORD[r.resolution.status] || r.resolution.status) : '-'} action={act} /> : undefined}
@@ -855,7 +855,7 @@ export default function SmartImportPage() {
                       { key: 'data_rows', label: 'إجمالي الصفوف' },
                       { key: 'new_people', label: 'جديد' },
                       { key: 'matched', label: 'مطابق' },
-                      { key: 'held_other_account', label: 'معلّق لـ Account آخر' },
+                      { key: 'held_other_account', label: 'معلّق لـ الشركة آخر' },
                       { key: 'held_company_cell', label: 'معلّق: شركة غير معروفة' },
                       { key: 'rows_without_valid_nid', label: 'بدون رقم قومي صحيح' },
                       { key: 'duplicate_rows_in_file', label: 'مكرر داخل الملف' },
@@ -1077,13 +1077,13 @@ export default function SmartImportPage() {
               { label: 'موظف محدث', value: importResult.summary.total_updated_employees, tone: 'primary' },
               { label: 'صفوف متخطاة', value: importResult.summary.total_skipped_rows, tone: 'danger' },
               { label: 'أخطاء', value: importResult.summary.total_errors || 0, tone: 'warn' },
-              { label: 'تعارض Account آخر', value: importResult.summary.total_cross_account_conflicts || 0, tone: 'warn', hint: 'لم يتم نقلها، تحتاج مراجعة' },
+              { label: 'تعارض الشركة آخر', value: importResult.summary.total_cross_account_conflicts || 0, tone: 'warn', hint: 'لم يتم نقلها، تحتاج مراجعة' },
               { label: 'أوراق ناجحة بالكامل', value: `${importResult.summary.sheets_success} من ${importResult.summary.total_sheets_imported}`, tone: 'muted', hint: (importResult.summary.sheets_partial || 0) > 0 ? `${importResult.summary.sheets_partial} جزئيًا` : undefined },
             ]} />
 
             <p style={{ fontSize: 15, color: 'var(--ink-1)', padding: '14px 16px', borderRadius: 12, background: 'var(--surface)', border: '1px solid var(--border)', lineHeight: 1.7, margin: '0 0 24px' }}>
               {importResult.message}
-              {(importResult.approvals_applied || 0) > 0 ? ` تم تطبيق اعتماد الـ Account على ${importResult.approvals_applied} شخص.` : ''}
+              {(importResult.approvals_applied || 0) > 0 ? ` تم تطبيق اعتماد الشركة على ${importResult.approvals_applied} شخص.` : ''}
               {(importResult.approvals_rejected || []).length > 0 ? ` تم رفض ${importResult.approvals_rejected!.length} اعتماد لأن الدليل لم يعد يدعمه.` : ''}
             </p>
 
@@ -1102,8 +1102,8 @@ export default function SmartImportPage() {
                     { key: 'u', label: 'محدث' },
                     { key: 'sk', label: 'متخطى' },
                     { key: 'er', label: 'أخطاء' },
-                    { key: 'cf', label: 'تعارض Account آخر' },
-                    { key: 'ok', label: 'الحالة' },
+                    { key: 'cf', label: 'تعارض الشركة آخر' },
+                    { key: 'ok', label: 'النتيجة' },
                   ]}
                   rows={entries.map(([sheet, r]) => ({
                     name: sheet,

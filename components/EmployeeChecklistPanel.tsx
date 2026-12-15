@@ -102,7 +102,7 @@ const INSURANCE_OPTIONS: { value: InsuranceStatusOption; label: string; color: s
   },
   {
     value: 'مناقضة',
-    label: '⚠️ مناقضة',
+    label: 'مناقضة',
     color: 'var(--warn)',
     bg: 'var(--warn-a1-3)',
     border: 'var(--warn-a4-3)',
@@ -229,7 +229,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
       skillTest: isDocPresent(archDocs?.skillTest),
       scan: isDocPresent(archDocs?.scan),
     },
-    archives_supply_status: String(archDocs?.raw?.['حاله التوريد'] || '—'),
+    archives_supply_status: String(archDocs?.raw?.['حاله التوريد'] || 'لا توجد قيمة مسجلة'),
     archives_supply_date: String(archDocs?.raw?.['تاريخ التوريد'] || today()),
     res_ready_for_s6: false,
     res_supplied_s6: false,
@@ -440,7 +440,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                 }}
               >
                 <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--warn)', display: 'block', marginBottom: 8 }}>
-                  ⚠️ نوع / سبب المناقضة (مطلوب)
+                  نوع / سبب المناقضة (مطلوب)
                 </label>
                 <textarea
                   value={state.discrepancy_note}
@@ -586,8 +586,8 @@ export default function EmployeeChecklistPanel({ details }: Props) {
       <div style={{ borderRadius: 14, overflow: 'hidden', border: `1px solid ${hasResignation ? 'var(--pink-a4)' : 'var(--ink-wash-5)'}` }}>
         <SectionHeader
           icon={FileCheck}
-          title="شيت الاستقالات — س6 والتوريد"
-          badge={hasResignation ? 'مسجل في RES' : state.res_ready_for_s6 ? 'جاهز للتوريد' : 'مفيش استقالة مسجلة'}
+          title="شيت الاستقالات — س٦ والتوريد"
+          badge={hasResignation ? 'مسجل في RES' : state.res_ready_for_s6 ? 'جاهز للتوريد' : 'لا توجد استقالة مسجلة'}
           badgeColor={hasResignation || state.res_ready_for_s6 ? 'var(--danger)' : 'var(--success)'}
           expanded={openSections.res}
           onToggle={() => toggleSection('res')}
@@ -600,9 +600,9 @@ export default function EmployeeChecklistPanel({ details }: Props) {
               <div style={{ padding: '10px 14px', borderRadius: 10, background: 'var(--pink-a08-3)', border: '1px solid var(--pink-a3-2)', fontSize: 12, color: 'var(--danger)' }}>
                 {details.resignation.records?.[0] && (
                   <div style={{ marginTop: 4, fontSize: 11, color: 'var(--ink-4)' }}>
-                    تاريخ الاستقالة: {String(details.resignation.records[0].resignation_date ?? '—')} |
-                    آخر يوم: {String(details.resignation.records[0].last_working_day ?? '—')} |
-                    النوع: {String(details.resignation.records[0].resignation_type ?? '—')}
+                    تاريخ الاستقالة: {String(details.resignation.records[0].resignation_date ?? 'لا توجد قيمة مسجلة')} |
+                    آخر يوم: {String(details.resignation.records[0].last_working_day ?? 'لا توجد قيمة مسجلة')} |
+                    النوع: {String(details.resignation.records[0].resignation_type ?? 'لا توجد قيمة مسجلة')}
                   </div>
                 )}
               </div>
@@ -610,16 +610,16 @@ export default function EmployeeChecklistPanel({ details }: Props) {
 
             {!details.resignation?.found && (
               <div style={{ padding: '10px 14px', borderRadius: 10, background: 'var(--success-a06-2)', border: '1px solid var(--success-a2)', fontSize: 12, color: 'var(--success)' }}>
-                مفيش استقالة مسجلة
+                لا توجد استقالة مسجلة
               </div>
             )}
 
             {/* S6 calculation summary */}
             {details.s6_calculation && (
               <div style={{ padding: '10px 14px', borderRadius: 10, background: 'var(--shadow-wash-2)', border: '1px solid var(--ink-wash-5)', fontSize: 12 }}>
-                <div style={{ color: 'var(--ink-4)', marginBottom: 4, fontWeight: 700 }}>نهاية الاشتراك (س6):</div>
+                <div style={{ color: 'var(--ink-4)', marginBottom: 4, fontWeight: 700 }}>نهاية الاشتراك (س٦):</div>
                 <div style={{ color: (details.resolved?.s6?.date || details.s6_calculation.calculatedDate) ? 'var(--danger)' : 'var(--ink-3)', fontFamily: 'monospace', fontWeight: 800 }}>
-                  {details.resolved?.s6?.date ? dmy(details.resolved.s6.date) : (details.s6_calculation.calculatedDate ? dmy(details.s6_calculation.calculatedDate) : (details.s6_calculation.message || '—'))}
+                  {details.resolved?.s6?.date ? dmy(details.resolved.s6.date) : (details.s6_calculation.calculatedDate ? dmy(details.s6_calculation.calculatedDate) : (details.s6_calculation.message || 'لا توجد قيمة مسجلة'))}
                 </div>
               </div>
             )}
@@ -648,7 +648,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                 </div>
                 <div>
                   <div style={{ fontSize: 13, fontWeight: 800, color: state.res_ready_for_s6 ? 'var(--danger)' : 'var(--ink-2)' }}>
-                    جاهز لتوريد س6 (تم التجهيز)
+                    جاهز لتوريد س٦ (تم التجهيز)
                   </div>
                 </div>
               </label>
@@ -675,7 +675,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                 </div>
                 <div>
                   <div style={{ fontSize: 13, fontWeight: 800, color: state.res_supplied_s6 ? 'var(--primary)' : 'var(--ink-2)' }}>
-                    تم توريد س6 فعلياً
+                    تم توريد س٦ فعلياً
                   </div>
                 </div>
               </label>
@@ -704,7 +704,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                 </div>
                 <div>
                   <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-4)', display: 'block', marginBottom: 6 }}>
-                    تاريخ توريد س6
+                    تاريخ توريد س٦
                   </label>
                   <input
                     type="date"
@@ -796,7 +796,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                 />
               </div>
               <div>
-                <label style={{ fontSize: 11, color: 'var(--ink-4)', display: 'block', marginBottom: 4, fontWeight: 700 }}>الكود</label>
+                <label style={{ fontSize: 11, color: 'var(--ink-4)', display: 'block', marginBottom: 4, fontWeight: 700 }}>الرقم الوظيفي</label>
                 <input
                   type="text"
                   value={state.new_employee_data.code}
@@ -897,14 +897,14 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                       color: 'var(--ink-0)', fontSize: 12, fontFamily: 'inherit', outline: 'none',
                     }}
                   >
-                    <option value="" style={{ background: 'var(--surface)' }}>-- اختر --</option>
+                    <option value="" style={{ background: 'var(--surface)' }}>اختر</option>
                     {REQUEST_TYPES.map((t) => (
                       <option key={t} value={t} style={{ background: 'var(--surface)' }}>{t}</option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label style={{ fontSize: 11, color: 'var(--ink-4)', display: 'block', marginBottom: 4, fontWeight: 700 }}>الحالة</label>
+                  <label style={{ fontSize: 11, color: 'var(--ink-4)', display: 'block', marginBottom: 4, fontWeight: 700 }}>حالة الاستمارة</label>
                   <select
                     value={state.request_status}
                     onChange={(e) => update('request_status', e.target.value)}
@@ -1012,7 +1012,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
         ) : saved ? (
           <>
             <CheckCircle2 style={{ width: 18, height: 18, color: 'var(--success)' }} />
-            <span>تم الحفظ ✓</span>
+            <span>تم الحفظ </span>
           </>
         ) : (
           <>

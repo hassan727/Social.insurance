@@ -45,9 +45,9 @@ interface InsuranceConflict {
 const ACCOUNTS = ['ALL', 'EG', 'MG'];
 
 const dmy = (v?: string | null) => {
-  if (!v) return '—';
+  if (!v) return 'لا توجد قيمة مسجلة';
   const d = new Date(v);
-  if (Number.isNaN(d.getTime())) return '—';
+  if (Number.isNaN(d.getTime())) return 'لا توجد قيمة مسجلة';
   const p = (n: number) => String(n).padStart(2, '0');
   return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`;
 };
@@ -115,7 +115,7 @@ export default function ConflictReviewPage() {
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.error || 'تعذر الحفظ');
-      toast.success(`تم حفظ ${value} في الماستر`);
+      toast.success(`تم حفظ ${value} في السجل الأساسي للموظف`);
       await loadInsurance();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'تعذر الحفظ');
@@ -135,7 +135,7 @@ export default function ConflictReviewPage() {
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.error || 'تعذر الحفظ');
-      toast.success(action === 'reviewed' ? 'تم تسجيل المراجعة، ولم يُغيَّر شيء في الماستر' : 'تم الحفظ في الماستر');
+      toast.success(action === 'reviewed' ? 'تم تسجيل المراجعة، ولم يُغيَّر شيء في السجل الأساسي للموظف' : 'تم الحفظ في السجل الأساسي للموظف');
       await load();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'تعذر الحفظ');
@@ -160,7 +160,7 @@ export default function ConflictReviewPage() {
         </button>
       </div>
       <p style={{ margin: '0 0 14px', fontSize: 12.5, color: 'var(--ink-3, var(--text-muted))' }}>
-        كل تعارض معروض باسم الموظف، والقيمتين المختلفتين، ومكان القيمة في الشيت: الورقة ورقم الصف والعمود. اعتماد أي قيمة يحفظها في الماستر فورًا، والتعديل في جوجل شيت يظل بيدك.
+        كل تعارض معروض باسم الموظف، والقيمتين المختلفتين، ومكان القيمة في الشيت: الورقة ورقم الصف والعمود. اعتماد أي قيمة يحفظها في السجل الأساسي للموظف فورًا، والتعديل في جوجل شيت يظل بيدك.
       </p>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
@@ -176,7 +176,7 @@ export default function ConflictReviewPage() {
               color: account === a ? 'var(--white)' : 'var(--ink-1, var(--ink-0))',
             }}
           >
-            {a === 'ALL' ? 'كل الـ Accounts' : a}
+            {a === 'ALL' ? 'كل الشركات' : a}
           </button>
         ))}
       </div>
@@ -211,7 +211,7 @@ export default function ConflictReviewPage() {
           </span>
         </div>
         <p style={{ margin: '0 0 10px', fontSize: 11.5, color: 'var(--ink-3, var(--text-muted))', lineHeight: 1.7 }}>
-          الرقم الفاضي يفضل فاضي، ومفيش تخمين. الرقم اللي بيتكرر في أكتر المصادر هو الصح، والمخالف بيتعرض هنا بمصادره.
+          الرقم الفاضي يبقى فارغًا، ولا يوجد تخمين. الرقم اللي بيتكرر في أكتر المصادر هو الصح، والمخالف بيتعرض هنا بمصادره.
           {insNote ? ` — ${insNote}` : ''}
         </p>
         {insLoading ? (
@@ -265,7 +265,7 @@ export default function ConflictReviewPage() {
                           onClick={() => adoptInsurance(row, v.value)}
                           style={{ padding: '6px 12px', borderRadius: 8, border: 'none', background: isWinner ? 'var(--primary)' : 'var(--white)', color: isWinner ? 'var(--white)' : 'var(--ink-1)', fontWeight: 800, fontSize: 12, cursor: row.masterValue === v.value ? 'default' : 'pointer', opacity: row.masterValue === v.value ? 0.6 : 1 }}
                         >
-                          {v.heldBy.length > 0 ? 'مرفوض — رقم شخص آخر' : row.masterValue === v.value ? 'هو الماستر حاليًا' : insSaving === row.nationalId ? 'جارٍ الحفظ…' : isWinner ? 'اعتماد الأغلبية في الماستر' : 'اعتماد هذه القيمة'}
+                          {v.heldBy.length > 0 ? 'مرفوض — رقم شخص آخر' : row.masterValue === v.value ? 'هو السجل الأساسي للموظف حاليًا' : insSaving === row.nationalId ? 'جارٍ الحفظ…' : isWinner ? 'اعتماد الأغلبية في السجل الأساسي للموظف' : 'اعتماد هذه القيمة'}
                         </button>
                       </div>
                     );
@@ -274,8 +274,8 @@ export default function ConflictReviewPage() {
                 {!row.winner && (
                   <div style={{ marginTop: 8, fontSize: 11.5, color: 'var(--ink-3)' }}>
                     {row.values.some((v) => v.heldBy.length > 0)
-                      ? 'الأكثر تكرارًا مسجل بالفعل لشخص آخر، فمش هيتعتمد. راجع المصادر أو اختار قيمة مش مسجلة لحد.'
-                      : 'القيم متعادلة، فمفيش أغلبية تحسم — الاختيار لك.'}
+                      ? 'الأكثر تكرارًا مسجل بالفعل لشخص آخر، فلن يُعتمد. راجع المصادر أو اختر قيمة غير مسجلة لأي موظف.'
+                      : 'القيم متعادلة، فلا يوجد أغلبية تحسم — والاختيار لك.'}
                   </div>
                 )}
               </div>
@@ -288,7 +288,7 @@ export default function ConflictReviewPage() {
         <div style={{ padding: 24, textAlign: 'center', fontSize: 13, color: 'var(--ink-3, var(--text-muted))' }}>جارٍ تحميل التعارضات…</div>
       ) : shown.length === 0 ? (
         <div style={{ padding: 28, textAlign: 'center', fontSize: 13, color: 'var(--ink-3, var(--text-muted))', border: '1px dashed var(--line)', borderRadius: 12 }}>
-          لا يوجد تعارض في هذا الـ Account بالحالة المختارة
+          لا يوجد تعارض في هذا الشركة بالحالة المختارة
         </div>
       ) : (
         <div style={{ display: 'grid', gap: 10 }}>
@@ -309,7 +309,7 @@ export default function ConflictReviewPage() {
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 8 }}>
                 <div style={{ padding: 10, borderRadius: 10, background: 'var(--surface-2)', border: '1px solid var(--line)' }}>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 3 }}>القيمة في الماستر الآن</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 3 }}>القيمة في السجل الأساسي للموظف الآن</div>
                   <div style={{ fontSize: 13.5, fontWeight: 800 }}>{row.currentValue}</div>
                 </div>
                 <div style={{ padding: 10, borderRadius: 10, background: 'var(--white-tone-4)', border: '1px solid var(--white-tone-5)' }}>
@@ -323,7 +323,7 @@ export default function ConflictReviewPage() {
                   <MapPin style={{ width: 13, height: 13 }} /> مكان القيمة في الشيت
                 </div>
                 {row.provenance.length === 0 ? (
-                  <div style={{ color: 'var(--text-muted)' }}>لا يوجد صف مقابل في الشيت لهذا الـ Account</div>
+                  <div style={{ color: 'var(--text-muted)' }}>لا يوجد صف مقابل في الشيت لهذا الشركة</div>
                 ) : (
                   <ul style={{ margin: 0, paddingRight: 18, lineHeight: 1.7 }}>
                     {row.provenance.map((p, i) => (
@@ -349,7 +349,7 @@ export default function ConflictReviewPage() {
                   <button
                     type="button"
                     disabled={saving === row.id}
-                    onClick={() => resolve(row, row.proposedValue, 'اعتماد القيمة الأخرى وحفظها في الماستر من صفحة التعارضات')}
+                    onClick={() => resolve(row, row.proposedValue, 'اعتماد القيمة الأخرى وحفظها في السجل الأساسي للموظف من صفحة التعارضات')}
                     style={{ padding: '7px 12px', borderRadius: 8, border: 'none', background: 'var(--primary, var(--primary))', color: 'var(--white)', fontWeight: 800, fontSize: 12, cursor: 'pointer' }}
                   >
                     {saving === row.id ? 'جارٍ الحفظ…' : 'اعتماد القيمة الأخرى'}
@@ -357,10 +357,10 @@ export default function ConflictReviewPage() {
                   <button
                     type="button"
                     disabled={saving === row.id}
-                    onClick={() => resolve(row, row.currentValue, 'إبقاء قيمة الماستر كما هي من صفحة التعارضات')}
+                    onClick={() => resolve(row, row.currentValue, 'إبقاء قيمة السجل الأساسي للموظف كما هي من صفحة التعارضات')}
                     style={{ padding: '7px 12px', borderRadius: 8, border: '1px solid var(--line)', background: 'var(--white)', fontWeight: 800, fontSize: 12, cursor: 'pointer' }}
                   >
-                    إبقاء الماستر
+                    إبقاء السجل الأساسي للموظف
                   </button>
                 </div>
               )}
@@ -374,14 +374,14 @@ export default function ConflictReviewPage() {
                         row,
                         '',
                         row.alreadyMatches
-                          ? 'الماستر مطابق للقيمة الأخرى بالفعل، وأُغلق التعارض دون تغيير'
-                          : 'تمت المراجعة من صفحة التعارضات، ولم يُغيَّر شيء في الماستر',
+                          ? 'السجل الأساسي للموظف مطابق للقيمة الأخرى بالفعل، وأُغلق التعارض دون تغيير'
+                          : 'تمت المراجعة من صفحة التعارضات، ولم يُغيَّر شيء في السجل الأساسي للموظف',
                         'reviewed'
                       )
                     }
                     style={{ padding: '7px 12px', borderRadius: 8, border: '1px solid var(--line)', background: 'var(--white)', fontWeight: 800, fontSize: 12, cursor: 'pointer' }}
                   >
-                    {saving === row.id ? 'جارٍ التسجيل…' : row.alreadyMatches ? 'إغلاق التعارض — الماستر مطابق' : 'تمت المراجعة — لا تغيير'}
+                    {saving === row.id ? 'جارٍ التسجيل…' : row.alreadyMatches ? 'إغلاق التعارض — السجل الأساسي للموظف مطابق' : 'تمت المراجعة — لا تغيير'}
                   </button>
                   <span style={{ fontSize: 11.5, color: 'var(--ink-3, var(--text-muted))', maxWidth: 620, lineHeight: 1.6 }}>
                     {row.reviewNote || 'لا توجد قيمة تُعتمد هنا.'}

@@ -7,22 +7,22 @@ type Person = { nationalId: string; name: string; employeeCode: string; companyA
 type Res = { query: string; mode: string; people: Person[]; total?: number; counts?: Record<string, number>; warnings?: string[]; error?: string };
 
 const SRC: Record<string, string> = {
-  master: 'الماستر', print: 'برنت التأمينات', payroll: 'المرتبات', incoming: 'وارد التأمين',
+  master: 'السجل الأساسي للموظف', print: 'بيان التأمينات الاجتماعية', payroll: 'المرتبات', incoming: 'وارد التأمين',
   resignation: 'شيت الاستقالات', monthlyInsurance: 'التأمينات الشهري', newSheet: 'شيت New',
 };
 
 const FLD: Record<string, string> = {
-  code: 'الكود', account: 'Account', jobTitle: 'الوظيفة', insuranceJobTitle: 'المهنة بالتأمينات',
-  insuranceNumber: 'الرقم التأميني', hireDate: 'تاريخ التعيين', storedStatus: 'الحالة المخزنة',
+  code: 'الرقم الوظيفي', account: 'الشركة', jobTitle: 'الوظيفة', insuranceJobTitle: 'الوظيفة في التأمينات',
+  insuranceNumber: 'الرقم التأميني', hireDate: 'تاريخ التعيين', storedStatus: 'حالة العمل المخزنة',
   insuranceSalary: 'أجر التأمين', subscriptionStart: 'بداية الاشتراك', status: 'الحالة',
-  printFile: 'ملف البرنت', printDate: 'تاريخ البرنت', months: 'الشهور', monthsCount: 'عدد الشهور',
-  latestMonth: 'آخر شهر', salary: 'المرتب', formType: 'نوع الاستمارة', crmNumber: 'رقم CRM',
+  printFile: 'ملف بيان التأمينات الاجتماعية', printDate: 'تاريخ بيان التأمينات الاجتماعية', months: 'الشهور', monthsCount: 'عدد الشهور',
+  latestMonth: 'آخر شهر', salary: 'المرتب', formType: 'نوع الاستمارة', crmNumber: 'الرقم المرجعي',
   supplyMethod: 'طريقة التوريد', recordDate: 'تاريخ الحركة', insuranceStatus: 'الحالة التأمينية',
   resignationDate: 'تاريخ الاستقالة', lastWorkingDay: 'آخر يوم عمل', resignationType: 'نوع الاستقالة',
   signedDate: 'تاريخ الإمضاء', phone: 'الهاتف', present: 'موجود',
 };
 
-const show = (v: unknown): string => (v === null || v === undefined || v === '' ? '—' : Array.isArray(v) ? v.join('، ') : String(v));
+const show = (v: unknown): string => (v === null || v === undefined || v === '' ? 'لا توجد قيمة مسجلة' : Array.isArray(v) ? v.join('، ') : String(v));
 
 export default function PersonSearchPage() {
   const [q, setQ] = useState('');
@@ -54,7 +54,7 @@ export default function PersonSearchPage() {
 
         <h1 style={{ fontSize: 20, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>بحث عن شخص في كل المصادر</h1>
         <p style={{ fontSize: 13, color: 'var(--ink-4)', margin: '6px 0 18px', lineHeight: 1.8 }}>
-          بالرقم القومي أو بالاسم. البحث على السيرفر في: الماستر · برنت التأمينات · المرتبات · وارد التأمين · شيت الاستقالات · التأمينات الشهري · شيت New.
+          بالرقم القومي أو بالاسم. البحث على السيرفر في: السجل الأساسي للموظف · بيان التأمينات الاجتماعية · المرتبات · وارد التأمين · شيت الاستقالات · التأمينات الشهري · شيت New.
         </p>
 
         <div className="glass-card" style={{ borderRadius: 18, padding: '1.25rem 1.5rem', marginBottom: 16 }}>
@@ -78,7 +78,7 @@ export default function PersonSearchPage() {
                 boxShadow: '0 1px 2px rgba(15,23,42,0.08)', cursor: canSearch ? 'pointer' : 'default',
                 opacity: canSearch ? 1 : 0.55,
               }}
-            >{busy ? 'بيدور…' : 'ابحث'}</button>
+            >{busy ? 'جارٍ البحث…' : 'ابحث'}</button>
           </div>
         </div>
 
@@ -92,7 +92,7 @@ export default function PersonSearchPage() {
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
               <span className="badge-brand font-mono-pro" style={{ fontSize: 12, padding: '5px 14px', borderRadius: 10, fontWeight: 800 }}>
-                {data.total ? `${data.total} شخص` : 'مفيش نتائج'}
+                {data.total ? `${data.total} شخص` : 'لا توجد نتائج'}
               </span>
               <span style={{ fontSize: 12, color: 'var(--ink-4)' }}>
                 {Object.entries(data.counts || {}).map(([k, v]) => `${SRC[k] || k}: ${v === -1 ? 'لم تُقرأ' : v}`).join(' · ')}
@@ -107,7 +107,7 @@ export default function PersonSearchPage() {
 
             {data.people.length === 0 && (
               <div className="glass-card" style={{ borderRadius: 14, padding: '16px 18px', fontSize: 13, color: 'var(--ink-3)' }}>
-                مفيش أي مصدر فيه الاسم أو الرقم ده. جرّب الرقم القومي كامل، أو اسم أقصر.
+                لا يوجد أي مصدر فيه الاسم أو الرقم ده. استخدم الرقم القومي كاملًا، أو اسم أقصر.
               </div>
             )}
 
@@ -125,7 +125,7 @@ export default function PersonSearchPage() {
                 >
                   <span style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
                     <strong style={{ color: 'var(--ink-0)', fontSize: 14, fontWeight: 800 }}>{p.name || 'بدون اسم'}</strong>
-                    <span className="font-mono-pro" style={{ fontSize: 12, color: 'var(--ink-4)' }}>{p.nationalId || '—'}</span>
+                    <span className="font-mono-pro" style={{ fontSize: 12, color: 'var(--ink-4)' }}>{p.nationalId || 'لا توجد قيمة مسجلة'}</span>
                     {p.companyAccount && <span style={{ fontSize: 12, color: 'var(--ink-4)' }}>{p.companyAccount}</span>}
                     {p.employeeCode && <span style={{ fontSize: 12, color: 'var(--ink-4)' }}>كود {p.employeeCode}</span>}
                   </span>

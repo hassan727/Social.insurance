@@ -56,7 +56,7 @@ export default function MonthlyStatementPage() {
 
   const load = useCallback(async () => {
     if (!accountId) {
-      setError('اختر Account أولًا: لا يوجد كشف بدون Account');
+      setError('اختر الشركة أولًا: لا يوجد كشف بدون الشركة');
       return;
     }
     setLoading(true);
@@ -184,7 +184,7 @@ export default function MonthlyStatementPage() {
 
       {data && data.empty && (
         <div style={{ ...card }}>
-          لا توجد أي بيانات للـ Account {accountLabel} في {MONTHS[data.period.month - 1]} {data.period.year}. مش معناها صفر، معناها مفيش رفع للشهر ده.
+          لا توجد أي بيانات للشركة {accountLabel} في {MONTHS[data.period.month - 1]} {data.period.year}. لا تعني صفرًا، بل تعني لا يوجد رفع لهذا الشهر.
         </div>
       )}
 
@@ -219,7 +219,7 @@ export default function MonthlyStatementPage() {
                   <tr key={row.key}>
                     {STATEMENT_COLUMNS.map((c) => {
                       const v = row[c.key];
-                      const text = c.key === 'issues' ? (Array.isArray(v) ? v.join('، ') : '') : v === null || v === undefined ? '—' : String(v);
+                      const text = c.key === 'issues' ? (Array.isArray(v) ? v.join('، ') : '') : v === null || v === undefined ? 'لا توجد قيمة مسجلة' : String(v);
                       return (
                         <td key={c.key} style={{ padding: '7px 10px', borderBottom: '1px solid var(--white-a06)', whiteSpace: c.key === 'issues' ? 'normal' : 'nowrap' }}>
                           {text}

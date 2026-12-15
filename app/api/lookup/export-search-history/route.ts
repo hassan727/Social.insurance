@@ -15,17 +15,17 @@ const nested = (obj: AnyRecord, key: string): AnyRecord => {
   return (v && typeof v === 'object' && !Array.isArray(v)) ? (v as AnyRecord) : {};
 };
 
-const str = (v: unknown): string => (v != null && v !== '' ? String(v).trim() : '—');
+const str = (v: unknown): string => (v != null && v !== '' ? String(v).trim() : 'لا توجد قيمة مسجلة');
 
 // ══════════════════════════════════════════════════════════════════
 // PURPOSE_LABELS: المسميات الرسمية لأغراض العمليات
 // ══════════════════════════════════════════════════════════════════
 const PURPOSE_LABELS: Record<string, string> = {
   general: 'بحث عام',
-  s1: 'س1 — تسجيل جديد',
-  s6: 'س6 — إنهاء اشتراك',
+  s1: 'س١ — تسجيل جديد',
+  s6: 'س٦ — إنهاء اشتراك',
   details: 'تفاصيل كاملة',
-  discrepancy: 'شيت المناقضات ⚠️',
+  discrepancy: 'شيت المناقضات ',
   supplied: 'تم التوريد',
   archives: 'الأرشيف',
 };
@@ -152,21 +152,21 @@ function resolveDetailsAndNotes(rec: AnyRecord, result: AnyRecord, s1Info: AnyRe
   // 2. جاهزية س1
   const s1Date = extractExactDate(s1Info.calculatedDate) || extractExactDate(s1Info.recordedDate) || str(s1Info.calculatedDate || s1Info.recordedDate);
   if (s1Info.status === 'calculated' && s1Date) {
-    return `جاهز س1 (${s1Date})`;
+    return `جاهز س١ (${s1Date})`;
   } else if (s1Info.status === 'recorded' && s1Date) {
-    return `مسجل س1 (${s1Date})`;
+    return `مسجل س١ (${s1Date})`;
   } else if (s1Info.status === 'manual_review') {
-    return 'س1 يحتاج مراجعة';
+    return 'س١ يحتاج مراجعة';
   } else if (s1Date) {
-    return `جاهز س1 (${s1Date})`;
+    return `جاهز س١ (${s1Date})`;
   }
 
   // 3. جاهزية س6
   const s6Date = extractExactDate(s6Info.calculatedDate) || extractExactDate(s6Info.recordedDate) || extractExactDate(s6Info.lastWorkingDay) || str(s6Info.calculatedDate || s6Info.recordedDate);
   if (cl.res_supplied_s6) {
-    return `س6 تم التوريد فعلياً${s6Date ? ` (${s6Date})` : ''}`;
+    return `س٦ تم التوريد فعلياً${s6Date ? ` (${s6Date})` : ''}`;
   } else if (cl.res_ready_for_s6) {
-    return `جاهز س6 للتوريد${s6Date ? ` (${s6Date})` : ''}`;
+    return `جاهز س٦ للتوريد${s6Date ? ` (${s6Date})` : ''}`;
   } else if (rec.has_resignation) {
     return `مسجل بالاستقالات${s6Date ? ` (${s6Date})` : ''}`;
   }
@@ -351,8 +351,8 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
   // ── Mode 1: س1 — تسجيل جديد ──
   if (purposeParam === 's1') {
     defaultFilename = isCheckedOnly
-      ? `سجل_س1_المحدد_${dateStr}_${hours}-${mins}.xlsx`
-      : `سجل_استمارات_س1_${dateStr}_${hours}-${mins}.xlsx`;
+      ? `سجل_س١_المحدد_${dateStr}_${hours}-${mins}.xlsx`
+      : `سجل_استمارات_س١_${dateStr}_${hours}-${mins}.xlsx`;
 
     const s1Rows = filtered.map((record, index) => {
       const rec = record as AnyRecord;
@@ -366,24 +366,24 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
 
       const s1Status = str(s1Info.status);
       let s1Readiness = '—';
-      if (s1Status === 'calculated') s1Readiness = `جاهز لتوريد س1 (${s1StartDate})`;
+      if (s1Status === 'calculated') s1Readiness = `جاهز لتوريد س١ (${s1StartDate})`;
       else if (s1Status === 'recorded') s1Readiness = `مسجل بالدفاتر (${s1StartDate})`;
       else if (s1Status === 'manual_review') s1Readiness = 'يحتاج مراجعة يدوية';
       else if (s1Status === 'insufficient_data') s1Readiness = 'بيانات ناقصة';
-      else if (s1StartDate !== '—') s1Readiness = `جاهز س1 (${s1StartDate})`;
+      else if (s1StartDate !== '—') s1Readiness = `جاهز س١ (${s1StartDate})`;
 
       return {
         'م': index + 1,
         'اسم الموظف': str(rec.employee_name),
-        'كود الأداء': str(rec.employee_code),
+        'الرقم الوظيفي': str(rec.employee_code),
         'الرقم القومي': str(rec.national_id),
         'الرقم التأميني': str(result.insurance_number),
-        'مهنة التأمينات': str(result.insurance_job_title),
-        'تاريخ بداية الاشتراك (س1)': s1StartDate,
-        'جاهزية س1': s1Readiness,
+        'الوظيفة في التأمينات': str(result.insurance_job_title),
+        'تاريخ بداية الاشتراك (س١)': s1StartDate,
+        'جاهزية س١': s1Readiness,
         'التفاصيل والملاحظات': details,
         'الحالة التأمينية': str(cl.insurance_status || rec.insurance_status || 'تم التجهيز'),
-        'الشركة (Account)': str(rec.company_account || result.company_account),
+        'الشركة (الشركة)': str(rec.company_account || result.company_account),
         'الوظيفة الفعلية': str(result.job_title),
         'رقم الهاتف': str(result.phone_number),
         'أول ظهور مشترك': fullDate(rec.first_both_month),
@@ -407,8 +407,8 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
   // ── Mode 2: س6 — إنهاء اشتراك ──
   else if (purposeParam === 's6') {
     defaultFilename = isCheckedOnly
-      ? `سجل_س6_المحدد_${dateStr}_${hours}-${mins}.xlsx`
-      : `سجل_استمارات_س6_${dateStr}_${hours}-${mins}.xlsx`;
+      ? `سجل_س٦_المحدد_${dateStr}_${hours}-${mins}.xlsx`
+      : `سجل_استمارات_س٦_${dateStr}_${hours}-${mins}.xlsx`;
 
     const s6Rows = filtered.map((record, index) => {
       const result = sr(record as AnyRecord);
@@ -428,17 +428,17 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
       return {
         'م': index + 1,
         'اسم الموظف': str(rec.employee_name),
-        'كود الأداء': str(rec.employee_code),
+        'الرقم الوظيفي': str(rec.employee_code),
         'الرقم القومي': str(rec.national_id),
         'الرقم التأميني': str(result.insurance_number),
-        'حالة س6': s6Action,
-        'تاريخ نهاية الاشتراك (س6)': s6EndDate,
+        'حالة س٦': s6Action,
+        'تاريخ نهاية الاشتراك (س٦)': s6EndDate,
         'تاريخ الاستقالة': fullDate(s6Info.recordedDate),
         'آخر يوم عمل': fullDate(s6Info.lastWorkingDay || s6EndDate),
         'التفاصيل والملاحظات': details,
-        'تاريخ توريد س6': fullDate(cl.res_supply_date || cl.archives_supply_date),
+        'تاريخ توريد س٦': fullDate(cl.res_supply_date || cl.archives_supply_date),
         'نوع توريد تأمينات (RES)': str(cl.res_supply_type || 'يدوي'),
-        'الشركة (Account)': str(rec.company_account),
+        'الشركة (الشركة)': str(rec.company_account),
         'الوظيفة': str(result.job_title),
         'ملاحظات الاستقالة': str(cl.res_notes || s6Info.message),
         'تاريخ ووقت الإجراء': formatTimestamp(rec.search_timestamp),
@@ -453,7 +453,7 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
       { wch: 18 }, { wch: 18 }, { wch: 16 }, { wch: 24 }, { wch: 30 },
       { wch: 22 }
     ];
-    XLSX.utils.book_append_sheet(workbook, sheet, 'استمارات س6 - إنهاء اشتراك');
+    XLSX.utils.book_append_sheet(workbook, sheet, 'استمارات س٦ - إنهاء اشتراك');
   }
 
   // ── Mode 3: شيت المناقضات ──
@@ -470,13 +470,13 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
 
       return {
         'م': index + 1,
-        'كود الأداء': str(rec.employee_code),
+        'الرقم الوظيفي': str(rec.employee_code),
         'اسم الموظف': str(rec.employee_name),
         'الرقم القومي': str(rec.national_id),
         'الرقم التأميني': str(result.insurance_number),
         'نوع / سبب المناقضة (المستند الناقص)': note !== '—' ? note : 'نقص استيفاء أوراق / مراجعة',
         'الحالة التأمينية': 'مناقضة',
-        'الشركة (Account)': str(rec.company_account),
+        'الشركة (الشركة)': str(rec.company_account),
         'الوظيفة': str(result.job_title),
         'رقم الهاتف': str(result.phone_number),
         'ملاحظات الاستيفاء': str(cl.checklist_note),
@@ -506,7 +506,7 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
 
       return {
         'م': index + 1,
-        'كود الأداء': str(rec.employee_code),
+        'الرقم الوظيفي': str(rec.employee_code),
         'اسم الموظف': str(rec.employee_name),
         'الرقم القومي': str(rec.national_id),
         'الرقم التأميني': str(result.insurance_number),
@@ -514,7 +514,7 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
         'تاريخ التوريد': fullDate(cl.res_supply_date || cl.archives_supply_date),
         'نوع التوريد': str(cl.res_supply_type || 'يدوي'),
         'تأشيرة وارد التأمينات': str(cl.insurance_status || 'تم التوريد'),
-        'الشركة (Account)': str(rec.company_account),
+        'الشركة (الشركة)': str(rec.company_account),
         'الوظيفة': str(result.job_title),
         'رقم الهاتف': str(result.phone_number),
         'تاريخ ووقت الإجراء': formatTimestamp(rec.search_timestamp),
@@ -549,7 +549,7 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
 
       return {
         'م': index + 1,
-        'كود الأداء': str(rec.employee_code),
+        'الرقم الوظيفي': str(rec.employee_code),
         'اسم الموظف': str(rec.employee_name),
         'الرقم القومي': str(rec.national_id),
         'حالة التوريد': str(cl.archives_supply_status),
@@ -601,21 +601,21 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
       return {
         'م': index + 1,
         'اسم الموظف': str(rec.employee_name),
-        'كود الأداء': str(rec.employee_code),
+        'الرقم الوظيفي': str(rec.employee_code),
         'الرقم القومي': str(rec.national_id),
         'الرقم التأميني': str(result.insurance_number),
-        'مهنة التأمينات': str(result.insurance_job_title),
+        'الوظيفة في التأمينات': str(result.insurance_job_title),
         'الوظيفة الفعلية': str(result.job_title),
-        'الشركة (Account)': str(rec.company_account),
+        'الشركة (الشركة)': str(rec.company_account),
         'رقم الهاتف': str(result.phone_number),
         'الحالة التأمينية': str(cl.insurance_status || rec.insurance_status || 'تم التجهيز'),
-        'تاريخ بداية الاشتراك (س1)': s1StartDate,
-        'جاهزية س1': str(s1Info.status === 'calculated' ? `جاهز (${s1StartDate})` : s1Info.recordedDate ? `مسجل (${s1StartDate})` : '—'),
-        'تاريخ نهاية الاشتراك (س6)': s6EndDate,
-        'جاهزية س6': str(s6Info.status === 'calculated' ? `جاهز (${s6EndDate})` : rec.has_resignation ? 'مستقيل' : 'مفيش استقالة مسجلة'),
-        'آخر يوم عمل (س6)': fullDate(s6Info.lastWorkingDay || s6EndDate),
+        'تاريخ بداية الاشتراك (س١)': s1StartDate,
+        'جاهزية س١': str(s1Info.status === 'calculated' ? `جاهز (${s1StartDate})` : s1Info.recordedDate ? `مسجل (${s1StartDate})` : 'لا توجد قيمة مسجلة'),
+        'تاريخ نهاية الاشتراك (س٦)': s6EndDate,
+        'جاهزية س٦': str(s6Info.status === 'calculated' ? `جاهز (${s6EndDate})` : rec.has_resignation ? 'مستقيل' : 'لا توجد استقالة مسجلة'),
+        'آخر يوم عمل (س٦)': fullDate(s6Info.lastWorkingDay || s6EndDate),
         'التفاصيل والملاحظات': details,
-        'استيفاء الأرشيف': str(cl.archives_supply_status || '—'),
+        'استيفاء الأرشيف': str(cl.archives_supply_status || 'لا توجد قيمة مسجلة'),
         'أيام الحضور': str(rec.attendance_days),
         'ملاحظات': str(cl.checklist_note || cl.discrepancy_note),
         'تاريخ ووقت الاستدعاء': formatTimestamp(rec.search_timestamp),
@@ -653,17 +653,17 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
       return {
         'م': index + 1,
         'اسم الموظف': str(rec.employee_name),
-        'كود الأداء': str(rec.employee_code),
+        'الرقم الوظيفي': str(rec.employee_code),
         'الرقم القومي': str(rec.national_id),
         'الرقم التأميني': str(result.insurance_number),
-        'مهنة التأمينات': str(result.insurance_job_title),
+        'الوظيفة في التأمينات': str(result.insurance_job_title),
         'الوظيفة الفعلية': str(result.job_title),
-        'الشركة (Account)': str(rec.company_account),
+        'الشركة (الشركة)': str(rec.company_account),
         'غرض العملية': purposeLabel,
         'الحالة التأمينية': str(cl.insurance_status || rec.insurance_status || 'تم التجهيز'),
         'تاريخ بداية أو نهاية الاشتراك': activeSubscriptionDate,
         'التفاصيل والملاحظات': details,
-        'الحالة الوظيفية': str(rec.status),
+        'حالة العمل': str(rec.status),
         'أيام الحضور': str(rec.attendance_days),
         'مستقيل؟': rec.has_resignation ? 'نعم' : 'لا',
         'أول ظهور مشترك': fullDate(rec.first_both_month),

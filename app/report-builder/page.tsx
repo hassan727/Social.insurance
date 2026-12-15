@@ -23,12 +23,12 @@ interface SavedReport {
 }
 
 const AVAILABLE_FIELDS = [
-  { key: 'employee_code', label: 'كود الأداء', group: 'المعلومات الأساسية' },
+  { key: 'employee_code', label: 'الرقم الوظيفي', group: 'المعلومات الأساسية' },
   { key: 'national_id', label: 'الرقم القومي', group: 'المعلومات الأساسية' },
   { key: 'employee_name', label: 'اسم الموظف', group: 'المعلومات الأساسية' },
-  { key: 'company_account', label: 'Account', group: 'المعلومات الأساسية' },
-  { key: 'current_status', label: 'الحالة المخزنة في السجل', group: 'المعلومات الأساسية' },
-  { key: 'activity_state', label: 'الحالة (محسوبة)', group: 'المعلومات الأساسية' },
+  { key: 'company_account', label: 'الشركة', group: 'المعلومات الأساسية' },
+  { key: 'current_status', label: 'حالة العمل المخزنة في السجل', group: 'المعلومات الأساسية' },
+  { key: 'activity_state', label: 'حالة العمل (محسوبة)', group: 'المعلومات الأساسية' },
   { key: 'current_job_title', label: 'الوظيفة الحالية', group: 'المعلومات الوظيفية' },
   { key: 'current_department', label: 'الإدارة', group: 'المعلومات الوظيفية' },
   { key: 'current_region', label: 'المنطقة / الفرع', group: 'المعلومات الوظيفية' },
@@ -322,7 +322,7 @@ export default function ReportBuilderPage() {
 
             <div style={{ marginBottom: 18 }}>
               <label style={{ fontSize: 12, fontWeight: 800, color: 'var(--ink-2)', display: 'block', marginBottom: 6 }}>
-                Account المستهدف
+                الشركة المستهدف
               </label>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
                 {(['ALL', 'E.G', 'm.g'] as const).map((acc) => (
@@ -631,7 +631,7 @@ export default function ReportBuilderPage() {
                       </td>
                       {selectedFields.map((fieldKey) => {
                         const val = row[fieldKey];
-                        const displayVal = val != null ? String(val) : '—';
+                        const displayVal = val != null ? String(val) : 'لا توجد قيمة مسجلة';
                         return (
                           <td key={fieldKey} style={{ padding: '10px 14px', color: val ? 'var(--ink-0)' : 'var(--ink-4)', whiteSpace: 'nowrap' }}>
                             {displayVal}
@@ -688,7 +688,7 @@ export default function ReportBuilderPage() {
                         {sr.report_name}
                       </div>
                       <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>
-                        Account: {sr.report_config?.company_account || 'الكل'} | {sr.report_config?.selected_fields?.length || 0} عمود
+                        الشركة: {sr.report_config?.company_account || 'الكل'} | {sr.report_config?.selected_fields?.length || 0} عمود
                       </div>
                     </div>
 

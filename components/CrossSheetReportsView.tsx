@@ -59,11 +59,11 @@ const TEMPLATE_ICONS: Record<string, React.ReactNode> = {
 };
 
 const COLUMN_LABELS: Record<string, string> = {
-  employee_code: 'كود الأداء',
+  employee_code: 'الرقم الوظيفي',
   employee_name: 'اسم الموظف',
   national_id: 'الرقم القومي',
-  company_account: 'Account الشركة',
-  current_status: 'الحالة',
+  company_account: 'الشركة',
+  current_status: 'حالة العمل',
   current_job_title: 'الوظيفة',
   current_region: 'المنطقة',
   current_department: 'الإدارة',
@@ -384,7 +384,7 @@ export default function CrossSheetReportsView() {
                 cursor: 'pointer',
               }}
             >
-              <option value="ALL">جميع الـ Accounts (E.G + m.g)</option>
+              <option value="ALL">جميع الشركات (E.G + m.g)</option>
               <option value="E.G">غاز مصر (E.G)</option>
               <option value="m.g">مودرن جاز (m.g)</option>
             </select>
@@ -405,7 +405,7 @@ export default function CrossSheetReportsView() {
             />
             <input
               type="text"
-              placeholder="ابحث بالاسم، كود الأداء، الرقم القومي، الإدارة..."
+              placeholder="ابحث بالاسم، الرقم الوظيفي، الرقم القومي، الإدارة..."
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
@@ -588,7 +588,7 @@ export default function CrossSheetReportsView() {
 
                       {reportResult?.columns.map((col) => {
                         const val = row[col];
-                        let cellContent = val !== null && val !== undefined ? String(val) : '—';
+                        let cellContent = val !== null && val !== undefined ? String(val) : 'لا توجد قيمة مسجلة';
 
                         // Badge styling for status
                         if (col === 'current_status') {

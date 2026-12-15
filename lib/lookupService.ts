@@ -303,7 +303,7 @@ async function enrichPersonDrafts(
       let insuranceStatus = p.insurance_status;
       let status = p.status;
       let hasResignation = false;
-      let resignationSummary = 'مفيش استقالة مسجلة';
+      let resignationSummary = 'لا توجد استقالة مسجلة';
       let firstBothMonth: string | null = null;
       let firstBothYear: number | null = null;
       let firstBothM: number | null = null;
@@ -595,10 +595,10 @@ async function enrichPersonDrafts(
         // account. The warning badge stays on the card through account_display.
         const withhold = false;
         const withheldS6: S6CalculationInfo = {
-          calculatedDate: null, formula: '—', sourceMonth: null, sourceYear: null,
+          calculatedDate: null, formula: 'لا توجد قيمة مسجلة', sourceMonth: null, sourceYear: null,
           daysInMonth: null, workDays: null,
           status: 'insufficient_data',
-          message: 'لا يمكن احتساب س6 — Account الموظف غير محسوم (تعارض بين الدليل ووارد التأمين) — يحتاج مراجعة',
+          message: 'لا يمكن احتساب س٦ — الشركة الموظف غير محسوم (تعارض بين الدليل ووارد التأمين) — يحتاج مراجعة',
         };
 
         return {
@@ -606,12 +606,12 @@ async function enrichPersonDrafts(
           national_id: p.national_id,
           employee_code: p.employee_code,
           employee_name: p.employee_name || 'بدون اسم',
-          company_account: withhold ? '—' : (companyAccount || '—'),
+          company_account: withhold ? 'لا توجد قيمة مسجلة' : (companyAccount || 'لا توجد قيمة مسجلة'),
           account_display: accountDisplay,
-          first_both_month: withhold ? 'محجوب — Account غير محسوم' : (firstBothMonth || 'غير متوفر'),
+          first_both_month: withhold ? 'محجوب — الشركة غير محسوم' : (firstBothMonth || 'غير متوفر'),
           first_both_year: withhold ? null : firstBothYear,
           first_both_m: withhold ? null : firstBothM,
-          attendance_days: withhold ? '—' : (attendanceDays || '—'),
+          attendance_days: withhold ? 'لا توجد قيمة مسجلة' : (attendanceDays || 'لا توجد قيمة مسجلة'),
           insurance_status: insuranceStatus || 'غير مسجل',
           insurance_number: p.insurance_number || (incomingData?.data?.insurance_number as string) || null,
           job_title: p.job_title || (incomingData?.data?.job_title as string) || null,
@@ -620,7 +620,7 @@ async function enrichPersonDrafts(
           subscription_end_date: p.subscription_end_date || (incomingData?.data?.subscription_end_date as string) || null,
           hire_date: p.hire_date || null,
           phone_number: p.phone_number || null,
-          status: status || '—',
+          status: status || 'لا توجد قيمة مسجلة',
           has_resignation: hasResignation,
           resignation_summary: resignationSummary,
           resignation_date: act.resignation_date ?? null,
@@ -652,12 +652,12 @@ async function enrichPersonDrafts(
         national_id: p.national_id,
         employee_code: p.employee_code,
         employee_name: p.employee_name || 'بدون اسم',
-        company_account: companyAccount || '—',
+        company_account: companyAccount || 'لا توجد قيمة مسجلة',
         account_display: accountDisplay,
         first_both_month: firstBothMonth || 'غير متوفر',
         first_both_year: firstBothYear,
         first_both_m: firstBothM,
-        attendance_days: attendanceDays || '—',
+        attendance_days: attendanceDays || 'لا توجد قيمة مسجلة',
         insurance_status: insuranceStatus || 'غير مسجل',
         insurance_number: p.insurance_number || null,
         job_title: p.job_title || null,
@@ -666,7 +666,7 @@ async function enrichPersonDrafts(
         subscription_end_date: p.subscription_end_date || null,
         hire_date: p.hire_date || null,
         phone_number: p.phone_number || null,
-        status: status || '—',
+        status: status || 'لا توجد قيمة مسجلة',
         has_resignation: hasResignation,
         resignation_summary: resignationSummary,
         resignation_date: act.resignation_date ?? null,
@@ -1288,7 +1288,7 @@ export async function getEmployeeFullDetails(params: {
     // Check for code conflict within THIS person's own records only
     data.forEach((r) => {
       if (hasValidNid && r.national_id === cleanNid && employee_code && r.employee_code && r.employee_code !== employee_code) {
-        conflicts.push(`تعارض في أرقام وارد التأمين: الكود المسجل (${employee_code}) يختلف عن الوارد (${r.employee_code})`);
+        conflicts.push(`تعارض في أرقام وارد التأمين: الرقم الوظيفي المسجل (${employee_code}) يختلف عن الوارد (${r.employee_code})`);
       }
     });
   }
@@ -1513,7 +1513,7 @@ export async function getEmployeeFullDetails(params: {
     }
     lap('wave2 payroll+insurance');
   } else if (employee_name) {
-    conflicts.push('البحث بالاسم فقط لا يكفي لجلب السجلات الشهرية — يلزم الرقم القومي أو كود الموظف');
+    conflicts.push('البحث بالاسم فقط لا يكفي لجلب السجلات الشهرية — يلزم الرقم القومي أو الرقم الوظيفي');
   }
 
   // 5. Get available imported periods — for THIS account only
@@ -1812,7 +1812,7 @@ export async function getEmployeeFullDetails(params: {
       dopay,
       bankTransfer: transfer,
       primaryBank: primaryBank || 'غير محدد',
-      accountNumber: accountNumber || '—',
+      accountNumber: accountNumber || 'لا توجد قيمة مسجلة',
       raw: bankRow,
     };
   }
@@ -1822,7 +1822,7 @@ export async function getEmployeeFullDetails(params: {
   const deductionsList = deductionRows.map((d) => ({
     type: (d.deduction_type as string) || (d['نوع الاستقطاع'] as string) || 'نفقة',
     amount: (d.amount as number | string) || (d['المبلغ'] as number | string) || 0,
-    beneficiary: (d.beneficiary as string) || (d['المستفيد'] as string) || '—',
+    beneficiary: (d.beneficiary as string) || (d['المستفيد'] as string) || 'لا توجد قيمة مسجلة',
     department: (d.department as string) || (d['الاداره'] as string) || '',
     raw: d,
   }));
@@ -1863,9 +1863,9 @@ export async function getEmployeeFullDetails(params: {
   let workInsuranceData: UnifiedEmployeeProfile['workInsurance'] = null;
   if (Object.keys(workInsRow).length > 0) {
     workInsuranceData = {
-      month5: (workInsRow['شهر 5'] as string | number) || workInsRow.month_5 as string | number || '—',
-      month6: (workInsRow['شهر 6'] as string | number) || workInsRow.month_6 as string | number || '—',
-      month7: (workInsRow['شهر 7'] as string | number) || workInsRow.month_7 as string | number || '—',
+      month5: (workInsRow['شهر 5'] as string | number) || workInsRow.month_5 as string | number || 'لا توجد قيمة مسجلة',
+      month6: (workInsRow['شهر 6'] as string | number) || workInsRow.month_6 as string | number || 'لا توجد قيمة مسجلة',
+      month7: (workInsRow['شهر 7'] as string | number) || workInsRow.month_7 as string | number || 'لا توجد قيمة مسجلة',
       totalMonths: pickKeepZero(workInsRow['عدد اشهر العمل'], workInsRow.work_months),
       totalSalary: pickKeepZero(workInsRow['الاجر الشامل'], workInsRow.gross_salary),
       insuranceSalary: pickKeepZero(workInsRow['الاجر التامينى'], workInsRow.insurance_salary),
@@ -2001,7 +2001,7 @@ export async function getEmployeeFullDetails(params: {
   const s6_calculation = (withholdMonthly || accountContradiction)
     ? {
         calculatedDate: null,
-        formula: '—',
+        formula: 'لا توجد قيمة مسجلة',
         sourceMonth: null,
         sourceYear: null,
         daysInMonth: null,
@@ -2026,7 +2026,7 @@ export async function getEmployeeFullDetails(params: {
   // selection). Surfaced in the SAME conflicts list the profile already
   // shows — values labeled with their sources, scalar stays withheld.
   const FIELD_LABELS: Record<string, string> = {
-    employee_code: 'كود الأداء', national_id: 'الرقم القومي',
+    employee_code: 'الرقم الوظيفي', national_id: 'الرقم القومي',
     current_job_title: 'الوظيفة', current_region: 'المنطقة',
     current_department: 'الإدارة', current_status: 'حالة العمل',
     insurance_number: 'الرقم التأميني', insurance_status: 'الحالة التأمينية',
@@ -2107,7 +2107,7 @@ export async function getEmployeeFullDetails(params: {
     .map((r: { employee_code: string | null }) => r.employee_code)
     .find((c) => normCode(c)) || null;
   const codeDisagreement = compareSourcedCodes([
-    { source: 'الماستر', code: (masterEmp?.employee_code as string) || null },
+    { source: 'السجل الأساسي للموظف', code: (masterEmp?.employee_code as string) || null },
     { source: 'وارد التأمينات', code: (incomingRecord?.employee_code as string) || null },
     { source: 'شيت الريزاين', code: (resignationRecords[0]?.employee_code as string) || null },
     { source: 'المرتبات', code: payrollCode },
@@ -2182,7 +2182,7 @@ export async function getEmployeeFullDetails(params: {
     const masterCode = personCodeOf(masterEmp?.employee_code) || personCodeOf(cleanDbCode);
     if (masterCode) {
       personCode = masterCode;
-      personCodeSource = 'من الماستر';
+      personCodeSource = 'من السجل الأساسي للموظف';
     } else {
       const otherRow = (data || []).find((r) => personCodeOf(r.employee_code));
       if (otherRow) {

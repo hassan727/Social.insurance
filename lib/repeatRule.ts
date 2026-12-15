@@ -121,7 +121,7 @@ export function decideByRepeat(
 
   let summary: string;
   if (strongTotal === 0 && weakTotal === 0) {
-    summary = 'قاعدة التكرار: لا يوجد كود في أي مصدر يحمل الرقم القومي لهذا الشخص';
+    summary = 'قاعدة التكرار: لا يوجد رقم وظيفي في أي مصدر يحمل الرقم القومي لهذا الشخص';
   } else if (strongTotal === 0) {
     summary = `قاعدة التكرار: كل الصفوف التي تحمل كودًا لم تُطابق بالرقم القومي (${weakParts.join('، ')})، فلا شيء يحسم — باقٍ مفتوحًا`;
   } else {
@@ -131,7 +131,7 @@ export function decideByRepeat(
     if (verdict === 'resolve_payroll5') summary += ` — التعادل حُسم بكود مرتبات آخر خمسة شهور: ${winner}`;
   }
   if (weakTotal > 0 && strongTotal > 0) {
-    summary += ` | صفوف بلا رقم قومي (رُبطت بالكود أو الاسم) لم تُحتسب في القرار: ${weakParts.join('، ')}`;
+    summary += ` | صفوف بلا رقم قومي (رُبطت بالرقم الوظيفي أو الاسم) لم تُحتسب في القرار: ${weakParts.join('، ')}`;
   }
 
   return { verdict, winner, counts, strongTotal, weakTotal, summary };

@@ -562,7 +562,7 @@ async function checkInvalidNationalId(): Promise<DiscrepancyRecord[]> {
       field_name: 'national_id',
       value_a: emp.national_id,
       value_b: null,
-      description: `${emp.employee_name} (${emp.employee_code} - ${emp.company_account}): ${check.reason} — الرقم معروض كما هو في الماستر، وللمراجعة`,
+      description: `${emp.employee_name} (${emp.employee_code} - ${emp.company_account}): ${check.reason} — الرقم معروض كما هو في السجل الأساسي للموظف، وللمراجعة`,
     });
   }
   return out;

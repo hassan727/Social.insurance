@@ -57,9 +57,9 @@ export function detectCodeDisagreement(input: {
     companyAccount: input.companyAccount,
     masterCode: master,
     otherCode: other,
-    note: `الماستر يحمل ${master}، و${where(input.other)} يحمل ${other} — لم يُختر واحد`,
+    note: `السجل الأساسي للموظف يحمل ${master}، و${where(input.other)} يحمل ${other} — لم يُختر واحد`,
     sources: [
-      { value: master, source: 'الماستر' },
+      { value: master, source: 'السجل الأساسي للموظف' },
       input.other,
     ],
     data: {
@@ -116,7 +116,7 @@ export function detectNoCode(input: {
     companyAccount: input.companyAccount,
     masterCode: null,
     otherCode: null,
-    note: 'لا يوجد كود لهذا الرقم القومي في الماستر ولا في وارد التأمينات ولا في شيت الريزاين ولا في المرتبات',
+    note: 'لا يوجد رقم وظيفي لهذا الرقم القومي في السجل الأساسي للموظف ولا في وارد التأمينات ولا في شيت الريزاين ولا في المرتبات',
     sources: [],
   };
 }

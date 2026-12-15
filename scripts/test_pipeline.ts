@@ -19,9 +19,9 @@ async function runTests() {
   const valid = validateLoginCredentials('admin', process.env.APP_ADMIN_PASSWORD || 'admin@insurance2026');
   const invalid = validateLoginCredentials('wrong', 'wrong');
   if (valid && !invalid) {
-    console.log('✅ نجح اختبار تسجيل الدخول الأحادي الآمن');
+    console.log('نجح اختبار تسجيل الدخول الأحادي الآمن');
   } else {
-    console.error('❌ فشل اختبار تسجيل الدخول');
+    console.error('فشل اختبار تسجيل الدخول');
   }
 
   // Test 2: Auto Column Mapping Check for 4 sources
@@ -29,27 +29,27 @@ async function runTests() {
 
   // Source 1: ارقام وارد التامين
   const incomingHeaders = [
-    'الكود', 'الاسم', 'الرقم القومي', 'الوظيفه', 'الحاله', 'الشركه',
+    'الرقم الوظيفي', 'الاسم', 'الرقم القومي', 'الوظيفه', 'الحاله', 'الشركه',
     'الرقم التاميني', 'الحاله التامينية', 'سبب الانتهاء', 'تاريخ بدايه الاشتراك'
   ];
   const map1 = autoMapColumns(incomingHeaders, 'incoming_insurance');
-  console.log('  وارد التأمين (الشركه = Account):', map1.company_account === 'الشركه' ? '✅ تم بنجاح' : '❌ فشل');
-  console.log('  وارد التأمين (الرقم القومي):', map1.national_id === 'الرقم القومي' ? '✅ تم بنجاح' : '❌ فشل');
+  console.log('  وارد التأمين (الشركه = الشركة):', map1.company_account === 'الشركه' ? 'تم بنجاح' : 'فشل');
+  console.log('  وارد التأمين (الرقم القومي):', map1.national_id === 'الرقم القومي' ? 'تم بنجاح' : 'فشل');
 
   // Source 2: RES.
-  const resHeaders = ['الكود', 'الاسم', 'الرقم القومي', 'تاريخ الاستقاله', 'اخر يوم عمل', 'نوع الاستقاله'];
+  const resHeaders = ['الرقم الوظيفي', 'الاسم', 'الرقم القومي', 'تاريخ الاستقاله', 'اخر يوم عمل', 'نوع الاستقاله'];
   const map2 = autoMapColumns(resHeaders, 'res');
-  console.log('  ملف RES (تاريخ الاستقالة):', map2.resignation_date === 'تاريخ الاستقاله' ? '✅ تم بنجاح' : '❌ فشل');
+  console.log('  ملف RES (تاريخ الاستقالة):', map2.resignation_date === 'تاريخ الاستقاله' ? 'تم بنجاح' : 'فشل');
 
   // Source 3: Monthly Payroll (March vs August)
-  const marchHeaders = ['الكود', 'الرقم القومي', 'الاسم', 'الوظيفة نهائي', 'عدد ايام الحضور', 'المنطقة نهائي', 'الادارة نهائي'];
+  const marchHeaders = ['الرقم الوظيفي', 'الرقم القومي', 'الاسم', 'الوظيفة نهائي', 'عدد ايام الحضور', 'المنطقة نهائي', 'الادارة نهائي'];
   const map3 = autoMapColumns(marchHeaders, 'monthly_payroll');
-  console.log('  مرتبات شهرية (عدد أيام الحضور):', map3.attendance_days === 'عدد ايام الحضور' ? '✅ تم بنجاح' : '❌ فشل');
+  console.log('  مرتبات شهرية (عدد أيام الحضور):', map3.attendance_days === 'عدد ايام الحضور' ? 'تم بنجاح' : 'فشل');
 
   // Source 4: Monthly Insurance (نموذج "القومي" vs "الرقم القومي")
-  const insHeaders = ['الكود', 'الاسم', 'القومي', 'الرقم التأميني', 'الوظيفة نهائي'];
+  const insHeaders = ['الرقم الوظيفي', 'الاسم', 'القومي', 'الرقم التأميني', 'الوظيفة نهائي'];
   const map4 = autoMapColumns(insHeaders, 'monthly_insurance');
-  console.log('  تأمينات شهرية (تطابق "القومي"):', map4.national_id === 'القومي' ? '✅ تم بنجاح' : '❌ فشل');
+  console.log('  تأمينات شهرية (تطابق "القومي"):', map4.national_id === 'القومي' ? 'تم بنجاح' : 'فشل');
 
   // Test 3: Supabase Database Connectivity & Tables Check
   console.log('\n[3] فحص الاتصال بقاعدة بيانات Supabase وجداول النظام:');
@@ -65,9 +65,9 @@ async function runTests() {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { count, error } = await (supabaseServer.from(tbl as any) as any).select('*', { count: 'exact', head: true });
     if (error) {
-      console.error(`  ❌ خطأ في جدول ${tbl}:`, error.message);
+      console.error(`  خطأ في جدول ${tbl}:`, error.message);
     } else {
-      console.log(`  ✅ جدول ${tbl} متصل ونشط (عدد السجلات الحالية: ${count || 0})`);
+      console.log(`  جدول ${tbl} متصل ونشط (عدد السجلات الحالية: ${count || 0})`);
     }
   }
 

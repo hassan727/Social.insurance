@@ -147,14 +147,14 @@ const REPORT_CONFIGS: Record<string, {
     periodPreset: 'current_quarter',
   },
   resignation_audit: {
-    label: 'حركة الاستقالات وتوريد س6',
-    description: 'تدقيق تواريخ الاستقالة ونهاية الخدمة وتوريد س6 ومنع الصرف غير القانوني',
+    label: 'حركة الاستقالات وتوريد س٦',
+    description: 'تدقيق تواريخ الاستقالة ونهاية الخدمة وتوريد س٦ ومنع الصرف غير القانوني',
     periodType: 'none',
     showMethod: false,
   },
   comprehensive_master: {
     label: 'كشف المرتبات الشامل والتفصيلي',
-    description: 'كشف مجمع لكل الموظفين والرواتب والبيانات التأمينية والإدارية للـ Account',
+    description: 'كشف مجمع لكل الموظفين والرواتب والبيانات التأمينية والإدارية للشركة',
     periodType: 'quarter',
     showMethod: false,
     periodPreset: 'current_year',
@@ -416,7 +416,7 @@ export default function ReportsPage() {
     } catch (err: unknown) {
       const aborted = err instanceof DOMException && err.name === 'AbortError';
       alert(aborted
-        ? 'التصدير اتأخر أكتر من 90 ثانية واتلغى. جرّب تاني — لو المشكلة كررت، قلّل الفترة أو الـ Account.'
+        ? 'التصدير تجاوز 90 ثانية فأُلغي. أعد المحاولة — إذا تكررت المشكلة، قلّل الفترة أو الشركة.'
         : err instanceof Error ? err.message : 'حدث خطأ أثناء تحميل الملف');
     } finally {
       setLoadingState(false);
@@ -541,7 +541,7 @@ export default function ReportsPage() {
                 color: 'var(--primary)', fontSize: '0.82rem', fontWeight: 700,
               }}>
                 <Building2 style={{ width: 16, height: 16 }} />
-                عزل تام للأكونتات (E.G / m.g)
+                عزل تام للشركات (E.G / m.g)
               </div>
             </div>
           </div>
@@ -686,7 +686,7 @@ export default function ReportsPage() {
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 4 }}>
                 <span style={{ fontSize: 15, fontWeight: 900, color: 'var(--ink-0)' }}>
-                  التدقيق الجنائي لبرنت التأمينات
+                  التدقيق الجنائي لبيان التأمينات الاجتماعية
                 </span>
                 <span style={{
                   fontSize: 11, fontWeight: 900, padding: '3px 8px', borderRadius: 6,
@@ -694,7 +694,7 @@ export default function ReportsPage() {
                   color: activeReportsView === 'official_print_audit' ? 'var(--white)' : 'var(--danger-tone-5)',
                   border: '1px solid var(--white-a2)',
                 }}>
-                  {activeReportsView === 'official_print_audit' ? 'نشط الآن ✓' : 'برنت رسمي'}
+                  {activeReportsView === 'official_print_audit' ? 'نشط الآن ' : 'بيان التأمينات الاجتماعية رسمي'}
                 </span>
               </div>
               <p style={{ margin: 0, fontSize: 12, color: activeReportsView === 'official_print_audit' ? 'var(--danger)' : 'var(--ink-3)' }}>
@@ -800,14 +800,14 @@ export default function ReportsPage() {
                       background: hasPayroll ? 'var(--success-a25)' : 'var(--slate-a2-2)',
                       color: hasPayroll ? 'var(--success)' : 'var(--ink-4)', fontWeight: 700,
                     }}>
-                      {hasPayroll ? '✓ مرتبات' : '— مرتبات'}
+                      {hasPayroll ? 'مرتبات' : '— مرتبات'}
                     </span>
                     <span style={{
                       fontSize: '0.68rem', padding: '2px 6px', borderRadius: 6,
                       background: hasInsurance ? 'var(--primary-soft-a25)' : 'var(--slate-a2-2)',
                       color: hasInsurance ? 'var(--primary)' : 'var(--ink-4)', fontWeight: 700,
                     }}>
-                      {hasInsurance ? '✓ تأمينات' : '— تأمينات'}
+                      {hasInsurance ? 'تأمينات' : '— تأمينات'}
                     </span>
                   </div>
                   {/* Delete / Generate Buttons inside Month Card */}
@@ -972,7 +972,7 @@ export default function ReportsPage() {
             <div>
               <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem', fontWeight: 700, color: 'var(--ink-2)', marginBottom: 8 }}>
                 <Building2 style={{ width: 16, height: 16, color: 'var(--info)' }} />
-                الشركة / الأكونت
+                الشركة / الشركة
               </label>
               <select
                 value={account}
@@ -986,7 +986,7 @@ export default function ReportsPage() {
               >
                 <option value="E.G">غاز مصر (E.G)</option>
                 <option value="m.g">مودرن جاز (m.g)</option>
-                <option value="ALL">جميع الـ Accounts المدمجة</option>
+                <option value="ALL">جميع الشركات المدمجة</option>
               </select>
               <div style={{ fontSize: '0.72rem', color: 'var(--ink-3)', marginTop: 4, paddingRight: 4 }}>
                 عزل تام وتصفية مخصصة لسجلات موظفي الشركة
@@ -1060,7 +1060,7 @@ export default function ReportsPage() {
                   })}
                 </select>
                 <div style={{ fontSize: '0.72rem', color: 'var(--ink-3)', marginTop: 4, paddingRight: 4 }}>
-                  حالة الشهر المختار: {monthlyStatus[month]?.insurance ? '✅ التأمينات متوفرة ومطابقة' : '⚠️ شيت التأمينات يحتاج توليد أو رفع'}
+                  حالة الشهر المختار: {monthlyStatus[month]?.insurance ? 'التأمينات متوفرة ومطابقة' : 'شيت التأمينات يحتاج توليد أو رفع'}
                 </div>
               </div>
             ) : currentConfig.periodType === 'quarter' ? (
@@ -1093,7 +1093,7 @@ export default function ReportsPage() {
                     {quarterStatus.Q4.hasData ? '🟢' : '⚪'} الربع الرابع (شهر 10، 11، 12) {quarterStatus.Q4.hasData ? `(${quarterStatus.Q4.payrollMonths} أشهر متاحة)` : '(لا توجد بيانات)'}
                   </option>
                   <option value="ANNUAL">
-                    📊 تقرير سنوي شامل لكامل العام (12 شهراً)
+                    تقرير سنوي شامل لكامل العام (12 شهراً)
                   </option>
                 </select>
                 <div style={{ fontSize: '0.72rem', color: 'var(--success)', marginTop: 4, paddingRight: 4 }}>
@@ -1111,7 +1111,7 @@ export default function ReportsPage() {
                   🎯 نطاق الاستدعاء التلقائي
                 </span>
                 <span style={{ fontSize: '0.74rem', color: 'var(--ink-3)', marginTop: 2 }}>
-                  يتم مسح ومطابقة كافة سجلات الاستقالة المسجلة وتوريد س6 تلقائياً للحساب
+                  يتم مسح ومطابقة كافة سجلات الاستقالة المسجلة وتوريد س٦ تلقائياً للحساب
                 </span>
               </div>
             )}
@@ -1243,7 +1243,7 @@ export default function ReportsPage() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1rem', marginBottom: '2rem' }}>
             {/* Total Employees */}
             <div style={{ padding: '1.25rem', borderRadius: 16, background: 'var(--surface)', border: '1px solid var(--slate-wash-2)' }}>
-              <div style={{ fontSize: '0.82rem', color: 'var(--ink-3)', fontWeight: 600, marginBottom: 6 }}>إجمالي موظفي الـ Account</div>
+              <div style={{ fontSize: '0.82rem', color: 'var(--ink-3)', fontWeight: 600, marginBottom: 6 }}>إجمالي موظفي الشركة</div>
               <div style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--ink-0)' }}>
                 {data.summary.totalEmployees.toLocaleString('en-US')}
               </div>
@@ -1351,7 +1351,7 @@ export default function ReportsPage() {
               <Search style={{ position: 'absolute', right: 12, top: 10, width: 18, height: 18, color: 'var(--ink-4)' }} />
               <input
                 type="text"
-                placeholder="بحث بالكود، الاسم، الرقم القومي، الوظيفة..."
+                placeholder="بحث بالرقم الوظيفي، الاسم، الرقم القومي، الوظيفة..."
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
@@ -1529,7 +1529,7 @@ export default function ReportsPage() {
                   </div>
                   <div>
                     <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: 'var(--ink-0)', display: 'flex', alignItems: 'center', gap: 8 }}>
-                      📊 تقرير مقارنة الفاتورة التأمينية بالشهر السابق ورصد الفروقات
+                      تقرير مقارنة الفاتورة التأمينية بالشهر السابق ورصد الفروقات
                       <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '2px 8px', borderRadius: 9999, background: 'var(--sky-a15)', color: 'var(--info)' }}>
                         بنهاية نفس الشيت
                       </span>
@@ -1585,7 +1585,7 @@ export default function ReportsPage() {
                         padding: '10px 14px', fontWeight: 700,
                         color: data.monthComparison.diffEmployees >= 0 ? 'var(--success)' : 'var(--danger)'
                       }}>
-                        {data.monthComparison.hasPreviousData ? (data.monthComparison.diffEmployees >= 0 ? `+${data.monthComparison.diffEmployees}` : data.monthComparison.diffEmployees) : '—'}
+                        {data.monthComparison.hasPreviousData ? (data.monthComparison.diffEmployees >= 0 ? `+${data.monthComparison.diffEmployees}` : data.monthComparison.diffEmployees) : 'لا توجد قيمة مسجلة'}
                       </td>
                       <td style={{ padding: '10px 14px', color: 'var(--ink-4)' }}>
                         {data.monthComparison.hasPreviousData
@@ -1597,7 +1597,7 @@ export default function ReportsPage() {
                     <tr style={{ borderBottom: '1px solid var(--slate-a08)' }}>
                       <td style={{ padding: '10px 14px', color: 'var(--ink-0)', fontWeight: 600 }}>إجمالي الأجر التأميني (ج.م)</td>
                       <td style={{ padding: '10px 14px', color: 'var(--ink-3)' }}>
-                        {data.monthComparison.hasPreviousData ? `${data.monthComparison.previousInsWage.toLocaleString('en-US')} ج.م` : '—'}
+                        {data.monthComparison.hasPreviousData ? `${data.monthComparison.previousInsWage.toLocaleString('en-US')} ج.م` : 'لا توجد قيمة مسجلة'}
                       </td>
                       <td style={{ padding: '10px 14px', color: 'var(--primary)', fontWeight: 700 }}>
                         {data.monthComparison.currentInsWage.toLocaleString('en-US')} ج.م
@@ -1606,19 +1606,19 @@ export default function ReportsPage() {
                         padding: '10px 14px', fontWeight: 700,
                         color: data.monthComparison.diffInsWage >= 0 ? 'var(--success)' : 'var(--danger)'
                       }}>
-                        {data.monthComparison.hasPreviousData ? (data.monthComparison.diffInsWage >= 0 ? `+${data.monthComparison.diffInsWage.toLocaleString('en-US')}` : data.monthComparison.diffInsWage.toLocaleString('en-US')) : '—'}
+                        {data.monthComparison.hasPreviousData ? (data.monthComparison.diffInsWage >= 0 ? `+${data.monthComparison.diffInsWage.toLocaleString('en-US')}` : data.monthComparison.diffInsWage.toLocaleString('en-US')) : 'لا توجد قيمة مسجلة'}
                       </td>
                       <td style={{ padding: '10px 14px', color: 'var(--ink-4)' }}>
                         {data.monthComparison.hasPreviousData
                           ? (data.monthComparison.diffInsWage >= 0 ? `زيادة في كتلة الأجور التأمينية` : `انخفاض في كتلة الأجور`)
-                          : '—'}
+                          : 'لا توجد قيمة مسجلة'}
                       </td>
                     </tr>
 
                     <tr style={{ borderBottom: '1px solid var(--slate-a08)' }}>
                       <td style={{ padding: '10px 14px', color: 'var(--ink-0)', fontWeight: 600 }}>حصة صاحب العمل{pctLabel(rules?.employerShare)}</td>
                       <td style={{ padding: '10px 14px', color: 'var(--ink-3)' }}>
-                        {data.monthComparison.hasPreviousData ? `${data.monthComparison.previousEmployer1875.toLocaleString('en-US')} ج.م` : '—'}
+                        {data.monthComparison.hasPreviousData ? `${data.monthComparison.previousEmployer1875.toLocaleString('en-US')} ج.م` : 'لا توجد قيمة مسجلة'}
                       </td>
                       <td style={{ padding: '10px 14px', color: 'var(--info)', fontWeight: 700 }}>
                         {data.monthComparison.currentEmployer1875.toLocaleString('en-US')} ج.م
@@ -1627,19 +1627,19 @@ export default function ReportsPage() {
                         padding: '10px 14px', fontWeight: 700,
                         color: data.monthComparison.diffEmployer1875 >= 0 ? 'var(--success)' : 'var(--danger)'
                       }}>
-                        {data.monthComparison.hasPreviousData ? (data.monthComparison.diffEmployer1875 >= 0 ? `+${data.monthComparison.diffEmployer1875.toLocaleString('en-US')}` : data.monthComparison.diffEmployer1875.toLocaleString('en-US')) : '—'}
+                        {data.monthComparison.hasPreviousData ? (data.monthComparison.diffEmployer1875 >= 0 ? `+${data.monthComparison.diffEmployer1875.toLocaleString('en-US')}` : data.monthComparison.diffEmployer1875.toLocaleString('en-US')) : 'لا توجد قيمة مسجلة'}
                       </td>
                       <td style={{ padding: '10px 14px', color: 'var(--ink-4)' }}>
                         {data.monthComparison.hasPreviousData
                           ? (data.monthComparison.diffEmployer1875 >= 0 ? `زيادة في التزام الشركة الشهري` : `انخفاض في التزام الشركة`)
-                          : '—'}
+                          : 'لا توجد قيمة مسجلة'}
                       </td>
                     </tr>
 
                     <tr style={{ borderBottom: '1px solid var(--slate-a08)' }}>
                       <td style={{ padding: '10px 14px', color: 'var(--ink-0)', fontWeight: 600 }}>حصة العامل المستقطعة (11%)</td>
                       <td style={{ padding: '10px 14px', color: 'var(--ink-3)' }}>
-                        {data.monthComparison.hasPreviousData ? `${data.monthComparison.previousWorker11.toLocaleString('en-US')} ج.م` : '—'}
+                        {data.monthComparison.hasPreviousData ? `${data.monthComparison.previousWorker11.toLocaleString('en-US')} ج.م` : 'لا توجد قيمة مسجلة'}
                       </td>
                       <td style={{ padding: '10px 14px', color: 'var(--ink-2)', fontWeight: 700 }}>
                         {data.monthComparison.currentWorker11.toLocaleString('en-US')} ج.م
@@ -1648,19 +1648,19 @@ export default function ReportsPage() {
                         padding: '10px 14px', fontWeight: 700,
                         color: data.monthComparison.diffWorker11 >= 0 ? 'var(--success)' : 'var(--danger)'
                       }}>
-                        {data.monthComparison.hasPreviousData ? (data.monthComparison.diffWorker11 >= 0 ? `+${data.monthComparison.diffWorker11.toLocaleString('en-US')}` : data.monthComparison.diffWorker11.toLocaleString('en-US')) : '—'}
+                        {data.monthComparison.hasPreviousData ? (data.monthComparison.diffWorker11 >= 0 ? `+${data.monthComparison.diffWorker11.toLocaleString('en-US')}` : data.monthComparison.diffWorker11.toLocaleString('en-US')) : 'لا توجد قيمة مسجلة'}
                       </td>
                       <td style={{ padding: '10px 14px', color: 'var(--ink-4)' }}>
                         {data.monthComparison.hasPreviousData
                           ? (data.monthComparison.diffWorker11 >= 0 ? `زيادة استقطاعات العاملين` : `انخفاض استقطاعات العاملين`)
-                          : '—'}
+                          : 'لا توجد قيمة مسجلة'}
                       </td>
                     </tr>
 
                     <tr style={{ borderBottom: '1px solid var(--slate-a08)', background: 'var(--sky-a05)' }}>
                       <td style={{ padding: '10px 14px', color: 'var(--info)', fontWeight: 800 }}>إجمالي المطالبة التأمينية (29.75%)</td>
                       <td style={{ padding: '10px 14px', color: 'var(--ink-3)', fontWeight: 700 }}>
-                        {data.monthComparison.hasPreviousData ? `${data.monthComparison.previousTotal2975.toLocaleString('en-US')} ج.م` : '—'}
+                        {data.monthComparison.hasPreviousData ? `${data.monthComparison.previousTotal2975.toLocaleString('en-US')} ج.م` : 'لا توجد قيمة مسجلة'}
                       </td>
                       <td style={{ padding: '10px 14px', color: 'var(--warn)', fontWeight: 800 }}>
                         {data.monthComparison.currentTotal2975.toLocaleString('en-US')} ج.م
@@ -1669,18 +1669,18 @@ export default function ReportsPage() {
                         padding: '10px 14px', fontWeight: 800,
                         color: data.monthComparison.diffTotal2975 >= 0 ? 'var(--info)' : 'var(--warn)'
                       }}>
-                        {data.monthComparison.hasPreviousData ? (data.monthComparison.diffTotal2975 >= 0 ? `+${data.monthComparison.diffTotal2975.toLocaleString('en-US')}` : data.monthComparison.diffTotal2975.toLocaleString('en-US')) : '—'}
+                        {data.monthComparison.hasPreviousData ? (data.monthComparison.diffTotal2975 >= 0 ? `+${data.monthComparison.diffTotal2975.toLocaleString('en-US')}` : data.monthComparison.diffTotal2975.toLocaleString('en-US')) : 'لا توجد قيمة مسجلة'}
                       </td>
                       <td style={{ padding: '10px 14px', color: 'var(--info)', fontWeight: 600 }}>
                         {data.monthComparison.hasPreviousData
                           ? (data.monthComparison.diffTotal2975 >= 0 ? `صافي الفارق بالزيادة في إجمالي الشيك/المطالبة` : `صافي الفارق بالنقص في إجمالي الشيك/المطالبة`)
-                          : '—'}
+                          : 'لا توجد قيمة مسجلة'}
                       </td>
                     </tr>
 
                     <tr style={{ borderBottom: '1px solid var(--slate-a08)' }}>
                       <td style={{ padding: '10px 14px', color: 'var(--success)', fontWeight: 600 }}>حركة المعينين الجدد المضافين للتأمينات</td>
-                      <td style={{ padding: '10px 14px', color: 'var(--ink-4)' }}>—</td>
+                      <td style={{ padding: '10px 14px', color: 'var(--ink-4)' }}>لا توجد قيمة مسجلة</td>
                       <td style={{ padding: '10px 14px', color: 'var(--success)', fontWeight: 700 }}>{data.monthComparison.newHiresCount} موظف جديد</td>
                       <td style={{ padding: '10px 14px', color: 'var(--success)', fontWeight: 700 }}>+{data.monthComparison.newHiresCount}</td>
                       <td style={{ padding: '10px 14px', color: 'var(--ink-4)' }}>موظفون دخلوا كشف التأمينات هذا الشهر لأول مرة أو بعد انقطاع</td>
@@ -1688,7 +1688,7 @@ export default function ReportsPage() {
 
                     <tr>
                       <td style={{ padding: '10px 14px', color: 'var(--danger)', fontWeight: 600 }}>حركة الاستبعادات (المنتهية خدمتهم)</td>
-                      <td style={{ padding: '10px 14px', color: 'var(--ink-4)' }}>—</td>
+                      <td style={{ padding: '10px 14px', color: 'var(--ink-4)' }}>لا توجد قيمة مسجلة</td>
                       <td style={{ padding: '10px 14px', color: 'var(--danger)', fontWeight: 700 }}>{data.monthComparison.terminatedCount} موظف مستبعد</td>
                       <td style={{ padding: '10px 14px', color: 'var(--danger)', fontWeight: 700 }}>-{data.monthComparison.terminatedCount}</td>
                       <td style={{ padding: '10px 14px', color: 'var(--ink-4)' }}>موظفون تواجدوا في الشهر السابق وخرجوا من كشف التأمينات هذا الشهر</td>

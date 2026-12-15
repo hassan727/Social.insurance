@@ -152,7 +152,7 @@ const attendanceOf = (v: unknown): number | null => {
 const emptyS1 = (message: string, blocked: S1Blocked = null): S1CalculationInfo => ({
   calculatedDate: null,
   recordedDate: null,
-  formula: '—',
+  formula: 'لا توجد قيمة مسجلة',
   sourceMonth: null,
   sourceYear: null,
   daysInMonth: null,
@@ -206,13 +206,13 @@ export function computeS1Date(
   }
 
   if (!y || !m || !daysInMonth) {
-    return emptyS1('مفيش شهر فيه مرتبات وتأمينات مع بعض', 'no_shared_month');
+    return emptyS1('لا يوجد شهر فيه مرتبات وتأمينات مع بعض', 'no_shared_month');
   }
 
   if (attended === null || attended <= 0) {
     return {
       ...emptyS1(
-        `شهر ${m}/${y}: مفيش أيام حضور مسجلة`,
+        `شهر ${m}/${y}: لا توجد أيام حضور مسجلة`,
         'no_attendance'
       ),
       sourceMonth: m,
@@ -264,11 +264,11 @@ export function resolveS1(
       basis: 'supplied',
       blocked: null,
       date: supplied,
-      source: 'أرقام وارد التأمين — س1',
+      source: 'أرقام وارد التأمين — س١',
       message: 'متورد في أرقام وارد التأمين',
     };
   }
-  const info = computed ?? emptyS1('مفيش شهر فيه مرتبات وتأمينات مع بعض', 'no_shared_month');
+  const info = computed ?? emptyS1('لا يوجد شهر فيه مرتبات وتأمينات مع بعض', 'no_shared_month');
   const date = info.basis === 'computed' ? info.calculatedDate : null;
   return {
     ...info,
@@ -307,20 +307,20 @@ export function computeS6Date(
     return {
       ...base,
       calculatedDate: null,
-      formula: '—',
+      formula: 'لا توجد قيمة مسجلة',
       status: isActive ? 'active' : 'no_resignation',
       // No resignation record means no س6 date, and the slot says only that. It never
       // claims «مستمر»: absence from the resignation sheet is not proof of continuity.
-      message: 'مفيش استقالة مسجلة',
+      message: 'لا توجد استقالة مسجلة',
     };
   }
   if (!month || !attended || !daysInMonth) {
     return {
       ...base,
       calculatedDate: null,
-      formula: '—',
+      formula: 'لا توجد قيمة مسجلة',
       status: 'insufficient_data',
-      message: 'مفيش أيام حضور في آخر شهر فيه مرتبات وتأمينات',
+      message: 'لا توجد أيام حضور في آخر شهر فيه مرتبات وتأمينات',
     };
   }
   const day = Math.min(attended + 1, daysInMonth);
@@ -362,7 +362,7 @@ export function firstMonthS1(
 
   const payFirst = pay[0] ?? null;
   const insFirst = ins[0] ?? null;
-  if (!payFirst && !insFirst) return emptyS1('مفيش شهر مرتب ولا شهر تأمين برقم تأميني');
+  if (!payFirst && !insFirst) return emptyS1('لا يوجد شهر مرتب ولا شهر تأمين برقم تأميني');
 
   const usePay = payFirst && (!insFirst || key(payFirst.year, payFirst.month) <= key(insFirst.year, insFirst.month));
   const pick = usePay ? payFirst! : insFirst!;

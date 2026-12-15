@@ -13,7 +13,7 @@ export async function GET() {
     return NextResponse.json({ success: true, print: importRow });
   } catch (err: unknown) {
     return NextResponse.json(
-      { success: false, error: err instanceof Error ? err.message : 'تعذر قراءة البرنت المحفوظ' },
+      { success: false, error: err instanceof Error ? err.message : 'تعذر قراءة بيان التأمينات الاجتماعية المحفوظ' },
       { status: 500 }
     );
   }
@@ -32,7 +32,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'لا يوجد ملف في الطلب' }, { status: 400 });
     }
     const buffer = Buffer.from(await file.arrayBuffer());
-    const fileName = (file as File).name || 'برنت.xlsx';
+    const fileName = (file as File).name || 'بيان التأمينات الاجتماعية.xlsx';
     const { importRow, parsed } = await importPrintWorkbook(buffer, fileName);
     // A new print makes every cached audit number stale: never serve numbers
     // computed on the previous print after a new one was uploaded.
