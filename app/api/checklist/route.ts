@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
     if (!national_id && accountId === null) {
       return NextResponse.json({
         success: false,
-        error: 'الكود لوحده مش معرّف: حدد الـ Account أو استخدم الرقم القومي',
+        error: 'لا يكفي الكود لتحديد الموظف. حدّد الحساب أو استخدم الرقم القومي.',
         needs_account: true,
       }, { status: 400 });
     }
@@ -623,7 +623,7 @@ export async function POST(request: NextRequest) {
     } else if (clErr) {
       // Table might not exist yet — log and continue
       console.warn('checklist_records upsert failed (table may not exist):', clErr.message);
-      sideEffects.push('تنبيه: جدول checklist_records غير موجود — البيانات حُفظت في جداول الأوراق الأخرى فقط');
+      sideEffects.push('تنبيه: جدول سجلات قوائم المراجعة غير موجود. تم حفظ البيانات في جداول الأوراق الأخرى فقط.');
     } else {
       sideEffects.push('تم حفظ القائمة في سجل اليوم بنجاح');
     }

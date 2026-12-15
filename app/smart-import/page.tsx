@@ -536,7 +536,7 @@ export default function SmartImportPage() {
   const saveDecisions = async () => {
     if (approvals.size === 0) return;
     if (!reviewer.trim()) { toast.error('اكتب اسم من يؤكد القرارات'); return; }
-    if (!window.confirm(`سيتم حفظ ${approvals.size} قرار في جدول قرارات المراجعة فقط. السجل الأساسي للموظف وملف الاستيراد لا يتغيران. تأكيد؟`)) return;
+    if (!window.confirm(`سيتم حفظ ${approvals.size} قرارًا في جدول قرارات المراجعة فقط. لن يتغير السجل الأساسي للموظف ولا ملف الاستيراد. تأكيد؟`)) return;
     try {
       const fd = new FormData();
       fd.append('action', 'save');
@@ -550,7 +550,7 @@ export default function SmartImportPage() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'تعذر حفظ القرارات');
       const rej = (data.rejected || []).length;
-      setSavedNote(`تم حفظ ${data.saved} قرار في جدول قرارات المراجعة${rej ? `. تم رفض ${rej} لأن الدليل لا يدعمها` : ''}. السجل الأساسي للموظف لم يتغير.`);
+      setSavedNote(`تم حفظ ${data.saved} قرارًا في جدول قرارات المراجعة${rej ? `. تم رفض ${rej} لأن الدليل لا يدعمها` : ''}. السجل الأساسي للموظف لم يتغير.`);
       toast.success('تم حفظ القرارات');
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'تعذر حفظ القرارات');
@@ -594,7 +594,10 @@ export default function SmartImportPage() {
         </div>
         <div role="group" aria-label="حفظ القرارات" style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 8 }}>
           <p style={{ margin: 0, fontSize: 13, lineHeight: 1.8, color: 'var(--ink-1)' }}>
-            حفظ القرارات يكتب في جدول قرارات المراجعة فقط (من قرر، أي الشركة، والدليل وقتها). لا يغيّر السجل الأساسي للموظف ولا الملف. {manualNids.size > 0 ? `منها ${manualNids.size} اختيار يدوي.` : ''}
+            جدول قرارات المراجعة غير موجود في قاعدة البيانات. لم يتم حفظ أي بيانات.{manualNids.size > 0 ? ` منها ${manualNids.size} اختيار يدوي.` : ''}
+          </p>
+          <p style={{ margin: 0, fontSize: 12, lineHeight: 1.8, color: 'var(--ink-2)' }}>
+            تُحفظ قرارات المراجعة في جدول مستقل يتضمن صاحب القرار والحساب والدليل المتاح وقت اتخاذ القرار. لا يؤثر الحفظ على السجل الأساسي للموظف أو ملف الاستيراد.
           </p>
           <label style={{ fontSize: 13, fontWeight: 700 }}>اسم من يؤكد
             <input value={reviewer} onChange={(e) => setReviewer(e.target.value)} style={{ display: 'block', marginTop: 4, padding: '8px 10px', borderRadius: 10, border: '1px solid var(--border-2)', background: 'var(--surface)', color: 'var(--ink-1)', width: '100%', maxWidth: 360 }} />
@@ -796,7 +799,7 @@ export default function SmartImportPage() {
                     { key: 'new', label: 'جديد', value: t.new_people, tone: 'success', hint: 'رقم قومي غير موجود في النظام' },
                     { key: 'matched', label: 'مطابق', value: t.matched, tone: 'primary', hint: 'موجود بنفس الشركة' },
                     { key: 'held_other_account', label: 'معلّق لـ الشركة آخر', value: t.held_other_account, tone: 'warn', hint: 'موجود في الشركة مختلف ويحتاج مراجعة' },
-                    { key: 'held_company_cell', label: 'معلّق: شركة غير معروفة', value: t.held_company_cell, tone: 'warn', hint: 'خلية الشركة فارغة أو غير معروفة' },
+                    { key: 'held_company_cell', label: 'معلّق: شركة غير معروفة', value: t.held_company_cell, tone: 'warn', hint: 'خانة الشركة فارغة أو تحتوي على قيمة غير محددة.' },
                     { key: 'no_valid_nid', label: 'بدون رقم قومي صحيح', value: t.rows_without_valid_nid, tone: 'danger', hint: 'لن يتم استيرادها' },
                     { key: 'duplicate', label: 'مكرر داخل الملف', value: t.duplicate_rows_in_file, tone: 'muted', hint: 'نفس الرقم القومي والشركة مرة أخرى' },
                     { label: 'أخطاء قراءة الملف', value: 0, tone: 'muted', hint: 'تمت قراءة الملف كاملًا' },

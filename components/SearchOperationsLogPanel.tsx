@@ -298,7 +298,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
 
   // ─── Delete Single Record (CRUD: Delete) ────────────────────
   const handleDeleteRow = async (id: string, name?: string | null) => {
-    if (!confirm(`هل أنت متأكد من حذف سجل "${name || 'الموظف'}" وكافة عملياته من جدول سجل البحث؟`)) return;
+    if (!confirm(`هل تريد حذف سجل "${name || 'الموظف'}" وجميع عملياته من سجل البحث؟`)) return;
 
     setRecords((prev) => prev.filter((r) => r.id !== id));
     setSelectedIds((prev) => {
@@ -786,7 +786,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                     background: 'var(--success-a2)', border: '1px solid var(--success-a4-3)',
                     color: 'var(--success)', cursor: 'pointer',
                   }}
-                  title="تحديد كافة الموظفين الظاهرين في الجدول حالياً"
+                  title="تحديد جميع الموظفين المعروضين حاليًا في الجدول"
                 >
                   تحديد جميع الـ ({records.length}) الظاهرين
                 </button>
@@ -886,7 +886,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                     userSelect: 'none',
                   }}
                   onClick={toggleSelectAll}
-                  title={allVisibleSelected ? 'إلغاء تحديد الكل' : 'تحديد كل الظاهرين في الجدول'}
+                  title={allVisibleSelected ? 'إلغاء تحديد الكل' : 'تحديد جميع السجلات المعروضة في الجدول'}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <input

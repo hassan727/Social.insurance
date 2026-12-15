@@ -172,7 +172,7 @@ async function build() {
       national_id: args.national_id,
       column: args.column,
       value: String(args.value),
-      reason: 'قيمة في عمود تاريخ مش تاريخ',
+      reason: 'تحتوي خانة التاريخ على قيمة غير صالحة كتاريخ.',
       source_row: null,
       table: args.table,
     });

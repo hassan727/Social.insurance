@@ -518,7 +518,7 @@ export default function LookupPage() {
             toast.success(`عدد النتائج المطابقة: ${results.length}`);
           }
         } else {
-          toast.success(`تم تحديث الجدول: ${results.length} نتيجة`);
+          toast.success(`تم تحديث الجدول بنجاح. عدد النتائج: ${results.length}.`);
         }
       }
     } catch {
@@ -889,7 +889,7 @@ export default function LookupPage() {
                 }}
               >
                 <History style={{ width: 14, height: 14 }} />
-                <span>عرض وتعديل جدول سجل البحث ({todayOpsCount})</span>
+                <span>`عرض جدول سجل البحث وتعديله`{todayOpsCount})</span>
               </button>
             </div>
           )}
@@ -951,10 +951,10 @@ export default function LookupPage() {
                         cursor: 'pointer',
                         whiteSpace: 'nowrap',
                       }}
-                      title="فتح جدول سجل العمليات والتحكم الكامل CRUD وتحديد Checkmarks"
+                      title="فتح سجل العمليات بالكامل، مع إمكانية تصدير السجلات المحددة أو حذفها."
                     >
                       <History style={{ width: 15, height: 15 }} />
-                      <span>جدول سجل العمليات</span>
+                      <span>`جدول سجل العمليات`</span>
                     </button>
 
                     {/* Export Search History Button — exports ALL ops log, NOT current search */}
@@ -963,7 +963,7 @@ export default function LookupPage() {
                       onClick={() => {
                         // Open the operations log panel so user can see + export from there
                         setViewMode('operations_log');
-                        toast.info('افتح جدول سجل العمليات لتصدير السجل الكامل أو المحدد منه');
+                        toast.info('افتح سجل العمليات لتصدير جميع السجلات أو السجلات المحددة.');
                       }}
                       disabled={exportingHistory}
                       className="btn-primary"
@@ -981,7 +981,7 @@ export default function LookupPage() {
                         whiteSpace: 'nowrap',
                         background: 'var(--primary)', color: 'var(--white)',
                       }}
-                      title="فتح جدول سجل العمليات الكامل — ومنه يمكنك التصدير المحدد أو الحذف"
+                      title="فتح سجل العمليات بالكامل، مع إمكانية تصدير السجلات المحددة أو حذفها."
                     >
                       <History style={{ width: 16, height: 16 }} />
                       <span>سجل العمليات الكامل ({todayOpsCount})</span>
@@ -1445,9 +1445,9 @@ export default function LookupPage() {
                           نتائج البحث الموحدة ({candidates.length} موظف)
                         </h3>
                         <p style={{ fontSize: 12, color: 'var(--ink-2)', margin: 0, display: compactSearch ? 'none' : 'block' }}>
-                          أول شهر ظهور مشترك، وأيام الحضور، والشركة، وحالة التأمين، وموقف الاستقالات • اضغط على البطاقة لفتح الملف الكامل
+                          أول شهر ظهور مشترك، وأيام الحضور، والشركة، وحالة التأمين، وموقف الاستقالات. اضغط على البطاقة لفتح الملف الكامل
                           {candidates.length > 1 && (
-                            <span style={{ color: 'var(--primary)' }}> • لتخصيص شهر لموظف: اضغط الدائرة على بطاقته ثم اختر الشهر من الأعلى</span>
+                            <span style={{ color: 'var(--primary)' }}>. لتخصيص شهر لموظف: اضغط الدائرة على بطاقته ثم اختر الشهر من الأعلى</span>
                           )}
                         </p>
                       </div>
@@ -2207,7 +2207,7 @@ export default function LookupPage() {
                         }}
                       >
                         <Clock style={{ width: 18, height: 18, color: activeProfileTab === 'timeline' ? 'var(--white)' : 'var(--info)' }} />
-                        <span>فحص الشهور والجدول الزمني</span>
+                        <span>`مراجعة الشهور والجدول الزمني`</span>
                         <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 9999, background: activeProfileTab === 'timeline' ? 'var(--white-a22)' : 'var(--ink-wash-4)', fontWeight: 800 }}>
                           المرتبات والتأمينات
                         </span>

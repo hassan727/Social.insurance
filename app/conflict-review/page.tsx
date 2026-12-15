@@ -211,8 +211,7 @@ export default function ConflictReviewPage() {
           </span>
         </div>
         <p style={{ margin: '0 0 10px', fontSize: 11.5, color: 'var(--ink-3, var(--text-muted))', lineHeight: 1.7 }}>
-          الرقم الفاضي يبقى فارغًا، ولا يوجد تخمين. الرقم اللي بيتكرر في أكتر المصادر هو الصح، والمخالف بيتعرض هنا بمصادره.
-          {insNote ? ` — ${insNote}` : ''}
+          `تُترك الأرقام غير المتاحة فارغة دون تخمين. يُعتمد الرقم الأكثر تكرارًا بين المصادر، وتُعرض الأرقام المخالفة مع مصادرها للمراجعة.`{insNote ? ` — ${insNote}` : ''}
         </p>
         {insLoading ? (
           <div style={{ padding: 14, textAlign: 'center', fontSize: 12, color: 'var(--ink-3, var(--text-muted))', border: '1px dashed var(--line)', borderRadius: 12 }}>

@@ -36,9 +36,9 @@ const ERRORS: Record<string, string> = {
   invalid_number: 'القيمة لازم تكون رقم.',
   invalid_date: 'القيمة لازم تكون تاريخ صحيح.',
   invalid_boolean: 'القيمة لازم تكون نعم أو لا.',
-  field_not_overridable: 'الخانة دي مش قابلة للتعديل اليدوي.',
-  scope_id_required: 'حدّد الاستمارة أو الحساب اللي التعديل يخصه.',
-  no_active_override: 'مفيش تعديل ساري على الخانة دي.',
+  field_not_overridable: 'لا تسمح هذه الخانة بالتعديل اليدوي.',
+  scope_id_required: 'حدّد الاستمارة أو الحساب المرتبط بالتعديل.',
+  no_active_override: 'لا يوجد تعديل يدوي سارٍ على هذه الخانة.',
   old_national_id_taken: 'الرقم القديم بقى مسجل لموظف تاني — التراجع متوقف.',
 };
 
@@ -159,7 +159,7 @@ export default function FieldEditorPanel({ employeeId, displayedNationalId }: { 
         <h2 style={{ fontSize: 15, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>تعديل يدوي على خانات الكارت</h2>
       </div>
       <p style={{ fontSize: 12, color: 'var(--ink-4)', margin: '0 0 14px' }}>
-        أي تعديل هنا يغلب قيمة الورقة ويفضل ثابت مع أي رفع، لحد ما تلغيه.
+        أي تعديل هنا يغلب قيمة الورقة ويبقى ثابتًا مع أي رفع حتى إلغائه.
       </p>
 
       {msg && (
@@ -240,8 +240,7 @@ export default function FieldEditorPanel({ employeeId, displayedNationalId }: { 
                 style={{ width: '100%', padding: '6px 8px', borderRadius: 8, border: '1px solid var(--ink-wash-6)', fontSize: 12, marginBottom: 6 }} />
               <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 700, color: 'var(--ink-3)', marginBottom: 6 }}>
                 <input type="checkbox" checked={nid.confirmed} onChange={(e) => setNid({ ...nid, confirmed: e.target.checked })} />
-                أؤكد إن الرقم الجديد صح وإن ده تغيير في هوية الموظف
-              </label>
+                `أؤكد صحة الرقم الجديد وأن التغيير يتعلق بهوية الموظف.`</label>
               <div style={{ display: 'flex', gap: 6 }}>
                 <button type="button" onClick={changeNid} disabled={busy === 'national_id'}
                   style={{ fontSize: 11, fontWeight: 800, padding: '4px 10px', borderRadius: 8, background: 'var(--warn)', color: '#fff', border: 0, cursor: 'pointer' }}>

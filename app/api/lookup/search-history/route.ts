@@ -875,7 +875,7 @@ async function syncEmployeeWithDatabase(params: {
       });
   } else {
     // Ambiguous, no account, or nothing to identify the person: nothing is written.
-    return { ok: false, review: match?.message ?? 'مراجعة: مفيش شخص محدد' };
+    return { ok: false, review: match?.message ?? 'يتطلب المراجعة: لم يتم تحديد موظف.' };
   }
 
   // 2. incoming_insurance_records — same identity rule. These rows carry no account

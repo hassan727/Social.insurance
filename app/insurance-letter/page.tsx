@@ -110,7 +110,7 @@ export default async function InsuranceLetterPage({
               <div style={{ position: 'absolute', top: 130, right: 72, left: 40 }}>
                 <p style={line}>مقدمة من / شركة {COMPANY_LINE}</p>
                 <p style={line}>رقم منشأة&nbsp;{ESTABLISHMENT_NO}</p>
-                <p style={line}>السادة / هيئة التأمينات الاجتماعية ،،، وبعد طيبة تحية</p>
+                <p style={line}>`السادة/ هيئة التأمينات الاجتماعية، تحية طيبة وبعد،`</p>
                 <p style={line}>
                   بأن السيد / {name || 'لا توجد قيمة مسجلة'} — حامل بطاقة رقم قومي {nid || 'لا توجد قيمة مسجلة'} — وظيفة {job || 'لا توجد قيمة مسجلة'} في {COMPANY_LINE}،
                   سيؤمن عليه لدى شركة المؤسسة العربية للتوريدات والمقاولات العمومية اعتبارًا من {s1 || '[بداية اشتراك س١]'} .

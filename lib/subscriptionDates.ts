@@ -328,8 +328,8 @@ export function computeS6Date(
     ...base,
     calculatedDate: isoDate(Number(month.year), Number(month.month), day),
     formula: reading.over > 0
-      ? `اليوم اللي بعد آخر يوم حضور في شهر كامل (${daysInMonth} يوم) — الملف فيه ${reading.registered} يوم`
-      : `اليوم اللي بعد آخر يوم حضور (${attended}) في شهر ${Number(month.month)}/${Number(month.year)}`,
+      ? `اليوم التالي لآخر يوم حضور في الشهر الكامل (${daysInMonth} يومًا). يحتوي الملف على ${reading.registered} يومًا.`
+      : `اليوم التالي لآخر يوم حضور (${attended}) في شهر ${Number(month.month)}/${Number(month.year)}.`,
     status: 'calculated',
     message: 'مسجل باستقالة',
   };

@@ -140,14 +140,14 @@ export function matchMasterPerson(rows: MasterCandidate[], want: IdentityWant): 
     return {
       ok: false,
       reason: 'not_found',
-      message: `${REVIEW_PREFIX}الرقم القومي ${nid} مش في السجل الأساسي للموظف — الكود مش بديل عنه`,
+      message: `${REVIEW_PREFIX}الرقم القومي ${nid} غير موجود في السجل الأساسي للموظف. لا يمكن استخدام الكود بديلًا عنه.`,
       candidates: [],
     };
   }
 
   const code = normCode(want.code);
   if (!code) {
-    return { ok: false, reason: 'no_identity', message: `${REVIEW_PREFIX}مفيش رقم قومي ولا كود يحدد الشخص`, candidates: [] };
+    return { ok: false, reason: 'no_identity', message: `${REVIEW_PREFIX}لا يتوفر رقم قومي لتحديد الموظف، ولا تكفي البيانات المتاحة لتحديد هويته.`, candidates: [] };
   }
 
   const accountId = asAccountId(want.accountId);
@@ -155,7 +155,7 @@ export function matchMasterPerson(rows: MasterCandidate[], want: IdentityWant): 
     return {
       ok: false,
       reason: 'no_account',
-      message: `${REVIEW_PREFIX}الكود ${code} مش معرّف بدون حساب — لازم نعرف الشركة الأول`,
+      message: `${REVIEW_PREFIX}الكود ${code} لا يكفي لتحديد الموظف دون معرفة الحساب. يجب تحديد الشركة أولًا.`,
       candidates: [],
     };
   }
@@ -173,7 +173,7 @@ export function matchMasterPerson(rows: MasterCandidate[], want: IdentityWant): 
   return {
     ok: false,
     reason: 'not_found',
-    message: `${REVIEW_PREFIX}الكود ${code} مش موجود في هذا الحساب`,
+    message: `${REVIEW_PREFIX}الكود ${code} غير موجود في الحساب المحدد.`,
     candidates: [],
   };
 }

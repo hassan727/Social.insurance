@@ -1245,7 +1245,7 @@ export async function getEmployeeFullDetails(params: {
   // asks for the account instead of showing another company's person.
   const codeOnlyWithoutAccount = !hasValidNid && Boolean(employee_code) && requestedAccountId === null;
   if (codeOnlyWithoutAccount) {
-    conflicts.push('الكود لوحده مش معرّف: الكود بيتكرر بين الشركتين — اختر الـ Account أو ابحث بالرقم القومي');
+    conflicts.push('لا يكفي الكود لتحديد الموظف. حدّد الحساب أو استخدم الرقم القومي.');
   }
 
   // ── Wave 1: the four reads that only need the search terms, together ───────

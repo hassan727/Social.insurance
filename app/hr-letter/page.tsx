@@ -113,7 +113,7 @@ function LetterPreview({ letter, assets }: { letter: Preview['letter']; assets: 
         <div style={{ position: 'absolute', top: 124, right: 72, left: 40 }}>
           <p style={line}>مقدمة من / شركة المؤسسة العربية للتوريدات والمقاولات العمومية</p>
           <p style={line}>السادة/ {letter.entity}</p>
-          <p style={{ ...line, textAlign: 'center' }}>تحية طيبة وبعد ،،،</p>
+          <p style={{ ...line, textAlign: 'center' }}>`تحية طيبة وبعد،`</p>
           <p style={line}>{letter.bodyText}</p>
           <p style={line}>وقد أعطي له هذا الخطاب لتقديمه لسيادتكم وذلك بناء علي طلبه وبدون أدني مسئولية علي الشركة</p>
           <p style={{ ...line, textAlign: 'center' }}>وتفضلوا بقبول فائق الاحترام والتقدير ،،،</p>
@@ -363,7 +363,7 @@ export default function HrLetterPage() {
             ) : (
               <>
                 صافي التحويل: {preview.months.filter((m) => m.net > 0).map((m) => `${m.name} ${m.net.toLocaleString('en-US')}`).join(' + ')}
-                {' → '}المتوسط ({preview.workedMonths === 3 ? '3 شهور' : preview.workedMonths === 2 ? 'شهرين' : 'شهر واحد'} عمل):
+                {' إلى '}المتوسط ({preview.workedMonths === 3 ? '3 شهور' : preview.workedMonths === 2 ? 'شهرين' : 'شهر واحد'} عمل):
                 <span style={{ fontSize: 19, fontWeight: 900, color: 'var(--warn)' }}> {preview.amount.toLocaleString('en-US')} جنيه</span>
               </>
             )}
@@ -396,8 +396,7 @@ export default function HrLetterPage() {
             </button>
           </div>
           <p style={{ fontSize: 12, color: 'var(--ink-4)', margin: '10px 0 0' }}>
-            المعاينة فوق هي الورقتين زي ما هيطلعوا. «تحميل PDF» بينزّل الورقتين ملف جاهز من السيستم نفسه — من غير وقت طباعة ولا لينك ولا رقم صفحة بتوع المتصفح، و«طباعة وورد» بتنزل ملف وورد: الوش الخطاب، والضهر الأبيض عليه سطر خفيف فيه المحافظة والمنطقة والإدارة وتاريخ الطباعة والشركة. Excel بنفس أعمدة ورقة الطلبات.
-          </p>
+            `تعرض المعاينة الورقتين بالشكل النهائي. يُنزّل خيار «تحميل PDF» ملفًا جاهزًا من النظام دون عناصر الطباعة الخاصة بالمتصفح، مثل وقت الطباعة والروابط وأرقام الصفحات. ويُنزّل خيار «طباعة وورد» ملف Word يتضمن الخطاب في الوجه الأول، ووجهًا خلفيًا أبيض يحتوي على المحافظة والمنطقة والإدارة وتاريخ الطباعة والشركة. ويصدر ملف Excel بالأعمدة نفسها الموجودة في ورقة الطلبات.`</p>
         </div>
       )}
 

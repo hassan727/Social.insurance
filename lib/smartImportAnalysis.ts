@@ -131,7 +131,7 @@ function* walk(workbook: XLSX.WorkBook, ctx: Ctx, onlySheet?: string): Generator
       if (compCol >= 0) {
         const c = cell(r, compCol);
         acc = c ? ctx.resolveAcc(c) : null;
-        if (acc === null) { yield { sheet: name, hasNid: true, notes: [], dataRows: 0, row: { ...base, category: 'held_company_cell', reason: c ? `شركة الصف غير معروفة: ${c}` : 'خلية الشركة فاضية في ورقة فيها عمود شركة' } }; continue; }
+        if (acc === null) { yield { sheet: name, hasNid: true, notes: [], dataRows: 0, row: { ...base, category: 'held_company_cell', reason: c ? `شركة الصف غير معروفة: ${c}` : 'خانة الشركة فارغة في ورقة تحتوي على عمود مخصص للشركة.' } }; continue; }
       }
       const key = `${nid}|${acc}`;
       base.import_account = ctx.accText(acc);

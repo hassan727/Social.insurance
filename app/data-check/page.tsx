@@ -92,9 +92,7 @@ export default function DataCheckPage() {
       <header style={{ marginBottom: 18 }}>
         <h1 style={{ fontSize: 26, fontWeight: 900, color: 'var(--ink-0)', margin: 0 }}>فحص البيانات</h1>
         <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-3)', margin: '6px 0 0' }}>
-          قيم مستحيلة موجودة في الورقةات نفسها: أيام حضور أكبر من أيام الشهر، وقيمة في عمود تاريخ مش تاريخ.
-          الصفحة بتقرأ بس — لا يوجد أي تعديل على الداتا أو الورقة.
-        </p>
+          `تحتوي خانة التاريخ على قيمة غير صالحة كتاريخ.`</p>
       </header>
 
       {error && (
@@ -119,7 +117,7 @@ export default function DataCheckPage() {
               <div className="font-mono-pro" style={{ fontSize: 28, fontWeight: 900, color: 'var(--danger)' }}>{data.counts.attendance}</div>
             </div>
             <div style={card}>
-              <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--ink-3)' }}>تاريخ مش تاريخ</div>
+              <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--ink-3)' }}>`قيمة تاريخ غير صالحة.`</div>
               <div className="font-mono-pro" style={{ fontSize: 28, fontWeight: 900, color: 'var(--warn)' }}>{data.counts.dates}</div>
             </div>
             {Object.entries(data.counts.perAccount).map(([acc, c]) => (
@@ -172,7 +170,7 @@ export default function DataCheckPage() {
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
               <thead>
                 <tr style={{ background: 'var(--white-tone-2)', textAlign: 'right' }}>
-                  {['الشركة', 'الشهر', 'الاسم', 'الكود', 'الرقم القومي', 'العمود', 'القيمة', 'السبب', 'رقم الصف في الملف'].map((h) => (
+                  {['الشركة', 'الشهر', 'الاسم', 'الكود', 'الرقم القومي', 'العمود', 'القيمة', 'السبب', 'يظهر رقم الصف في الملف إذا كان محفوظًا أثناء الاستيراد، وإلا تظهر علامة (—)؛ لأن عمليات الاستيراد السابقة لم تكن تسجل رقم الصف.'].map((h) => (
                     <th key={h} style={{ padding: '10px 12px', fontWeight: 900, color: 'var(--ink-1)', whiteSpace: 'nowrap' }}>{h}</th>
                   ))}
                 </tr>
@@ -199,9 +197,7 @@ export default function DataCheckPage() {
           </section>
 
           <p style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--ink-3)', marginTop: 12 }}>
-            اتقرأ في {new Date(data.generated_at).toLocaleString('ar-EG')} · رقم الصف في الملف بيظهر لما الاستيراد يكون خزّنه،
-            وغير كده «—» لأن الاستيراد القديم مكنش بيسجّل رقم الصف.
-          </p>
+            اتقرأ في {new Date(data.generated_at).toLocaleString('ar-EG')} `يظهر رقم الصف في الملف إذا كان محفوظًا أثناء الاستيراد، وإلا تظهر علامة (—)؛ لأن عمليات الاستيراد السابقة لم تكن تسجل رقم الصف.`</p>
         </>
       )}
     </main>

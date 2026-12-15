@@ -110,7 +110,7 @@ export default function HistoryPage() {
     const { table, label } = confirmClear;
     setConfirmClear(null);
     setActionLoading(`clear_${table}`);
-    const tid = toast.loading(`جارٍ مسح جدول ${label}...`);
+    const tid = toast.loading(`جارٍ حذف بيانات جدول ${label}...`);
 
     try {
       const res = await fetch('/api/database-control', {
@@ -312,7 +312,7 @@ export default function HistoryPage() {
                         <Database style={{ width: 20, height: 20 }} />
                       </div>
                       <div>
-                        <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>جدول أرقام وارد التأمين</h3>
+                        <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>`مين`</h3>
                         <span style={{ fontSize: 11, color: 'var(--ink-4)', fontFamily: 'monospace' }}>incoming_insurance_records</span>
                       </div>
                     </div>
@@ -366,7 +366,7 @@ export default function HistoryPage() {
                         <ShieldAlert style={{ width: 20, height: 20 }} />
                       </div>
                       <div>
-                        <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>جدول ملف الاستقالات</h3>
+                        <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>`جدول ملف الاستقالات`</h3>
                         <span style={{ fontSize: 11, color: 'var(--ink-4)', fontFamily: 'monospace' }}>resignation_records</span>
                       </div>
                     </div>
@@ -500,8 +500,7 @@ export default function HistoryPage() {
                 </div>
 
                 <div style={{ padding: '12px 16px', borderRadius: 10, background: 'var(--ink-wash-2)', border: '1px dashed var(--ink-wash-6)', color: 'var(--ink-3)', fontSize: 12, textAlign: 'center' }}>
-                  هذا الجدول هو المرجع النهائي الذي تُبنى عليه كافة تقارير HR Letter والمطابقة وفتح الموظف 360°.
-                </div>
+                  `هذا الجدول هو المرجع المعتمد لتقارير خطابات الموارد البشرية (HR Letter)، والمطابقة، وفتح الملف الموحد للموظف.`</div>
               </div>
 
             </div>

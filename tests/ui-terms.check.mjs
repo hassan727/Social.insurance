@@ -12,6 +12,21 @@ const require = createRequire(import.meta.url);
 const ts = require('typescript');
 const ROOT = process.cwd();
 const BANNED = ['الماستر', 'كود الأداء', 'كود الموظف', 'الرقم الوظيفي', 'برنت', 'مهنة التأمينات', 'شيت'];
+// Colloquial words the approved wording replaced (ChatGPT/Hassan, 2026-12-15).
+// Word boundaries matter: «جدول» is not «دول», and «طيبة» is not «طيب».
+// Every word is matched as a whole word: «الحاجة» and «التأمينات» are not
+// «حاجة» and «مين».
+const w = (x) => new RegExp('(^|[\\s«("\'\\u060C،])' + x + '(\\s|$)');
+const COLLOQUIAL = [
+  w('مش'), w('مفيش'), w('لسه'), w('برضه'), w('كده'), w('اللي'), w('ده'), w('دي'), w('دول'), w('خلاص'),
+  w('حاجة'), w('شوية'), w('قوي'), w('دلوقتي'), w('عشان'), w('علشان'), w('ازاي'), w('ايه'), w('فين'),
+  w('كمان'), w('بتاع'), w('بتاعة'), w('خلي'), w('هيتب'), w('عايز'), w('معلش'), w('طيب'), w('مهو'),
+  w('ياريت'), w('محتاج'), w('النهارده'), w('بكرة'), w('خلصت'), w('ارجع'), w('عاوز'), w('مين'), w('كام'),
+  w('جاية'),
+  /زي ما/, /على طول/, /هو ده/, /مش عارف/, /لحد ما/,
+];
+// Arrows and check marks in a sentence: words instead.
+const SYMBOLS = /[→←✓✔✗✘⚠⏎]/;
 
 function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {
@@ -29,17 +44,32 @@ const hits = [];
 for (const dir of ['app', 'components', 'lib']) {
   for (const file of walk(join(ROOT, dir))) {
     if (file.endsWith('lib/uiText.ts')) continue; // the dictionary itself names them
+    // The assistant's model prompt quotes the user's own colloquial questions on
+    // purpose: it is not UI copy and no person reads it on a screen.
+    if (file.endsWith('lib/assistant/prompt.ts')) continue;
     const src = readFileSync(file, 'utf8');
     const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
     const visit = (node) => {
       const isText = ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isJsxText(node);
       if (isText) {
         const text = node.getText(sf);
+        if (!/[\u0600-\u06FF]/.test(text)) return; // UI copy is Arabic; icons and data are not
         for (const term of BANNED) {
           if (text.includes(term)) {
             const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
             hits.push(`${relative(ROOT, file)}:${line}  ${term}`);
           }
+        }
+        for (const re of COLLOQUIAL) {
+          if (re.test(text)) {
+            const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
+            hits.push(`${relative(ROOT, file)}:${line}  عامية`);
+            break;
+          }
+        }
+        if (SYMBOLS.test(text)) {
+          const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
+          hits.push(`${relative(ROOT, file)}:${line}  رمز`);
         }
       }
       ts.forEachChild(node, visit);
@@ -61,7 +91,7 @@ check('the insurance job is «الوظيفة في التأمينات»', dict.TE
 check('a sheet is «ورقة»', dict.TERMS.sheet === 'ورقة');
 check('Active stays English', dict.TERMS.active === 'Active' && dict.TERMS.notActive === 'Not Active');
 check('the source line is the sheet name verbatim', dict.sourceLine('Social.insurance') === 'Social.insurance');
-check('no banned word in any user-facing string', hits.length === 0, hits.slice(0, 8).join(' | '));
+check('no banned word, colloquial word or arrow in any user-facing string', hits.length === 0, hits.slice(0, 10).join(' | '));
 
 console.log(failures === 0 ? '\nALL CHECKS PASSED' : `\n${failures} CHECK(S) FAILED`);
 process.exit(failures === 0 ? 0 : 1);

@@ -152,7 +152,7 @@ function SummaryCard({
           fontSize: '0.7rem', fontWeight: 700, color: 'var(--primary)',
           borderTop: '1px solid var(--border)', paddingTop: 6, marginTop: 2,
         }}>
-          اعرض الحالات ←
+          اعرض الحالات
         </div>
       )}
     </div>
@@ -1076,7 +1076,7 @@ export default function OfficialPrintAuditPanel() {
                           <span style={{ color: 'var(--ink-4)', marginRight: 8 }}>
                             ({rec.compositeKey})
                           </span>
-                          <span style={{ color: 'var(--ink-3)' }}>→ {rec.actionRequired}</span>
+                          <span style={{ color: 'var(--ink-3)' }}>{rec.actionRequired}</span>
                         </div>
                       </div>
                     );

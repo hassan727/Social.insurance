@@ -7,7 +7,7 @@ import { supabaseService } from '@/lib/supabaseServer';
 
 export const maxDuration = 300;
 
-const TABLE_MISSING = 'جدول قرارات المراجعة لم يُنشأ بعد في قاعدة البيانات. لم يُحفظ شيء.';
+const TABLE_MISSING = 'جدول قرارات المراجعة غير موجود في قاعدة البيانات. لم يتم حفظ أي بيانات.';
 // The table is created by a migration file that is applied only with explicit approval, so it is
 // not in the generated types yet. Cast once, here.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

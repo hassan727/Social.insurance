@@ -50,7 +50,7 @@ export async function POST(request: Request) {
       .upsert(rows as never, { onConflict: 'key' });
     if (error) {
       return NextResponse.json(
-        { error: `تعذر حفظ الإعدادات: ${error.message}. إذا لم يكن الجدول موجودًا، فيجب تنفيذ الترحيل أولًا.` },
+        { error: `تعذر حفظ الإعدادات: ${error.message}. إذا لم يكن الجدول موجودًا، يجب تنفيذ ترحيل قاعدة البيانات أولًا.` },
         { status: 500 },
       );
     }

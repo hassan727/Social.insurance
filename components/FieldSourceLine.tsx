@@ -36,7 +36,7 @@ export default function FieldSourceLine({
         color: manual ? 'var(--warn)' : 'var(--ink-4)',
         wordBreak: 'break-word',
       }}
-      title={manual ? 'التعديل محفوظ في التطبيق ولا يغيّر ورقة المصدر' : 'مصدر القيمة: اسم الورقة كما هو في الملف'}
+      title={manual ? 'التعديل محفوظ في التطبيق ولا يغيّر ورقة المصدر' : 'الورقة التي وردت منها هذه القيمة'}
     >
       {manual ? <PencilLine style={{ width: 10, height: 10, flexShrink: 0 }} /> : null}
       <span>{manual ? 'تعديل يدوي في التطبيق' : sheet}</span>

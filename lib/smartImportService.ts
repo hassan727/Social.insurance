@@ -1254,9 +1254,9 @@ export async function importSheet(
                 sources: resolution.passing[0]?.sources ?? [],
                 other_ids: resolution.conflicts,
                 row_number: rowNumber,
-                action_required: `الرقم المقروء مش صحيح (${check.reason ?? ''}) — استُخدم ${resolution.chosen} من نفس الكود`,
+                action_required: `الرقم القومي المقروء غير صالح (${check.reason ?? ''}). تم استخدام الرقم ${resolution.chosen} من السجلات المرتبطة بالكود نفسه.`,
               });
-              warnings.push(`صف ${rowNumber}: الرقم القومي المقروء (${check.digits}) مش صحيح — استُخدم ${resolution.chosen} لنفس الكود من ${(resolution.passing[0]?.sources ?? []).join('، ') || 'مصادر الحساب'}`);
+              warnings.push(`الصف ${rowNumber}: الرقم القومي المقروء (${check.digits}) غير صالح. تم استخدام الرقم ${resolution.chosen} للكود نفسه، وفقًا للمصدر: ${(resolution.passing[0]?.sources ?? []).join('، ') || 'مصادر الحساب'}.`);
             } else {
               // Nothing sound anywhere: keep the value as read, mark it, keep importing.
               await recordConflict('import_no_national_id', {
@@ -1265,7 +1265,7 @@ export async function importSheet(
                 national_id_raw: check.digits || String(rowData.national_id ?? '') || null,
                 failing_reason: check.reason,
                 row_number: rowNumber,
-                action_required: 'رقم قومي لا يجتاز الفحص ومفيش رقم صحيح لنفس الكود — محفوظ للمراجعة',
+                action_required: 'الرقم القومي لا يجتاز الفحص، ولا يوجد رقم صحيح مرتبط بالكود نفسه. تم حفظ الحالة للمراجعة.',
               });
               warnings.push(`صف ${rowNumber}: الرقم القومي (${check.digits || 'فاضي'}) لا يجتاز الفحص (${check.reason ?? ''}) ومفيش رقم صحيح لنفس الكود — لم يُستورد ويحتاج مراجعة`);
               // Never put an unsound national id into the master (Hassan,
@@ -1462,8 +1462,8 @@ export async function importSheet(
               })),
               action_required:
                 decision.basis === 'code_belongs_to_another_national_id'
-                  ? 'الكود ده مسجّل لشخص تاني برقم قومي مختلف — الرقم القومي هو المفتاح: راجع الصف، ما فيش دمج وما فيش موظف جديد'
-                  : 'الصف مالوش رقم قومي صحيح — الكود والاسم مش مفاتيح: كمّل الرقم القومي وارفع تاني',
+                  ? 'الكود مسجل لموظف آخر يحمل رقمًا قوميًا مختلفًا. الرقم القومي هو أساس المطابقة؛ يجب مراجعة السجل دون دمج الموظفين أو إنشاء سجل جديد.'
+                  : 'لا يحتوي الصف على رقم قومي صالح. لا يُستخدم الكود أ',
             });
             errors.push(
               decision.basis === 'code_belongs_to_another_national_id'

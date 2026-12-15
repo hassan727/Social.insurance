@@ -159,7 +159,7 @@ export default function AssistantPage() {
         remaining === null
           ? ''
           : remaining === 0
-            ? ' خلصت الأسئلة المجانية النهارده، وبترجع بكرة.'
+            ? 'انتهى الحد اليومي للأسئلة المجانية (50 سؤالًا). يُتاح استخدام الأسئلة مجددًا غدًا.'
             : ` متبقٍ ${remaining} سؤال اليوم.`;
       say(spokenAnswer(answer) + tail);
     } catch {

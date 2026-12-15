@@ -80,8 +80,8 @@ export async function GET(request: Request) {
             corrected_national_id: fix.corrected[0]?.nationalId ?? null,
             source: fix.corrected[0]?.sources ?? [],
             basis: fix.corrected.length
-              ? 'الرقم اللي اتكتب فاشل، والكود اللي شايله عنده رقم تاني سليم متكرر أكتر'
-              : 'الرقم اللي اتكتب فاشل، والكود اتلقى لكن مفيش رقم سليم في أي مصدر',
+              ? 'الرقم المُدخل غير صالح، ويوجد رقم آخر صحيح مرتبط بالكود نفسه ومتكرر في مصادر أكثر.'
+              : 'الرقم المُدخل غير صالح، ويوجد رقم آخر صحيح مرتبط بالكود نفسه ومتكرر في مصادر أكثر.',
           };
           results = [...byKey.values()];
         }

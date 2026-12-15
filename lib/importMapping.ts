@@ -464,6 +464,6 @@ export function readNumberField(raw: Record<string, unknown> | null | undefined,
 export function describeMapping(result: MappingResult): string[] {
   return result.columns.map((c) => {
     const target = c.field ?? '—';
-    return `${c.index + 1}. ${c.header || '(فاضي)'} ← ${target} [${c.method}] ${c.reason}`;
+    return `${c.index + 1}. ${c.header || '(فاضي)'} إلى ${target} [${c.method}] ${c.reason}`;
   });
 }

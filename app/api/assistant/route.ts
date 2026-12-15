@@ -13,7 +13,7 @@ const MAX_QUESTION_CHARS = 500;
 // Two failures, two different sentences. Never show the provider's busy as our
 // daily cap, or the reverse.
 const MESSAGES: Record<AssistantErrorCode | 'RATE_LOCAL', string> = {
-  DAILY_CAP: 'خلصت الأسئلة المجانية النهارده. الحد 50 سؤال في اليوم، والعدّاد بيرجع من جديد بكرة. ارجع اسأل بكرة.',
+  DAILY_CAP: 'انتهى الحد اليومي للأسئلة المجانية (50 سؤالًا). يُتاح استخدام الأسئلة مجددًا غدًا.',
   PROVIDER_BUSY: 'خدمة الموديل المجاني مشغولة الآن من المزوّد. أعد المحاولة بعد دقيقة.',
   MODEL_ERROR: 'حدث خطأ في الموديل. أعد صياغة السؤال.',
   BAD_OUTPUT: 'لم يُرجع النموذج باستعلام مفهوم. أعد صياغة السؤال.',

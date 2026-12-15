@@ -1293,8 +1293,7 @@ export default function ReportsPage() {
               {data.summary.warningsCount > 0 && (
                 <div style={{ fontSize: '0.78rem', color: 'var(--danger)', marginTop: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
                   <AlertTriangle style={{ width: 13, height: 13 }} />
-                  {data.summary.warningsCount} حالة بحاجة لتدقيق/مراجعة
-                </div>
+                  {data.summary.warningsCount} `حالة تتطلب المراجعة`</div>
               )}
             </div>
           </div>

@@ -493,7 +493,7 @@ export default function EmployeeProfilePage({
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 12, padding: '80px 20px' }}>
         <XCircle style={{ width: 48, height: 48, color: 'var(--danger)' }} />
         <div style={{ color: 'var(--danger)', fontSize: 16, fontWeight: 700 }}>{error ?? 'الموظف غير موجود'}</div>
-        <Link href="/employees" style={{ color: 'var(--primary)', fontSize: 13, textDecoration: 'underline' }}>← العودة لقائمة الموظفين</Link>
+        <Link href="/employees" style={{ color: 'var(--primary)', fontSize: 13, textDecoration: 'underline' }}>العودة لقائمة الموظفين</Link>
       </div>
     );
   }

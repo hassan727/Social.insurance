@@ -142,14 +142,14 @@ export async function POST(request: NextRequest) {
       // there is no undo, and the data is Hassan's only copy outside the sheets.
       if (process.env.NODE_ENV === 'production') {
         return NextResponse.json(
-          { success: false, error: 'مسح جدول كامل مقفول نهائياً في الإنتاج', code: 'CLEAR_TABLE_DISABLED' },
+          { success: false, error: 'لا يمكن حذف جميع بيانات الجدول في بيئة الإنتاج.', code: 'CLEAR_TABLE_DISABLED' },
           { status: 403 }
         );
       }
       // …and closed outside production too: wiping a table has no undo, and the rows
       // Hassan needs are the ones this would remove. Use a scoped delete.
       return NextResponse.json(
-        { success: false, error: 'مسح جدول كامل مقفول نهائياً — استخدم حذف دفعة محددة', code: 'CLEAR_TABLE_DISABLED' },
+        { success: false, error: 'لا يمكن حذف جميع بيانات الجدول في بيئة الإنتاج.', code: 'CLEAR_TABLE_DISABLED' },
         { status: 403 }
       );
     }

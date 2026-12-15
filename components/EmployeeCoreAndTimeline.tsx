@@ -108,7 +108,7 @@ export function EmployeeTimeline({ id }: { id: string }) {
           </details>))}
       </div>
       <div style={box}>
-        <div style={{ fontWeight: 800, marginBottom: 8 }}>كل التغييرات (القديم ← الجديد)</div>
+        <div style={{ fontWeight: 800, marginBottom: 8 }}>كل التغييرات (القديم إلى الجديد)</div>
         {tl.events.length === 0 && <div style={{ color: 'var(--ink-3)' }}>لا يوجد سجل تغييرات حتى الآن</div>}
         {tl.events.map((e, i) => {
           const keys = e.fields && e.fields.length ? e.fields : Object.keys(e.new_values || {});
@@ -125,7 +125,7 @@ export function EmployeeTimeline({ id }: { id: string }) {
                   <span style={{ color: 'var(--ink-3)' }}>{k}: </span>
                   {e.kind.startsWith('source_row_added') ? <span style={{ color: 'var(--success)' }}>{show(e.new_values?.[k])}</span> : <>
                     <span style={{ color: 'var(--danger)', textDecoration: 'line-through' }}>{show(e.old_values?.[k])}</span>
-                    {' ← '}<span style={{ color: 'var(--success)' }}>{show(e.new_values?.[k])}</span></>}
+                    {' إلى '}<span style={{ color: 'var(--success)' }}>{show(e.new_values?.[k])}</span></>}
                 </div>))}
               {e.reason && <div style={{ fontSize: 11, color: 'var(--ink-4)' }}>السبب: {e.reason}</div>}
             </div>);
