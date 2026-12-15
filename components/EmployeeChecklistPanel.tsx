@@ -46,7 +46,7 @@ export interface NewEmployeeData {
 
 interface ChecklistState {
   // Social Insurance
-  insurance_status: InsuranceStatusOption;
+  insurance_status: InsuranceStatusOption | '';
   discrepancy_note: string;
   // Archives
   archives_docs: ArchivesDocState;
@@ -115,6 +115,18 @@ const INSURANCE_OPTIONS: { value: InsuranceStatusOption; label: string; color: s
     border: 'var(--primary-soft-a4-3)',
   },
 ];
+
+/**
+ * The insurance status comes from the incoming insurance record only.
+ * An exact value that matches one of the options is used; anything else, or nothing,
+ * leaves the field empty — the panel never infers a status from a word.
+ */
+function incomingInsuranceStatus(details: EmployeeDetailsResult): InsuranceStatusOption | '' {
+  const raw = details.incomingInsurance?.record?.insurance_status;
+  const s = typeof raw === 'string' ? raw.trim() : '';
+  const match = INSURANCE_OPTIONS.find((o) => o.value === s);
+  return match ? match.value : '';
+}
 
 const ARCHIVES_SUPPLY_OPTIONS = ['—', 'تم التوريد', 'جاري التوريد', 'ناقص', 'لم يورد'];
 const REQUEST_TYPES = [
@@ -193,21 +205,6 @@ export default function EmployeeChecklistPanel({ details }: Props) {
   const emp = details.identifiers;
   const hasResignation = details.resignation?.found ?? false;
   const archDocs = details.unifiedProfile?.archives;
-  const socInsStatus = details.unifiedProfile?.socialInsuranceSheet?.insuranceStatus ?? '';
-
-  // Derive default insurance status from existing data
-  const deriveDefaultStatus = (): InsuranceStatusOption => {
-    if (socInsStatus) {
-      const s = socInsStatus.trim();
-      if (s.includes('تم التوريد')) return 'تم التوريد';
-      if (s.includes('جاري')) return 'جاري التأمين';
-      if (s.includes('مناقضة')) return 'مناقضة';
-      if (s.includes('مؤمن')) return 'مؤمن عليه';
-      if (s.includes('تم التجهيز')) return 'تم التجهيز';
-    }
-    return 'تم التجهيز'; // Default
-  };
-
   function isDocPresent(val: unknown): boolean {
     if (val === true) return true;
     const s = String(val || '').toLowerCase().trim();
@@ -215,7 +212,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
   }
 
   const [state, setState] = useState<ChecklistState>({
-    insurance_status: deriveDefaultStatus(),
+    insurance_status: incomingInsuranceStatus(details),
     discrepancy_note: '',
     archives_docs: {
       contract: isDocPresent(archDocs?.contract),
@@ -327,7 +324,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
       }
 
       setSaved(true);
-      toast.success(`تم حفظ القائمة — ${state.insurance_status}`);
+      toast.success(`تم حفظ القائمة — ${state.insurance_status || 'لا توجد حالة مسجلة'}`);
 
       if (data.sideEffects?.length) {
         data.sideEffects.forEach((msg: string) => toast.info(msg, { duration: 4000 }));
@@ -340,7 +337,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
     }
   };
 
-  const selectedOpt = INSURANCE_OPTIONS.find((o) => o.value === state.insurance_status)!;
+  const selectedOpt = INSURANCE_OPTIONS.find((o) => o.value === state.insurance_status);
 
   // ── RENDER ────────────────────────────────────────────────────
   return (
@@ -375,11 +372,12 @@ export default function EmployeeChecklistPanel({ details }: Props) {
         <span style={{
           display: 'inline-flex', alignItems: 'center', gap: 6,
           padding: '6px 14px', borderRadius: 10,
-          background: selectedOpt.bg, color: selectedOpt.color,
-          border: `1.5px solid ${selectedOpt.border}`,
+          background: selectedOpt ? selectedOpt.bg : 'var(--ink-wash-1)',
+          color: selectedOpt ? selectedOpt.color : 'var(--ink-3)',
+          border: `1.5px solid ${selectedOpt ? selectedOpt.border : 'var(--ink-wash-5)'}`,
           fontSize: 12, fontWeight: 800,
         }}>
-          {selectedOpt.label}
+          {selectedOpt ? selectedOpt.label : 'لا توجد حالة مسجلة'}
         </span>
       </div>
 

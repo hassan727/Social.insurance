@@ -982,7 +982,6 @@ export interface UnifiedEmployeeProfile {
   } | null;
 
   socialInsuranceSheet?: {
-    insuranceStatus?: string | null;
     insuranceNumber?: string | null;
     insuranceSalary?: string | number | null;
     insuranceJobTitle?: string | null;
@@ -1971,7 +1970,6 @@ export async function getEmployeeFullDetails(params: {
   let socialInsData: UnifiedEmployeeProfile['socialInsuranceSheet'] = null;
   if (Object.keys(socialRow).length > 0) {
     socialInsData = {
-      insuranceStatus: (socialRow['الحاله التامينيه'] as string) || (socialRow.insurance_status as string) || '',
       insuranceNumber: (socialRow['الرقم التامينى'] as string) || (socialRow.insurance_number as string) || '',
       insuranceSalary: pickKeepZero(socialRow['الاجر التامينى'], socialRow.insurance_salary),
       insuranceJobTitle: (socialRow['الوظيفه في التامينات'] as string) || (socialRow.insurance_job_title as string) || '',
