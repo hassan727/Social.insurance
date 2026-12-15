@@ -1444,7 +1444,7 @@ export async function importSheet(
               warnings.push(`صف ${rowNumber}: الكود في الورقة (${rawCode}) مختلف عن السجل الأساسي للموظف (${matchedEmp.employee_code}) لنفس الرقم القومي — الكود قيمة والسجل الأساسي ما بيتغيرش من الرفع؛ لو الرقم الجديد هو الصح عدّله من السجل الأساسي للموظف`);
             }
             if (decision.nameDiffers) {
-              warnings.push(`صف ${rowNumber}: الاسم في الورقة (${rawName}) مختلف عن السجل الأساسي للموظف (${matchedEmp.employee_name}) لنفس الرقم القومي — الاسم تنبيه مش شرط مطابقة`);
+              warnings.push(`الصف ${rowNumber}: الاسم في الورقة (${rawName}) يختلف عن الاسم في السجل الأساسي (${matchedEmp.employee_name}) للرقم القومي نفسه. اختلاف الاسم تنبيه للمراجعة وليس شرطًا لرفض المطابقة.`);
             }
           } else if (decision.kind === 'review') {
             const holders = decision.holders
