@@ -19,6 +19,7 @@
 
 export type NationalIdIssue =
   | 'empty'
+  | 'not_digits'
   | 'not_14_digits'
   | 'century_digit'
   | 'birth_year'
@@ -50,12 +51,32 @@ function daysInMonth(year: number, month: number): number {
   return [4, 6, 9, 11].includes(month) ? 30 : 31;
 }
 
+/**
+ * Arabic-Indic and extended Arabic-Indic digits are digits: ٢٩٠٠… is the same id as
+ * 2900…. They are turned into Latin digits before anything is counted, because
+ * JavaScript's \d does not match them and an id written that way used to read as empty.
+ */
+export function toLatinDigits(value: string): string {
+  return value.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (d) => {
+    const code = d.charCodeAt(0);
+    const base = code >= 0x06f0 ? 0x06f0 : 0x0660;
+    return String(code - base);
+  });
+}
+
 export function checkNationalId(raw: string | null | undefined): NationalIdCheck {
-  const digits = String(raw ?? '').trim().replace(/\D/g, '');
-  const done = (issue: NationalIdIssue | null, reason: string | null): NationalIdCheck =>
+  const written = toLatinDigits(String(raw ?? '')).trim();
+  const done = (issue: NationalIdIssue | null, reason: string | null, digits = written): NationalIdCheck =>
     ({ ok: issue === null, issue, reason, digits });
 
-  if (!digits) return done('empty', 'لا توجد قيمة مسجلة');
+  if (!written) return done('empty', 'لا توجد قيمة مسجلة');
+  // A letter or a symbol is not a digit. Stripping it first would accept
+  // «2890820-1401353» and «2890820X1401353» and then store the id with the mark
+  // still in it, so the value is refused as it stands instead of being cleaned.
+  if (!/^[0-9]+$/.test(written)) {
+    return done('not_digits', 'الرقم القومي يحتوي على حروف أو رموز — لازم يكون أرقام فقط');
+  }
+  const digits = written;
   if (digits.length !== 14) return done('not_14_digits', `عدد أرقام الرقم القومي غير صحيح (${digits.length} بدلًا من 14)`);
 
   const century = digits[0];
@@ -67,14 +88,18 @@ export function checkNationalId(raw: string | null | undefined): NationalIdCheck
   // no age limit here — whether an employee is 15 or 70 is not a fact about the
   // number (ChatGPT/Hassan, 2026-12-15). A year like 2083 fails because the date
   // it spells has not happened, not because of the person's age.
-  const thisYear = new Date().getFullYear();
-  if (year > thisYear) {
-    return done('birth_year', 'تاريخ الميلاد المسجل داخل الرقم غير صحيح');
-  }
   const month = Number(digits.slice(3, 5));
   const day = Number(digits.slice(5, 7));
   if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) {
     return done('birth_date', 'تاريخ الميلاد المسجل داخل الرقم غير صحيح');
+  }
+  // The whole date is compared, not just the year: 31 December of this year has not
+  // happened yet, so a number spelling it cannot be a birth date (2026-12-15).
+  const now = new Date();
+  const born = new Date(Date.UTC(year, month - 1, day));
+  const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+  if (born.getTime() > today.getTime()) {
+    return done('birth_year', 'تاريخ الميلاد المسجل داخل الرقم غير صحيح');
   }
   const gov = digits.slice(7, 9);
   if (!GOVERNORATE_CODES.has(gov)) {

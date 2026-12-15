@@ -207,8 +207,10 @@ async function checkMissingNationalId(): Promise<DiscrepancyRecord[]> {
   const { data } = await supabaseService
     .from('employees_master')
     .select('id, employee_code, employee_name, company_account, current_status')
-    .is('national_id', null)
-    .in('current_status', ['Active', 'نشط', 'مستمر', 'New', 'جديد']);
+    .is('national_id', null);
+    // No status vocabulary here (Hassan, 2026-12-15): the sheets' own words are not a
+    // list this file may hard-code, and whether someone is active is decided by payroll
+    // (lib/activityStatus.ts), not by a status string.
 
   return (data || []).map((emp) => ({
     employee_id: emp.id,
@@ -397,7 +399,6 @@ async function checkActiveResignedConflict(): Promise<DiscrepancyRecord[]> {
       .from('employees_master')
       .select('id, employee_code, employee_name, company_account, current_status')
       .eq('id', row.employee_id)
-      .in('current_status', ['Active', 'نشط', 'مستمر'])
       .maybeSingle();
 
     if (master) {
@@ -468,7 +469,8 @@ async function checkInInsuranceNotInMaster(): Promise<DiscrepancyRecord[]> {
   const { data: insRecords } = await (supabaseService as unknown as { from: (t: string) => any })
     .from('v_incoming_current')
     .select('id, employee_code, national_id, employee_name, company_account, status')
-    .in('activity_state', ['نشط'])   // derived from status; the raw values mixed a work state with a payroll code
+    // No fixed vocabulary: activity_state is derived, and a value the code does not
+    // name must not disappear from the report (Hassan, 2026-12-15).
     .limit(500);
 
   const discrepancies: DiscrepancyRecord[] = [];

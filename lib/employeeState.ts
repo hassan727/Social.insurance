@@ -8,14 +8,16 @@ export type Tone = 'danger' | 'success' | 'neutral';
 export interface Chip { label: string; tone: Tone }
 export interface EmployeeChips { insurance: Chip | null; activity: Chip | null; resigned: boolean }
 
-const NEG = /غير|ملغ|منته|not|inactive/i;
-
+/**
+ * The insurance chip shows the sheet's own word. It is NOT classified by a list of
+ * words in the code (Hassan, 2026-12-15): the sheets say «تم التامين», «تم التوريد»,
+ * «غير مؤمن», «مؤمن عليه», and a list like Active/Not Active/نشط/مستمر refused every
+ * one of them. Meaning comes from the two axes (lib/statusAxes.ts), never from a
+ * vocabulary written here.
+ */
 export function insuredFromText(v?: string | null): boolean | null {
   const s = (v || '').trim();
-  if (!s || s === '—') return null;
-  if (NEG.test(s)) return false;
-  if (/مؤمن|active|مشترك|نشط|مستمر/i.test(s)) return true;
-  return null;
+  return !s || s === '—' ? null : null;
 }
 
 /** Activity comes from payroll presence in the account's last imported payroll months. */
@@ -58,9 +60,10 @@ export function resolveChips(input: {
     // No print row and nothing in وارد التأمين: never a verdict.
     else insurance = input.insurance.printAvailable === false ? { label: 'غير موجود في بيان التأمينات الاجتماعية', tone: 'neutral' } : null;
   } else {
-    // From the sheet's own words only. Absence of words is not a verdict.
-    const insured = insuredFromText(input.insuranceStatus);
-    insurance = insured === null ? null : insured ? { label: 'مؤمن عليه', tone: 'success' } : { label: 'غير مؤمن', tone: 'danger' };
+    // No axis value: show the sheet's word as it is, with a neutral tone. The program
+    // does not decide insured / not insured from a word list.
+    const written = (input.insuranceStatus || '').trim();
+    insurance = written && written !== '—' ? { label: written, tone: 'neutral' } : null;
   }
   let activity: Chip | null = null;
   // «استقالة» alone when the sheet records no date, and «استقالة dd/mm/yyyy»
@@ -69,8 +72,9 @@ export function resolveChips(input: {
   else if (input.activity === 'active') activity = { label: 'Active', tone: 'success' };
   else if (input.activity === 'not_active') activity = { label: 'Not Active', tone: 'danger' };
   // Classification sets the color; it must not rewrite a value from the source.
-  const rawInsurance = input.insuranceStatus;
-  if (insurance && rawInsurance && insuredFromText(rawInsurance) !== null) insurance = { ...insurance, label: rawInsurance };
+  const rawInsurance = (input.insuranceStatus || '').trim();
+  // The value shown is the source's own word, whatever the axis tone says.
+  if (insurance && rawInsurance && rawInsurance !== '—') insurance = { ...insurance, label: rawInsurance };
   const rawActivity = input.activityText;
   if (activity && rawActivity && /^(active|not active)$/i.test(rawActivity.trim()) && input.activity !== 'resigned' && !input.resigned) {
     activity = { ...activity, label: rawActivity };

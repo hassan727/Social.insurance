@@ -140,10 +140,16 @@ const key = (s: string) => stripDiacritics(s).toLowerCase();
 export function decideValue(
   field: string,
   candidates: ValueCandidate[],
-  priority: string[] = [],
+  priority: Array<string | string[]> = [],
   options: DecideOptions = {}
 ): ValueDecision {
-  const base = VALIDITY[field] ?? ((v: string) => ({ ok: v.trim().length > 0, reason: 'قيمة فارغة' }));
+  // A field the program does not know is a bug in the caller, not a value to judge:
+  // «insurace_status» used to fall through to a generic "not empty" check and pass.
+  // It fails loudly, naming the field and the fields that do have a rule.
+  const base = VALIDITY[field];
+  if (!base) {
+    throw new Error(`حقل غير معروف: «${field}» — الحقول المعروفة: ${Object.keys(VALIDITY).join('، ')}`);
+  }
   const vocab = options.vocabulary && options.vocabulary.length
     ? new Set(options.vocabulary.map((v) => normalizeValue(field, v)))
     : null;
@@ -156,8 +162,21 @@ export function decideValue(
     return own;
   };
 
+  // A priority entry is one source or a list of sources that share the same rank
+  // (Hassan, 2026-12-15). Two sources at the same rank are equal voices: when they
+  // disagree the value goes to review instead of the alphabet deciding.
   const rankOf = new Map<string, number>();
-  priority.forEach((name, i) => rankOf.set(key(name), i));
+  const rankMembers = new Map<number, string[]>();
+  priority.forEach((entry, i) => {
+    const names = Array.isArray(entry) ? entry : [entry];
+    for (const name of names) {
+      if (rankOf.has(key(name))) {
+        throw new Error(`المصدر «${name}» مذكور مرتين في أولوية الحقل «${field}»`);
+      }
+      rankOf.set(key(name), i);
+    }
+    rankMembers.set(i, names);
+  });
   const unknown = new Set<string>();
 
   const rejected: RejectedValue[] = [];
@@ -240,6 +259,7 @@ export function decideValue(
   const winnerRank = Math.min(...[...chosen.sources].map(rank));
   const otherRank = Math.min(...conflicts.flatMap((c) => c.sources.map(rank)));
   if (winnerRank === otherRank) {
+    const tied = [...new Set([...(rankMembers.get(winnerRank) ?? []), ...[...chosen.sources, ...conflicts.flatMap((c) => c.sources)].filter((s) => rank(s) === winnerRank)])];
     return {
       state: 'مراجعة',
       chosen: chosen.value,
@@ -248,7 +268,9 @@ export function decideValue(
       conflicts,
       rejected,
       unknownSources,
-      reason: 'مصدران بنفس الأولوية يعطيان قيمتين مختلفتين' + unknownNote,
+      reason:
+        `مصدران بنفس الأولوية يعطيان قيمتين مختلفتين${tied.length ? ` (${tied.join('، ')})` : ''} — القيمة تحتاج مراجعة` +
+        unknownNote,
     };
   }
   return {
