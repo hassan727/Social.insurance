@@ -6,7 +6,10 @@
     "dev": "next dev --webpack",
     "build": "next build --webpack",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node scripts/run-tests.mjs",
+    "test:migrations": "node scripts/verify-migrations.mjs && node scripts/verify-rollback.mjs",
+    "measure:migration-000008": "node scripts/measure-000008-lock.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.3.1",
@@ -35,8 +38,12 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "embedded-postgres": "^19.0.0-beta.20",
     "eslint": "^9",
     "eslint-config-next": "16.4.2",
+    "pg": "^8.23.1",
+    "pg-mem": "^3.0.14",
+    "playwright-core": "^1.66.0",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

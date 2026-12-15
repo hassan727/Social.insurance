@@ -19,4 +19,7 @@ from assistant_reader;
 
 revoke usage on schema public from assistant_reader;
 revoke assistant_reader from postgres;
+-- Later migrations grant this role more objects than the list above; without this the drop
+-- fails with «role "assistant_reader" cannot be dropped because some objects depend on it».
+drop owned by assistant_reader;
 drop role if exists assistant_reader;

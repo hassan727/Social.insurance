@@ -9,7 +9,7 @@
 // helper it is (never wired to a read path).
 import EmbeddedPostgres from 'embedded-postgres';
 import pg from 'pg';
-import { readFileSync, readdirSync } from 'fs';
+import { readFileSync, readdirSync, rmSync } from 'fs';
 
 const MIG_DIR = new URL('../supabase/migrations/', import.meta.url).pathname;
 let failures = 0;
@@ -18,6 +18,7 @@ const check = (name, cond, extra = '') => {
   if (!cond) failures++;
 };
 
+rmSync('/tmp/pg-transfer', { recursive: true, force: true });   // a second run must not find the last run's cluster
 const ep = new EmbeddedPostgres({
   databaseDir: '/tmp/pg-transfer',
   user: 'postgres',

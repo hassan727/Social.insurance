@@ -121,9 +121,12 @@ export async function GET() {
 
 /**
  * POST /api/database-control
- * Direct CRUD operations triggered by the user in the UI:
- * - clear_table: { table: 'incoming_insurance' | 'resignation' | 'sheet_data' | 'field_conflicts' }
- * - delete_import: { import_id: string }
+ * Direct operations triggered by the user in the UI. What each action does TODAY:
+ * - clear_table: REFUSED, always (403 CLEAR_TABLE_DISABLED). Wiping a whole table has no
+ *   undo and the rows are Hassan's only copy outside the sheets; a scoped delete
+ *   (delete_import) is the supported way to remove data. There is no delete code behind
+ *   this branch any more — it was unreachable and has been removed (2026-12-15 review).
+ * - delete_import: { import_id, confirm: 'DELETE-IMPORT' } — removes one batch and its rows
  * - sync_incoming_to_master: transfers insurance_number from incoming_insurance to employees_master
  * - sync_resignation_to_master: transfers resignation_date from resignation to employees_master
  * - deduplicate_sheets: runs deduplication on sheet_data
@@ -133,7 +136,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { action } = body;
 
-    // ── 1. Clear Table (Delete All Rows) ───────────────────────────────────
+    // ── 1. Clear Table (Delete All Rows) — refused, in every environment ────
     if (action === 'clear_table') {
       // Wiping a whole table is closed in production, whatever the session says:
       // there is no undo, and the data is Hassan's only copy outside the sheets.
@@ -143,54 +146,12 @@ export async function POST(request: NextRequest) {
           { status: 403 }
         );
       }
-      // clear_table is closed in every environment: wiping a table has no undo, and
-      // the rows Hassan needs are the ones this would remove. Use a scoped delete.
+      // …and closed outside production too: wiping a table has no undo, and the rows
+      // Hassan needs are the ones this would remove. Use a scoped delete.
       return NextResponse.json(
         { success: false, error: 'مسح جدول كامل مقفول نهائياً — استخدم حذف دفعة محددة', code: 'CLEAR_TABLE_DISABLED' },
         { status: 403 }
       );
-
-      const { table } = body;
-      if (!table) return NextResponse.json({ error: 'اسم الجدول مطلوب' }, { status: 400 });
-
-      let deletedCount = 0;
-      if (table === 'incoming_insurance') {
-        const { count, error } = await supabaseService
-          .from('incoming_insurance_records')
-          .delete({ count: 'exact' })
-          .neq('id', '00000000-0000-0000-0000-000000000000');
-        if (error) throw error;
-        deletedCount = count ?? 0;
-      } else if (table === 'resignation') {
-        const { count, error } = await supabaseService
-          .from('resignation_records')
-          .delete({ count: 'exact' })
-          .neq('id', '00000000-0000-0000-0000-000000000000');
-        if (error) throw error;
-        deletedCount = count ?? 0;
-      } else if (table === 'sheet_data') {
-        const { count, error } = await supabaseService
-          .from('sheet_data')
-          .delete({ count: 'exact' })
-          .neq('id', '00000000-0000-0000-0000-000000000000');
-        if (error) throw error;
-        deletedCount = count ?? 0;
-      } else if (table === 'field_conflicts') {
-        const { count, error } = await supabaseService
-          .from('field_conflicts')
-          .delete({ count: 'exact' })
-          .neq('id', '00000000-0000-0000-0000-000000000000');
-        if (error) throw error;
-        deletedCount = count ?? 0;
-      } else {
-        return NextResponse.json({ error: `جدول غير مصرح بحذفه: ${table}` }, { status: 400 });
-      }
-
-      return NextResponse.json({
-        success: true,
-        message: `تم مسح ${deletedCount} سجل من جدول ${table} بنجاح`,
-        deletedCount,
-      });
     }
 
     // ── 2. Delete Specific Import Batch ───────────────────────────────────

@@ -3,10 +3,10 @@
 // not upgrade evidence.
 import EmbeddedPostgres from 'embedded-postgres';
 import pg from 'pg';
-import { readFileSync, readdirSync } from 'fs';
+import { readFileSync, readdirSync, rmSync } from 'fs';
 
 const MIG_DIR = new URL('../supabase/migrations/', import.meta.url).pathname;
-const all = readdirSync(MIG_DIR).filter((f) => f.endsWith('.sql')).sort();
+const all = readdirSync(MIG_DIR).filter((f) => f.endsWith('.sql') && !f.endsWith('.down.sql')).sort();   // .down.sql files are rollbacks, not migrations
 const NEW = ['20261125000001_account_period_isolation.sql', '20261125000002_blank_cell_no_erase_consolidation.sql', '20261125000003_fix_sheet_data_update_trigger.sql', '20261125000004_source_removal_recompute.sql', '20261125000005_account_scoped_sheet_catalog.sql', '20261125000006_transfer_effective_dating.sql', '20261125000007_lockdown_direct_db_access.sql'];
 const baseline = all.filter((f) => !NEW.includes(f));
 const forward = all.filter((f) => NEW.includes(f));
@@ -14,9 +14,10 @@ const forward = all.filter((f) => NEW.includes(f));
 let pass = 0, fail = 0;
 const check = (name, cond, detail = '') => { if (cond) { pass++; console.log('PASS ', name, ' ', detail); } else { fail++; console.log('FAIL ', name, ' ', detail); } };
 
-const ep = new EmbeddedPostgres({ databaseDir: '/tmp/pg-upgrade', user: 'postgres', password: 'postgres', port: 5547, persistent: false });
+rmSync('/tmp/pg-upgrade', { recursive: true, force: true });   // a second run must not find the last run's cluster
+const ep = new EmbeddedPostgres({ databaseDir: '/tmp/pg-upgrade', user: 'postgres', password: 'postgres', port: 5540 + (process.pid % 100), persistent: false });
 await ep.initialise(); await ep.start(); await ep.createDatabase('upg');
-const db = new pg.Client({ host: '127.0.0.1', port: 5547, user: 'postgres', password: 'postgres', database: 'upg' });
+const db = new pg.Client({ host: '127.0.0.1', port: 5540 + (process.pid % 100), user: 'postgres', password: 'postgres', database: 'upg' });
 await db.connect();
 await db.query(`CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN;`);
 

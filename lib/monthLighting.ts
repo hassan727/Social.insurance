@@ -8,6 +8,8 @@
 // payroll for the rest. It is removed: presence in a month is a fact, not a
 // property of the account.
 
+import { nidKey } from './identityMatching';
+
 export type MonthSource = 'payroll' | 'insurance' | 'both';
 
 /** What a lit month actually contains for this employee. */
@@ -72,8 +74,15 @@ export type MonthRow = {
   attendance_days?: number | null;
 };
 
-/** Digits only: a national id is compared as a number, never as text. */
-export const normNid = (c: unknown): string => String(c ?? '').replace(/\D/g, '');
+/**
+ * The national ID as this module compares it: the ONE normalizer, from
+ * lib/identityMatching.ts (nidKey) — Arabic-Indic digits mapped, Excel float/scientific
+ * artifacts stripped, spaces and hyphens removed, and the value counts only when it is
+ * exactly 14 digits. Anything else is '' here, so it never acts as an identity key.
+ * (This module used to strip every non-digit itself, which kept a 13- or 15-digit number
+ * and a letter-filled cell as if they were identities — 2026-12-15 review.)
+ */
+export const normNid = (c: unknown): string => nidKey(c) ?? '';
 
 export type LitMonth = {
   /** "yyyy-m", the one key the month badges and every comparison use */

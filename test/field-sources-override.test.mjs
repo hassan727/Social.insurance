@@ -14,7 +14,7 @@
 
 import EmbeddedPostgres from 'embedded-postgres';
 import pg from 'pg';
-import { readFileSync, readdirSync } from 'fs';
+import { readFileSync, readdirSync, rmSync } from 'fs';
 
 const MIG_DIR = new URL('../supabase/migrations/', import.meta.url).pathname;
 const NEW_MIGRATION = '20261215000011_field_sources_and_manual_overrides.sql';
@@ -26,6 +26,7 @@ const check = (name, cond, extra = '') => {
   if (!cond) failures++;
 };
 
+rmSync('/tmp/pg-field-sources', { recursive: true, force: true });   // a second run must not find the last run's cluster
 const ep = new EmbeddedPostgres({
   databaseDir: '/tmp/pg-field-sources',
   user: 'postgres',

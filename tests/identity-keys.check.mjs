@@ -92,18 +92,16 @@ check(!/\.delete\(\)\.eq\('employee_code', singleRec\.employee_code\)/.test(sh),
 check(!sh.includes("delete().eq('employee_name', singleRec.employee_name)"), 'a name never deletes search-log rows');
 
 // ── Block deletes: no login, but never by accident ─────────────────────────
-const fix2 = read2('app/api/emergency-fix/route.ts');
-check(!fix2.includes('.delete()'), 'emergency-fix never deletes a row — preview only');
-check(fix2.includes('PREVIEW_ONLY'), 'and it says so when asked to delete');
+// emergency-fix and database-control clear_table are tested by CALLING the routes now
+// (tests/route-behavior.check.mjs): a text match cannot tell a working guard from a guard
+// with unreachable delete code behind it, which is exactly what database-control had.
 
 const hist2 = read2('app/api/import/history/route.ts');
 check(hist2.includes("confirm !== 'DELETE-IMPORT'"), 'deleting an import batch needs the explicit phrase');
 const del2 = read2('app/api/import/delete/route.ts');
 check(del2.includes("confirm !== 'DELETE-MONTH'"), 'wiping a month needs the explicit phrase');
 check(del2.includes(".eq('account_id', accountId)"), 'and a month is wiped inside one account only');
-const dbc2 = read2('app/api/database-control/route.ts');
-check(dbc2.includes('CLEAR_TABLE_DISABLED'), 'clearing a whole table is closed');
-check(dbc2.includes("confirm !== 'DELETE-IMPORT'") || dbc2.includes("!== 'DELETE-IMPORT'"), 'deleting a batch from database-control needs the phrase');
+// (database-control's two guards are in tests/route-behavior.check.mjs, by calling POST.)
 const sh3 = read2('app/api/lookup/search-history/route.ts');
 check(sh3.includes("CLEAR-SEARCH-LOG"), 'wiping the search log needs the explicit phrase');
 

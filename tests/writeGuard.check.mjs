@@ -75,8 +75,9 @@ const auth = require(join(out, 'auth.js'));
   check(/sameSite:\s*'lax'/.test(login), 'the session cookie is SameSite');
 
   // ── 5. clear_table is closed in production ───────────────────────────────
-  const dbc = readFileSync(new URL('../app/api/database-control/route.ts', import.meta.url), 'utf8');
-  check(dbc.includes('CLEAR_TABLE_DISABLED'), 'clearing a whole table is refused in production');
+  // Moved to tests/route-behavior.check.mjs: it calls POST /api/database-control with
+  // NODE_ENV=production and asserts the 403 and that no delete was attempted, instead of
+  // matching the string CLEAR_TABLE_DISABLED in the source (2026-12-15 review).
 
   console.log(`writeGuard: ${pass} passed, ${fail} failed`);
   if (failures.length) {

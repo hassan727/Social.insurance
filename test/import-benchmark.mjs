@@ -19,7 +19,7 @@
 
 import EmbeddedPostgres from 'embedded-postgres';
 import pg from 'pg';
-import { readFileSync, readdirSync } from 'fs';
+import { readFileSync, readdirSync, rmSync } from 'fs';
 
 const N = Number(process.argv[2] || 1500);
 const BATCH = 250;
@@ -29,6 +29,7 @@ const files = readdirSync(MIG_DIR).filter((f) => f.endsWith('.sql') && !f.endsWi
 const baseline = files.filter((f) => f < NEW_MIGRATION);
 const layerSql = readFileSync(MIG_DIR + NEW_MIGRATION, 'utf8');
 
+rmSync('/tmp/pg-bench', { recursive: true, force: true });   // a second run must not find the last run's cluster
 const ep = new EmbeddedPostgres({
   databaseDir: '/tmp/pg-bench',
   user: 'postgres',

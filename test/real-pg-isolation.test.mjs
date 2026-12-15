@@ -4,7 +4,7 @@
 // (plpgsql trigger + audit DO block + UPDATE...FROM included — no dialect gaps).
 import EmbeddedPostgres from 'embedded-postgres';
 import pg from 'pg';
-import { readFileSync, readdirSync } from 'fs';
+import { readFileSync, readdirSync, rmSync } from 'fs';
 
 const MIG_DIR = new URL('../supabase/migrations/', import.meta.url).pathname;
 let failures = 0;
@@ -13,6 +13,7 @@ const check = (name, cond, extra = '') => {
   if (!cond) failures++;
 };
 
+rmSync('/tmp/pg-real-isolation', { recursive: true, force: true });   // a second run must not find the last run's cluster
 const ep = new EmbeddedPostgres({
   databaseDir: '/tmp/pg-real-isolation',
   user: 'postgres',
@@ -33,17 +34,32 @@ await db.connect();
 // Supabase-specific roles referenced by one baseline migration's GRANTs
 await db.query(`CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN;`);
 
-// ── Baseline migrations, in repo order ──────────────────────────────────────
-const baseline = readdirSync(MIG_DIR).filter((f) => f.endsWith('.sql') && !f.startsWith('20261125')).sort();
-for (const f of baseline) {
+// ── Schema this test is about: every migration BEFORE 20261125000001 ───────
+// (that is the state the 25-November set was written against). .down.sql files are not
+// migrations and are never applied here; and a migration that fails stops the run instead
+// of being swallowed, because a half-built schema makes every assertion below meaningless.
+const NOV25 = [
+  '20261125000001_account_period_isolation.sql',
+  '20261125000002_blank_cell_no_erase_consolidation.sql',
+  '20261125000003_fix_sheet_data_update_trigger.sql',
+  '20261125000004_source_removal_recompute.sql',
+];
+const allUp = readdirSync(MIG_DIR).filter((f) => f.endsWith('.sql') && !f.endsWith('.down.sql')).sort();
+const baseline = allUp.filter((f) => f < NOV25[0]);
+const applyOrStop = async (client, f) => {
   try {
-    await db.query(readFileSync(MIG_DIR + f, 'utf8'));
-    console.log('baseline applied:', f);
+    await client.query(readFileSync(MIG_DIR + f, 'utf8'));
   } catch (e) {
-    console.log('FAIL  baseline migration failed:', f, '—', String(e.message).split('\n')[0]);
+    console.log('FAIL  migration', f, '—', String(e.message).split('\n')[0]);
     failures++;
+    throw new Error(`migration ${f} failed: ${String(e.message).split('\n')[0]}`);
   }
+};
+for (const f of baseline) {
+  await applyOrStop(db, f);
+  console.log('baseline applied:', f);
 }
+console.log(`baseline: ${baseline.length} migrations (before ${NOV25[0]})`);
 
 // ── Synthetic fixtures (incl. case-1-shaped conflict) ───────────────────────
 await db.query(`
@@ -91,13 +107,8 @@ await db.query(
 );
 
 // ── Apply the NEW migration VERBATIM (whole file, one call) ─────────────────
-try {
-  await db.query(readFileSync(MIG_DIR + '20261125000001_account_period_isolation.sql', 'utf8'));
-  console.log('new migration applied VERBATIM (trigger + DO block + UPDATE...FROM)');
-} catch (e) {
-  console.log('FAIL  new migration failed verbatim:', String(e.message).split('\n')[0]);
-  failures++;
-}
+await applyOrStop(db, NOV25[0]);
+console.log('new migration applied VERBATIM (trigger + DO block + UPDATE...FROM)');
 
 // ── Backfill: cross-source agreement rule ────────────────────────────────────
 const rows = (await db.query(`SELECT national_id, period_month, account_id FROM monthly_payroll_records ORDER BY national_id, period_month`)).rows;
@@ -148,14 +159,9 @@ check('scoped delete: only MG Oct rows removed; EG + quarantined Oct rows surviv
 
 // ── Forward migrations 000002..000004 VERBATIM (source-aware merge, trigger
 // fix, source-removal recompute) ────────────────────────────────────────────
-for (const f of ['20261125000002_blank_cell_no_erase_consolidation.sql', '20261125000003_fix_sheet_data_update_trigger.sql', '20261125000004_source_removal_recompute.sql']) {
-  try {
-    await db.query(readFileSync(MIG_DIR + f, 'utf8'));
-    console.log('forward migration applied VERBATIM:', f);
-  } catch (e) {
-    console.log('FAIL  forward migration failed verbatim:', f, '—', String(e.message).split('\n')[0]);
-    failures++;
-  }
+for (const f of NOV25.slice(1)) {
+  await applyOrStop(db, f);
+  console.log('forward migration applied VERBATIM:', f);
 }
 
 // ── Source-removal recompute fixtures ───────────────────────────────────────
@@ -254,7 +260,7 @@ check('provenanced sheet key removed while fallback key kept', m5.consolidated_d
 const db2 = connect('dupdb');
 await db2.connect();
 // roles are cluster-wide; already created for testdb above
-for (const f of baseline) { try { await db2.query(readFileSync(MIG_DIR + f, 'utf8')); } catch { /* same baseline result as testdb */ } }
+for (const f of baseline) await applyOrStop(db2, f);
 await db2.query(`INSERT INTO employees_master (company_account, account_id, national_id, employee_code, employee_name) VALUES ('E.G', 1, '55555555555555', 'A1', 'أ'), ('m.g', 2, '55555555555555', 'A2', 'ب')`).catch(() => {});
 // remove the global unique first? No: baseline blocks duplicate NID. Instead drop the index to simulate a pre-existing dup state:
 await db2.query(`DROP INDEX IF EXISTS idx_employees_master_unique_national_global`);
@@ -273,7 +279,7 @@ await db2.end();
 // Same-account duplicates ARE what the audit exists to block.
 const db3 = connect('dupdb2');
 await db3.connect();
-for (const f of baseline) { try { await db3.query(readFileSync(MIG_DIR + f, 'utf8')); } catch { /* same baseline result as testdb */ } }
+for (const f of baseline) await applyOrStop(db3, f);
 await db3.query(`DROP INDEX IF EXISTS idx_employees_master_unique_national_global`);
 await db3.query(`INSERT INTO employees_master (company_account, account_id, national_id, employee_code, employee_name) VALUES ('E.G', 1, '55555555555555', 'A1', 'أ'), ('E.G', 1, '55555555555555', 'A2', 'ب')`);
 let auditAborted = false;

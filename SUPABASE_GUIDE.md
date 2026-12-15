@@ -16,6 +16,16 @@
   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
   - `SUPABASE_SERVICE_ROLE_KEY`
 
+### 1.1 متغيرات لازم تتضاف في Vercel قبل النشر
+
+| المتغير | إجباري؟ | لو مش مضبوط |
+|---|---|---|
+| `APP_JWT_SECRET` | أيوه | لازم 32 حرف على الأقل ومش القيمة القديمة `default-fallback-secret-key-32-chars-long!!` (الملف بيرفضها). من غيره مفيش جلسة تتكوّن ولا تتحقق: `/api/auth/login` بيرفض، و`getSessionRole()` بيرجع `null` دايمًا. |
+| `APP_ADMIN_USER` + `APP_ADMIN_PASSWORD` | أيوه | `validateLoginCredentials()` بيرجع `false` لو أي واحد منهم فاضي، فالدخول مرفوض. |
+| `SUPABASE_SERVICE_ROLE_KEY` | أيوه | كل الكتابات الموثوقة (تعديل يدوي، تحويل، استيراد) بتفشل مقفولة — مفيش رجوع لمفتاح anon. |
+
+**تنبيه على صياغة كانت غلط في المراجعة:** التعديل اليدوي والتحويل **مش** بيرفضوا لو `APP_JWT_SECRET` مش مضبوط. الكود بيسجل اسم اللي عدّل زي ما اتكتب، وبيضيف لاحقة «(shared admin session)» بس لما يكون فيه جلسة متحققة (`app/api/employee/[id]/master/route.ts:37`، `app/api/employee/[id]/transfer/route.ts:59-60`). اللي بيرفض فعلًا من غيره هو تسجيل الدخول، ومفيش جلسة تتثبت في سجل التعديلات. الرفض الحقيقي للكتابة مصدره `SUPABASE_SERVICE_ROLE_KEY` (`lib/supabaseServer.ts`، بيفشل مقفول).
+
 ---
 
 ## 2. قواعد صارمة لأي نموذج ذكاء اصطناعي (Mandatory AI Rules)

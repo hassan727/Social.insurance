@@ -2,24 +2,34 @@
 -- Owner decision 2026-12-15: «upsert وارد التأمين على (employee_code, company_account):
 -- يتوقف ويبقى على الرقم القومي».
 --
--- WHY
---   The importer upserted incoming rows with onConflict 'employee_code,company_account'.
---   No such unique index exists (checked in pg_indexes on production), so every batch
---   raised an error and fell through to a plain insert: the dedup never worked, and the
---   only real key was row_key, which was built from employee_code + employee_name. With a
---   code that may repeat, that key both splits one person across rows and can collide two
---   people into one.
+-- BEFORE (what row_key actually was — 20261128000003_source_rows_one_per_person.sql,
+-- lines 69-72):
+--   COALESCE(person_id::text, 'nid:' || NULLIF(national_id,''),
+--            CASE WHEN the code and the name are both empty THEN 'row:' || id::text
+--                 ELSE 'nm:' || code || '|' || name END)
+--   || '|' || UPPER(company_account) || '|' || form_type || '|' || record_date
+--   || '|' || subscription_start_date || '|' || insurance_status
+--   The national ID was already part of the key. Three things were wrong with that shape:
+--     a) person_id came FIRST, so the key changed as soon as a row got linked to a person:
+--        re-uploading the same operation after a relink produced a different key and a
+--        second row instead of an update.
+--     b) the national ID was used as raw text, with no normalization, so one person written
+--        '29001011234567' and '290 0101 1234567' produced two keys.
+--     c) the 'nm:' fallback keyed on code + name, and since 20261215000001 a code may repeat
+--        inside an account, so that fallback can put two people on one key.
 --
--- WHAT CHANGES
---   row_key keeps its shape (identity part + account + form type + record date +
---   subscription start + status) but its identity part becomes the national ID:
---     'nid:<14 digits>'  when the row carries one
---     'code:<code>'      when it does not
---     'name:<name>'      when it has neither
---     'row:<id>'         for an otherwise empty row
+-- WHAT CHANGES (exactly this, nothing else)
+--   1. The national ID is normalized: digits only, and it is the first thing the key uses.
+--   2. person_id is removed from the key, so a relink no longer changes it.
+--   3. The 'nm:' prefix is replaced by 'code:' and 'name:', each used only when the value it
+--      needs is present:
+--     'nid:<digits>'  when the row carries a national ID
+--     'code:<code>'   when it does not but has a code
+--     'name:<name>'   when it has neither
+--     'row:<id>'      for an otherwise empty row
+--   The account, form type, record date, subscription start and status parts are unchanged.
 --   The unique index uq_incoming_one_per_request is unchanged in name and purpose; it now
 --   enforces "one row per person per operation" instead of "one row per code per operation".
---   The importer upserts on row_key (the key that actually exists).
 --
 -- A row per OPERATION stays: the register legitimately holds several rows for one person
 -- (س1, س6, برنت…), so the key must not collapse to one row per person.
