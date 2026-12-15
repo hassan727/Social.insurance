@@ -196,18 +196,58 @@ await db.query(
 const match = await one(`SELECT * FROM public.monthly_row_match($1, 2026) WHERE src='payroll'`, [EG]);
 check('a code-only row is classified review_code_only with no target', match && match.cls === 'review_code_only' && match.tgt === null,
   `${match?.cls} / tgt=${match?.tgt}`);
+check('a code never names a person (codep is always null)', match && match.codep === null, `codep=${match?.codep}`);
+check('the code is reported as evidence only (holders in the account)', match && Number(match.code_holders) >= 2,
+  `holders=${match?.code_holders}`);
 const relink = asJson((await one(`SELECT public.relink_monthly_rows($1, 2026) AS r`, [EG])).r);
 const stillUnlinked = await one(`SELECT person_id, match_key FROM monthly_payroll_records WHERE import_id=$1`, [log]);
 check('relink does not link by code', stillUnlinked.person_id === null && stillUnlinked.match_key === 'review_code_only',
   `${stillUnlinked.person_id} / ${stillUnlinked.match_key}`);
 check('relink reports the code-only rows', Number(relink.code_only_left) >= 1, JSON.stringify(relink));
 
+// ── 14b. The national ID decides even when the code belongs to someone else ──
+const log2 = (await one(`INSERT INTO import_logs (source_type, file_name, period_year, period_month) VALUES ('monthly_payroll','identity test 2.xlsx',2026,12) RETURNING id`)).id;
+await db.query(
+  `INSERT INTO monthly_payroll_records (import_id, account_id, period_year, period_month, national_id, employee_code, employee_name, raw_data)
+   VALUES ($1,$2,2026,12,'29001011234567','1001','أحمد محمد علي','{}'::jsonb),
+          ($1,$2,2026,10,'29001011234567','2002','أحمد محمد علي','{}'::jsonb)`,
+  [log2, EG]
+);
+const matches = await q(`SELECT * FROM public.monthly_row_match($1, 2026) WHERE src='payroll' AND y=2026 AND m IN (10,12) ORDER BY code`, [EG]);
+const withOwnCode = matches.find((r) => r.code === '1001');
+const withOtherCode = matches.find((r) => r.code === '2002');
+check('a known national ID links the person even when the code is shared', withOwnCode && withOwnCode.tgt === a.person_id && withOwnCode.cls === 'both',
+  `${withOwnCode?.cls} / tgt=${withOwnCode?.tgt}`);
+check('a known national ID with a foreign code links by national ID, no conflict',
+  withOtherCode && withOtherCode.tgt === a.person_id && withOtherCode.cls === 'nid_only', `${withOtherCode?.cls} / tgt=${withOtherCode?.tgt}`);
+check('no conflict class can be produced by a shared code', matches.every((r) => r.cls !== 'conflict'));
+
 // ── 15. A unique name is not a key ────────────────────────────────────────
 const byName = await one(`SELECT * FROM public.resolve_person_without_nid($1, NULL, 'سيد إبراهيم فؤاد')`, [EG]);
 check('a name alone does not resolve a person', byName && byName.basis === 'review', JSON.stringify(byName));
 const byCodeName = await one(`SELECT * FROM public.resolve_person_without_nid($1, '1001', 'أحمد محمد علي')`, [EG]);
-check('code + exact name still resolves inside the account', byCodeName && byCodeName.basis === 'code_and_name' && byCodeName.national_id === '29001011234567',
+check('code + exact name no longer resolves a person', byCodeName && byCodeName.basis === 'review' && byCodeName.national_id === null,
   JSON.stringify(byCodeName));
+const byOwnNid = await one(`SELECT * FROM public.resolve_person_without_nid($1, NULL, NULL, '29001011234567')`, [EG]);
+check('a valid 14-digit national ID is the only resolution', byOwnNid && byOwnNid.basis === 'national_id' && byOwnNid.national_id === '29001011234567',
+  JSON.stringify(byOwnNid));
+const byShortNid = await one(`SELECT * FROM public.resolve_person_without_nid($1, '1001', 'أحمد محمد علي', '2900101123456')`, [EG]);
+check('a 13-digit national ID is not an identity', byShortNid && byShortNid.basis === 'review', JSON.stringify(byShortNid));
+
+// ── 15b. Incoming insurance rows: keyed by the national ID, one row per operation ──
+const insInsert = `INSERT INTO incoming_insurance_records
+   (import_id, employee_code, employee_name, national_id, company_account, form_type, record_date, insurance_status)
+   VALUES ($1,$2,$3,$4,'E.G','س1','2026-12-01',$5)
+   ON CONFLICT (row_key) DO UPDATE SET insurance_status = EXCLUDED.insurance_status`;
+await db.query(insInsert, [log, '1001', 'أحمد محمد علي', '29001011234567', 'مؤمن عليه']);
+await db.query(insInsert, [log, '1001', 'أحمد محمد علي', '29001011234567', 'مؤمن عليه']);
+const sameOp = await one(`SELECT count(*) n FROM incoming_insurance_records WHERE import_id=$1 AND national_id='29001011234567'`, [log]);
+check('a re-uploaded incoming operation updates the same row', Number(sameOp.n) === 1, `rows=${sameOp.n}`);
+await db.query(insInsert, [log, '1001', 'كريم عادل منصور', '29304044567890', 'مؤمن عليه']);
+const sharedCodeRows = await one(`SELECT count(*) n FROM incoming_insurance_records WHERE import_id=$1 AND employee_code='1001'`, [log]);
+check('two people who share a code keep two incoming rows', Number(sharedCodeRows.n) === 2, `rows=${sharedCodeRows.n}`);
+const keyShape = await one(`SELECT row_key FROM incoming_insurance_records WHERE import_id=$1 AND national_id='29001011234567'`, [log]);
+check('the incoming row key carries the national ID, not the code', String(keyShape.row_key).startsWith('nid:29001011234567'), String(keyShape.row_key).slice(0, 40));
 
 // ── 16. The unique indexes that must NOT exist anymore ────────────────────
 const uniq = await q(

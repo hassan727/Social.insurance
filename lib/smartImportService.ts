@@ -1751,17 +1751,22 @@ export async function importSheet(
       });
       for (let i = 0; i < incomingBatch.length; i += 150) {
         const chunk = incomingBatch.slice(i, i + 150);
-        // Upsert: update existing record if same employee in same company_account
+        // Upsert on row_key: the database builds that key from the NATIONAL ID (account +
+        // form type + record date + subscription start + status), so a re-upload of the same
+        // operation updates the row, and two people who share a code are two rows.
+        // Owner decision 2026-12-15: the old key (employee_code, company_account) never
+        // existed as a unique index and the code is not an identity.
         const { error } = await db
           .from('incoming_insurance_records')
-          .upsert(chunk, {
-            onConflict: 'employee_code,company_account',
-            ignoreDuplicates: false,
-          });
+          .upsert(chunk, { onConflict: 'row_key', ignoreDuplicates: false });
         if (error) {
-          // Fallback: plain insert if upsert fails (e.g. constraint not set up yet)
-          const { error: insertErr } = await db.from('incoming_insurance_records').insert(chunk);
-          if (insertErr) console.error('Bridge incoming_insurance error:', insertErr.message);
+          // One bad row must not lose the batch: retry row by row and report what fails.
+          for (const row of chunk) {
+            const { error: rowErr } = await db
+              .from('incoming_insurance_records')
+              .upsert(row as never, { onConflict: 'row_key', ignoreDuplicates: false });
+            if (rowErr) errors.push(`تعذّر حفظ صف وارد التأمين (${row.employee_name || row.employee_code || '—'}): ${rowErr.message}`);
+          }
         }
       }
       for (let i = 0; i < resignationBatch.length; i += 150) {

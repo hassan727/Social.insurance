@@ -69,7 +69,20 @@ for (const f of formats) {
 }
 check('code comparison ignores separators', codeKey(' 10-01 ') === '1001');
 
-// ── 9. A new national ID with a code nobody holds is a new person ──────────
+// ── 9. Only exactly 14 digits is an identity ───────────────────────────────
+for (const bad of ['2900101', '29001011234', '2900101123456', '290010112345678', '2900101123456789']) {
+  check(`length ${bad.length} is not a national ID`, nidKey(bad) === null, String(nidKey(bad)));
+}
+check('14 digits is a national ID', nidKey('29001011234567') === '29001011234567');
+// a master row whose national ID is not 14 digits is not matchable, so a row that only
+// carries that number cannot be matched to it
+const badIdx = buildIdentityIndexes([{ id: 'z', national_id: '2900101123456', employee_code: '7001', employee_name: 'رقم ناقص', account_id: EG }]);
+d = decideIdentity({ national_id: '2900101123456', employee_code: '7001', employee_name: 'رقم ناقص' }, EG, badIdx);
+check('a row whose national ID is 13 digits goes to review', d.kind === 'review' && d.basis === 'national_id_missing_with_known_code',
+  d.kind + '/' + d.basis);
+check('a 13-digit national ID is never indexed', badIdx.byNatId.size === 0);
+
+// ── 10. A new national ID with a code nobody holds is a new person ─────────
 d = decideIdentity({ national_id: '29708088901234', employee_code: '9090', employee_name: 'موظف جديد' }, EG, idx);
 check('an unknown national ID with a free code is a new person', d.kind === 'new');
 

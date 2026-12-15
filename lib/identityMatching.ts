@@ -50,9 +50,13 @@ export type IdentityDecision =
     };
 
 /**
- * Digits only, Arabic-Indic mapped, Excel artifacts stripped — the same normalization the
- * importer applies (cleanNationalId in smartImportService) but kept dependency-free so the
- * rules can be tested on their own.
+ * The national ID key: digits only, Arabic-Indic mapped, Excel artifacts stripped — the same
+ * normalization the importer applies (cleanNationalId in smartImportService) but kept
+ * dependency-free so the rules can be tested on their own.
+ *
+ * EXACTLY 14 digits, nothing else. A shorter or longer number is not an identity: the row
+ * it belongs to goes to review, it is never matched and never inserted as a new person.
+ * (Old insurance numbers are 6-7 digits; those are NOT national IDs.)
  */
 export function nidKey(value: unknown): string | null {
   if (value === null || value === undefined || value === '') return null;
@@ -69,7 +73,7 @@ export function nidKey(value: unknown): string | null {
   if (/^\d+\.0+$/.test(str)) str = str.slice(0, str.indexOf('.'));
   if (!/^\d[\d\s-]*$/.test(str)) return null;
   const digits = str.replace(/[\s-]/g, '');
-  return /^\d{7,14}$/.test(digits) ? digits : null;
+  return /^\d{14}$/.test(digits) ? digits : null;
 }
 
 /** The code as compared and stored: letters and digits only. */
