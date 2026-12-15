@@ -157,6 +157,12 @@ function getPersonKey(r: { national_id?: string | null; employee_code?: string |
 // whole row pulled jsonb payloads and fields no screen shows, so the transfer and
 // the response were bigger than the answer needed.
 const MASTER_SEARCH_COLS = 'id, national_id, employee_code, employee_name, company_account, current_status, insurance_status, insurance_number, current_job_title, insurance_job_title, insurance_start_date, hire_date, phone_number';
+// Incoming insurance: read the CURRENT row of each operation (one per process), never the
+// raw rows. A status change is an event in incoming_status_events, not a new row
+// (migration 20261215000009), so the raw table would show an old status twice.
+const incomingCurrent = () =>
+  (supabaseService as unknown as { from: (t: string) => any }).from('v_incoming_current');
+
 const WARAD_SEARCH_COLS = 'id, national_id, employee_code, employee_name, company_account, status, insurance_status, insurance_number, job_title, insurance_job_title, subscription_start_date, subscription_end_date';
 const PAYROLL_SEARCH_COLS = 'id, national_id, employee_code, employee_name, job_title';
 const INSURANCE_SEARCH_COLS = 'id, national_id, employee_code, employee_name, job_title, insurance_number';
@@ -319,8 +325,8 @@ async function enrichPersonDrafts(
 
         const [personRows, actx] = await Promise.all([Promise.all([
           // Fetch from incoming_insurance (ordered latest first)
-          supabaseService
-            .from('incoming_insurance_records')
+          incomingCurrent()
+            
             .select('company_account, status, insurance_status, employee_name, employee_code, insurance_number, job_title, insurance_job_title, subscription_start_date, subscription_end_date, termination_reason')
             .or(orClause)
             .order('created_at', { ascending: false })
@@ -360,11 +366,14 @@ async function enrichPersonDrafts(
         ]), actxP]);
         const [incomingRes, payData, miData, resData, masterData] = personRows;
 
-        const incomingRows = incomingRes.data || [];
+        // v_incoming_current already gives one row per operation with its current status,
+        // so this is a plain choice between that person's operations, not a row count.
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const incomingRows = (incomingRes.data || []) as any[];
         const incomingData = {
-          data: incomingRows.find(r => r.insurance_number && String(r.insurance_number).trim() !== '0' && r.insurance_status) ||
-                incomingRows.find(r => r.insurance_number && String(r.insurance_number).trim() !== '0') ||
-                incomingRows.find(r => r.insurance_status) ||
+          data: incomingRows.find((r) => r.insurance_number && String(r.insurance_number).trim() !== '0' && r.insurance_status) ||
+                incomingRows.find((r) => r.insurance_number && String(r.insurance_number).trim() !== '0') ||
+                incomingRows.find((r) => r.insurance_status) ||
                 incomingRows[0] || null
         };
 
@@ -716,7 +725,7 @@ export async function searchEmployees(
     if (batchNatIds.length > 0) {
       const [mRes, iRes, pRes, miRes, rRes] = await Promise.all([
         supabaseService.from('employees_master').select(MASTER_SEARCH_COLS).in('national_id', batchNatIds),
-        supabaseService.from('incoming_insurance_records').select(WARAD_SEARCH_COLS).in('national_id', batchNatIds),
+        incomingCurrent().select(WARAD_SEARCH_COLS).in('national_id', batchNatIds),
         supabaseService.from('monthly_payroll_records').select(PAYROLL_SEARCH_COLS).in('national_id', batchNatIds),
         supabaseService.from('monthly_insurance_records').select(INSURANCE_SEARCH_COLS).in('national_id', batchNatIds),
         supabaseService.from('resignation_records').select(RESIGNATION_SEARCH_COLS).in('national_id', batchNatIds),
@@ -743,7 +752,7 @@ export async function searchEmployees(
 
     const [masterRes, insRes, payRes, miRes, resRes] = await Promise.all([
       supabaseService.from('employees_master').select(MASTER_SEARCH_COLS).eq('national_id', digitsOnly).limit(5),
-      supabaseService.from('incoming_insurance_records').select(WARAD_SEARCH_COLS).eq('national_id', digitsOnly).limit(5),
+      incomingCurrent().select(WARAD_SEARCH_COLS).eq('national_id', digitsOnly).limit(5),
       supabaseService.from('monthly_payroll_records').select(PAYROLL_SEARCH_COLS).eq('national_id', digitsOnly).limit(5),
       supabaseService.from('monthly_insurance_records').select(INSURANCE_SEARCH_COLS).eq('national_id', digitsOnly).limit(5),
       supabaseService.from('resignation_records').select(RESIGNATION_SEARCH_COLS).eq('national_id', digitsOnly).limit(5),
@@ -1162,7 +1171,7 @@ export async function getEmployeeFullDetails(params: {
   };
 
   const buildIncomingQuery = () => {
-    let q = supabaseService.from('incoming_insurance_records').select('*');
+    let q = incomingCurrent().select('*');
     if (hasValidNid) {
       // STRICT ISOLATION: with a 14-digit national ID, ONLY that exact id matches.
       // Never combined with employee_code using OR: codes overlap between companies.

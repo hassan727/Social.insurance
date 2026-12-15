@@ -165,7 +165,7 @@ export async function loadWaradRows(nid: string | null): Promise<WaradRow[]> {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const sb: any = supabaseService;
     const { data, error } = await sb
-      .from('incoming_insurance_records')
+      .from('v_incoming_current')
       .select('form_type, insurance_status, record_date, subscription_start_date, subscription_end_date, crm_number, supply_method, job_title, termination_reason')
       .eq('national_id', nid)
       .limit(50);
@@ -227,7 +227,7 @@ export async function loadWaradRowsFor(nids: string[]): Promise<Map<string, Wara
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const sb: any = supabaseService;
     const { data, error } = await sb
-      .from('incoming_insurance_records')
+      .from('v_incoming_current')
       .select('national_id, form_type, insurance_status, record_date, subscription_start_date, subscription_end_date, crm_number, supply_method, job_title, termination_reason')
       .in('national_id', clean)
       .limit(5000);

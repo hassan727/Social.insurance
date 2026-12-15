@@ -1749,24 +1749,30 @@ export async function importSheet(
         const rowAcc = resolveRowAccount(rd['الشركه'] ?? rd['الشركة']);
         r.account_id = rowAcc ?? accountId;
       });
+      // Incoming insurance has ONE write path in the database (migration 20261215000009):
+      // upsert_incoming_batch() keys each row by its OPERATION (process_id, which does not
+      // include the status), updates the current row of an existing operation, and writes a
+      // status event only when the status really changes. Re-importing the same status writes
+      // no event, and two people who share a code stay two operations.
+      const rpc = (db as unknown as {
+        rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+      }).rpc.bind(db);
       for (let i = 0; i < incomingBatch.length; i += 150) {
         const chunk = incomingBatch.slice(i, i + 150);
-        // Upsert on row_key: the database builds that key from the NATIONAL ID (account +
-        // form type + record date + subscription start + status), so a re-upload of the same
-        // operation updates the row, and two people who share a code are two rows.
-        // Owner decision 2026-12-15: the old key (employee_code, company_account) never
-        // existed as a unique index and the code is not an identity.
-        const { error } = await db
-          .from('incoming_insurance_records')
-          .upsert(chunk, { onConflict: 'row_key', ignoreDuplicates: false });
+        const { data, error } = await rpc('upsert_incoming_batch', {
+          p_import_id: importLogId,
+          p_rows: chunk,
+          p_source: 'import',
+        });
         if (error) {
-          // One bad row must not lose the batch: retry row by row and report what fails.
-          for (const row of chunk) {
-            const { error: rowErr } = await db
-              .from('incoming_insurance_records')
-              .upsert(row as never, { onConflict: 'row_key', ignoreDuplicates: false });
-            if (rowErr) errors.push(`تعذّر حفظ صف وارد التأمين (${row.employee_name || row.employee_code || '—'}): ${rowErr.message}`);
-          }
+          errors.push(`تعذّر حفظ صفوف وارد التأمين: ${error.message}`);
+          processingFailures++;
+          continue;
+        }
+        const result = data as { errors?: { employee_name?: string; national_id?: string; error: string }[] } | null;
+        for (const rowErr of result?.errors ?? []) {
+          errors.push(`تعذّر حفظ صف وارد التأمين (${rowErr.employee_name || rowErr.national_id || '—'}): ${rowErr.error}`);
+          processingFailures++;
         }
       }
       for (let i = 0; i < resignationBatch.length; i += 150) {

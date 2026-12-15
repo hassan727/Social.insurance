@@ -143,7 +143,10 @@ async function getCachedRawData() {
   }
 
   const [incomingIns, monthlyIns, payrollRecords, resignationRecords, masterEmployees] = await Promise.all([
-    fetchAllRecords('incoming_insurance_records'),
+    // The current row of each incoming operation (one per process). Counting raw rows
+    // counted a status change twice; the status now lives in incoming_status_events
+    // (migration 20261215000009) and this view exposes the current one.
+    fetchAllRecords('v_incoming_current' as unknown as 'incoming_insurance_records'),
     fetchAllRecords('monthly_insurance_records'),
     fetchAllRecords('monthly_payroll_records'),
     fetchAllRecords('resignation_records'),

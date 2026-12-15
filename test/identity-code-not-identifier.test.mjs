@@ -249,6 +249,60 @@ check('two people who share a code keep two incoming rows', Number(sharedCodeRow
 const keyShape = await one(`SELECT row_key FROM incoming_insurance_records WHERE import_id=$1 AND national_id='29001011234567'`, [log]);
 check('the incoming row key carries the national ID, not the code', String(keyShape.row_key).startsWith('nid:29001011234567'), String(keyShape.row_key).slice(0, 40));
 
+// ── 15c. Incoming operations: one process id, a status timeline, no row merging ──
+const batch = (rows) => one(`SELECT public.upsert_incoming_batch($1, $2::jsonb, 'import') AS r`, [log, JSON.stringify(rows)]).then((x) => asJson(x.r));
+const opRow = (status, extra = {}) => ({
+  employee_code: '1001', employee_name: 'أحمد محمد علي', national_id: '29001011234567',
+  company_account: 'E.G', form_type: 'س1', record_date: '2027-01-05', subscription_start_date: '2027-01-01',
+  insurance_status: status, insurance_number: extra.insurance_number ?? null, raw_data: {},
+});
+
+const first = await batch([opRow('جارى التامين')]);
+const afterFirst = await one(
+  `SELECT count(*) rows, count(*) FILTER (WHERE keyed_by='process') process_rows,
+          min(process_id) pid,
+          (SELECT count(*) FROM incoming_status_events e WHERE e.process_id = min(i.process_id)) events
+     FROM incoming_insurance_records i WHERE i.import_id=$1 AND i.record_date='2027-01-05'`, [log]);
+check('a new operation creates one row and one status event', first.created === 1 && Number(afterFirst.rows) === 1 && Number(afterFirst.events) === 1,
+  `${JSON.stringify(first)} / rows=${afterFirst.rows} events=${afterFirst.events}`);
+check('a new operation row is keyed by process', Number(afterFirst.process_rows) === 1 && String(afterFirst.pid).startsWith('nid:29001011234567'));
+
+const again = await batch([opRow('جارى التامين')]);
+const afterAgain = await one(
+  `SELECT count(*) rows, (SELECT count(*) FROM incoming_status_events e WHERE e.process_id = min(i.process_id)) events
+     FROM incoming_insurance_records i WHERE i.import_id=$1 AND i.record_date='2027-01-05'`, [log]);
+check('re-importing the same status writes no duplicate event', again.unchanged === 1 && Number(afterAgain.rows) === 1 && Number(afterAgain.events) === 1,
+  `${JSON.stringify(again)} / events=${afterAgain.events}`);
+
+const changed = await batch([opRow('تم التامين', { insurance_number: '99988877' })]);
+const afterChange = await one(
+  `SELECT count(*) rows, min(insurance_status) st,
+          (SELECT count(*) FROM incoming_status_events e WHERE e.process_id = min(i.process_id)) events,
+          (SELECT to_status FROM incoming_status_events e WHERE e.process_id = min(i.process_id) ORDER BY e.changed_at DESC, e.id DESC LIMIT 1) latest
+     FROM incoming_insurance_records i WHERE i.import_id=$1 AND i.record_date='2027-01-05'`, [log]);
+check('a status change updates the same row', changed.status_changed === 1 && Number(afterChange.rows) === 1 && afterChange.st === 'تم التامين',
+  `${JSON.stringify(changed)} / ${afterChange.st}`);
+check('a status change is recorded as an event', Number(afterChange.events) === 2 && afterChange.latest === 'تم التامين',
+  `events=${afterChange.events} latest=${afterChange.latest}`);
+
+const currentStatus = await one(`SELECT * FROM v_incoming_current_status WHERE process_id = $1`, [afterFirst.pid]);
+check('the current-status view reports one line per operation', currentStatus && currentStatus.current_status === 'تم التامين' && Number(currentStatus.status_events) === 2,
+  JSON.stringify(currentStatus));
+
+// legacy shape: two rows of one operation (the 310 real groups) are linked, never merged
+const pidLegacy = 'legacy:test-group';
+await db.query(
+  `INSERT INTO incoming_insurance_records (import_id, employee_code, employee_name, national_id, company_account, form_type, record_date, subscription_start_date, insurance_status, process_id, keyed_by)
+   VALUES ($1,'2002','محمد حسن سيد','29102022345678','E.G','س1','2027-02-05','2027-02-01','جارى التامين',$2,'row_key'),
+          ($1,'2002','محمد حسن سيد','29102022345678','E.G','س1','2027-02-05','2027-02-01','تم التامين',$2,'row_key')`,
+  [log, pidLegacy]
+);
+const legacyRows = await one(`SELECT count(*) n FROM incoming_insurance_records WHERE process_id=$1`, [pidLegacy]);
+const legacyCurrent = await q(`SELECT * FROM v_incoming_current WHERE process_id=$1`, [pidLegacy]);
+check('legacy rows of one operation are kept, not merged', Number(legacyRows.n) === 2, `rows=${legacyRows.n}`);
+check('the current view returns exactly one row for that operation', legacyCurrent.length === 1 && legacyCurrent[0].insurance_status === 'تم التامين',
+  `view rows=${legacyCurrent.length}`);
+
 // ── 16. The unique indexes that must NOT exist anymore ────────────────────
 const uniq = await q(
   `SELECT indexname FROM pg_indexes WHERE schemaname='public' AND indexdef ILIKE '%UNIQUE%' AND indexdef ILIKE '%employee_code%'`
