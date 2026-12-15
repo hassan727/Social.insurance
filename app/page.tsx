@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import {
-  Users, ShieldCheck, AlertTriangle, GitMerge, FileSpreadsheet,
+  Users, AlertTriangle, GitMerge, FileSpreadsheet,
   UploadCloud, Search, ArrowUpRight, CheckCircle2, TrendingUp,
   Building2, Activity, Sparkles, Sliders, ChevronLeft, Database
 } from 'lucide-react';
@@ -14,7 +14,6 @@ interface DashboardStats {
   egCount: number;
   mgCount: number;
   activeCount: number;
-  insuredCount: number;
   openDiscrepancies: number;
   criticalDiscrepancies: number;
   pendingMatches: number;
@@ -26,7 +25,6 @@ export default function HomePage() {
     egCount: 0,
     mgCount: 0,
     activeCount: 0,
-    insuredCount: 0,
     openDiscrepancies: 0,
     criticalDiscrepancies: 0,
     pendingMatches: 0,
@@ -69,7 +67,6 @@ export default function HomePage() {
           // The counters read the axes, not the sheet's words (Hassan, 2026-12-15):
           // active comes from payroll presence, insurance from the official sources.
           activeCount: agg.by_activity?.active ?? 0,
-          insuredCount: agg.by_insurance?.insured ?? 0,
           openDiscrepancies: dqData.stats?.total_open || 0,
           criticalDiscrepancies: dqData.stats?.by_severity?.critical || 0,
           pendingMatches: matchData.count || 0,
@@ -165,21 +162,6 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Card 4: Insured Employees */}
-          <div style={{ background: 'var(--on-dark-wash-1)', border: '1px solid var(--on-dark-wash)', borderRadius: 18, padding: 20 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-              <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-faint)' }}>المؤمن عليهم</span>
-              <div style={{ width: 36, height: 36, borderRadius: 10, background: 'var(--success-a15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <ShieldCheck style={{ width: 18, height: 18, color: 'var(--success-tone-2)' }} />
-              </div>
-            </div>
-            <div style={{ fontSize: 30, fontWeight: 900, color: 'var(--success-tone-2)', fontFamily: 'monospace' }}>
-              {loading ? 'جارٍ التحميل…' : stats.insuredCount.toLocaleString()}
-            </div>
-            <div style={{ marginTop: 8, fontSize: 12, color: 'var(--text-muted)' }}>
-              تأمينات اجتماعية نشطة
-            </div>
-          </div>
         </div>
 
         {/* Quality & Conflicts Alert Bar */}
