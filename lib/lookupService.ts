@@ -16,6 +16,7 @@ import {
   type ResolvedEmployeeState,
 } from '@/lib/employeeReconciliation';
 import { getOfficialPrintDate } from '@/lib/officialPrintRecord';
+import { getEffectiveFields, toFieldSourceView, type FieldSourceView } from './effectiveFields';
 import { parseAnyDate } from '@/lib/dates';
 
 /** A date cell from any source as yyyy-mm-dd; other values keep their text. */
@@ -1034,6 +1035,12 @@ export interface EmployeeDetailsResult {
   resolved?: ResolvedEmployeeState;
   lastSalary?: { amount: number; month: number; year: number } | null;
   unifiedProfile?: UnifiedEmployeeProfile;
+  /**
+   * Source of each displayed value: the sheet/tab it came from, or a manual
+   * edit made in the app (migration 20261215000001). Empty when the layer is
+   * not applied — the card then prints no source line instead of a guess.
+   */
+  field_sources?: Record<string, FieldSourceView>;
   masterStatus?: {
     value: string | null;
     insuranceValue: string | null;
@@ -2253,6 +2260,7 @@ export async function getEmployeeFullDetails(params: {
     activity: resolvedState.activity,
     resolved: resolvedState,
     unifiedProfile,
+    field_sources: toFieldSourceView(await getEffectiveFields((masterEmp?.id as string) ?? null)),
     // One answer for س1: the resolved state's, so the date and the ✓/✗ line on the
     // same screen can never be two different decisions (Hassan, 2026-12-09).
     s1_calculation: resolvedState.s1,
