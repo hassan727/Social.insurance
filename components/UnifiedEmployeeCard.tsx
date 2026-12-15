@@ -297,8 +297,12 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             <CopyableBadge label="الاسم" value={eff('employee_name', details.identifiers.employee_name)} accent="var(--ink-0)" source={src('employee_name')} />
             <CopyableBadge label="الرقم القومي" value={eff('national_id', details.identifiers.national_id)} mono accent="var(--info)" source={src('national_id')} />
             {details.national_id_check && !details.national_id_check.ok && details.national_id_check.issue !== 'empty' && (
-              <div style={{ gridColumn: '1 / -1', fontSize: 11, fontWeight: 700, color: 'var(--danger)', background: 'rgba(244,63,94,0.08)', border: '1px solid rgba(244,63,94,0.35)', borderRadius: 8, padding: '6px 10px' }}>
-                الرقم القومي لا يجتاز الفحص: {details.national_id_check.reason} — الرقم معروض كما هو في السجل الأساسي للموظف، وللمراجعة
+              // A failing id is a search signal, not a wall (Hassan, 2026-12-15).
+              // No banner and no wording here: a small mark only, until the
+              // sentence to show comes from ChatGPT.
+              <div style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: 6, fontSize: 10, color: 'var(--warn)' }}
+                title={String(details.national_id_check.reason ?? '')}>
+                <AlertTriangle style={{ width: 12, height: 12 }} />
               </div>
             )}
             <CopyableBadge label="الرقم الوظيفي" value={eff('employee_code', details.identifiers.employee_code)} mono accent="var(--primary)" source={src('employee_code')} />

@@ -9,6 +9,8 @@ import { storeExactTab } from './exactSheetStore';
 import type { WriteTally } from './dryRunClient';
 import { fetchAllRows } from './pagedSelect';
 import * as XLSX from 'xlsx';
+import { checkNationalId } from '@/lib/nationalId';
+import { resolveNationalIdForRow, type NationalIdResolution } from '@/lib/nationalIdResolution';
 import { invalidateReportsCache } from './reportsEngine';
 import { decideIdentity, buildIdentityIndexes, codeKey as identityCodeKey, nidKey } from './identityMatching';
 import type { Json, Database } from '@/types/supabase';
@@ -666,6 +668,46 @@ export async function importSheet(
     conflictsWritten++;
     return true;
   };
+  // A failing national id is a search signal, not a wall (Hassan, 2026-12-15):
+  // look the same performance code up in every source that carries a national id
+  // for this account and use the id that passes and repeats most. One lookup per
+  // code per run, never one per row.
+  const nidByCodeCache = new Map<string, NationalIdResolution>();
+  const resolveNationalIdByCode = async (code: string, readValue: string | null): Promise<NationalIdResolution> => {
+    const key = code.trim();
+    const cached = nidByCodeCache.get(key);
+    if (cached) return cached;
+    const candidates: Array<{ nationalId: string | null; source: string }> = [];
+    const { data: sheetRows } = await db
+      .from('sheet_data')
+      .select('row_national_id, dynamic_sheets(sheet_name)')
+      .eq('row_code', key)
+      .limit(500);
+    for (const r of (sheetRows ?? []) as Array<{ row_national_id: string | null; dynamic_sheets?: { sheet_name?: string } | { sheet_name?: string }[] }>) {
+      const rel = Array.isArray(r.dynamic_sheets) ? r.dynamic_sheets[0] : r.dynamic_sheets;
+      candidates.push({ nationalId: r.row_national_id, source: rel?.sheet_name || 'شيت' });
+    }
+    const { data: payRows } = await db
+      .from('monthly_payroll_records')
+      .select('national_id')
+      .eq('employee_code', key)
+      .limit(500);
+    for (const r of (payRows ?? []) as Array<{ national_id: string | null }>) {
+      candidates.push({ nationalId: r.national_id, source: 'بيان المرتبات' });
+    }
+    const { data: incRows } = await db
+      .from('incoming_insurance_records')
+      .select('national_id')
+      .eq('employee_code', key)
+      .limit(500);
+    for (const r of (incRows ?? []) as Array<{ national_id: string | null }>) {
+      candidates.push({ nationalId: r.national_id, source: 'وارد التأمينات' });
+    }
+    const resolution = resolveNationalIdForRow(readValue, candidates);
+    nidByCodeCache.set(key, resolution);
+    return resolution;
+  };
+
   const crossAccountConflicts: NonNullable<ImportResult['cross_account_conflicts']> = [];
   const seenInFile = new Map<string, Record<string, unknown>>(); // employee id -> first row_data in this file
   let newEmployees = 0;
@@ -1157,7 +1199,7 @@ export async function importSheet(
           rowData['رقم الموظف']
         );
 
-        const rawNatId = cleanNationalId(
+        let rawNatId = cleanNationalId(
           rowData.national_id ||
           rowData['الرقم القومي'] ||
           rowData['الرقم القومى'] ||
@@ -1183,7 +1225,9 @@ export async function importSheet(
         // employee-code, insurance-number, or name fallback. A content row
         // without a valid NID is an identity failure: fail closed to review
         // and block the snapshot prune (never guess a person).
-        const hasValidNid = !!rawNatId && rawNatId.length === 14;
+        // 14 digits is the shape; whether they hold together is the check. A
+        // failing id is a search signal (resolve by code), never a silent skip.
+        const hasValidNid = !!rawNatId && rawNatId.length === 14 && checkNationalId(rawNatId).ok;
         if (!hasValidNid) {
           // Inspect the RAW row, not rowData: columns not present in the
           // registered mapping never reach rowData, but their content still
@@ -1196,18 +1240,37 @@ export async function importSheet(
           );
           if (!hasAnyContent) { blankRows++; continue; }
           if (hasAnyContent) {
-            await recordConflict('import_no_national_id', {
-              employee_name: rawName || null,
-              employee_code: rawCode || null,
-              national_id_raw: String(rowData.national_id ?? '') || null,
-              row_number: rowNumber,
-              action_required: 'صف بدون رقم قومي صحيح من 14 رقم — لم يُستورد ويحتاج مراجعة',
-            });
-            errors.push(`صف ${rowNumber}: بيانات بدون رقم قومي صحيح من 14 رقمًا — لم يُستورد؛ المطابقة بالرقم القومي فقط ويحتاج مراجعة، وتعذّر اعتبار الملف لقطة كاملة`);
-            processingFailures++;
+            const check = checkNationalId(rawNatId);
+            const resolution = rawCode ? await resolveNationalIdByCode(String(rawCode), rawNatId) : null;
+            if (resolution && resolution.basis === 'majority' && resolution.chosen) {
+              // The code carries a sound id elsewhere: use it and keep going.
+              rawNatId = resolution.chosen;
+              await recordConflict('code_nid_conflict', {
+                employee_name: rawName || null,
+                employee_code: rawCode || null,
+                national_id_raw: check.digits || null,
+                national_id_used: resolution.chosen,
+                failing_reason: check.reason,
+                sources: resolution.passing[0]?.sources ?? [],
+                other_ids: resolution.conflicts,
+                row_number: rowNumber,
+                action_required: `الرقم المقروء مش صحيح (${check.reason ?? ''}) — استُخدم ${resolution.chosen} من نفس كود الأداء`,
+              });
+              warnings.push(`صف ${rowNumber}: الرقم القومي المقروء (${check.digits}) مش صحيح — استُخدم ${resolution.chosen} لنفس كود الأداء من ${(resolution.passing[0]?.sources ?? []).join('، ') || 'مصادر الحساب'}`);
+            } else {
+              // Nothing sound anywhere: keep the value as read, mark it, keep importing.
+              await recordConflict('import_no_national_id', {
+                employee_name: rawName || null,
+                employee_code: rawCode || null,
+                national_id_raw: check.digits || String(rowData.national_id ?? '') || null,
+                failing_reason: check.reason,
+                row_number: rowNumber,
+                action_required: 'رقم قومي لا يجتاز الفحص ومفيش رقم صحيح لنفس الكود — محفوظ للمراجعة',
+              });
+              warnings.push(`صف ${rowNumber}: الرقم القومي (${check.digits || 'فاضي'}) لا يجتاز الفحص (${check.reason ?? ''}) ومفيش رقم صحيح لنفس كود الأداء — محفوظ زي ما هو وللمراجعة`);
+            }
           }
-          skippedRows++;
-          continue;
+          if (!rawNatId) { skippedRows++; continue; }
         }
         // ROW ACCOUNT (confirmed mixed-source model): an explicit
         // الشركه/الشركة cell wins over the operator-selected account. On a
