@@ -998,6 +998,9 @@ export interface UnifiedEmployeeProfile {
 export interface EmployeeDetailsResult {
   // Exact sheet rows linked to this person by national ID (exact_sheets link table).
   exact_rows?: ExactPersonRow[];
+  /** employees_master.id for the person this card is about; null when the person
+   *  only exists as sheet rows. The card's editing surface needs it. */
+  master_id?: string | null;
   identifiers: {
     national_id: string | null;
     employee_code: string | null;
@@ -2271,6 +2274,7 @@ export async function getEmployeeFullDetails(params: {
 
   return {
     exact_rows: exactRows,
+    master_id: (masterEmp?.id as string | undefined) ?? null,
     field_conflicts: fieldConflicts,
     possible_duplicates: possibleDuplicates,
     code_disagreement: codeDisagreement,

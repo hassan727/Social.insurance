@@ -10,6 +10,7 @@ import { resignationChipLabel, resignationDateOf } from '@/lib/sheetDates';
 import { formatEgp } from '@/lib/money';
 import { dmy, dmyOrEmpty } from '@/lib/dates';
 import FieldSourceLine from '@/components/FieldSourceLine';
+import FieldEditorPanel from '@/components/FieldEditorPanel';
 import type { EmployeeDetailsResult } from '@/lib/lookupService';
 
 interface Props {
@@ -270,6 +271,9 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
           </div>
 
         </div>
+
+        {/* ── Manual editing of every card field, with its source line ── */}
+        {details.master_id ? <FieldEditorPanel employeeId={details.master_id} /> : null}
 
         {/* ── All Form 1 & Form 6 Required Fields Grid ── */}
         <div style={{ marginBottom: 12 }}>
