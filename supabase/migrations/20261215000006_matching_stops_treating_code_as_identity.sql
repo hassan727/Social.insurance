@@ -1,0 +1,246 @@
+-- 20261215000006 — matching: the national ID is the only key. The code and the name link nothing.
+-- Owner rules (2026-12-15, and the review of this branch): «الكود مش معرف والاسم مش مفتاح».
+--   * الرقم القومي 14 رقم بالظبط هو مفتاح المطابقة.
+--   * الكود بيتستخدم جوه الحساب للعرض والدليل بس، ومستحيل يختار شخص.
+--   * الاسم تنبيه، مش شرط ومش مفتاح.
+--
+-- WHY (what was wrong)
+--   monthly_row_match() classified a row that matched only by code as 'code_only' and
+--   returned "the" person holding that code — chosen with LIMIT 1. With codes allowed to
+--   repeat (20261215000001) that both links to the wrong person and invents conflicts
+--   ('conflict' was raised whenever the code holder and the national-ID person differed,
+--   which a shared code produces by itself).
+--   resolve_person_without_nid() resolved a row that has no national ID from code + name.
+--   That is a second identity key, and it contradicts the rule.
+--
+-- WHAT CHANGES
+--   1. monthly_row_match(): the national ID decides. `codep` is always NULL (no person is
+--      ever picked from a code), a new `code_holders` column reports how many people in
+--      the account carry the row's code, and the classes are:
+--        both              the national ID resolved the person AND that person holds the code
+--        nid_only          the national ID resolved the person
+--        review_code_only  no national-ID match, the code exists in the account (review)
+--        neither           nothing to match on
+--      The signature gains code_holders, so the function is dropped and recreated; nothing
+--      in the database depends on it (checked in pg_depend) and no app code calls it.
+--   2. relink_monthly_rows(): links only rows whose target came from the national ID, keeps
+--      'review_code_only' visible for review, and reports code_only_left.
+--   3. resolve_person_without_nid(): no code + name resolution. Only the row's own valid
+--      14-digit national ID resolves a person; anything else is 'review'.
+--
+-- No payroll/insurance row is touched here; only how future relink runs decide.
+--
+-- Rollback: supabase/migrations/20261215000006_matching_stops_treating_code_as_identity.down.sql
+--   (restores the three function bodies from 20261205000024_person_link_basis.sql and
+--    20261128000011_resolve_person_without_nid.sql)
+
+BEGIN;
+
+DROP FUNCTION IF EXISTS public.monthly_row_match(integer, integer);
+
+CREATE FUNCTION public.monthly_row_match(p_account_id integer, p_year integer DEFAULT NULL::integer)
+ RETURNS TABLE(src text, id uuid, y integer, m integer, cur uuid, nm text, sr integer, nid text, code text, nidp uuid, codep uuid, cls text, tgt uuid, code_holders integer)
+ LANGUAGE sql
+ STABLE
+AS $function$
+  with rows as (
+    select 'payroll'::text as src, r.id, r.period_year y, r.period_month m, r.person_id cur,
+           r.employee_name nm, r.source_row sr,
+           nullif(regexp_replace(coalesce(r.national_id,''),'\D','','g'),'') nid,
+           nullif(btrim(coalesce(r.employee_code,'')),'') code
+    from public.monthly_payroll_records r
+    where r.account_id = p_account_id and r.person_id is null
+      and (p_year is null or r.period_year = p_year)
+    union all
+    select 'insurance', r.id, r.period_year, r.period_month, r.person_id,
+           r.employee_name, r.source_row,
+           nullif(regexp_replace(coalesce(r.national_id,''),'\D','','g'),''),
+           nullif(btrim(coalesce(r.employee_code,'')),'')
+    from public.monthly_insurance_records r
+    where r.account_id = p_account_id and r.person_id is null
+      and (p_year is null or r.period_year = p_year)
+  )
+  select rows.src, rows.id, rows.y, rows.m, rows.cur, rows.nm, rows.sr, rows.nid, rows.code,
+         n.person_id as nidp,
+         NULL::uuid as codep,          -- a code never names a person
+         case when n.person_id is not null and k.same_person_code then 'both'
+              when n.person_id is not null then 'nid_only'
+              when k.holders > 0 then 'review_code_only'
+              else 'neither' end as cls,
+         n.person_id as tgt,
+         k.holders as code_holders
+  from rows
+  left join lateral (
+    -- The only match: a 14-digit national ID that belongs to a person in this account.
+    select pi.person_id
+    from public.person_identifiers pi
+    join public.person_account_numbers pan on pan.person_id = pi.person_id and pan.account_id = p_account_id
+    where pi.kind = 'national_id' and pi.is_current and pi.value = rows.nid
+      and length(rows.nid) = 14
+    limit 1
+  ) n on true
+  left join lateral (
+    -- Evidence only: how many people in this account carry the row's code, and whether the
+    -- person the national ID named is one of them.
+    select count(*)::int as holders,
+           coalesce(bool_or(pi.person_id = n.person_id), false) as same_person_code
+    from public.person_identifiers pi
+    where pi.kind = 'employee_code' and pi.is_current
+      and pi.account_id = p_account_id and pi.value = rows.code
+  ) k on true;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.relink_monthly_rows(p_account_id integer, p_year integer DEFAULT NULL::integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+AS $function$
+declare
+  v_pay int := 0; v_ins int := 0; v_conflict int := 0; v_none int := 0; v_code_only int := 0;
+  v_rule text := 'account then the 14-digit national id; the code and the name never link';
+begin
+  -- ---------- payroll: one row per person per month, chosen deterministically ----------
+  insert into public.person_link_audit
+    (source_table, row_id, account_id, period_year, period_month,
+     old_person_id, new_person_id, match_key, basis, reason, changed_by)
+  select 'monthly_payroll_records', pick.id, p_account_id, pick.y, pick.m, null, pick.tgt,
+    case pick.cls when 'both' then 'national_id+employee_code' else 'national_id' end,
+    jsonb_build_object('nid', pick.nid, 'code', pick.code, 'nid_person', pick.nidp,
+                       'code_holders', pick.code_holders, 'target', pick.tgt, 'rule', v_rule),
+    'unlinked row reachable by national id', 'relink-monthly'
+  from (
+    select distinct on (mm.y, mm.m, mm.tgt) mm.*
+    from public.monthly_row_match(p_account_id, p_year) mm
+    where mm.src = 'payroll' and mm.tgt is not null
+      and not exists (
+        select 1 from public.monthly_payroll_records r2
+        where r2.account_id = p_account_id and r2.period_year = mm.y and r2.period_month = mm.m
+          and r2.person_id = mm.tgt and r2.id <> mm.id)
+    order by mm.y, mm.m, mm.tgt, mm.sr nulls last, mm.id
+  ) pick;
+
+  update public.monthly_payroll_records r set person_id = a.new_person_id
+  from public.person_link_audit a
+  where a.source_table = 'monthly_payroll_records' and a.changed_by = 'relink-monthly'
+    and a.row_id = r.id and r.person_id is null;
+  get diagnostics v_pay = row_count;
+
+  -- ---------- insurance ----------
+  insert into public.person_link_audit
+    (source_table, row_id, account_id, period_year, period_month,
+     old_person_id, new_person_id, match_key, basis, reason, changed_by)
+  select 'monthly_insurance_records', pick.id, p_account_id, pick.y, pick.m, null, pick.tgt,
+    case pick.cls when 'both' then 'national_id+employee_code' else 'national_id' end,
+    jsonb_build_object('nid', pick.nid, 'code', pick.code, 'nid_person', pick.nidp,
+                       'code_holders', pick.code_holders, 'target', pick.tgt, 'rule', v_rule),
+    'unlinked row reachable by national id', 'relink-monthly'
+  from (
+    select distinct on (mm.y, mm.m, mm.tgt) mm.*
+    from public.monthly_row_match(p_account_id, p_year) mm
+    where mm.src = 'insurance' and mm.tgt is not null
+      and not exists (
+        select 1 from public.monthly_insurance_records r2
+        where r2.account_id = p_account_id and r2.period_year = mm.y and r2.period_month = mm.m
+          and r2.person_id = mm.tgt and r2.id <> mm.id)
+    order by mm.y, mm.m, mm.tgt, mm.sr nulls last, mm.id
+  ) pick;
+
+  update public.monthly_insurance_records r set person_id = a.new_person_id
+  from public.person_link_audit a
+  where a.source_table = 'monthly_insurance_records' and a.changed_by = 'relink-monthly'
+    and a.row_id = r.id and r.person_id is null;
+  get diagnostics v_ins = row_count;
+
+  -- ---------- key and evidence on the rows just linked ----------
+  update public.monthly_payroll_records r
+  set match_key = case mm.cls when 'both' then 'national_id+employee_code' else 'national_id' end,
+      match_basis = jsonb_build_object('nid', mm.nid, 'code', mm.code, 'nid_person', mm.nidp,
+                                       'code_holders', mm.code_holders, 'target', r.person_id,
+                                       'rule', v_rule),
+      matched_at = now(), matched_by = 'relink-monthly'
+  from public.person_link_audit a
+  join public.monthly_row_match(p_account_id, p_year) mm on mm.id = a.row_id and mm.src = 'payroll'
+  where a.source_table = 'monthly_payroll_records' and a.changed_by = 'relink-monthly'
+    and a.row_id = r.id and r.person_id is not null;
+
+  update public.monthly_insurance_records r
+  set match_key = case mm.cls when 'both' then 'national_id+employee_code' else 'national_id' end,
+      match_basis = jsonb_build_object('nid', mm.nid, 'code', mm.code, 'nid_person', mm.nidp,
+                                       'code_holders', mm.code_holders, 'target', r.person_id,
+                                       'rule', v_rule),
+      matched_at = now(), matched_by = 'relink-monthly'
+  from public.person_link_audit a
+  join public.monthly_row_match(p_account_id, p_year) mm on mm.id = a.row_id and mm.src = 'insurance'
+  where a.source_table = 'monthly_insurance_records' and a.changed_by = 'relink-monthly'
+    and a.row_id = r.id and r.person_id is not null;
+
+  -- ---------- key and evidence on the rows still unlinked ----------
+  update public.monthly_payroll_records r
+  set match_key = case when mm.cls = 'review_code_only' then 'review_code_only'
+                       when mm.tgt is null then 'none'
+                       else 'duplicate_person' end,
+      match_basis = jsonb_build_object('nid', mm.nid, 'code', mm.code, 'nid_person', mm.nidp,
+                                       'code_holders', mm.code_holders,
+                                       'rule', v_rule)
+                    || case when mm.tgt is not null then jsonb_build_object(
+                         'duplicate_of_row', (select r2.id from public.monthly_payroll_records r2
+                                              where r2.account_id = p_account_id and r2.period_year = mm.y
+                                                and r2.period_month = mm.m and r2.person_id = mm.tgt limit 1))
+                       else '{}'::jsonb end,
+      matched_at = now(), matched_by = 'relink-monthly'
+  from public.monthly_row_match(p_account_id, p_year) mm
+  where mm.src = 'payroll' and mm.id = r.id and r.person_id is null;
+
+  update public.monthly_insurance_records r
+  set match_key = case when mm.cls = 'review_code_only' then 'review_code_only'
+                       when mm.tgt is null then 'none'
+                       else 'duplicate_person' end,
+      match_basis = jsonb_build_object('nid', mm.nid, 'code', mm.code, 'nid_person', mm.nidp,
+                                       'code_holders', mm.code_holders,
+                                       'rule', v_rule)
+                    || case when mm.tgt is not null then jsonb_build_object(
+                         'duplicate_of_row', (select r2.id from public.monthly_insurance_records r2
+                                              where r2.account_id = p_account_id and r2.period_year = mm.y
+                                                and r2.period_month = mm.m and r2.person_id = mm.tgt limit 1))
+                       else '{}'::jsonb end,
+      matched_at = now(), matched_by = 'relink-monthly'
+  from public.monthly_row_match(p_account_id, p_year) mm
+  where mm.src = 'insurance' and mm.id = r.id and r.person_id is null;
+
+  -- 'conflict' can no longer be produced: a shared code is not a conflict. The key is kept
+  -- for existing callers and always returns 0.
+  select count(*) into v_conflict from public.monthly_row_match(p_account_id, p_year) where cls = 'conflict';
+  select count(*) into v_none from public.monthly_row_match(p_account_id, p_year) where cls = 'neither';
+  select count(*) into v_code_only from public.monthly_row_match(p_account_id, p_year) where cls = 'review_code_only';
+
+  return jsonb_build_object(
+    'account_id', p_account_id, 'year', p_year,
+    'payroll_linked', v_pay, 'insurance_linked', v_ins,
+    'conflicts_left', v_conflict, 'no_key_left', v_none,
+    'code_only_left', v_code_only);
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.resolve_person_without_nid(p_account_id integer, p_code text, p_name text, p_raw_nid text DEFAULT NULL::text)
+ RETURNS TABLE(national_id text, basis text, reason text)
+ LANGUAGE plpgsql
+ STABLE
+AS $function$
+DECLARE
+  n text := public.clean_person_name(p_name);
+  c text := nullif(btrim(coalesce(p_code,'')),'');
+  raw text := nullif(regexp_replace(coalesce(p_raw_nid,''),'\D','','g'),'');
+BEGIN
+  IF n IN ('','-') THEN n := ''; END IF;
+  IF n = '' AND c IS NULL AND raw IS NULL THEN
+    RETURN QUERY SELECT NULL::text,'skip_empty_row'::text,'صف فاضي بالكامل'::text; RETURN;
+  END IF;
+  -- A 14-digit national ID is the only thing that resolves a person. The code may repeat
+  -- and a name is not a key, so code + name is NOT a matching path (owner rule 2026-12-15).
+  IF raw IS NULL OR length(raw) <> 14 THEN
+    RETURN QUERY SELECT NULL::text,'review'::text,
+      'مفيش رقم قومي صحيح (14 رقم) — الكود والاسم مش مفاتيح مطابقة، الصف محتاج مراجعة'::text;
+    RETURN;
+  END IF;
+  RETURN QUERY SELECT raw,'national_id'::text,NULL::text;
+END $function$;
+
+COMMIT;

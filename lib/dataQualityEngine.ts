@@ -462,10 +462,12 @@ async function checkJobTitleMismatch(): Promise<DiscrepancyRecord[]> {
 
 async function checkInInsuranceNotInMaster(): Promise<DiscrepancyRecord[]> {
   // Get all employee codes + national_ids from incoming_insurance_records
-  const { data: insRecords } = await supabaseService
-    .from('incoming_insurance_records')
+  // Current row per incoming operation: a status change is an event, not a new row, so the
+  // raw table would count the same operation twice (migration 20261215000009).
+  const { data: insRecords } = await (supabaseService as unknown as { from: (t: string) => any })
+    .from('v_incoming_current')
     .select('id, employee_code, national_id, employee_name, company_account, status')
-    .in('status', ['Active', 'نشط', 'مؤمن عليه', 'مستمر'])
+    .in('activity_state', ['نشط'])   // derived from status; the raw values mixed a work state with a payroll code
     .limit(500);
 
   const discrepancies: DiscrepancyRecord[] = [];
