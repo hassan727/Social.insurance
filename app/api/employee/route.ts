@@ -95,22 +95,9 @@ export async function GET(request: NextRequest) {
 
     const snap = await getSnapshot(refresh);
     const ql = q.toLowerCase();
-    // A phone is searched by the number itself, in either shape (Hassan, 2026-12-16):
-    // the sheet's 10 digits, the shown 01… form, or +20 / 0020. Only a query that is
-    // long enough to be a phone takes part, so a short code never matches a number.
-    const phoneKey = (v: unknown): string => {
-      let d = String(v ?? '').replace(/\D/g, '');
-      if (d.startsWith('0020')) d = d.slice(4);
-      else if (d.startsWith('20') && d.length === 12) d = d.slice(2);
-      if (d.startsWith('0')) d = d.slice(1);
-      return d;
-    };
-    const qDigits = q.replace(/\D/g, '');
-    const qPhoneKey = qDigits.length >= 8 ? phoneKey(qDigits) : '';
 
     let rows = snap.rows.filter((e) => {
-      if (ql && !(norm(e.employee_name).includes(ql) || norm(e.employee_code).includes(ql) || norm(e.national_id).includes(ql)
-        || (qPhoneKey && phoneKey((e as { phone_number?: string | null }).phone_number) === qPhoneKey))) return false;
+      if (ql && !(norm(e.employee_name).includes(ql) || norm(e.employee_code).includes(ql) || norm(e.national_id).includes(ql))) return false;
       if (account && account !== 'ALL' && visibleAccountOf(e.company_account) !== visibleAccountOf(account)) return false;
       if (status) {
         const computedStates = ['active', 'not_active', 'resigned', 'no_data'];
