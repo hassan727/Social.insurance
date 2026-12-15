@@ -132,17 +132,15 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
     if (nidSource?.is_manual) return { text: 'تعديل يدوي', color: 'var(--ink-3)' };
     if (nidAdopted) return { text: 'صالح · تم اعتماد قيمة صالحة من مصدر آخر', color: 'var(--success)' };
     if (nidCheck?.ok) return { text: `صالح · معتمد من ${nidSheet}`, color: 'var(--success)' };
-    if (!nidCheck || nidCheck.issue === 'empty') {
-      // Two different situations, never mixed: sources empty vs sources filled with a failing id.
-      if (nidRes && nidRes.failing.length > 0) {
-        return { text: 'غير متوفر · لم يتم العثور على رقم قومي صالح في المصادر المتاحة · يتطلب مراجعة البيانات', color: 'var(--warn)' };
-      }
-      return { text: 'لا توجد قيمة مسجلة في المصادر المتاحة', color: 'var(--ink-3)' };
-    }
+    const stored = String(nidValue || '').trim();
+    // A value we can read but that does not hold together: say where it came from.
+    if (stored) return { text: `غير صالح · المصدر: ${nidSheet}`, color: 'var(--warn)' };
+    // Nothing to show. Two different situations, never mixed: some source holds a
+    // failing id (needs review), or every source is empty (nothing recorded).
     if (nidRes && nidRes.failing.length > 0) {
       return { text: 'غير متوفر · لم يتم العثور على رقم قومي صالح في المصادر المتاحة · يتطلب مراجعة البيانات', color: 'var(--warn)' };
     }
-    return { text: `غير صالح · المصدر: ${nidSheet}`, color: 'var(--warn)' };
+    return { text: 'لا توجد قيمة مسجلة في المصادر المتاحة', color: 'var(--ink-3)' };
   })();
 
   const s1 = details.s1_calculation;

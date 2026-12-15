@@ -291,6 +291,10 @@ export default function LookupPage() {
       .catch(() => { /* dropdown keeps "all" */ });
   }, []);
   const [searchPurpose, setSearchPurpose] = useState<'general' | 's1' | 's6' | 'details' | 'discrepancy' | 'supplied' | 'archives'>('general');
+  // A national id that does not hold together is a search signal, not a dead end
+  // (Hassan, 2026-12-15): the answer says which id was used instead, and the
+  // screen shows it instead of silently swapping the person.
+  const [nidCorrection, setNidCorrection] = useState<{ searched: string; corrected_national_id: string | null; source: string[]; codes: string[] } | null>(null);
   const [viewMode, setViewMode] = useState<'lookup' | 'operations_log'>('lookup');
   const [todayOpsCount, setTodayOpsCount] = useState<number>(0);
 
@@ -493,6 +497,7 @@ export default function LookupPage() {
       if (data?.success) {
         const results: SearchCandidate[] = data.results || [];
         setCandidates(results);
+        setNidCorrection((data as { national_id_correction?: { searched: string; corrected_national_id: string | null; source: string[]; codes: string[] } }).national_id_correction ?? null);
         refreshTodayOpsCount();
         if (results.length === 0) {
           toast.info('لا توجد نتائج مطابقة');
@@ -1404,6 +1409,21 @@ export default function LookupPage() {
                 </motion.div>
               )}
             </AnimatePresence>
+
+            {/* The written id failed the check and the program followed the
+                performance code: say so, with the id it used. */}
+            {nidCorrection && candidates.length > 0 && (
+              <div style={{ marginBottom: 14, padding: '10px 14px', borderRadius: 12, background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-8)', fontSize: 12, color: 'var(--ink-1)', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <span style={{ fontWeight: 800 }}>الرقم المكتوب ({nidCorrection.searched}) غير صالح.</span>
+                <span>تم الوصول للموظف بكود الأداء {nidCorrection.codes.join(' / ')}.</span>
+                {nidCorrection.corrected_national_id && (
+                  <span>
+                    الرقم الصحيح: <span className="font-mono-pro">{nidCorrection.corrected_national_id}</span>
+                    {nidCorrection.source.length ? ` · المصدر: ${nidCorrection.source.join(' / ')}` : ''}
+                  </span>
+                )}
+              </div>
+            )}
 
             {/* ═══ SEARCH RESULTS TABLE (When matches exist) ═══ */}
             <AnimatePresence>
