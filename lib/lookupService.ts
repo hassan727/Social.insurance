@@ -1866,7 +1866,9 @@ export async function getEmployeeFullDetails(params: {
       dopay,
       bankTransfer: transfer,
       primaryBank: primaryBank || 'غير محدد',
-      accountNumber: accountNumber || 'لا توجد قيمة مسجلة',
+      // No literal placeholder here: the card says «لا توجد قيمة مسجلة» itself,
+      // and a placeholder value would give the empty field a copy button.
+      accountNumber: accountNumber || '',
       raw: bankRow,
     };
   }

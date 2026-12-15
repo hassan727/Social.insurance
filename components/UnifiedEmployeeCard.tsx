@@ -69,7 +69,8 @@ function CopyableBadge({ label, value, mono = false, accent, source }: { label: 
           </button>
         )}
       </div>
-      <FieldSourceLine source={source} />
+      {/* An empty value has no source to name: the empty state is the message. */}
+      <FieldSourceLine source={str ? source : null} />
       {source?.has_disagreement && label === 'رقم الهاتف' && (
         <div style={{ color: 'var(--warn)', marginTop: 3, fontSize: 11 }}>أرقام الهاتف مختلفة بين Database وNew</div>
       )}
