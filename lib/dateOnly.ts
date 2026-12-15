@@ -64,31 +64,15 @@ export function fromDateObject(value: Date): string | null {
  * (2018-08-01 · 01/08/2018 · 1-8-2018 · 2018-08-01T00:00:00Z).
  */
 export function dateOnly(value: unknown): string | null {
-  if (value === null || value === undefined || value === '') return null;
+  if (value === null || value === undefined) return null;
   if (value instanceof Date) return fromDateObject(value);
   if (typeof value === 'number') return fromExcelSerial(value);
 
+  // Text is stored as it is written (Hassan, 2026-12-15: «التاريخ يتنقل زي ما هو،
+  // كأنه نص. متعدلش في التواريخ»). No parsing, no reordering, no format change:
+  // «01/08/2018» stays «01/08/2018» and «2018-08-01» stays «2018-08-01».
   const text = String(value).trim();
-  if (!text) return null;
-
-  // A leading yyyy-mm-dd wins even when a time follows: the day is already stated.
-  let m = text.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[T\s].*)?$/);
-  if (m) return realDay(Number(m[1]), Number(m[2]), Number(m[3]));
-
-  // d/m/y or m/d/y: the value itself says which way round when a number is above 12.
-  m = text.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
-  if (m) {
-    const a = Number(m[1]);
-    const b = Number(m[2]);
-    const y = Number(m[3]);
-    if (b > 12 && a <= 12) return realDay(y, a, b); // d/m/y
-    if (a > 12 && b <= 12) return realDay(y, b, a); // m/d/y
-    return realDay(y, b, a); // the sheets' own order: day first
-  }
-
-  // A long form date ("Wed Aug 01 2018…"): read it, then take its Cairo day.
-  const parsed = new Date(text);
-  return Number.isNaN(parsed.getTime()) ? null : fromDateObject(parsed);
+  return text === '' ? null : text;
 }
 
 /** Today's date in Cairo, as yyyy-mm-dd. offsetDays moves it by whole days. */

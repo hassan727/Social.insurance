@@ -36,16 +36,17 @@ check('serial 43313 is 2018-08-01', fromExcelSerial(43313) === '2018-08-01', Str
 check('a serial with a time fraction keeps its day', fromExcelSerial(43313.75) === '2018-08-01');
 check('serial for 31/12/2025', fromExcelSerial(46022) === '2025-12-31', String(fromExcelSerial(46022)));
 
-// Text, in the shapes the sheets really use.
-check('text yyyy-mm-dd', dateOnly('2018-08-01') === '2018-08-01');
-check('text dd/mm/yyyy', dateOnly('01/08/2018') === '2018-08-01');
-check('text 31/12/2025', dateOnly('31/12/2025') === '2025-12-31');
-check('text 1/1/2026', dateOnly('1/1/2026') === '2026-01-01');
-check('text with a time keeps the stated day', dateOnly('2018-08-01T00:00:00.000Z') === '2018-08-01');
-check('text 14-12-2025', dateOnly('14-12-2025') === '2025-12-14');
-check('a day the calendar does not have is refused', dateOnly('2018-02-31') === null);
+// Text is stored exactly as written (Hassan, 2026-12-15): no parsing, no reordering.
+check('text yyyy-mm-dd stays as written', dateOnly('2018-08-01') === '2018-08-01');
+check('text dd/mm/yyyy stays as written', dateOnly('01/08/2018') === '01/08/2018', String(dateOnly('01/08/2018')));
+check('31/12/2025 stays 31/12/2025', dateOnly('31/12/2025') === '31/12/2025');
+check('1/1/2026 stays 1/1/2026', dateOnly('1/1/2026') === '1/1/2026');
+check('a text with a time is not cut', dateOnly('2018-08-01T00:00:00.000Z') === '2018-08-01T00:00:00.000Z');
+check('14-12-2025 stays as written', dateOnly('14-12-2025') === '14-12-2025');
+check('even an impossible day is not rewritten', dateOnly('2018-02-31') === '2018-02-31');
+check('surrounding spaces are trimmed, nothing else', dateOnly('  2018-08-01  ') === '2018-08-01');
 check('empty is empty', dateOnly('') === null && dateOnly(null) === null && dateOnly(undefined) === null);
-check('a non-date is refused', dateOnly('مستمر') === null);
+check('a word that is not a date is kept as a word', dateOnly('مستمر') === 'مستمر');
 
 // The sheet round trip: an .xlsx cell holding 2018-08-01 read the way the importer
 // reads it (cellDates: true) must still be 2018-08-01 — the original bug in one line.

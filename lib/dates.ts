@@ -48,11 +48,14 @@ export function parseAnyDate(v: unknown): string | null {
 }
 
 /** DD/MM/YYYY; '—' when the value is not a date. */
+/**
+ * The stored text, shown exactly as it is (Hassan, 2026-12-15: «التاريخ يتنقل زي ما هو،
+ * كأنه نص»). No reformatting, no day/month swap, no parsing: whatever the cell says is
+ * what the screen says.
+ */
 export function dmy(v: unknown): string {
-  const iso = parseAnyDate(v);
-  if (!iso) return '—';
-  const [y, m, d] = iso.split('-');
-  return `${d}/${m}/${y}`;
+  const text = String(v ?? '').trim();
+  return text === '' ? '—' : text;
 }
 
 /** DD/MM/YYYY, or '' so a caller can hide the line entirely. */

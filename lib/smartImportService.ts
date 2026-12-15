@@ -318,9 +318,9 @@ function formatCellValue(value: unknown, type: string, key?: string): unknown {
       return parseFloat(numStr) || null;
     }
     case 'date':
-      // A day stays the day the sheet shows (lib/dateOnly.ts). toISOString here
-      // moved every imported date one day back in Cairo.
-      return dateOnly(value) ?? String(value);
+      // The cell's own text, stored as it is (Hassan, 2026-12-15). A Date object is
+      // the one case where the text is already lost, so its Cairo day is kept.
+      return value instanceof Date ? (dateOnly(value) ?? String(value)) : String(value).trim();
     default:
       return value;
   }
