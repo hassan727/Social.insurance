@@ -15,6 +15,10 @@
  *
  * The axes are never compared with each other and never merged into one field:
  * a man can be Not active and still insured.
+ *
+ * The movement itself (which form was supplied — س١ or س٦ — and when) is already
+ * resolved in lib/employeeReconciliation.ts from «نوع الاستماره» in وارد التأمين
+ * and from the print. It is not re-derived here: one rule, one owner.
  */
 
 export const ACTIVITY_LABEL = {

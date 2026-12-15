@@ -115,6 +115,14 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
     return evidence ? evidence.effective_value : fallback;
   };
   const recordedS1 = dmyOrEmpty(eff('insurance_start_date'));
+  /**
+   * The insurance movement (Hassan, 2026-12-15): which form was actually supplied —
+   * س١ (registration) or س٦ (exit) — and when. The decision is employeeReconciliation's;
+   * the card only states which form was supplied, or that none was.
+   */
+  const insRec = (details.resolved as { insurance?: { movement?: string | null; sourceLabel?: string | null } } | undefined)?.insurance;
+  const insAction = insRec?.movement ? `تم توريد ${insRec.movement}` : 'لا توجد استمارة مسجلة';
+  const insSource = insRec?.sourceLabel ? { source_sheet: insRec.sourceLabel } : null;
   const companySource = u?.companySource ? { source_sheet: u.companySource } : null;
   const payrollActivity = eff('payroll_activity');
   const completeness = arch?.completenessScore ?? 0;
@@ -338,6 +346,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                         <CopyableBadge label="رقم الهاتف" value={eff('phone_number', u?.phoneNumber || 'لا توجد قيمة مسجلة')} mono source={src('phone_number')} />
             <CopyableBadge label="العنوان" value={eff('address', u?.address || 'لا توجد قيمة مسجلة')} source={src('address')} />
             <CopyableBadge label="الحالة التأمينية" value={eff('insurance_status')} source={src('insurance_status')} />
+            <CopyableBadge label="حركة الاستمارة (س١/س٦)" value={insAction} accent={insRec?.movement ? 'var(--success)' : 'var(--warn)'} source={insSource} />
             <CopyableBadge label="حالة التوريد" value={eff('supply_status')} source={src('supply_status')} />
             <CopyableBadge label="طريقة التوريد ومكتب التأمينات" value={eff('supply_method', soc?.supplyMethod || (details.incomingInsurance.record?.supply_method as string) || 'لا توجد قيمة مسجلة')} source={src('supply_method')} />
             {(() => {
@@ -727,6 +736,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 12 }}>
           <CopyableBadge label="الرقم التأميني" value={eff('insurance_number', soc?.insuranceNumber || details.incomingInsurance.record?.insurance_number)} mono accent="var(--violet)" source={src('insurance_number')} />
           <CopyableBadge label="الحالة التأمينية" value={eff('insurance_status')} accent="var(--success)" source={src('insurance_status')} />
+          <CopyableBadge label="حركة الاستمارة (س١/س٦)" value={insAction} accent={insRec?.movement ? 'var(--success)' : 'var(--warn)'} source={insSource} />
           <CopyableBadge label="الأجر التأميني" value={eff('insurance_salary', soc?.insuranceSalary) == null ? '' : formatEgp(eff('insurance_salary', soc?.insuranceSalary))} mono accent="var(--info)" source={src('insurance_salary')} />
           <CopyableBadge label="الوظيفة في التأمينات" value={eff('insurance_job_title', soc?.insuranceJobTitle || details.incomingInsurance.record?.insurance_job_title)} source={src('insurance_job_title')} />
           <CopyableBadge label="تاريخ بداية الاشتراك" value={recordedS1} mono source={src('insurance_start_date')} />
