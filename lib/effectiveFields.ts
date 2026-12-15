@@ -170,7 +170,7 @@ export async function cancelManualOverride(params: {
 /** The line the card prints under a value: «تعديل يدوي» or the tab name. */
 export function sourceLabelOf(field: FieldSourceView | undefined): string | null {
   if (!field) return null;
-  if (field.is_manual) return 'تعديل يدوي';
+  if (field.is_manual) return 'تعديل يدوي في التطبيق';
   const sheet = String(field.source_sheet ?? '').trim();
   return sheet || null;
 }

@@ -574,12 +574,6 @@ language sql stable as $fn$
            (select account_code from public.company_accounts where id = p_account_id)
     where p_employee_id is null and p_national_id ~ '^[0-9]{14}$'
   ),
-  payroll_window as (
-    select distinct r.period_year, r.period_month
-    from public.monthly_payroll_records r join emp on r.account_id = emp.account_id
-    where emp.national_id ~ '^[0-9]{14}$' and r.period_year is not null and r.period_month between 1 and 12
-    order by r.period_year desc, r.period_month desc limit 2
-  ),
   latest_print as (
     select id, file_name, sheet_name, uploaded_at
     from public.official_print_imports order by uploaded_at desc, id desc limit 1
@@ -601,9 +595,12 @@ language sql stable as $fn$
   candidates as (
     select k.field_name, e.value #>> '{}' as value, ds.sheet_name as source_sheet,
            sd.created_at as source_at, sd.import_id as source_import_id,
-           case ds.sheet_name when 'Database' then 0 when 'New' then 1 else 2 end as priority,
+           case when k.field_name = 'phone_number' and ca.account_code = 'EG'
+                then case ds.sheet_name when 'New' then 0 when 'Database' then 1 else 2 end
+                else case ds.sheet_name when 'Database' then 0 when 'New' then 1 else 2 end end as priority,
            0::integer as period, sd.row_number, sd.id::text as stable_key
     from emp
+    left join public.company_accounts ca on ca.id = emp.account_id
     join public.sheet_data sd on sd.is_latest is true
       and (sd.employee_id = emp.id or (emp.national_id ~ '^[0-9]{14}$' and sd.row_national_id = emp.national_id and (sd.employee_id is null or emp.id is null)))
     join public.dynamic_sheets ds on ds.id = sd.sheet_id
@@ -640,19 +637,10 @@ language sql stable as $fn$
            r.created_at, r.import_id, -2, r.period_year * 12 + r.period_month, r.source_row, r.id::text
     from emp join public.monthly_payroll_records r on r.account_id = emp.account_id
       and (r.person_id = emp.person_id or (r.person_id is null and r.national_id = emp.national_id))
-    join payroll_window w using (period_year, period_month)
     left join public.import_logs l on l.id = r.import_id
     cross join lateral jsonb_each(coalesce(r.raw_data, '{}'::jsonb)) e
     join public.employee_field_key fk on fk.norm_key = public.norm_sheet_key(e.key) and fk.field_name = 'current_status'
     where lower(btrim(e.value #>> '{}')) in ('active','not active')
-    union all
-    select 'payroll_activity', case when exists (
-      select 1 from public.monthly_payroll_records r
-      join payroll_window w using (period_year, period_month)
-      where r.account_id = emp.account_id
-        and (r.person_id = emp.person_id or (r.person_id is null and r.national_id = emp.national_id))
-    ) then 'Active' else 'Not Active' end, 'المرتبات', null::timestamptz, null::uuid, 0, 0, 0, ''
-    from emp where exists (select 1 from payroll_window)
     union all
     select k.field_name, k.value, 'أرقام وارد التأمينات', v.status_since, null::uuid,
            0, case when v.record_date::text ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'

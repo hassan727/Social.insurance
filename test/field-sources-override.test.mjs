@@ -79,13 +79,13 @@ await db.query(
           ($3, 'Database', 'قاعدة البيانات', '[]'::jsonb, '{}')`,
   [S_WARAD, S_SOCIAL, S_DB]
 );
-const addPayroll = async (month, title, insuranceTitle, accountId = 1) => {
+const addPayroll = async (month, title, insuranceTitle, accountId = 1, status = null) => {
   const log = (await db.query(`insert into import_logs (source_type, file_name, sheet_name, account_id)
      values ('monthly_payroll','Payroll fixture.xlsx','مرتبات تجريبية',$1) returning id`, [accountId])).rows[0].id;
   await db.query(`insert into monthly_payroll_records
     (import_id, period_year, period_month, account_id, national_id, employee_name, job_title, raw_data)
     values ($1, 2026, $2, $3, '29001011201234', 'موظف تجريبي', $4, $5)`,
-    [log, month, accountId, title, JSON.stringify({ insurance_job_title: insuranceTitle })]);
+    [log, month, accountId, title, JSON.stringify({ insurance_job_title: insuranceTitle, status })]);
 };
 await addPayroll(9, 'فني', 'مساعد فني');
 await addPayroll(10, 'ليست نفس الشركة', 'يتجاهلها', 2);
@@ -151,12 +151,19 @@ await db.query(`insert into sheet_data (sheet_id, employee_id, row_data, row_num
 const region = await eff('current_region');
 const phone = await eff('phone_number');
 check('Database wins over New for a populated basic field', region.effective_value === 'القاهرة' && region.source_sheet === 'Database');
-check('a blank Database phone falls back to the real New value and label', phone.effective_value === '01099' && phone.source_sheet === 'New');
+check('the Gas phone comes from New with its actual label', phone.effective_value === '01099' && phone.source_sheet === 'New');
 await db.query(`update sheet_data set row_data = row_data || '{"رقم الهاتف":"01111"}'::jsonb
  where employee_id = $1 and sheet_id = $2 and row_number = 15`, [EMP,S_DB]);
 const phoneConflict = await eff('phone_number');
-check('conflicting Database and New phones flag review without changing precedence',
-  phoneConflict.effective_value === '01111' && phoneConflict.source_sheet === 'Database' && phoneConflict.has_disagreement);
+check('Gas phone prefers New and flags disagreement with Database',
+  phoneConflict.effective_value === '01099' && phoneConflict.source_sheet === 'New' && phoneConflict.has_disagreement);
+const modern = (await db.query(`insert into employees_master (company_account,account_id,national_id,employee_name)
+ values ('M.G',2,'29312310000000','موظف مودرن') returning id`)).rows[0].id;
+await db.query(`insert into sheet_data (sheet_id,employee_id,row_data,row_number,is_latest)
+ values ($1,$3,'{"رقم الهاتف":"01110"}',21,true),($2,$3,'{"رقم الهاتف":"01119"}',22,true)`, [S_DB,S_NEW,modern]);
+const modernPhone = await one(`select * from public.employee_effective_fields($1) where field_name = 'phone_number'`,[modern]);
+check('Modern phone prefers Database and flags disagreement with New',
+  modernPhone.effective_value === '01110' && modernPhone.source_sheet === 'Database' && modernPhone.has_disagreement);
 await db.query(`insert into sheet_data (sheet_id, employee_id, row_data, row_number, is_latest)
  values ($1,$3,'{"الرقم التامينى":"2222222"}',17,true),
         ($2,$3,'{"الرقم التامينى":"3333333","الوظيفه في التامينات":"مهنة من السوشيال"}',18,true)`, [S_NEW,S_SOCIAL,EMP]);
@@ -195,11 +202,17 @@ await db.query(`insert into incoming_insurance_records
 const status = await eff('insurance_status');
 const s1 = await eff('insurance_start_date');
 const supply = await eff('supply_status');
+const missingActivity = await eff('payroll_activity');
+check('when payroll has no status, activity is blank instead of inferred', missingActivity.effective_value === null);
+await addPayroll(10, 'فني', null, 1, 'Not Active');
 const activity = await eff('payroll_activity');
 check('insurance state comes from latest valid Warad state in the employee account', status.effective_value === 'غير مؤمن' && status.source_sheet === 'أرقام وارد التأمينات');
 check('S1 date comes from the same-account S1 operation only', s1.effective_value === '2026-09-01' && s1.source_sheet === 'أرقام وارد التأمينات');
 check('supply is the derived state, not the method', supply.effective_value === 'تم التوريد' && supply.source_sheet === 'أرقام وارد التأمينات', JSON.stringify(supply));
-check('activity carries payroll provenance', activity.effective_value === 'Active' && activity.source_sheet === 'المرتبات');
+check('activity keeps exact raw value and payroll tab', activity.effective_value === 'Not Active' && activity.source_sheet === 'مرتبات تجريبية');
+await db.query(`update incoming_insurance_records set insurance_status = 'مؤمن عليه' where process_id = 'fixture-eg-s6'`);
+check('the displayed insurance value is raw مؤمن عليه, not its مؤمن classification',
+  await expectedField('insurance_status','مؤمن عليه','أرقام وارد التأمينات'));
 
 // rule 2 + 5: the manual edit is stored with what the sheet said at that moment
 const setRes = await one(`select public.set_manual_override($1, 'current_job_title', 'مهندس', 'حسن', 'تصحيح يدوي') as r`, [EMP]);
