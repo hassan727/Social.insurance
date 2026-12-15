@@ -96,25 +96,22 @@ comment on function public.norm_field_value(text) is
 -- they are the same number written differently (1,000 / 1000 / 1000.00).
 -- Deliberately NOT date-aware: 05/01/2020 and 01/05/2020 are different facts and
 -- a guess between them would put a wrong source under a right value.
+-- Plain SQL (not plpgsql) so the planner can inline it: this runs once per
+-- sheet cell on every import.
 create or replace function public.same_field_value(a text, b text)
-returns boolean language plpgsql immutable as $fn$
-declare
-  na text;
-  nb text;
-begin
-  if a is null and b is null then return true; end if;
-  if a is null or b is null then return false; end if;
-  if btrim(a) = btrim(b) then return true; end if;
-  na := public.norm_field_value(a);
-  nb := public.norm_field_value(b);
-  if na is not distinct from nb then return true; end if;
-  na := replace(coalesce(na, ''), ',', '');
-  nb := replace(coalesce(nb, ''), ',', '');
-  if na ~ '^-?[0-9]+([.][0-9]+)?$' and nb ~ '^-?[0-9]+([.][0-9]+)?$' then
-    return na::numeric = nb::numeric;
-  end if;
-  return false;
-end $fn$;
+returns boolean language sql immutable as $fn$
+  select case
+    when a is null and b is null then true
+    when a is null or b is null then false
+    when btrim(a) = btrim(b) then true
+    when public.norm_field_value(a) is not distinct from public.norm_field_value(b) then true
+    when replace(coalesce(public.norm_field_value(a), ''), ',', '') ~ '^-?[0-9]+([.][0-9]+)?$'
+     and replace(coalesce(public.norm_field_value(b), ''), ',', '') ~ '^-?[0-9]+([.][0-9]+)?$'
+      then replace(public.norm_field_value(a), ',', '')::numeric
+         = replace(public.norm_field_value(b), ',', '')::numeric
+    else false
+  end;
+$fn$;
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- 1. The field map — one row per profile field.
@@ -207,6 +204,56 @@ update public.employee_field_map
  where sheet_key_norms <> (
      select array_agg(distinct public.norm_sheet_key(k))
        from unnest(sheet_key_norms) k);
+
+-- The header spellings as one flat lookup: one row per normalised spelling, so
+-- matching a sheet header is a single index lookup per key instead of a scan of
+-- the map. Kept in step with employee_field_map by the trigger below.
+create table if not exists public.employee_field_key (
+  norm_key   text primary key,
+  field_name text not null references public.employee_field_map(field_name) on delete cascade
+);
+
+comment on table public.employee_field_key is
+  'تهجئات أعمدة الشيتات بعد التطبيع → الخانة اللي بتحملها (مرآة لـ employee_field_map)';
+
+alter table public.employee_field_key enable row level security;
+drop policy if exists "Allow all for service role on employee_field_key" on public.employee_field_key;
+create policy "Allow all for service role on employee_field_key"
+  on public.employee_field_key for all using (true) with check (true);
+
+create or replace function public.refresh_field_keys(p_field text default null)
+returns integer language plpgsql as $fn$
+declare
+  v_n integer := 0;
+begin
+  if p_field is null then
+    delete from public.employee_field_key;
+  else
+    delete from public.employee_field_key where field_name = p_field;
+  end if;
+  insert into public.employee_field_key (norm_key, field_name)
+  select distinct k, m.field_name
+    from public.employee_field_map m
+    cross join lateral unnest(m.sheet_key_norms) k
+   where p_field is null or m.field_name = p_field
+  on conflict (norm_key) do update set field_name = excluded.field_name;
+  get diagnostics v_n = row_count;
+  return v_n;
+end $fn$;
+
+select public.refresh_field_keys();
+
+create or replace function public.employee_field_map_keep_keys()
+returns trigger language plpgsql as $fn$
+begin
+  perform public.refresh_field_keys(coalesce(NEW.field_name, OLD.field_name));
+  return null;
+end $fn$;
+
+drop trigger if exists trg_employee_field_map_keys on public.employee_field_map;
+create trigger trg_employee_field_map_keys
+  after insert or update or delete on public.employee_field_map
+  for each row execute function public.employee_field_map_keep_keys();
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- 2. Where each value came from (rules 1 and 5).
@@ -312,6 +359,107 @@ create trigger trg_employee_manual_overrides_touch
 --    conflict review page shows it).
 -- ─────────────────────────────────────────────────────────────────────────────
 
+create or replace function public.computed_field_sources(p_employee_ids uuid[])
+returns table (
+  employee_id        uuid,
+  field_name         text,
+  imported_value     text,
+  imported_sheet     text,
+  imported_sheet_id  uuid,
+  imported_row_id    uuid,
+  imported_row_number integer,
+  imported_key       text,
+  imported_at        timestamptz,
+  has_disagreement   boolean,
+  other_values       jsonb,
+  source_sheet       text,
+  source_row_id      uuid,
+  source_row_number  integer,
+  source_key         text
+)
+language sql stable as $fn$
+  with em as (
+    select * from public.employees_master where id = any (p_employee_ids)
+  ),
+  mv as (
+    select em.id as employee_id, m.field_name,
+           nullif(btrim(to_jsonb(em) ->> m.master_column), '') as master_value
+      from public.employee_field_map m, em
+     where m.master_column is not null
+  ),
+  entries as (
+    select em.id as employee_id,
+           k.field_name,
+           sd.id as row_id,
+           sd.row_number,
+           sd.created_at,
+           sd.sheet_id,
+           ds.sheet_name,
+           e.key as raw_key,
+           (e.value #>> '{}') as value,
+           mv.master_value,
+           public.same_field_value(e.value #>> '{}', mv.master_value) as is_master_match
+      from em
+      join public.sheet_data sd on sd.employee_id = em.id and sd.is_latest is true
+      join public.dynamic_sheets ds on ds.id = sd.sheet_id
+      cross join lateral jsonb_each(sd.row_data) e
+      join public.employee_field_key k on k.norm_key = public.norm_sheet_key(e.key)
+      left join mv on mv.employee_id = em.id and mv.field_name = k.field_name
+     where e.value <> 'null'::jsonb
+       and (jsonb_typeof(e.value) <> 'string' or btrim(e.value #>> '{}') <> '')
+  ),
+  newest_per_source as (
+    select distinct on (employee_id, field_name, sheet_id) *
+      from entries
+     order by employee_id, field_name, sheet_id, created_at desc, row_number desc
+  ),
+  -- the row that speaks for the field: newest across the sheets
+  newest as (
+    select distinct on (employee_id, field_name) *
+      from newest_per_source
+     order by employee_id, field_name, created_at desc, row_number desc
+  ),
+  -- the newest row whose value is exactly what the master column holds
+  matched as (
+    select distinct on (employee_id, field_name) *
+      from newest_per_source
+     where is_master_match
+     order by employee_id, field_name, created_at desc, row_number desc
+  ),
+  agg as (
+    select employee_id, field_name,
+           max(master_value) as master_value,
+           count(distinct public.norm_field_value(value)) as nvals,
+           jsonb_agg(jsonb_build_object('sheet', sheet_name, 'value', value)
+                     order by created_at desc) as others
+      from newest_per_source
+     group by employee_id, field_name
+  )
+  select n.employee_id,
+         n.field_name,
+         n.value,
+         n.sheet_name,
+         n.sheet_id,
+         n.row_id,
+         n.row_number,
+         n.raw_key,
+         n.created_at,
+         coalesce(a.nvals, 0) > 1,
+         coalesce(a.others, '[]'::jsonb),
+         -- the tab that carried the value now in the master column
+         case when a.master_value is null then n.sheet_name else m.sheet_name end,
+         case when a.master_value is null then n.row_id else m.row_id end,
+         case when a.master_value is null then n.row_number else m.row_number end,
+         case when a.master_value is null then n.raw_key else m.raw_key end
+    from newest n
+    join agg a on a.employee_id = n.employee_id and a.field_name = n.field_name
+    left join matched m on m.employee_id = n.employee_id and m.field_name = n.field_name;
+$fn$;
+
+comment on function public.computed_field_sources(uuid[]) is
+  'يحسب من غير ما يكتب: مصدر كل خانة وقيمة آخر استيراد لموظف واحد أو دفعة موظفين';
+
+-- Single-employee form, kept because the readers and the backfill ask one at a time.
 create or replace function public.computed_field_sources(p_employee_id uuid)
 returns table (
   field_name         text,
@@ -330,109 +478,59 @@ returns table (
   source_key         text
 )
 language sql stable as $fn$
-  with em as (
-    select * from public.employees_master where id = p_employee_id
-  ),
-  mv as (
-    select m.field_name, nullif(btrim(to_jsonb(em) ->> m.master_column), '') as master_value
-      from public.employee_field_map m, em
-     where m.master_column is not null
-  ),
-  entries as (
-    select m.field_name,
-           sd.id as row_id,
-           sd.row_number,
-           sd.created_at,
-           sd.sheet_id,
-           ds.sheet_name,
-           e.key as raw_key,
-           (e.value #>> '{}') as value
-      from em
-      join public.sheet_data sd on sd.employee_id = em.id and sd.is_latest is true
-      join public.dynamic_sheets ds on ds.id = sd.sheet_id
-      cross join lateral jsonb_each(sd.row_data) e
-      join public.employee_field_map m on public.norm_sheet_key(e.key) = any (m.sheet_key_norms)
-     where e.value <> 'null'::jsonb
-       and (jsonb_typeof(e.value) <> 'string' or btrim(e.value #>> '{}') <> '')
-  ),
-  newest_per_source as (
-    select distinct on (field_name, sheet_id) *
-      from entries
-     order by field_name, sheet_id, created_at desc, row_number desc
-  ),
-  per_field as (
-    select field_name,
-           count(distinct public.norm_field_value(value)) as nvals,
-           jsonb_agg(jsonb_build_object('sheet', sheet_name, 'value', value)
-                     order by created_at desc) as others,
-           (array_agg(value       order by created_at desc, row_number desc))[1] as value,
-           (array_agg(sheet_name  order by created_at desc, row_number desc))[1] as sheet_name,
-           (array_agg(sheet_id    order by created_at desc, row_number desc))[1] as sheet_id,
-           (array_agg(row_id      order by created_at desc, row_number desc))[1] as row_id,
-           (array_agg(row_number  order by created_at desc, row_number desc))[1] as row_number,
-           (array_agg(created_at  order by created_at desc, row_number desc))[1] as at,
-           (array_agg(raw_key     order by created_at desc, row_number desc))[1] as raw_key
-      from newest_per_source
-     group by field_name
-  )
-  select pf.field_name,
-         pf.value,
-         pf.sheet_name,
-         pf.sheet_id,
-         pf.row_id,
-         pf.row_number,
-         pf.raw_key,
-         pf.at,
-         coalesce(pf.nvals, 0) > 1,
-         coalesce(pf.others, '[]'::jsonb),
-         -- the tab that carried the value now in the master column
-         coalesce(disp.sheet_name, case when mv.master_value is null then pf.sheet_name end),
-         coalesce(disp.row_id, case when mv.master_value is null then pf.row_id end),
-         coalesce(disp.row_number, case when mv.master_value is null then pf.row_number end),
-         coalesce(disp.raw_key, case when mv.master_value is null then pf.raw_key end)
-    from per_field pf
-    left join mv on mv.field_name = pf.field_name
-    left join lateral (
-      select e.sheet_name, e.row_id, e.row_number, e.raw_key
-        from entries e
-       where e.field_name = pf.field_name
-         and mv.master_value is not null
-         and public.same_field_value(e.value, mv.master_value)
-       order by e.created_at desc, e.row_number desc
-       limit 1
-    ) disp on true;
+  select c.field_name, c.imported_value, c.imported_sheet, c.imported_sheet_id,
+         c.imported_row_id, c.imported_row_number, c.imported_key, c.imported_at,
+         c.has_disagreement, c.other_values, c.source_sheet, c.source_row_id,
+         c.source_row_number, c.source_key
+    from public.computed_field_sources(array[p_employee_id]) c;
 $fn$;
 
 comment on function public.computed_field_sources(uuid) is
   'يحسب من غير ما يكتب: مصدر كل خانة وقيمة آخر استيراد للموظف الواحد';
 
--- Write the computation for one employee. Called by the sheet_data trigger and
--- by the backfill; safe to call at any time.
-create or replace function public.refresh_field_sources(p_employee_id uuid)
+-- Write the computation for a batch of employees in one statement. Called by the
+-- sheet_data trigger (one call per statement, not per row) and by the backfill.
+create or replace function public.refresh_field_sources_for(p_employee_ids uuid[])
 returns integer language plpgsql as $fn$
 declare
   v_count integer := 0;
+  v_ids uuid[];
 begin
-  if p_employee_id is null then return 0; end if;
-  if not exists (select 1 from public.employees_master where id = p_employee_id) then
+  if p_employee_ids is null or array_length(p_employee_ids, 1) is null then
     return 0;
   end if;
 
-  delete from public.employee_field_sources where employee_id = p_employee_id;
+  select array_agg(id) into v_ids
+    from public.employees_master where id = any (p_employee_ids);
+  if v_ids is null then
+    return 0;
+  end if;
+
+  delete from public.employee_field_sources where employee_id = any (v_ids);
 
   insert into public.employee_field_sources (
     employee_id, field_name, imported_value, imported_sheet, imported_sheet_id,
     imported_row_id, imported_row_number, imported_key, imported_at,
     has_disagreement, other_values,
     source_sheet, source_row_id, source_row_number, source_key, updated_at)
-  select p_employee_id, c.field_name, c.imported_value, c.imported_sheet, c.imported_sheet_id,
+  select c.employee_id, c.field_name, c.imported_value, c.imported_sheet, c.imported_sheet_id,
          c.imported_row_id, c.imported_row_number, c.imported_key, c.imported_at,
          c.has_disagreement, c.other_values,
          c.source_sheet, c.source_row_id, c.source_row_number, c.source_key, now()
-    from public.computed_field_sources(p_employee_id) c;
+    from public.computed_field_sources(v_ids) c;
 
   get diagnostics v_count = row_count;
   return v_count;
+end $fn$;
+
+comment on function public.refresh_field_sources_for(uuid[]) is
+  'يعيد بناء مصدر كل خانة لدفعة موظفين في بيان واحد';
+
+create or replace function public.refresh_field_sources(p_employee_id uuid)
+returns integer language plpgsql as $fn$
+begin
+  if p_employee_id is null then return 0; end if;
+  return public.refresh_field_sources_for(array[p_employee_id]);
 end $fn$;
 
 comment on function public.refresh_field_sources(uuid) is
@@ -448,23 +546,21 @@ comment on function public.refresh_field_sources(uuid) is
 create or replace function public.refresh_field_sources_from_rows()
 returns trigger language plpgsql as $fn$
 declare
-  r record;
+  v_ids uuid[];
 begin
   if tg_op = 'DELETE' then
-    for r in select distinct employee_id from old_rows where employee_id is not null loop
-      perform public.refresh_field_sources(r.employee_id);
-    end loop;
-    return null;
+    select array_agg(distinct employee_id) into v_ids
+      from old_rows where employee_id is not null;
+  else
+    select array_agg(distinct employee_id) into v_ids
+      from new_rows where employee_id is not null;
   end if;
-
-  for r in select distinct employee_id from new_rows where employee_id is not null loop
-    perform public.refresh_field_sources(r.employee_id);
-  end loop;
+  -- one statement for the whole batch: a 250-row import statement costs one
+  -- refresh, not 250
+  perform public.refresh_field_sources_for(v_ids);
   return null;
 end $fn$;
 
--- A transition table may only be used by a trigger with a single event, so
--- insert and update get one trigger each (same function).
 drop trigger if exists zzz_sheet_data_field_sources on public.sheet_data;
 create trigger zzz_sheet_data_field_sources
   after insert on public.sheet_data
@@ -491,13 +587,44 @@ create trigger zzz_sheet_data_field_sources_del
 --    did not happen.
 -- ─────────────────────────────────────────────────────────────────────────────
 
+-- The columns this rule is about: the master columns of the fields a hand edit
+-- can own. Everything else on employees_master (consolidated_data,
+-- last_updated_at, last_import_id, identity columns, the sheet-source keys) is
+-- none of this layer's business.
+create or replace function public.employee_override_columns()
+returns text[] language sql stable as $fn$
+  select coalesce(array_agg(master_column order by sort_order), '{}'::text[])
+    from public.employee_field_map
+   where master_column is not null and is_overridable;
+$fn$;
+
+comment on function public.employee_override_columns() is
+  'أعمدة الماستر اللي التعديل اليدوي بيحميها — مصدرها employee_field_map';
+
 create or replace function public.enforce_manual_overrides()
 returns trigger language plpgsql as $fn$
 declare
   v_map jsonb;
+  v_old jsonb := to_jsonb(OLD);
+  v_new jsonb := to_jsonb(NEW);
+  c text;
+  v_changed boolean := false;
 begin
   -- a deliberate manual edit is the one write allowed to replace the override
   if coalesce(current_setting('app.manual_edit', true), '') = 'on' then
+    return NEW;
+  end if;
+
+  -- An import writes every matched employee on every upload, so the first test
+  -- must be cheap: did any protected column actually change? When it did not,
+  -- nothing else runs.
+  foreach c in array public.employee_override_columns() loop
+    if (v_old ->> c) is distinct from (v_new ->> c) then
+      v_changed := true;
+      exit;
+    end if;
+  end loop;
+  if not v_changed then
     return NEW;
   end if;
 
@@ -519,15 +646,42 @@ end $fn$;
 comment on function public.enforce_manual_overrides() is
   'التعديل اليدوي الساري بيغلب أي كتابة تانية على نفس الخانة (استيراد أو سكربت)';
 
-drop trigger if exists zzy_employees_master_overrides on public.employees_master;
-create trigger zzy_employees_master_overrides
-  before update on public.employees_master
-  for each row execute function public.enforce_manual_overrides();
+-- The triggers listen only to the protected columns (UPDATE OF ...), built from
+-- employee_field_map. An update that touches only consolidated_data,
+-- last_updated_at or last_import_id — which is what the app's own import path
+-- writes for every matched employee — never reaches these functions at all.
+create or replace function public.rebuild_employee_override_triggers()
+returns text language plpgsql as $fn$
+declare
+  v_cols text[];
+  v_list text;
+begin
+  v_cols := public.employee_override_columns();
+  if coalesce(array_length(v_cols, 1), 0) = 0 then
+    raise exception 'employee_field_map has no overridable field — nothing to protect';
+  end if;
+  select string_agg(format('%I', c), ', ' order by c) into v_list from unnest(v_cols) c;
+
+  execute 'drop trigger if exists zzy_employees_master_overrides on public.employees_master';
+  execute 'drop trigger if exists zzz_employees_master_manual_override on public.employees_master';
+
+  execute format(
+    'create trigger zzy_employees_master_overrides before update of %s on public.employees_master
+       for each row execute function public.enforce_manual_overrides()', v_list);
+  execute format(
+    'create trigger zzz_employees_master_manual_override after update of %s on public.employees_master
+       for each row execute function public.record_manual_edit_as_override()', v_list);
+  return v_list;
+end $fn$;
+
+comment on function public.rebuild_employee_override_triggers() is
+  'يبني تريجرات التعديل اليدوي من employee_field_map — ناديه بعد أي تغيير في قائمة الخانات';
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- 7. Rule 2: a manual edit made through the app (edit_employee_profile sets
 --    app.manual_edit) becomes an override on its own, so the card can label it
---    and the next upload cannot undo it. A manual value that equals the sheet's
+--    and the next upload cannot undo it. Its trigger is AFTER UPDATE OF the
+--    protected columns only. A manual value that equals the sheet's
 --    value is not an override — it protects nothing, so any active override for
 --    that field is cancelled instead.
 -- ─────────────────────────────────────────────────────────────────────────────
@@ -589,10 +743,11 @@ begin
   return NEW;
 end $fn$;
 
-drop trigger if exists zzz_employees_master_manual_override on public.employees_master;
-create trigger zzz_employees_master_manual_override
-  after update on public.employees_master
-  for each row execute function public.record_manual_edit_as_override();
+-- Both triggers are created here, now that both functions exist: BEFORE UPDATE OF
+-- the protected columns (rule 3) and AFTER UPDATE OF the same columns (rule 2).
+-- A hand edit is always one of them, so the recording covers every manual edit
+-- the app can make.
+select public.rebuild_employee_override_triggers();
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- 8. The effective value, for the card and for the API (rules 1-5).

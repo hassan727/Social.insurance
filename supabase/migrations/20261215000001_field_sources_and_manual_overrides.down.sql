@@ -16,6 +16,7 @@ drop trigger if exists zzz_sheet_data_field_sources          on public.sheet_dat
 drop trigger if exists zzz_sheet_data_field_sources_upd      on public.sheet_data;
 drop trigger if exists zzz_sheet_data_field_sources_del      on public.sheet_data;
 drop trigger if exists trg_employee_manual_overrides_touch   on public.employee_manual_overrides;
+drop trigger if exists trg_employee_field_map_keys           on public.employee_field_map;
 
 -- 2. functions
 drop function if exists public.preview_field_sources(integer);
@@ -24,13 +25,20 @@ drop function if exists public.cancel_manual_override(uuid, text, text);
 drop function if exists public.set_manual_override(uuid, text, text, text, text);
 drop function if exists public.employee_effective_fields(uuid);
 drop function if exists public.record_manual_edit_as_override();
+drop function if exists public.employee_field_map_keep_keys();
+drop function if exists public.refresh_field_keys(text);
+drop function if exists public.rebuild_employee_override_triggers();
 drop function if exists public.enforce_manual_overrides();
+drop function if exists public.employee_override_columns();
 drop function if exists public.refresh_field_sources_from_rows();
 drop function if exists public.refresh_field_sources(uuid);
+drop function if exists public.refresh_field_sources_for(uuid[]);
 drop function if exists public.computed_field_sources(uuid);
+drop function if exists public.computed_field_sources(uuid[]);
 drop function if exists public.touch_employee_manual_overrides();
 
 -- 3. tables
+drop table if exists public.employee_field_key;
 drop table if exists public.employee_manual_overrides;
 drop table if exists public.employee_field_sources;
 drop table if exists public.employee_field_map;

@@ -213,6 +213,49 @@ check(
   (await one(`select current_job_title c from employees_master where id = $1`, [EMP])).c === 'مهندس'
 );
 
+// the trigger listens only to the protected columns: an update of
+// consolidated_data / last_updated_at / last_import_id must not reach it
+const trig = await one(
+  `select pg_get_triggerdef(oid) d, tgattr from pg_trigger where tgname = 'zzy_employees_master_overrides'`);
+const trigCols = ((trig.d.match(/UPDATE OF (.+?) ON public\.employees_master/) || [])[1] || '')
+  .split(',').map((c) => c.trim()).filter(Boolean);
+const mappedCols = (await one(`select public.employee_override_columns() c`)).c;
+check(
+  'override trigger is UPDATE OF exactly the overridable columns',
+  trigCols.length === mappedCols.length && mappedCols.every((c) => trigCols.includes(c)),
+  `${trigCols.length} trigger columns / ${mappedCols.length} mapped`
+);
+check(
+  'consolidated_data / last_updated_at / last_import_id are not trigger columns',
+  !trigCols.some((c) => ['consolidated_data', 'last_updated_at', 'last_import_id', 'employee_code', 'employee_name'].includes(c)),
+  trigCols.join(',')
+);
+const afterTrig = await one(
+  `select pg_get_triggerdef(oid) d from pg_trigger where tgname = 'zzz_employees_master_manual_override'`);
+check('the manual-edit recorder is UPDATE OF the same columns',
+  /AFTER UPDATE OF/.test(afterTrig.d) && mappedCols.every((c) => afterTrig.d.includes(c)));
+
+// an update that touches no protected column leaves an override alone and is not
+// blocked; an update that touches one is still forced back to the override value
+await db.query(`update employees_master set consolidated_data = coalesce(consolidated_data,'{}'::jsonb) || '{"x":1}'::jsonb, last_updated_at = now() where id = $1`, [EMP]);
+check(
+  'a consolidated_data-only update does not disturb the override',
+  (await one(`select current_job_title c from employees_master where id = $1`, [EMP])).c === 'مهندس'
+);
+await db.query(`update employees_master set current_job_title = 'مغتصب', consolidated_data = '{}'::jsonb where id = $1`, [EMP]);
+check(
+  'a write that touches a protected column is still forced back',
+  (await one(`select current_job_title c from employees_master where id = $1`, [EMP])).c === 'مهندس'
+);
+
+// the trigger column list comes from the map: adding an overridable field and
+// rebuilding covers it without editing the migration
+await db.query(`update employee_field_map set is_overridable = true where field_name = 'insurance_status'`);
+const rebuilt = await one(`select public.rebuild_employee_override_triggers() c`);
+check('rebuild follows the map', /insurance_status/.test(String(rebuilt.c)), String(rebuilt.c).slice(0, 60));
+await db.query(`update employee_field_map set is_overridable = false where field_name = 'insurance_status'`);
+await db.query(`select public.rebuild_employee_override_triggers()`);
+
 // rule 4: one cancel per field, back to the last imported value
 const cancelRes = await one(`select public.cancel_manual_override($1, 'current_job_title', 'حسن') as r`, [EMP]);
 check('cancel_manual_override succeeds', cancelRes.r.success === true, JSON.stringify(cancelRes.r));
