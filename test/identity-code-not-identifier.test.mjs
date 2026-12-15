@@ -1,0 +1,221 @@
+// Identity rules after 2026-12-15: the code is a value, the national ID is the key,
+// the person row is the identity. Real PostgreSQL (embedded), every repo migration in
+// order, synthetic fixtures only. No production access.
+import EmbeddedPostgres from 'embedded-postgres';
+import pg from 'pg';
+import { readFileSync, readdirSync } from 'fs';
+
+const MIG_DIR = new URL('../supabase/migrations/', import.meta.url).pathname;
+let failures = 0;
+const check = (name, cond, extra = '') => {
+  console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${extra ? '  (' + extra + ')' : ''}`);
+  if (!cond) failures++;
+};
+const asJson = (r) => (typeof r === 'string' ? JSON.parse(r) : r);
+
+const ep = new EmbeddedPostgres({
+  databaseDir: '/tmp/pg-identity-code',
+  user: 'postgres',
+  password: 'postgres',
+  port: 5557,
+  persistent: false,
+});
+await ep.initialise();
+await ep.start();
+await ep.createDatabase('identity');
+const db = new pg.Client({ host: '127.0.0.1', port: 5557, user: 'postgres', password: 'postgres', database: 'identity' });
+await db.connect();
+await db.query(`CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN;`);
+
+// ── Every migration in repo order ───────────────────────────────────────────
+// 20261128000005 needs the owner's original Excel imports (it raises «source imports not
+// found» on a fresh database); it is not part of the identity model.
+const files = readdirSync(MIG_DIR)
+  .filter((f) => f.endsWith('.sql') && !f.endsWith('.down.sql') && !f.startsWith('20261128000005'))
+  .sort();
+for (const f of files) {
+  try {
+    await db.query(readFileSync(MIG_DIR + f, 'utf8'));
+  } catch (e) {
+    console.log(`FAIL  migration ${f}: ${String(e.message).split('\n')[0]}`);
+    if (process.env.VERBOSE) console.log(String(e.message));
+    failures++;
+    try { await db.query('ROLLBACK'); } catch { /* already clean */ }
+  }
+}
+console.log(`applied ${files.length} migrations`);
+
+const q = async (sql, params) => (await db.query(sql, params)).rows;
+const one = async (sql, params) => (await q(sql, params))[0];
+
+// ── Fixtures: two accounts, three people, one shared code ───────────────────
+const acc = async (code) => (await one(`SELECT id FROM company_accounts WHERE account_code=$1`, [code])).id;
+const EG = await acc('EG');
+const MG = await acc('MG');
+const D05 = await acc('D05');
+
+const mk = async ({ account, nid, code, name }) => {
+  const r = await one(
+    `INSERT INTO employees_master (company_account, national_id, employee_code, employee_name, current_status)
+     VALUES ($1,$2,$3,$4,'Active') RETURNING id, person_id, person_uid, operating_no, account_employee_uid, employee_code`,
+    [account, nid, code, name]
+  );
+  return r;
+};
+
+const a = await mk({ account: 'E.G', nid: '29001011234567', code: '1001', name: 'أحمد محمد علي' });
+const b = await mk({ account: 'E.G', nid: '29102022345678', code: '2002', name: 'محمد حسن سيد' });
+const c = await mk({ account: 'M.G', nid: '29203033456789', code: '3003', name: 'سيد إبراهيم فؤاد' });
+check('fixtures created', !!(a.id && b.id && c.id), `${a.operating_no}/${b.operating_no}/${c.operating_no}`);
+
+// ── 1. The code may repeat inside one account ───────────────────────────────
+let shared;
+try {
+  shared = await mk({ account: 'E.G', nid: '29304044567890', code: '1001', name: 'كريم عادل منصور' });
+  check('two people share code 1001 in EG', shared.employee_code === '1001', `uid=${shared.account_employee_uid}`);
+} catch (e) {
+  check('two people share code 1001 in EG', false, String(e.message).split('\n')[0]);
+}
+
+// ── 2. One row per person per account ───────────────────────────────────────
+try {
+  await db.query(
+    `INSERT INTO employees_master (person_id, company_account, national_id, employee_code, employee_name)
+     VALUES ($1,'E.G','29001011234567','9999','أحمد مكرر')`,
+    [a.person_id]
+  );
+  check('second row for the same person in the same account is rejected', false);
+} catch (e) {
+  check('second row for the same person in the same account is rejected', /duplicate key|unique/i.test(e.message), e.code);
+}
+
+// ── 3. The same person in two accounts is normal (the 16 real cases) ────────
+const aD05 = await mk({ account: 'D05', nid: '29001011234567', code: '1001', name: 'أحمد محمد علي' });
+check('same person may hold EG and D05 rows', aD05.person_uid === a.person_uid && aD05.person_id === a.person_id,
+  `${a.person_uid} / ${aD05.operating_no}`);
+
+// ── 4. One national ID, one person ──────────────────────────────────────────
+// A row repeating a known national ID joins THAT person (never a second person)…
+const repeat = await mk({ account: 'M.G', nid: '29001011234567', code: '7777', name: 'أحمد محمد علي' });
+check('a repeated national ID resolves to the same person', repeat.person_id === a.person_id && repeat.person_uid === a.person_uid,
+  `${repeat.person_uid} / ${repeat.operating_no}`);
+// …and a different person can never be given it.
+try {
+  await db.query(
+    `INSERT INTO employees_master (person_id, company_account, national_id, employee_code, employee_name)
+     VALUES ($1,'M.G','29001011234567','7778','شخص تاني بنفس الرقم القومي')`,
+    [b.person_id]
+  );
+  check('a national ID cannot be given to a second person', false);
+} catch (e) {
+  check('a national ID cannot be given to a second person', /identity_conflict|duplicate/i.test(e.message), e.code);
+}
+
+// ── 5. The person_uid mirror is enforced ────────────────────────────────────
+const fk = await q(`SELECT conname FROM pg_constraint WHERE conname='employees_master_person_uid_fkey' AND conrelid='public.employees_master'::regclass`);
+check('employees_master.person_uid is a foreign key to persons', fk.length === 1);
+try {
+  await db.query(`UPDATE employees_master SET person_uid='P-9999999' WHERE id=$1`, [b.id]);
+  check('person_uid is immutable', false);
+} catch (e) {
+  check('person_uid is immutable', /person_uid_immutable/.test(e.message), e.code);
+}
+
+// ── 6. edit_master_core: a shared code is allowed and reported ──────────────
+const share = asJson((await one(`SELECT public.edit_master_core($1,NULL,NULL,'1001','instinct-test','share code') AS r`, [b.id])).r);
+check('edit_master_core accepts a code already used in the account', share.success === true && share.changed === true, JSON.stringify(share.changed_fields));
+check('edit_master_core reports the other holders', Array.isArray(share.code_shared_with) && share.code_shared_with.length >= 2,
+  JSON.stringify((share.code_shared_with || []).map((h) => h.operating_no)));
+
+// ── 7. edit_master_core: another person's national ID is still refused ──────
+const steal = asJson((await one(`SELECT public.edit_master_core($1,NULL,'29001011234567',NULL,'instinct-test','steal nid') AS r`, [b.id])).r);
+check('edit_master_core refuses a national ID held by another person',
+  steal.success === false && steal.error === 'national_id_taken', JSON.stringify(steal));
+
+// ── 8. An edit touches only the row it was asked for ────────────────────────
+const before = await one(`SELECT employee_name, employee_code FROM employees_master WHERE id=$1`, [a.id]);
+const editOther = asJson((await one(`SELECT public.edit_master_core($1,'محمد حسن سيد المعدل',NULL,NULL,'instinct-test','rename') AS r`, [b.id])).r);
+const after = await one(`SELECT employee_name, employee_code FROM employees_master WHERE id=$1`, [a.id]);
+check('an edit of B leaves A untouched', editOther.success === true && before.employee_name === after.employee_name && before.employee_code === after.employee_code,
+  `${after.employee_name} / ${after.employee_code}`);
+
+// ── 9. Promotion: an upload fills an empty code on the same record ──────────
+const p = await mk({ account: 'E.G', nid: '29405055678901', code: null, name: 'موظف نيو بدون كود' });
+await db.query(`UPDATE employees_master SET employee_code='5150' WHERE id=$1`, [p.id]);   // upload path, no app.manual_edit
+const promoted = await one(
+  `SELECT employee_code, account_employee_uid, person_uid,
+          (SELECT count(*) FROM employee_history h WHERE h.employee_id=$1 AND h.change_type='code_assigned') promoted_rows,
+          (SELECT count(*) FROM person_identifiers pi WHERE pi.person_id=$2 AND pi.kind='employee_code' AND pi.value='5150' AND pi.is_current) ident_rows
+     FROM employees_master WHERE id=$1`,
+  [p.id, p.person_id]
+);
+check('promotion keeps the same row and the same person', promoted.person_uid === p.person_uid, promoted.person_uid);
+check('promotion fills the code', promoted.employee_code === '5150', promoted.account_employee_uid);
+check('promotion is written to history', Number(promoted.promoted_rows) === 1);
+check('promotion is written to the code history', Number(promoted.ident_rows) === 1);
+
+// ── 10. An upload never overwrites a code that has a value ──────────────────
+await db.query(`UPDATE employees_master SET employee_code='8888' WHERE id=$1`, [promoted.person_uid ? p.id : p.id]);
+const kept = await one(`SELECT employee_code, account_employee_uid FROM employees_master WHERE id=$1`, [p.id]);
+check('upload cannot overwrite a filled code', kept.employee_code === '5150' && kept.account_employee_uid === 'EG-5150',
+  `${kept.employee_code} / ${kept.account_employee_uid}`);
+
+// ── 11. A manual edit may change a filled code ─────────────────────────────
+const manual = asJson((await one(`SELECT public.edit_master_core($1,NULL,NULL,'5151','instinct-test','company re-issued') AS r`, [p.id])).r);
+const manualRow = await one(`SELECT employee_code, account_employee_uid FROM employees_master WHERE id=$1`, [p.id]);
+check('a manual edit changes a filled code', manual.success === true && manualRow.employee_code === '5151' && manualRow.account_employee_uid === 'EG-5151',
+  `${manualRow.employee_code} / ${manualRow.account_employee_uid}`);
+
+// ── 12. A transfer is blocked by the person, not by a shared code ──────────
+// c (M.G, code 3003) moves to E.G where someone else already uses a different code:
+const move = asJson((await one(
+  `SELECT public.confirm_account_transfer($1,'E.G',CURRENT_DATE,'account_transfer','test move',NULL,'instinct-test') AS r`, [c.id]
+)).r);
+check('a transfer is not blocked by a code collision', move.success === true, JSON.stringify(move));
+
+// same person already in the target account is refused
+const dupMove = asJson((await one(
+  `SELECT public.confirm_account_transfer($1,'D05',CURRENT_DATE,'account_transfer','test move',NULL,'instinct-test') AS r`, [a.id]
+)).r);
+check('a transfer to an account where the person already has a row is refused',
+  dupMove.success === false && dupMove.error === 'person_already_in_account', JSON.stringify(dupMove));
+
+// ── 13. The official identity accessor ─────────────────────────────────────
+const ident = asJson((await one(`SELECT public.person_official_identity($1) AS r`, [a.id])).r);
+check('person_official_identity returns the official numbers',
+  ident.person_uid === a.person_uid && ident.national_id === '29001011234567' && ident.operating_no === a.operating_no,
+  JSON.stringify(ident));
+
+// ── 14. Matching: a code alone never links ─────────────────────────────────
+const log = (await one(`INSERT INTO import_logs (source_type, file_name, period_year, period_month) VALUES ('monthly_payroll','identity test.xlsx',2026,11) RETURNING id`)).id;
+await db.query(
+  `INSERT INTO monthly_payroll_records (import_id, account_id, period_year, period_month, national_id, employee_code, employee_name, raw_data)
+   VALUES ($1,$2,2026,11,'29999999999999','1001','حد تاني بنفس الكود','{}'::jsonb)`,
+  [log, EG]
+);
+const match = await one(`SELECT * FROM public.monthly_row_match($1, 2026) WHERE src='payroll'`, [EG]);
+check('a code-only row is classified review_code_only with no target', match && match.cls === 'review_code_only' && match.tgt === null,
+  `${match?.cls} / tgt=${match?.tgt}`);
+const relink = asJson((await one(`SELECT public.relink_monthly_rows($1, 2026) AS r`, [EG])).r);
+const stillUnlinked = await one(`SELECT person_id, match_key FROM monthly_payroll_records WHERE import_id=$1`, [log]);
+check('relink does not link by code', stillUnlinked.person_id === null && stillUnlinked.match_key === 'review_code_only',
+  `${stillUnlinked.person_id} / ${stillUnlinked.match_key}`);
+check('relink reports the code-only rows', Number(relink.code_only_left) >= 1, JSON.stringify(relink));
+
+// ── 15. A unique name is not a key ────────────────────────────────────────
+const byName = await one(`SELECT * FROM public.resolve_person_without_nid($1, NULL, 'سيد إبراهيم فؤاد')`, [EG]);
+check('a name alone does not resolve a person', byName && byName.basis === 'review', JSON.stringify(byName));
+const byCodeName = await one(`SELECT * FROM public.resolve_person_without_nid($1, '1001', 'أحمد محمد علي')`, [EG]);
+check('code + exact name still resolves inside the account', byCodeName && byCodeName.basis === 'code_and_name' && byCodeName.national_id === '29001011234567',
+  JSON.stringify(byCodeName));
+
+// ── 16. The unique indexes that must NOT exist anymore ────────────────────
+const uniq = await q(
+  `SELECT indexname FROM pg_indexes WHERE schemaname='public' AND indexdef ILIKE '%UNIQUE%' AND indexdef ILIKE '%employee_code%'`
+);
+check('no unique index covers employee_code', uniq.length === 0, uniq.map((r) => r.indexname).join(','));
+
+console.log(`\n${failures === 0 ? 'ALL PASS' : failures + ' FAILURE(S)'}`);
+await db.end();
+await ep.stop();
+process.exit(failures === 0 ? 0 : 1);

@@ -9,6 +9,7 @@ import type { WriteTally } from './dryRunClient';
 import { fetchAllRows } from './pagedSelect';
 import * as XLSX from 'xlsx';
 import { invalidateReportsCache } from './reportsEngine';
+import { decideIdentity, buildIdentityIndexes, codeKey as identityCodeKey, nidKey } from './identityMatching';
 import type { Json, Database } from '@/types/supabase';
 
 // Type aliases for clarity
@@ -1031,6 +1032,21 @@ export async function importSheet(
     const existingUids = new Set<string>(
       (existingEmps || []).map((e) => String((e as { account_employee_uid?: string }).account_employee_uid || '')).filter(Boolean)
     );
+    // The identity rules in one place (lib/identityMatching.ts): the national ID decides,
+    // the code is a value that may repeat, the name is a warning. Kept next to the uid set
+    // so a row inserted earlier in the same file is matched by the same rules.
+    const identityIndex = buildIdentityIndexes(
+      (existingEmps || []).map((e) => ({
+        id: e.id,
+        person_uid: e.person_uid ?? null,
+        operating_no: e.operating_no ?? null,
+        national_id: e.national_id,
+        employee_code: e.employee_code,
+        employee_name: e.employee_name,
+        account_id: e.account_id ?? null,
+        company_account: e.company_account,
+      }))
+    );
     const queuedUids = new Set<string>();
     // Committed-write accounting: counters move only on successful flush.
     const empKindById = new Map<string, 'new' | 'update'>();
@@ -1300,41 +1316,56 @@ export async function importSheet(
         // 14-digit NID identifies a person. (Account scope enforced by the
         // cross-account guard below.)
         let matchedEmp: EmployeeLookup | null = null;
-        // No performance code in the row = not an identity candidate at all.
-        // That is normal (the New tab exists for people who do not have a code
-        // yet), so it is neither a match nor a conflict: the row is stored and
-        // counted, never held for review as a mismatch.
-        const hasCodeKey = codeKey(rawCode) !== '';
-        if (rawNatId && rawNatId.length === 14 && hasCodeKey) {
-          const found = byNatIdMap.get(rawNatId);
-          if (found) {
-            // OWNER RULE (2026-12-13): identity is code + exact name + national
-            // id, all three together. The national id alone no longer matches:
-            // if the code or the name disagrees, the row is about someone else
-            // (a shifted column, a reused number, a wrong file) and goes to
-            // review instead of rewriting this person's master row. Insurance
-            // numbers never match anything.
-            const codeSame = codeKey(found.employee_code) !== '' && codeKey(found.employee_code) === codeKey(rawCode);
-            const nameSame = !!rawName && normalizeText(found.employee_name) === normalizeText(rawName);
-            if (codeSame && nameSame) {
-              matchedEmp = found;
-            } else {
-              await recordConflict('needs_all_three', {
-                employee_name: rawName || null,
-                national_id: rawNatId,
-                employee_code: rawCode || null,
-                existing_employee_name: found.employee_name || null,
-                existing_employee_code: found.employee_code || null,
-                existing_account: found.company_account,
-                import_account: effectiveAccText,
-                row_number: rowNumber,
-                employee_id: found.id,
-                action_required: 'الرقم القومي موجود في الماستر لكن كود الأداء أو الاسم مختلف — المطابقة بالتلاتة (كود + اسم + رقم قومي) والمطابقة أقل من كده بتروح مراجعة، مش تحديث',
-              });
-              threeKeyHolds++;
-              skippedRows++;
-              continue;
+        let promotion = false;
+        // OWNER RULES (2026-12-15): «الكود مش معرف والاسم مش مفتاح».
+        // The national ID, compared after its format is unified, decides who the row is
+        // about. The code is a value: it may repeat, a changed code does not stop the
+        // match, and a code for a person who has none yet is the PROMOTION of a new
+        // employee («النيو») on his own record. The name only warns. A row whose national
+        // ID is unknown while its code belongs to someone else goes to review — never
+        // merged, never inserted as a second person.
+        {
+          const decision = decideIdentity(
+            { national_id: rawNatId, employee_code: rawCode, employee_name: rawName },
+            effectiveAccountId,
+            identityIndex
+          );
+          if (decision.kind === 'match') {
+            matchedEmp = decision.employee as unknown as EmployeeLookup;
+            promotion = decision.promotion;
+            if (decision.codeDiffers) {
+              warnings.push(`صف ${rowNumber}: كود الأداء في الشيت (${rawCode}) مختلف عن الماستر (${matchedEmp.employee_code}) لنفس الرقم القومي — الكود قيمة والماستر ما بيتغيرش من الرفع؛ لو الكود الجديد هو الصح عدّله من الماستر`);
             }
+            if (decision.nameDiffers) {
+              warnings.push(`صف ${rowNumber}: الاسم في الشيت (${rawName}) مختلف عن الماستر (${matchedEmp.employee_name}) لنفس الرقم القومي — الاسم تنبيه مش شرط مطابقة`);
+            }
+          } else if (decision.kind === 'review') {
+            const holders = decision.holders
+              .map((h) => `${h.employee_name} (${h.person_uid || '—'}، كود ${h.employee_code || '—'})`)
+              .join(' / ');
+            await recordConflict(decision.basis === 'code_belongs_to_another_national_id' ? 'code_nid_conflict' : 'identity_review', {
+              employee_name: rawName || null,
+              national_id: rawNatId || null,
+              employee_code: rawCode || null,
+              import_account: effectiveAccText,
+              row_number: rowNumber,
+              holders: decision.holders.map((h) => ({
+                employee_id: h.id, employee_name: h.employee_name,
+                person_uid: h.person_uid, employee_code: h.employee_code,
+              })),
+              action_required:
+                decision.basis === 'code_belongs_to_another_national_id'
+                  ? 'الكود ده مسجّل لشخص تاني برقم قومي مختلف — الرقم القومي هو المفتاح: راجع الصف، ما فيش دمج وما فيش موظف جديد'
+                  : 'الصف مالوش رقم قومي صحيح — الكود والاسم مش مفاتيح: كمّل الرقم القومي وارفع تاني',
+            });
+            errors.push(
+              decision.basis === 'code_belongs_to_another_national_id'
+                ? `صف ${rowNumber}: الرقم القومي ${rawNatId} غير موجود في الماستر، وكود الأداء ${rawCode || '—'} مسجّل لـ ${holders || 'شخص آخر'} — لم يُستورد؛ يحتاج مراجعة`
+                : `صف ${rowNumber}: مفيش رقم قومي صحيح${rawCode ? ` والكود ${rawCode} مسجّل لـ ${holders || 'شخص آخر'}` : ''} — لم يُستورد؛ يحتاج مراجعة`
+            );
+            threeKeyHolds++;
+            skippedRows++;
+            continue;
           }
         }
 
@@ -1443,14 +1474,22 @@ export async function importSheet(
           // Master edits are made only by hand in the master. The sheet row itself is
           // stored exactly as read (sheetDataToInsert below); only the import bookkeeping
           // and the blended consolidated_data are touched here.
-          employeesToUpdate.push({
-            id: matchedEmp.id,
-            data: {
-              consolidated_data: toJson(newConsolidated),
-              last_updated_at: new Date().toISOString(),
-              last_import_id: importLogId,
-            },
-          });
+          // PROMOTION (owner rule 2026-12-15): a new employee («النيو») who has just been
+          // given his code keeps his record — the empty master code is filled on the SAME
+          // row and the database writes it to the person's history (code_assigned). An
+          // upload can never overwrite a code that already has a value; the identity
+          // trigger puts the old value back, so this stays a one-way fill.
+          const updateData: Partial<EmployeeMasterInsert> = {
+            consolidated_data: toJson(newConsolidated),
+            last_updated_at: new Date().toISOString(),
+            last_import_id: importLogId,
+          };
+          if (promotion && rawCode) {
+            updateData.employee_code = rawCode;
+            matchedEmp.employee_code = rawCode;
+            warnings.push(`صف ${rowNumber}: ترقية — الموظف ${matchedEmp.employee_name} (${matchedEmp.person_uid || matchedEmp.operating_no || '—'}) أخد الكود ${rawCode} على نفس السجل`);
+          }
+          employeesToUpdate.push({ id: matchedEmp.id, data: updateData });
           empKindById.set(matchedEmp.id, 'update');
           empRowNumberById.set(matchedEmp.id, rowNumber);
 
@@ -1549,6 +1588,17 @@ export async function importSheet(
             // a duplicate row only warns from the second import onward.
             seenInFile.set(newId, rowData as Record<string, unknown>);
             if (rawNatId && rawNatId.length === 14) byNatIdMap.set(rawNatId, lookupRecord);
+            {
+              const newNid = nidKey(rawNatId);
+              if (newNid) identityIndex.byNatId.set(newNid, lookupRecord as never);
+              const newCode = identityCodeKey(rawCode);
+              if (newCode && effectiveAccountId !== null) {
+                const key = `${effectiveAccountId}:${newCode}`;
+                const list = identityIndex.byCodeInAccount.get(key);
+                if (list) list.push(lookupRecord as never);
+                else identityIndex.byCodeInAccount.set(key, [lookupRecord as never]);
+              }
+            }
 
             historyToInsert.push({
               employee_id: newId,

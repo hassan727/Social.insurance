@@ -1,0 +1,202 @@
+# حصر الاعتماد على `employee_code` و `account_employee_uid` و `person_uid`
+### Social.insurance، برانش `identity/code-not-identifier`، 15 ديسمبر 2026
+> قراءة فقط من قاعدة الإنتاج (SELECT فقط، مع `default_transaction_read_only`). مفيش أي تنفيذ على الإنتاج ولا لمس للشيتات.
+
+---
+
+## 1. القرار: المعرّف الرسمي للشخص
+
+**الدليل من الإنتاج (15 ديسمبر، قراءة فقط):**
+
+| الفحص | النتيجة |
+|---|---|
+| صفوف `employees_master` / `persons` | 10,379 / 10,363 |
+| `person_uid` مكرر | 16 حالة فقط، كلها شخص واحد له صفين في **حسابين مختلفين** (حسابه + D05 حساب الـ5%) |
+| صفوف مكررة بنفس (person_id, account_id) | صفر |
+| صفوف `person_uid` مختلف عن `persons.person_uid` | صفر |
+| أشخاص عندهم أكتر من رقم قومي حالي | صفر |
+| رقم قومي واحد لأكتر من شخص | صفر |
+| كود مكرر داخل نفس الحساب | صفر (حاليًا) |
+| صفوف بدون كود | 1,061 (دول «النيو» اللي لسه ما خدوش كود) |
+| صفوف بدون رقم قومي | صفر |
+| رقم قومي مش 14 رقم | 2 صفوف |
+
+**النتيجة:** الـ16 حالة مش عيب بيانات، دي الشخص الواحد وله صف في كل حساب، وده التصميم. `employees_master` مش جدول أشخاص، هو صف لكل شخص لكل حساب.
+
+**القرار:**
+- **`persons.id` (UUID)** هو المعرّف الداخلي الرسمي، وهو أصلًا الـFK اللي كل جداول المصادر بتشاور عليه.
+- **`persons.person_uid` (P-0000001)** هو الرقم الرسمي المقروء للشخص، فريد في `persons`، وما بيتغيرش أبدًا.
+- **`employees_master.person_uid`** نسخة مرآة، اتقفلت بمفتاح أجنبي على `persons(person_uid)` فمستحيل تشاور على شخص تاني.
+- **الرقم الموحد لكل حساب** فضل زي ما هو: `person_account_numbers.operating_no` (EG-000123).
+- **`employee_code`** قيمة عادية، مش معرف.
+
+---
+
+## 2. الجداول والأعمدة
+
+| الجدول | العمود | الدور | الحالة |
+|---|---|---|---|
+| `persons` | `person_uid` | المعرّف الرسمي (عرض + مطابقة) | فريد، ما اتغيرش |
+| `person_identifiers` | `value` (kind=employee_code) | تاريخ الأكواد لكل شخص | القيد الفريد اتشال، بقى سجل مش معرف |
+| `person_identifiers` | `value` (kind=national_id) | مفتاح الهوية | فريد على مستوى الشخص (اتأكد) + قيد جديد: رقم قومي حالي واحد لكل شخص |
+| `employees_master` | `person_id` | المعرّف الداخلي (FK) | قيد جديد: صف واحد لكل شخص لكل حساب |
+| `employees_master` | `person_uid` | عرض + مطابقة | FK جديد على `persons(person_uid)` |
+| `employees_master` | `employee_code` | عرض + بحث + كتابة | قيد فريد اتشال |
+| `employees_master` | `account_employee_uid` | عرض فقط (لافتة) | قيد فريد اتشال، باقي للعرض |
+| `monthly_payroll_records` | `employee_code` | عرض + دليل مطابقة | فهرس عادي، ما اتغيرش |
+| `monthly_insurance_records` | `employee_code` | عرض + دليل مطابقة | فهرس عادي، ما اتغيرش |
+| `incoming_insurance_records` | `employee_code` | عرض + دليل مطابقة | فهرس عادي. **ملاحظة:** فيه upsert في `smartImportService` على `(employee_code, company_account)`، وده قيد فريد في جدول مصدر مش في الماستر، ما اتلمسش في الشغل ده (محتاج قرار منفصل) |
+| `resignation_records` | `employee_code` | عرض | فهرس عادي |
+| `search_history` | `employee_code` | بحث (سجل عمليات) | القيد الفريد اليومي اتشال |
+| `account_review_decisions` | `employee_code` | عرض/قرار مراجعة | ما اتغيرش |
+| `audit_run_records` | `employee_code` | عرض | ما اتغيرش |
+| `people_registration_log` | `employee_code`, `person_uid` | سجل تسجيل | ما اتغيرش |
+| `employee_monthly_summary` (view) | `employee_code` | عرض | ما اتغيرش |
+| `v_pending_conflicts` (view) | `employee_code` | عرض | ما اتغيرش |
+| `v_unassigned_monthly_records` (view) | `employee_code` | عرض | ما اتغيرش |
+| `data_discrepancies` | `raw_employee_code` | عرض/دليل | ما اتغيرش |
+
+---
+
+## 3. الفهارس والقيود
+
+| الفهرس | النوع قبل | الحالة بعده | التصنيف |
+|---|---|---|---|
+| `idx_employees_master_unique_code` (company_account, employee_code) | UNIQUE | **اتشال**، والبحث مغطى بـ`idx_employees_master_company_code` | كتابة (كان بيمنع التكرار) |
+| `idx_employees_master_account_emp_uid` | UNIQUE | **اتشال**، بقى `idx_employees_master_account_emp_uid_lookup` عادي | عرض |
+| `idx_person_ident_current_code` (account_id, value) | UNIQUE | **اتشال**، بقى `idx_person_ident_code_lookup` عادي | مطابقة/سجل |
+| `idx_search_history_unique_code_day` | UNIQUE | **اتشال**، بقى `idx_search_history_code_day` عادي | بحث |
+| `persons_person_uid_key` | UNIQUE | باقي | المعرّف الرسمي |
+| `idx_employees_master_person_uid_account` | UNIQUE (person_uid, account_id) | باقي (بقى مضمون بالقيد الجديد) | المعرّف الرسمي |
+| `idx_employees_master_person_account` | جديد | UNIQUE (person_id, COALESCE(account_id,0)) | كتابة (صف واحد لكل شخص لكل حساب) |
+| `employees_master_person_uid_fkey` | جديد | FK على `persons(person_uid)` | كتابة |
+| `idx_person_ident_current_nid` | UNIQUE | باقي (اتأكد) | مطابقة |
+| `idx_person_ident_one_current_nid` | جديد | UNIQUE (person_id) WHERE current national_id | كتابة |
+| فهارس `idx_payroll_code`, `idx_ins_code`, `idx_incoming_ins_code`, `idx_res_code` | عادية | باقية | بحث/دليل |
+
+---
+
+## 4. الدوال في قاعدة البيانات (24 دالة)
+
+| الدالة | الأعمدة | التصنيف | الإجراء |
+|---|---|---|---|
+| `resolve_employee_account_uid()` (trigger) | code, uid | كتابة | باقية، الـuid لافتة مش معرف |
+| `assign_employee_identity()` (trigger) | code, person_uid | كتابة | **اتعدلت**: الرفع يملا كود فاضي فقط (ترقية) ويكتب `code_assigned`، ومستحيل يكتب فوق كود موجود إلا بتعديل يدوي |
+| `guard_employee_master()` | person_uid | كتابة (حماية) | باقية زي ما هي |
+| `compute_account_employee_uid()` | code | عرض | باقية (بتستخدمها التحويلات، بقت للعرض فقط) |
+| `edit_master_core()` | code | كتابة (تعديل يدوي) | **اتعدلت**: ما ترفضش كود مكرر، وترجّع `code_shared_with`؛ ترفض رقم قومي لشخص تاني؛ بتعدل صف واحد بس |
+| `edit_employee_profile()` | code | كتابة | باقية (بتنادي `edit_master_core`) |
+| `confirm_identity_correction()` | code, person_uid | كتابة | باقية، ترفض الرقم القومي بتاع شخص تاني |
+| `confirm_account_transfer()` | code, uid | كتابة | **اتعدلت**: بلوك `uid_collision` اتشال، بقى `person_already_in_account` |
+| `apply_due_company_transfers()` | code, uid | كتابة | **اتعدلت**: نفس القاعدة |
+| `monthly_row_match()` | code | مطابقة | **اتعدلت**: `code_only` بقت `review_code_only` بدون هدف |
+| `relink_monthly_rows()` | code | مطابقة | **اتعدلت**: ما بتربطش بالكود لوحده، وبتعدّ `code_only_left` |
+| `resolve_person_without_nid()` | code | مطابقة | **اتعدلت**: مطابقة الاسم الفريد اتشالت، الكود + الاسم بالظبط فقط |
+| `log_source_row_change()` (trigger) | - | كتابة | **اتصلحت**: `raw_data` فاضي مكانش بيكسر التريجر |
+| `get_person_timeline()` | code, person_uid | عرض | باقية |
+| `person_source_records()`, `exact_person_rows()`, `testx_person_rows()` | code, person_uid | عرض | باقية |
+| `person_official_identity()` | جديد | عرض | ترجّع المعرّف الرسمي لأي صف |
+| `register_people_from_account_sheets()` | code, person_uid | كتابة/مطابقة | باقية، محتاجة مراجعة لاحقة (بتقرا الكود من الشيتات) |
+| `register_unknown_account_person()` | code, person_uid | كتابة | باقية، محتاجة مراجعة لاحقة |
+| `import_source_records()` | code | كتابة | باقية، بتستقبل الكود كقيمة |
+| `upsert_sheet_data()` | code | كتابة | باقية |
+| `_smart_consolidate()`, `calculate_employee_completeness()` | code | عرض/حساب | باقية |
+| `migrate_historical_records()` | code | كتابة (تاريخية) | باقية، مش مسار حالي |
+| `assistant_run_query()` | code | عرض (SQL حر) | باقية |
+
+---
+
+## 5. مسارات التطبيق (app / lib / components)
+
+| الملف | التصنيف | الحالة |
+|---|---|---|
+| `lib/identityMatching.ts` | مطابقة | **جديد**: قواعد الهوية في مكان واحد (رقم قومي بعد توحيد الصيغة، الكود قيمة، الاسم تنبيه) |
+| `lib/smartImportService.ts` | مطابقة + كتابة | **اتعدل**: بيستخدم القواعد الجديدة، ومسار ترقية «النيو» للكود على نفس السجل |
+| `lib/lookupService.ts` | عرض + بحث | **محتاج متابعة**: `getPersonKey()` بتجمّع الناس بالكود لما مفيش رقم قومي، لازم تبقى `person_uid` |
+| `lib/accountSearch.ts` | بحث | البحث بالكود صحيح، بس لازم الواجهة تعرض كل اللي شايلين نفس الكود |
+| `app/api/lookup/search-history/route.ts` | بحث + كتابة (سجل) | القيد اليومي الفريد اتشال فبقى التسجيل الآمن |
+| `app/api/checklist/route.ts` | عرض + كتابة | بيقرا/يكتب الكود كقيمة، ما اتغيرش |
+| `lib/matchingEngine.ts` | مطابقة | **محتاج متابعة**: بيماتش بالكود (`employee_code`) كمسار مستقل |
+| `lib/officialPrintMatchingService.ts` | مطابقة | **محتاج متابعة**: الكود مستخدم كمفتاح بديل (سطر 706) |
+| `lib/duplicatePeople.ts` | مطابقة | **محتاج متابعة**: بيقارن الأكواد لاكتشاف تكرار الأشخاص، هيعتبر الناس اللي بتشارك كود تكرار |
+| `lib/activityStatus.ts` | عرض/تشخيص | بيقرا الكود للعرض |
+| `lib/dynamicQueryBuilder.ts` | عرض | ترتيب/أعمدة افتراضية بالكود |
+| `lib/employeeCode.ts` | عرض | قائمة أسماء أعمدة الكود في الشيتات |
+| `lib/importMapping.ts`, `lib/excelParser.ts` | مطابقة/قراءة | قراءة عمود الكود من الشيت |
+| `lib/accountResolution.ts` | مطابقة | بيجمع الكود كدليل مع الرقم القومي، القرار بالرقم القومي |
+| `app/api/person-search/route.ts`, `app/api/employee/route.ts`, `app/api/employee/[id]/route.ts`, `app/api/employee/[id]/master/route.ts` | عرض + بحث | ما اتغيروش |
+| `app/api/conflicts/route.ts`, `app/api/data-check/route.ts`, `app/api/data-quality/*`, `app/api/database-control/route.ts` | عرض | ما اتغيروش |
+| `lib/reportsEngine.ts`, `lib/reports/monthlyStatement.ts`, `lib/monthLighting.ts`, `lib/employeeSnapshot.ts` | عرض | الكود بيظهر في التقارير كقيمة |
+| `components/UnifiedEmployeeCard.tsx`, `components/EmployeeCoreAndTimeline.tsx`, `components/SearchOperationsLogPanel.tsx`, `components/EmployeeChecklistPanel.tsx`, `components/CrossSheetReportsView.tsx` | عرض | ما اتغيروش |
+| `app/lookup/page.tsx`, `app/employees/page.tsx`, `app/employee/[id]/page.tsx`, `app/data-quality/page.tsx`, `app/insurance-letter/page.tsx` | عرض + بحث | ما اتغيروش |
+
+---
+
+## 6. الملفات على البرانش
+
+**مايجريشنز (`supabase/migrations/`):**
+
+| الملف | الغرض |
+|---|---|
+| `20261215000001_employee_code_is_a_value_not_an_identifier.sql` (+ down) | شيل الأربع قيود الفريدة على الكود، وفشل مقفول لو أي قيد فريد فضل |
+| `20261215000002_national_id_unique_at_person_level.sql` (+ down) | رقم قومي حالي واحد لكل شخص، شخص واحد لكل رقم قومي، `v_identity_drift`، `person_official_identity()` |
+| `20261215000003_official_person_identity.sql` (+ down) | صف واحد لكل شخص لكل حساب + FK على `persons(person_uid)` |
+| `20261215000004_edit_master_core_shared_code.sql` (+ down) | التعديل اليدوي: كود مكرر مسموح ومُبلَّغ، رقم قومي لشخص تاني مرفوض |
+| `20261215000005_master_guard_and_transfers_shared_codes.sql` | ترقية الكود (ملء فقط) + التحويلات بقت بالشخص مش بالكود |
+| `20261215000006_matching_stops_treating_code_as_identity.sql` | المطابقة: الكود ما يربطش لوحده، الاسم مش مفتاح |
+| `20261215000007_source_row_log_null_raw_data.sql` | إصلاح تريجر سجل التغييرات مع `raw_data` فاضي |
+
+**كود التطبيق:** `lib/identityMatching.ts` (جديد)، `lib/smartImportService.ts` (مطابقة + ترقية).
+
+**اختبارات:** `test/identity-code-not-identifier.test.mjs` (Postgres حقيقي محلي + كل المايجريشنز + 28 فحص)، `test/identity-matching.test.mjs` (19 فحص على القواعد نفسها).
+
+---
+
+## 7. الاختبارات (النتيجة: كلها ناجحة)
+
+قاعدة PostgreSQL محلية (embedded)، كل المايجريشنز بتاعة الريبو، بيانات تجريبية بس:
+
+| الاختبار | النتيجة |
+|---|---|
+| شخصين مختلفين بنفس الكود في نفس الحساب | مسموح |
+| صف تاني لنفس الشخص في نفس الحساب | مرفوض |
+| نفس الشخص في حسابين (EG + D05) | مسموح، نفس `person_uid` |
+| رقم قومي معروف لصف جديد | يروح لنفس الشخص، مش شخص جديد |
+| إعطاء رقم قومي شخص تاني | مرفوض (`identity_conflict`) |
+| `person_uid` مش موجود في `persons` | مرفوض |
+| `edit_master_core` بكود مكرر | ناجح + `code_shared_with` فيه أصحاب الكود |
+| `edit_master_core` برقم قومي لشخص تاني | مرفوض + اسم صاحب الرقم |
+| تعديل B ما بيلمسش A | ناجح |
+| ترقية «نيو» (كود فاضي) | نفس السجل، نفس الشخص، `code_assigned` في التاريخ |
+| رفع يحاول يكتب فوق كود موجود | الكود القديم رجع، والـuid اتبنى على الصح |
+| تعديل يدوي يغيّر كود موجود | مسموح |
+| تحويل حساب مع كود مشترك | مش مرفوض |
+| تحويل لحساب الشخص فيه صف بالفعل | مرفوض `person_already_in_account` |
+| صف مطابق بالكود بس | `review_code_only` بدون ربط |
+| اسم فريد لوحده | مراجعة، مش مطابقة |
+| كود + اسم بالظبط | مطابقة |
+
+---
+
+## 8. خطوات التطبيق على الإنتاج (مكتوبة، **مش منفذة**)
+
+1. **نسخة احتياطية** كاملة من `public` (schema + data) وتوثيق `pg_dump` output.
+2. **فحوصات ما قبل التطبيق** (SELECT فقط، 3 استعلامات): تكرار `(person_id, account_id)`، اختلاف `person_uid` عن `persons`، أكتر من رقم قومي حالي لشخص. النتيجة المتوقعة صفر (اتأكدت النهارده)، والمايجريشنز بتفشل لو فيه غير كده.
+3. تطبيق بالترتيب: `20261215000001`، `000002`، `000003` (دي اللي فيها قيود، وممكن تحتاج قفل قصير على `employees_master`).
+4. `000004`، `000005`، `000006`، `000007` (دوال، بدون قفل بيانات).
+5. تشغيل `select * from v_identity_drift;` (لازم يرجّع صفر صفوف).
+6. **بعدها بس**: نشر كود التطبيق (البرانش) على Vercel، لأن `smartImportService` بيعتمد على القواعد الجديدة.
+7. اختبار رفع تجريبي: ملف فيه موظف «نيو» وكوده، وموظف بكود مكرر، وصف برقم قومي مختلف لنفس الكود. النتيجة المتوقعة: ترقية، وكود مشترك مقبول، وصف مراجعة.
+8. **التراجع**: ملفات `.down.sql` للقيود (1، 2، 3)، والدوال بترجع بإعادة تشغيل مايجريشناتها القديمة (مكتوب في رأس كل ملف). التراجع عن 1 بيفشل لو بقى فيه كود مكرر، وده مقصود.
+
+---
+
+## 9. أسئلة ومخاطر مفتوحة
+
+1. **صف بدون رقم قومي صحيح** بقى بيروح مراجعة بدل ما يتعمل له موظف جديد. ده تطبيق مباشر لقاعدة «الرقم القومي هو المفتاح» و«ما تخمنش»، بس معناه إن صف فيه اسم وكود بس مش هيدخل. لو عايزه يدخل موظف جديد برقم قومي فاضي، ده قرار منفصل.
+2. **`incoming_insurance_records` upsert على (employee_code, company_account)`**: قيد فريد في جدول مصدر. مع تكرار الأكواد ممكن يدمج صفين لشخصين. محتاج قرار: نشيله ونحوّل لـ upsert بالرقم القومي؟
+3. **`lib/duplicatePeople.ts`** هيعتبر الناس اللي بتشارك كود «تكرار». محتاج تعديل ليقارن بالرقم القومي/`person_uid`.
+4. **`lib/lookupService.getPersonKey()`** بتجمّع بالكود لما مفيش رقم قومي.
+5. **`lib/matchingEngine.ts` و`lib/officialPrintMatchingService.ts`** فيهم مطابقة بالكود كمسار بديل.
+6. **2 صفوف** برقم قومي مش 14 رقم في الماستر. ما اتلمسوش. محتاجين تصحيح يدوي من الماستر.
+7. **1,061 صف بدون كود**: دول «النيو». الترقية بتملا الكود أول ما ييجي في أي رفع.
