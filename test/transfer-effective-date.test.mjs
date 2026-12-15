@@ -61,11 +61,17 @@ await db.query(`
     ('monthly_payroll', 'EG OCT.xlsx', 2026, 10, 1);
 `);
 const DAY = 24 * 60 * 60 * 1000;
-const TODAY = new Date().toISOString().slice(0, 10);
-const FUTURE = new Date(Date.now() + 400 * DAY).toISOString().slice(0, 10);
-const AFTER_MATURITY = new Date(Date.now() + 401 * DAY).toISOString().slice(0, 10);
-const YESTERDAY = new Date(Date.now() - DAY).toISOString().slice(0, 10);
-const DAY_BEFORE = new Date(Date.now() - 2 * DAY).toISOString().slice(0, 10);
+// «Today» is the Cairo day, the same day the app writes (Hassan, 2026-12-16).
+// toISOString() gives the UTC date, which between midnight and 02:00 Cairo is still
+// yesterday — the correction then lands on a date this file calls tomorrow and the
+// suite went red for two hours every night for no reason in the code.
+const cairoDay = (offsetDays = 0) =>
+  new Date(Date.now() + offsetDays * DAY).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
+const TODAY = cairoDay(0);
+const FUTURE = cairoDay(400);
+const AFTER_MATURITY = cairoDay(401);
+const YESTERDAY = cairoDay(-1);
+const DAY_BEFORE = cairoDay(-2);
 const idOf = async (nid) => (await db.query(`SELECT id FROM employees_master WHERE national_id=$1`, [nid])).rows[0].id;
 const A = await idOf('11111111111111');
 const B = await idOf('22222222222222');
