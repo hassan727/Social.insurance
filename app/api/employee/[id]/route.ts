@@ -3,6 +3,7 @@ import { resolveEmployeeState } from '@/lib/employeeReconciliation';
 import { supabaseService } from '@/lib/supabaseServer';
 import { computeActivity, loadActivityContext, loadActivityContextForPerson } from '@/lib/activityStatus';
 import { getDiscrepancies } from '@/lib/dataQualityEngine';
+import { loadPhonesForPerson } from '@/lib/employeeContacts';
 
 /**
  * GET /api/employee/[id]
@@ -237,11 +238,18 @@ export async function GET(
     });
 
     // Compile response
+    // Every number he has, from every sheet that carries one (Hassan, 2026-12-16).
+    const phones = await loadPhonesForPerson(
+      (employee as { national_id?: string | null }).national_id ?? null,
+      (employee as { phone_number?: string | null }).phone_number ?? null
+    );
+
     const response = {
       employee: {
         ...employee,
         activity,
         resolved,
+        phones,
         completeness_score: completenessScore,
       },
       sheet_data: sheetDataMap,

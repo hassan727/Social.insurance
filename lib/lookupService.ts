@@ -3,6 +3,7 @@ import { compareSourcedCodes, type CodeDisagreement } from './sourceDisagreement
 import { classifySamePerson, type PossibleDuplicate } from './duplicatePeople';
 import { supabaseService } from '@/lib/supabaseServer';
 import { canonicalizeRow, baseSheetName, buildEmployeeSheetViews, displayPhone, type EmployeeSheetView } from './sheetFields';
+import { loadPhonesForPerson, type PhoneValue } from './employeeContacts';
 import { resolveAccountRecord } from '@/lib/accountResolver';
 import { addAccountToPersonContext, computeActivity, loadActivityContext, loadActivityContextForPeople, type ActivityInput } from '@/lib/activityStatus';
 import { resignationDateOf } from '@/lib/sheetDates';
@@ -1010,6 +1011,8 @@ export interface EmployeeDetailsResult {
     employee_name: string | null;
   };
   conflicts: string[];
+  /** every phone he has, deduped after normalisation, each with the sheets that carried it */
+  phones?: PhoneValue[];
   /** other master rows that look like the same man under a different national id (never merged here) */
   possible_duplicates?: PossibleDuplicate[];
   /** where the sources disagree about the employee code: both codes, each with its source */
@@ -2211,6 +2214,8 @@ export async function getEmployeeFullDetails(params: {
   };
   const resolvedState = buildResolvedState(stateInput, await waradRowsP, await printDateP);
   lap('resolvedState');
+  // Every number he has, from every sheet that carries one (Hassan, 2026-12-16).
+  const phones = await loadPhonesForPerson(activityNid, (masterEmp?.phone_number as string | null | undefined) ?? null);
   if (process.env.DETAILS_EQUIV) {
     // Temporary proof that the preloaded facts decide the same state the batch
     // resolver would: same input, its own four reads.
@@ -2385,6 +2390,7 @@ export async function getEmployeeFullDetails(params: {
     insurance: resolvedState.insurance,
     activity: resolvedState.activity,
     resolved: resolvedState,
+    phones,
     unifiedProfile,
     field_sources: fieldSources,
     // One answer for س1: the resolved state's, so the date and the ✓/✗ line on the

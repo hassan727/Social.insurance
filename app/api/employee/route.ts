@@ -4,6 +4,7 @@ import { buildResolvedState, loadJobTitleFor, loadSocialS1For, type WaradRow } f
 import { getOfficialPrintDate } from '@/lib/officialPrintRecord';
 import { supabaseService } from '@/lib/supabaseServer';
 import { getSnapshot, type EmpRow } from '@/lib/employeeSnapshot';
+import { loadPhonesForNids } from '@/lib/employeeContacts';
 
 /**
  * GET /api/employee
@@ -94,9 +95,22 @@ export async function GET(request: NextRequest) {
 
     const snap = await getSnapshot(refresh);
     const ql = q.toLowerCase();
+    // A phone is searched by the number itself, in either shape (Hassan, 2026-12-16):
+    // the sheet's 10 digits, the shown 01… form, or +20 / 0020. Only a query that is
+    // long enough to be a phone takes part, so a short code never matches a number.
+    const phoneKey = (v: unknown): string => {
+      let d = String(v ?? '').replace(/\D/g, '');
+      if (d.startsWith('0020')) d = d.slice(4);
+      else if (d.startsWith('20') && d.length === 12) d = d.slice(2);
+      if (d.startsWith('0')) d = d.slice(1);
+      return d;
+    };
+    const qDigits = q.replace(/\D/g, '');
+    const qPhoneKey = qDigits.length >= 8 ? phoneKey(qDigits) : '';
 
     let rows = snap.rows.filter((e) => {
-      if (ql && !(norm(e.employee_name).includes(ql) || norm(e.employee_code).includes(ql) || norm(e.national_id).includes(ql))) return false;
+      if (ql && !(norm(e.employee_name).includes(ql) || norm(e.employee_code).includes(ql) || norm(e.national_id).includes(ql)
+        || (qPhoneKey && phoneKey((e as { phone_number?: string | null }).phone_number) === qPhoneKey))) return false;
       if (account && account !== 'ALL' && visibleAccountOf(e.company_account) !== visibleAccountOf(account)) return false;
       if (status) {
         const computedStates = ['active', 'not_active', 'resigned', 'no_data'];
@@ -137,6 +151,7 @@ export async function GET(request: NextRequest) {
     const socialS1 = await loadSocialS1For(nids);
     const jobTitles = await loadJobTitleFor(nids);
     const resignations = await loadSupplyDatesFor(nids);
+    const phonesByNid = await loadPhonesForNids(nids);
     const printDate = await getOfficialPrintDate();
     const page = pageRows.map((e) => {
       const resolved = buildResolvedState(
@@ -170,6 +185,8 @@ export async function GET(request: NextRequest) {
         s1_date: resolved.s1.date,
         job_title_resolved: resolved.jobTitle,
         insurance_state: resolved.insurance.state,
+        // Every number he has, comma separated, for the list (Hassan, 2026-12-16).
+        phones: phonesByNid.get(e.national_id ?? '') ?? [],
       };
     });
 

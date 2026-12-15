@@ -9,6 +9,7 @@ import {
 import { resignationChipLabel, resignationDateOf } from '@/lib/sheetDates';
 import { formatEgp } from '@/lib/money';
 import { dmy, dmyOrEmpty } from '@/lib/dates';
+import PhoneLines from '@/components/PhoneLines';
 import FieldSourceLine from '@/components/FieldSourceLine';
 import FieldEditorPanel from '@/components/FieldEditorPanel';
 import type { EmployeeDetailsResult } from '@/lib/lookupService';
@@ -343,7 +344,10 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             <CopyableBadge label="تاريخ استلام العمل" value={dmy(String(eff('hire_date', u?.hireDate || (details.incomingInsurance.record?.hire_date as string) || '')))} mono source={src('hire_date')} />
             <CopyableBadge label="المنطقة / الفرع" value={eff('current_region', u?.region || (details.incomingInsurance.record?.region as string) || '—')} source={src('current_region')} />
             <CopyableBadge label="الإدارة التابع لها" value={eff('current_department', u?.department || (details.incomingInsurance.record?.department as string) || 'لا توجد قيمة مسجلة')} source={src('current_department')} />
-                        <CopyableBadge label="رقم الهاتف" value={eff('phone_number', u?.phoneNumber || 'لا توجد قيمة مسجلة')} mono source={src('phone_number')} />
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                          <span style={{ fontSize: 10, color: 'var(--ink-3)' }}>رقم الهاتف</span>
+                          <PhoneLines phones={details.phones} fallback={eff('phone_number', u?.phoneNumber) as string} />
+                        </div>
             <CopyableBadge label="العنوان" value={eff('address', u?.address || 'لا توجد قيمة مسجلة')} source={src('address')} />
             <CopyableBadge label="الحالة التأمينية" value={eff('insurance_status')} source={src('insurance_status')} />
             <CopyableBadge label="حركة الاستمارة (س١/س٦)" value={insAction} accent={insRec?.movement ? 'var(--success)' : 'var(--warn)'} source={insSource} />
@@ -407,7 +411,10 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
           <CopyableBadge label="المنطقة / الفرع" value={eff('current_region', u?.region)} source={src('current_region')} />
           <CopyableBadge label="الإدارة" value={eff('current_department', u?.department)} source={src('current_department')} />
           <CopyableBadge label="تاريخ استلام العمل" value={dmyOrEmpty(eff('hire_date', u?.hireDate))} mono source={src('hire_date')} />
-          <CopyableBadge label="رقم الهاتف" value={eff('phone_number', u?.phoneNumber)} mono source={src('phone_number')} />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+            <span style={{ fontSize: 10, color: 'var(--ink-3)' }}>رقم الهاتف</span>
+            <PhoneLines phones={details.phones} fallback={eff('phone_number', u?.phoneNumber) as string} />
+          </div>
           <CopyableBadge label="العنوان" value={eff('address', u?.address)} source={src('address')} />
           <CopyableBadge label="الحالة الوظيفية (حسب المرتبات)" value={payrollActivity} source={src('payroll_activity')} />
           <CopyableBadge label="الملاحظات الإدارية" value={u?.notes || 'لا توجد ملاحظات'} source={TAB_SOURCE.database} />

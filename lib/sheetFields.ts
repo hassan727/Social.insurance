@@ -155,12 +155,38 @@ export function sameSheet(a: string, b: string): boolean {
   return normHeader(baseSheetName(a)) === normHeader(baseSheetName(b));
 }
 
-/** Egyptian mobile numbers lose their leading 0 in Excel (1277174015). Display only: 01277174015. */
+/**
+ * One Egyptian mobile number on screen, eleven digits starting 01 (Hassan, 2026-12-16).
+ *
+ * The stored value is never changed — the sheet keeps whatever it wrote. This is the
+ * display shape only:
+ *   • 10 digits starting with 1        → a 0 in front        1277174015 → 01277174015
+ *   • +20 / 0020 in front              → drop it, put the 0  +201277174015 → 01277174015
+ *   • 11 digits starting with 01       → as it is
+ *   • anything else (fewer than 10 digits, letters, a landline, a value with a
+ *     separator) → shown exactly as stored. No guessing, and no number invented
+ *     for a cell that does not hold one.
+ */
 export function displayPhone(v: unknown): string {
   const s = String(v ?? '').trim();
-  if (['0', '-', '—'].includes(s)) return '';
-  if (/^1[0125]\d{8}$/.test(s)) return '0' + s;
+  if (!s || ['0', '-', '—'].includes(s)) return '';
+  // A country code is dropped only when the rest is a full 10-digit number.
+  const local = s.replace(/^(\+20|0020)/, '').replace(/[\s-]/g, '');
+  if (local !== s && /^1\d{9}$/.test(local)) return '0' + local;
+  if (/^01\d{9}$/.test(s)) return s;
+  if (/^1\d{9}$/.test(s)) return '0' + s;
   return s;
+}
+
+/** The stored shapes a phone can be searched by: what the sheet wrote and what is shown. */
+export function phoneSearchForms(v: unknown): string[] {
+  const raw = String(v ?? '').trim();
+  const shown = displayPhone(raw);
+  const digits = raw.replace(/\D/g, '');
+  const out = new Set<string>([raw, shown, digits]);
+  if (digits.startsWith('20') && digits.length === 12) out.add(digits.slice(2));
+  if (shown.startsWith('0')) out.add(shown.slice(1));
+  return [...out].filter(Boolean);
 }
 
 const HIDDEN_HEADERS = new Set(['nid_match_basis', 'nid_as_written']);
@@ -247,4 +273,45 @@ export function classifyHeaders(headers: Array<{ header: string; count?: number 
     out.push({ header, field: null, status: suggestion ? 'similar' : 'unmapped', suggestion, count });
   }
   return out;
+}
+
+
+/** One number on a card: the value as shown, and the sheets that carried it. */
+export type PhoneValue = {
+  /** the number in display shape: eleven digits starting 01 when the stored value allows it */
+  value: string;
+  /** the sheets that carried this number, in the order they were read */
+  sources: string[];
+};
+
+/**
+ * Group phone rows into distinct numbers (Hassan, 2026-12-16). Values that are the
+ * same number after displayPhone appear once, carrying every sheet that had them;
+ * different numbers all appear; nothing is picked and nothing is dropped.
+ */
+export function mergePhones(
+  rows: Array<{ value?: string | null; source_sheet?: string | null }>
+): PhoneValue[] {
+  const out: PhoneValue[] = [];
+  const index = new Map<string, number>();
+  for (const r of rows) {
+    const shown = displayPhone(r.value);
+    if (!shown) continue;
+    const at = index.get(shown);
+    const source = String(r.source_sheet ?? '').trim();
+    if (at === undefined) {
+      index.set(shown, out.length);
+      out.push({ value: shown, sources: source ? [source] : [] });
+    } else if (source && !out[at].sources.includes(source)) {
+      out[at].sources.push(source);
+    }
+  }
+  return out;
+}
+
+/** All numbers on one line, separated by «، » — the list and the export. */
+export function phonesAsText(list: PhoneValue[] | undefined | null, fallback?: string | null): string {
+  const values = (list ?? []).map((p) => p.value).filter(Boolean);
+  if (values.length) return values.join('، ');
+  return displayPhone(fallback) || '';
 }

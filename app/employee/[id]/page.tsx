@@ -1,6 +1,7 @@
 'use client';
 import { formatEgp } from '@/lib/money';
 import { dmy } from '@/lib/dates';
+import PhoneLines from '@/components/PhoneLines';
 
 import ActivityBadge from '@/components/ActivityBadge';
 import React, { useState, useEffect, use } from 'react';
@@ -30,6 +31,7 @@ interface EmployeeMaster {
   current_region: string | null;
   current_department: string | null;
   insurance_number: string | null;
+  phones?: { value: string; sources: string[] }[] | null;
   insurance_status: string | null;
   insurance_salary: number | null;
   insurance_job_title: string | null;
@@ -794,7 +796,10 @@ export default function EmployeeProfilePage({
             {/* Contact */}
             <SectionCard title="معلومات الاتصال" icon={<Phone style={{ width: 14, height: 14 }} />} color="var(--warn)">
               <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 8 }}>
-                <InfoRow label="رقم الهاتف" value={cv('phone_number', emp.phone_number)} mono icon={<Phone style={{ width: 9, height: 9 }} />} accent={ca('phone_number', 'var(--warn)')} />
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <span style={{ fontSize: 11, color: 'var(--ink-3)' }}>رقم الهاتف</span>
+                  <PhoneLines phones={emp.phones} fallback={emp.phone_number} fontSize={12} />
+                </div>
                 <InfoRow label="العنوان" value={cv('address', emp.address)} icon={<MapPin style={{ width: 9, height: 9 }} />} accent={ca('address')} />
               </div>
             </SectionCard>

@@ -7,6 +7,7 @@ import {
   Copy, Check, X, ChevronDown, CheckSquare, Layers
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { displayPhone } from '@/lib/sheetFields';
 import { motion, AnimatePresence } from 'framer-motion';
 
 export interface HistoryItem {
@@ -1114,7 +1115,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                         </td>
                         <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{r.company_account || 'لا توجد قيمة مسجلة'}</td>
                         <td style={{ padding: '10px 12px' }}>
-                          <CopyableNumber value={r.phone_number} label="رقم الهاتف" />
+                          <CopyableNumber value={displayPhone(r.phone_number)} label="رقم الهاتف" />
                         </td>
                         <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{formattedDate}</td>
                       </>

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseService } from '@/lib/supabaseServer';
 import * as XLSX from 'xlsx';
 import { todayInSheets } from '@/lib/dateOnly';
+import { displayPhone } from '@/lib/sheetFields';
+import { phonesAsText } from '@/lib/employeeContacts';
 
 // ── Types ──
 type AnyRecord = Record<string, unknown>;
@@ -386,7 +388,7 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
         'الحالة التأمينية': str(cl.insurance_status || rec.insurance_status || 'تم التجهيز'),
         'الشركة (الشركة)': str(rec.company_account || result.company_account),
         'الوظيفة الفعلية': str(result.job_title),
-        'رقم الهاتف': str(result.phone_number),
+        'رقم الهاتف': phonesAsText((result as { phones?: { value: string; sources: string[] }[] }).phones, str(result.phone_number)),
         'أول ظهور مشترك': fullDate(rec.first_both_month),
         'أيام الحضور': str(rec.attendance_days),
         'ملاحظات': str(cl.checklist_note),
@@ -479,7 +481,7 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
         'الحالة التأمينية': 'مناقضة',
         'الشركة (الشركة)': str(rec.company_account),
         'الوظيفة': str(result.job_title),
-        'رقم الهاتف': str(result.phone_number),
+        'رقم الهاتف': phonesAsText((result as { phones?: { value: string; sources: string[] }[] }).phones, str(result.phone_number)),
         'ملاحظات الاستيفاء': str(cl.checklist_note),
         'تاريخ رصد المناقضة': formatTimestamp(rec.search_timestamp),
       };
@@ -517,7 +519,7 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
         'تأشيرة وارد التأمينات': str(cl.insurance_status || 'تم التوريد'),
         'الشركة (الشركة)': str(rec.company_account),
         'الوظيفة': str(result.job_title),
-        'رقم الهاتف': str(result.phone_number),
+        'رقم الهاتف': phonesAsText((result as { phones?: { value: string; sources: string[] }[] }).phones, str(result.phone_number)),
         'تاريخ ووقت الإجراء': formatTimestamp(rec.search_timestamp),
       };
     });
@@ -608,7 +610,7 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
         'الوظيفة في التأمينات': str(result.insurance_job_title),
         'الوظيفة الفعلية': str(result.job_title),
         'الشركة (الشركة)': str(rec.company_account),
-        'رقم الهاتف': str(result.phone_number),
+        'رقم الهاتف': phonesAsText((result as { phones?: { value: string; sources: string[] }[] }).phones, str(result.phone_number)),
         'الحالة التأمينية': str(cl.insurance_status || rec.insurance_status || 'تم التجهيز'),
         'تاريخ بداية الاشتراك (س١)': s1StartDate,
         'جاهزية س١': str(s1Info.status === 'calculated' ? `جاهز (${s1StartDate})` : s1Info.recordedDate ? `مسجل (${s1StartDate})` : 'لا توجد قيمة مسجلة'),
@@ -668,7 +670,7 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
         'أيام الحضور': str(rec.attendance_days),
         'مستقيل؟': rec.has_resignation ? 'نعم' : 'لا',
         'أول ظهور مشترك': fullDate(rec.first_both_month),
-        'رقم الهاتف': str(result.phone_number),
+        'رقم الهاتف': phonesAsText((result as { phones?: { value: string; sources: string[] }[] }).phones, str(result.phone_number)),
         'وقت وتاريخ الإجراء': formatTimestamp(rec.search_timestamp),
       };
     });

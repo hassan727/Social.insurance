@@ -1,5 +1,6 @@
 'use client';
 import { dmy } from '@/lib/dates';
+import { displayPhone, phonesAsText } from '@/lib/sheetFields';
 import DataTable from '@/components/ui/DataTable';
 import ActivityBadge, { type ActivityInfo } from '@/components/ActivityBadge';
 import CopyValue from '@/components/CopyValue';
@@ -533,7 +534,7 @@ export default function EmployeesListPage() {
                   {emp.phone_number ? (
                     <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
                       <Phone style={{ width: 12, height: 12, color: 'var(--ink-4)', flexShrink: 0 }} />
-                      <CopyPill text={emp.phone_number} label="رقم الهاتف" />
+                      <CopyPill text={phonesAsText((emp as unknown as { phones?: { value: string; sources: string[] }[] }).phones, emp.phone_number)} label="رقم الهاتف" />
                     </div>
                   ) : (
                     <span style={{ fontSize: 11, color: 'var(--ink-3)' }}>لا يوجد هاتف</span>
@@ -732,7 +733,7 @@ export default function EmployeesListPage() {
                   {emp.phone_number && (
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4, borderTop: '1px solid var(--ink-wash-3)' }}>
                       <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>الهاتف:</span>
-                      <CopyPill text={emp.phone_number} label="الهاتف" />
+                      <CopyPill text={phonesAsText((emp as unknown as { phones?: { value: string; sources: string[] }[] }).phones, emp.phone_number)} label="الهاتف" />
                     </div>
                   )}
 
