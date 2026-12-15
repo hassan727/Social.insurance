@@ -109,7 +109,7 @@ export async function GET(
       const rd = (row.row_data ?? {}) as Record<string, unknown>;
       const basis = String(rd.nid_match_basis ?? '').trim().toLowerCase();
       const written = String(rd.nid_as_written ?? '').trim();
-      const note = written && written !== '0' ? `الرقم القومي كما هو مكتوب في الشيت: ${written}` : null;
+      const note = written && written !== '0' ? `الرقم القومي كما هو مكتوب في الورقة: ${written}` : null;
       if (basis === 'code_and_name') return { method: 'code_and_name', note };
       if (basis === 'unique_name' || basis === 'name') return { method: 'name_only', note };
       if (basis === 'nid' || basis === 'national_id') return { method: 'nid_exact', note };
@@ -162,7 +162,7 @@ export async function GET(
 
     const completenessFields: { label: string; master: unknown; sheet: string | null }[] = [
       { label: 'الرقم القومي', master: employee.national_id, sheet: fromSheets(['الرقم القومى', 'الرقم القومي']) },
-      { label: 'الرقم الوظيفي', master: employee.employee_code, sheet: fromSheets(['الكود']) },
+      { label: 'الكود', master: employee.employee_code, sheet: fromSheets(['الكود']) },
       { label: 'الوظيفة', master: employee.current_job_title, sheet: fromSheets(['الوظيفه', 'الوظيفة', 'الوظيفه في التامينات', 'الوظيفة في التأمينات']) },
       { label: 'المنطقة', master: employee.current_region, sheet: fromSheets(['الموقع', 'الموقع الفعلى', 'المنطقه', 'المنطقة']) },
       { label: 'تاريخ التعيين', master: employee.hire_date, sheet: fromSheets(['تاريخ استلام العمل', 'تاريخ بدايه الاشتراك', 'تاريخ بداية الاشتراك']) },

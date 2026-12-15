@@ -298,7 +298,7 @@ export default function EmployeesListPage() {
             type="text"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="بحث بالاسم الكامل، الرقم القومي (14 رقمًا)، الرقم الوظيفي، أو الرقم التأميني..."
+            placeholder="بحث بالاسم الكامل، الرقم القومي (14 رقمًا)، الكود، أو الرقم التأميني..."
             style={{
               width: '100%',
               padding: '11px 40px 11px 36px',
@@ -442,7 +442,7 @@ export default function EmployeesListPage() {
           columns={[
             {
               key: 'employee_code',
-              label: 'الرقم الوظيفي / الشركة',
+              label: 'الكود / الشركة',
               width: '15%',
               sortable: true,
               render: (emp) => (
@@ -885,7 +885,7 @@ export default function EmployeesListPage() {
                 <div style={{ padding: 12, borderRadius: 12, background: 'var(--shadow-wash)', border: '1px solid var(--ink-wash-5)' }}>
                   <div style={{ fontWeight: 800, color: 'var(--primary)', marginBottom: 6, fontSize: 12 }}>1. الهوية الأساسية (3 حقول = 21.4%)</div>
                   <ul style={{ margin: 0, paddingRight: 16, fontSize: 11, color: 'var(--ink-3)', lineHeight: 1.6 }}>
-                    <li>الرقم الوظيفي (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>employee_code</code>)</li>
+                    <li>الكود (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>employee_code</code>)</li>
                     <li>الرقم القومي 14 رقم (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>national_id</code>)</li>
                     <li>اسم الموظف الرباعي (<code style={{ color: 'var(--ink-1)', fontFamily: 'monospace' }}>employee_name</code>)</li>
                   </ul>

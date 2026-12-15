@@ -144,7 +144,7 @@ export async function importPrintWorkbook(
   const XLSX = await import('xlsx');
   const wb = XLSX.read(buffer, { type: 'buffer', cellDates: false });
   const sheetName = wb.SheetNames[0];
-  if (!sheetName) throw new Error('الملف مفيهوش أي شيت');
+  if (!sheetName) throw new Error('الملف مفيهوش أي ورقة');
   const sheet = wb.Sheets[sheetName];
   const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, raw: true, defval: null });
   const parsed = parsePrintSheet(matrix as unknown[][]);

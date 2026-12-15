@@ -520,7 +520,7 @@ export default function ReportsPage() {
                 </div>
                 <div>
                   <h1 style={{ fontSize: '1.6rem', fontWeight: 800, margin: 0, color: 'var(--ink-0)' }}>
-                    مركز التقارير والاستدعاء وقوالب الشيتات الذكية
+                    مركز التقارير والاستدعاء وقوالب الورقةات الذكية
                   </h1>
                   <span style={{ fontSize: '0.85rem', color: 'var(--ink-3)' }}>
                     استخراج وتحليل وتصدير تقارير الأجور والـ خطاب الموارد البشرية والمطابقة القانونية
@@ -645,7 +645,7 @@ export default function ReportsPage() {
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 4 }}>
                 <span style={{ fontSize: 15, fontWeight: 900, color: 'var(--ink-0)' }}>
-                  الربط وتقارير الـ 13 شيت
+                  الربط وتقارير الـ 13 ورقة
                 </span>
                 {activeReportsView === 'cross_sheet' && (
                   <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: 'var(--primary)', color: 'var(--white)' }}>نشط</span>
@@ -705,7 +705,7 @@ export default function ReportsPage() {
                 </span>
               </div>
               <p style={{ margin: 0, fontSize: 12, color: activeReportsView === 'official_print_audit' ? 'var(--danger)' : 'var(--ink-3)' }}>
-                كشف التعارض الوظيفي، وتعديل المهن، وتصدير شيتات التأمينات
+                كشف التعارض الوظيفي، وتعديل المهن، وتصدير ورقات التأمينات
               </p>
             </div>
           </button>
@@ -736,7 +736,7 @@ export default function ReportsPage() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: '1rem' }}>
             <DatabaseZap style={{ width: 18, height: 18, color: 'var(--info)' }} />
             <span style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--ink-0)' }}>
-              حالة الشيتات المتوفرة في قاعدة البيانات
+              حالة الورقةات المتوفرة في قاعدة البيانات
             </span>
             <span style={{ fontSize: '0.75rem', color: 'var(--ink-4)', marginRight: 4 }}>
               {logsLoading ? 'جاري التحميل...' : ''}
@@ -830,7 +830,7 @@ export default function ReportsPage() {
                             month: mNum, year: REPORT_YEAR,
                             label: `مرتبات ${MONTH_NAMES[mNum]} ${REPORT_YEAR}`,
                           })}
-                          title={`حذف شيت مرتبات ${MONTH_NAMES[mNum]}`}
+                          title={`حذف ورقة مرتبات ${MONTH_NAMES[mNum]}`}
                           style={{
                             display: 'inline-flex', alignItems: 'center', gap: 2,
                             padding: '2px 6px', borderRadius: 6, border: '1px solid var(--danger-a3)',
@@ -849,7 +849,7 @@ export default function ReportsPage() {
                             month: mNum, year: REPORT_YEAR,
                             label: `تأمينات ${MONTH_NAMES[mNum]} ${REPORT_YEAR}`,
                           })}
-                          title={`حذف شيت تأمينات ${MONTH_NAMES[mNum]}`}
+                          title={`حذف ورقة تأمينات ${MONTH_NAMES[mNum]}`}
                           style={{
                             display: 'inline-flex', alignItems: 'center', gap: 2,
                             padding: '2px 6px', borderRadius: 6, border: '1px solid var(--danger-a3)',
@@ -865,7 +865,7 @@ export default function ReportsPage() {
                         <button
                           onClick={() => handleGenerateInsurance(mNum)}
                           disabled={generateLoading}
-                          title={`توليد شيت تأمينات شهر ${MONTH_NAMES[mNum]} من واقع المرتبات`}
+                          title={`توليد ورقة تأمينات شهر ${MONTH_NAMES[mNum]} من واقع المرتبات`}
                           style={{
                             display: 'inline-flex', alignItems: 'center', gap: 2,
                             padding: '2px 6px', borderRadius: 6, border: '1px solid var(--sky-a4)',
@@ -1067,7 +1067,7 @@ export default function ReportsPage() {
                   })}
                 </select>
                 <div style={{ fontSize: '0.72rem', color: 'var(--ink-3)', marginTop: 4, paddingRight: 4 }}>
-                  حالة الشهر المختار: {monthlyStatus[month]?.insurance ? 'التأمينات متوفرة ومطابقة' : 'شيت التأمينات يحتاج توليد أو رفع'}
+                  حالة الشهر المختار: {monthlyStatus[month]?.insurance ? 'التأمينات متوفرة ومطابقة' : 'ورقة التأمينات يحتاج توليد أو رفع'}
                 </div>
               </div>
             ) : currentConfig.periodType === 'quarter' ? (
@@ -1196,7 +1196,7 @@ export default function ReportsPage() {
                     opacity: generateLoading ? 0.7 : 1,
                     animation: 'pulse 2s infinite',
                   }}
-                  title={`توليد وحفظ شيت تأمينات شهر ${MONTH_NAMES[month]} من واقع كشف المرتبات وتاريخ التأمينات`}
+                  title={`توليد وحفظ ورقة تأمينات شهر ${MONTH_NAMES[month]} من واقع كشف المرتبات وتاريخ التأمينات`}
                 >
                   <Sparkles style={{ width: 18, height: 18, animation: generateLoading ? 'spin 1s linear infinite' : 'none' }} />
                   {generateLoading ? 'جاري التوليد...' : `⚡ توليد تأمينات ${MONTH_NAMES[month]}`}
@@ -1236,10 +1236,10 @@ export default function ReportsPage() {
                   opacity: exportingTemplate ? 0.7 : 1,
                   transition: 'all 0.2s',
                 }}
-                title="تصدير شيت فارغ برؤوس الأعمدة الرسمية لإدخال البيانات فيه"
+                title="تصدير ورقة فارغ برؤوس الأعمدة الرسمية لإدخال البيانات فيه"
               >
                 <FileDown style={{ width: 18, height: 18, animation: exportingTemplate ? 'spin 1s linear infinite' : 'none' }} />
-                {exportingTemplate ? 'جاري تصدير القالب...' : 'تصدير شيت قالب فارغ'}
+                {exportingTemplate ? 'جاري تصدير القالب...' : 'تصدير ورقة قالب فارغ'}
               </button>
             </div>
           </div>
@@ -1358,7 +1358,7 @@ export default function ReportsPage() {
               <Search style={{ position: 'absolute', right: 12, top: 10, width: 18, height: 18, color: 'var(--ink-4)' }} />
               <input
                 type="text"
-                placeholder="بحث بالرقم الوظيفي، الاسم، الرقم القومي، الوظيفة..."
+                placeholder="بحث بالكود، الاسم، الرقم القومي، الوظيفة..."
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
@@ -1538,7 +1538,7 @@ export default function ReportsPage() {
                     <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: 'var(--ink-0)', display: 'flex', alignItems: 'center', gap: 8 }}>
                       تقرير مقارنة الفاتورة التأمينية بالشهر السابق ورصد الفروقات
                       <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '2px 8px', borderRadius: 9999, background: 'var(--sky-a15)', color: 'var(--info)' }}>
-                        بنهاية نفس الشيت
+                        بنهاية نفس الورقة
                       </span>
                     </h3>
                     <p style={{ margin: '3px 0 0', fontSize: '0.8rem', color: 'var(--ink-3)' }}>
@@ -1747,7 +1747,7 @@ export default function ReportsPage() {
                 هل أنت متأكد من حذف بيانات <strong style={{ color: 'var(--danger)' }}>{deleteModal.label}</strong> بشكل كامل من قاعدة البيانات؟
               </p>
               <p style={{ margin: '0.5rem 0 0', color: 'var(--ink-3)', fontSize: '0.8rem' }}>
-                سيتم حذف جميع سجلات هذا الشيت وسجل الاستيراد الخاص به. يمكنك إعادة الاستيراد لاحقاً.
+                سيتم حذف جميع سجلات هذا الورقة وسجل الاستيراد الخاص به. يمكنك إعادة الاستيراد لاحقاً.
               </p>
             </div>
 

@@ -7,8 +7,8 @@ import { normCode } from './monthLighting';
  * order, so a code that exists in the row is never lost to a header name.
  */
 export const EMPLOYEE_CODE_HEADERS = [
-  'الرقم الوظيفي',
-  'الرقم الوظيفي',
+  'الكود',
+  'الكود',
   'كود',
   'employee_code',
   'رقم الاداء',

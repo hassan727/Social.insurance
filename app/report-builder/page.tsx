@@ -23,7 +23,7 @@ interface SavedReport {
 }
 
 const AVAILABLE_FIELDS = [
-  { key: 'employee_code', label: 'الرقم الوظيفي', group: 'المعلومات الأساسية' },
+  { key: 'employee_code', label: 'الكود', group: 'المعلومات الأساسية' },
   { key: 'national_id', label: 'الرقم القومي', group: 'المعلومات الأساسية' },
   { key: 'employee_name', label: 'اسم الموظف', group: 'المعلومات الأساسية' },
   { key: 'company_account', label: 'الشركة', group: 'المعلومات الأساسية' },

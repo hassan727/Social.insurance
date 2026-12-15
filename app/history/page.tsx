@@ -207,7 +207,7 @@ export default function HistoryPage() {
 
   const handleDeduplicateSheets = async () => {
     setActionLoading('dedup_sheets');
-    const tid = toast.loading('جارٍ تنظيف الصفوف المكررة في شيتات غاز مصر...');
+    const tid = toast.loading('جارٍ تنظيف الصفوف المكررة في ورقات غاز مصر...');
     try {
       const res = await fetch('/api/database-control', {
         method: 'POST',
@@ -420,7 +420,7 @@ export default function HistoryPage() {
                         <Layers style={{ width: 20, height: 20 }} />
                       </div>
                       <div>
-                        <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>شيتات غاز مصر (الـ 13 ورقة)</h3>
+                        <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>ورقات غاز مصر (الـ 13 ورقة)</h3>
                         <span style={{ fontSize: 11, color: 'var(--ink-4)', fontFamily: 'monospace' }}>sheet_data</span>
                       </div>
                     </div>
@@ -456,11 +456,11 @@ export default function HistoryPage() {
                   </button>
 
                   <button
-                    onClick={() => setConfirmClear({ table: 'sheet_data', label: 'صفوف شيت غاز مصر المجمعة (sheet_data)', count: stats?.sheet_data.total || 0 })}
+                    onClick={() => setConfirmClear({ table: 'sheet_data', label: 'صفوف ورقة غاز مصر المجمعة (sheet_data)', count: stats?.sheet_data.total || 0 })}
                     style={{ width: '100%', padding: '10px 16px', borderRadius: 10, background: 'var(--danger-a07)', border: '1px solid var(--danger-a25-3)', color: 'var(--danger)', fontWeight: 700, fontSize: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}
                   >
                     <Trash2 style={{ width: 15, height: 15 }} />
-                    مسح شيتات غاز مصر بالكامل لإعادة الرفع النظيف
+                    مسح ورقات غاز مصر بالكامل لإعادة الرفع النظيف
                   </button>
                 </div>
               </div>

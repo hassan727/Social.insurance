@@ -92,8 +92,8 @@ export default function DataCheckPage() {
       <header style={{ marginBottom: 18 }}>
         <h1 style={{ fontSize: 26, fontWeight: 900, color: 'var(--ink-0)', margin: 0 }}>فحص البيانات</h1>
         <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-3)', margin: '6px 0 0' }}>
-          قيم مستحيلة موجودة في الشيتات نفسها: أيام حضور أكبر من أيام الشهر، وقيمة في عمود تاريخ مش تاريخ.
-          الصفحة بتقرأ بس — لا يوجد أي تعديل على الداتا أو الشيت.
+          قيم مستحيلة موجودة في الورقةات نفسها: أيام حضور أكبر من أيام الشهر، وقيمة في عمود تاريخ مش تاريخ.
+          الصفحة بتقرأ بس — لا يوجد أي تعديل على الداتا أو الورقة.
         </p>
       </header>
 
@@ -172,7 +172,7 @@ export default function DataCheckPage() {
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
               <thead>
                 <tr style={{ background: 'var(--white-tone-2)', textAlign: 'right' }}>
-                  {['الشركة', 'الشهر', 'الاسم', 'الرقم الوظيفي', 'الرقم القومي', 'العمود', 'القيمة', 'السبب', 'رقم الصف في الملف'].map((h) => (
+                  {['الشركة', 'الشهر', 'الاسم', 'الكود', 'الرقم القومي', 'العمود', 'القيمة', 'السبب', 'رقم الصف في الملف'].map((h) => (
                     <th key={h} style={{ padding: '10px 12px', fontWeight: 900, color: 'var(--ink-1)', whiteSpace: 'nowrap' }}>{h}</th>
                   ))}
                 </tr>

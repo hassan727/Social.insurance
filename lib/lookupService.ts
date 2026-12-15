@@ -1189,7 +1189,7 @@ async function resolveNidAcrossSources(
     .from('sheet_data').select('row_national_id, dynamic_sheets(sheet_name)').eq('row_code', key).limit(200);
   for (const r of (sheets || []) as Array<{ row_national_id: string | null; dynamic_sheets?: { sheet_name?: string } | { sheet_name?: string }[] | null }>) {
     const rel = Array.isArray(r.dynamic_sheets) ? r.dynamic_sheets[0] : r.dynamic_sheets;
-    candidates.push({ nationalId: r.row_national_id, source: rel?.sheet_name || 'شيت' });
+    candidates.push({ nationalId: r.row_national_id, source: rel?.sheet_name || 'ورقة' });
   }
   const { data: pay } = await supabaseService
     .from('monthly_payroll_records').select('national_id').eq('employee_code', key).limit(200);
@@ -1376,7 +1376,7 @@ export async function getEmployeeFullDetails(params: {
     // Check for code conflict within THIS person's own records only
     data.forEach((r) => {
       if (hasValidNid && r.national_id === cleanNid && employee_code && r.employee_code && r.employee_code !== employee_code) {
-        conflicts.push(`تعارض في أرقام وارد التأمين: الرقم الوظيفي المسجل (${employee_code}) يختلف عن الوارد (${r.employee_code})`);
+        conflicts.push(`تعارض في أرقام وارد التأمين: الكود المسجل (${employee_code}) يختلف عن الوارد (${r.employee_code})`);
       }
     });
   }
@@ -1601,7 +1601,7 @@ export async function getEmployeeFullDetails(params: {
     }
     lap('wave2 payroll+insurance');
   } else if (employee_name) {
-    conflicts.push('البحث بالاسم فقط لا يكفي لجلب السجلات الشهرية — يلزم الرقم القومي أو الرقم الوظيفي');
+    conflicts.push('البحث بالاسم فقط لا يكفي لجلب السجلات الشهرية — يلزم الرقم القومي أو الكود');
   }
 
   // 5. Get available imported periods — for THIS account only
@@ -1918,7 +1918,7 @@ export async function getEmployeeFullDetails(params: {
   }));
 
   // 6. شيت المنقاضات / Discrepancies
-  const discRows = sheetsByName['المنقاضات'] || sheetsByName['شيت المنقاضات'] || sheetsByName['شيت المناقضات'] || [];
+  const discRows = sheetsByName['المنقاضات'] || sheetsByName['ورقة المنقاضات'] || sheetsByName['ورقة المناقضات'] || [];
   const discrepanciesList = discRows.map((dc) => ({
     note: (dc.note as string) || (dc.NOTE as string) || (dc['ملاحظات'] as string) || 'تنبيه تدقيق',
     actualSite: (dc.actual_site as string) || (dc['الموقع الفعلى'] as string) || '',
@@ -2149,7 +2149,7 @@ export async function getEmployeeFullDetails(params: {
   // selection). Surfaced in the SAME conflicts list the profile already
   // shows — values labeled with their sources, scalar stays withheld.
   const FIELD_LABELS: Record<string, string> = {
-    employee_code: 'الرقم الوظيفي', national_id: 'الرقم القومي',
+    employee_code: 'الكود', national_id: 'الرقم القومي',
     current_job_title: 'الوظيفة', current_region: 'المنطقة',
     current_department: 'الإدارة', current_status: 'حالة العمل',
     insurance_number: 'الرقم التأميني', insurance_status: 'الحالة التأمينية',
@@ -2232,7 +2232,7 @@ export async function getEmployeeFullDetails(params: {
   const codeDisagreement = compareSourcedCodes([
     { source: 'السجل الأساسي للموظف', code: (masterEmp?.employee_code as string) || null },
     { source: 'وارد التأمينات', code: (incomingRecord?.employee_code as string) || null },
-    { source: 'شيت الريزاين', code: (resignationRecords[0]?.employee_code as string) || null },
+    { source: 'ورقة الريزاين', code: (resignationRecords[0]?.employee_code as string) || null },
     { source: 'المرتبات', code: payrollCode },
   ]);
 

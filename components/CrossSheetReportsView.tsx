@@ -59,7 +59,7 @@ const TEMPLATE_ICONS: Record<string, React.ReactNode> = {
 };
 
 const COLUMN_LABELS: Record<string, string> = {
-  employee_code: 'الرقم الوظيفي',
+  employee_code: 'الكود',
   employee_name: 'اسم الموظف',
   national_id: 'الرقم القومي',
   company_account: 'الشركة',
@@ -254,13 +254,13 @@ export default function CrossSheetReportsView() {
           <div>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 9999, background: 'var(--sky-a15)', color: 'var(--accent-sky)', fontSize: '0.75rem', fontWeight: 800, marginBottom: 8 }}>
               <Database style={{ width: 14, height: 14 }} />
-              منظومة الـ 13 شيت الموحدة
+              منظومة الـ 13 ورقة الموحدة
             </div>
             <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--surface-2)', margin: '0 0 6px 0' }}>
               تقارير الربط الذكي والرادار الرقابي الموحد
             </h2>
             <p style={{ fontSize: '0.86rem', color: 'var(--text-faint)', margin: 0, maxWidth: 680 }}>
-              استخراج البيانات المتقاطعة بين ملفات الأرشيف، الكشف الطبي، شيت المناقضات، الحسابات البنكية، والتأمينات للكشف عن الثغرات بدون الحاجة لفحص كل ملف يدوياً.
+              استخراج البيانات المتقاطعة بين ملفات الأرشيف، الكشف الطبي، ورقة المناقضات، الحسابات البنكية، والتأمينات للكشف عن الثغرات بدون الحاجة لفحص كل ملف يدوياً.
             </p>
           </div>
 
@@ -405,7 +405,7 @@ export default function CrossSheetReportsView() {
             />
             <input
               type="text"
-              placeholder="ابحث بالاسم، الرقم الوظيفي، الرقم القومي، الإدارة..."
+              placeholder="ابحث بالاسم، الكود، الرقم القومي، الإدارة..."
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);

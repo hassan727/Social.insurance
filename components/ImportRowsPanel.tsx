@@ -57,10 +57,10 @@ export default function ImportRowsPanel({ title, categoryKey, fetchRows, renderA
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [categoryKey]);
 
-  const cols = ['الورقة', 'رقم الصف', 'الرقم الوظيفي', 'الاسم', 'الرقم القومي كما في الملف', 'السبب', ...(extraColumns || []).map((c) => c.header), 'إجراء'];
+  const cols = ['الورقة', 'رقم الصف', 'الكود', 'الاسم', 'الرقم القومي كما في الملف', 'السبب', ...(extraColumns || []).map((c) => c.header), 'إجراء'];
   const action = (r: DetailRow) => renderAction(r) ?? <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>{emptyActionText}</span>;
   const nidCell = (v: string, who = '') => v ? <CopyValue value={v} label={`الرقم القومي${who ? ' لـ ' + who : ''}`} /> : <span>لا توجد قيمة مسجلة</span>;
-  const codeCell = (v: string, who = '') => v ? <CopyValue value={v} label={`الرقم الوظيفي${who ? ' لـ ' + who : ''}`} /> : <span>-</span>;
+  const codeCell = (v: string, who = '') => v ? <CopyValue value={v} label={`الكود${who ? ' لـ ' + who : ''}`} /> : <span>-</span>;
 
   return (
     <section aria-label={`الصفوف: ${title}`} style={{ margin: '8px 0 28px' }}>
@@ -107,7 +107,7 @@ export default function ImportRowsPanel({ title, categoryKey, fetchRows, renderA
         <>
           <div className="ir-table-wrap">
             <table className="ir-table" style={{ minWidth: 1100 }}>
-              <caption>صفوف التصنيف {title}. كل صف فيه الورقة ورقم الصف والرقم الوظيفي والاسم والرقم القومي والسبب.</caption>
+              <caption>صفوف التصنيف {title}. كل صف فيه الورقة ورقم الصف والكود والاسم والرقم القومي والسبب.</caption>
               <thead><tr>{cols.map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
               <tbody>
                 {rows.map((r) => (
@@ -132,7 +132,7 @@ export default function ImportRowsPanel({ title, categoryKey, fetchRows, renderA
                 <dl>
                   <dt>الورقة</dt><dd>{r.sheet}</dd>
                   <dt>رقم الصف</dt><dd>{r.row_number}</dd>
-                  <dt>الرقم الوظيفي</dt><dd>{codeCell(r.code, r.name)}</dd>
+                  <dt>الكود</dt><dd>{codeCell(r.code, r.name)}</dd>
                   <dt>الرقم القومي</dt><dd>{nidCell(r.nid_raw, r.name)}</dd>
                 </dl>
                 <p style={{ fontSize: 13, color: 'var(--ink-1)', margin: '10px 0 8px', lineHeight: 1.6 }}><strong>السبب:</strong> {r.reason}</p>

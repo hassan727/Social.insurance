@@ -111,7 +111,7 @@ export async function matchIncomingRow(params: {
           employee_id: emp.id,
           confidence: 'exact_three_keys',
           confidence_score: 1.0,
-          match_rule: 'الرقم الوظيفي + الاسم + الرقم القومي مطابقين',
+          match_rule: 'الكود + الاسم + الرقم القومي مطابقين',
           requires_review: false,
           existing_employee: emp,
         };
@@ -121,7 +121,7 @@ export async function matchIncomingRow(params: {
         employee_id: null,
         confidence: 'needs_all_three',
         confidence_score: 0,
-        match_rule: 'الرقم القومي موجود لكن الرقم الوظيفي أو الاسم مختلف — بانتظار المراجعة (لا مطابقة تلقائية)',
+        match_rule: 'الرقم القومي موجود لكن الكود أو الاسم مختلف — بانتظار المراجعة (لا مطابقة تلقائية)',
         requires_review: true,
         existing_employee: emp,
       };
@@ -164,8 +164,8 @@ export async function matchIncomingRow(params: {
           candidate_snapshot: hint as unknown as Json,
           status: 'pending',
           notes: nidContradiction
-            ? `نفس الرقم الوظيفي (${code}) لكن الرقم القومي مختلف — تلميح مراجعة فقط، المطابقة بالرقم القومي فقط`
-            : `نفس الرقم الوظيفي (${code}) — تلميح مراجعة فقط، المطابقة بالرقم القومي فقط`,
+            ? `نفس الكود (${code}) لكن الرقم القومي مختلف — تلميح مراجعة فقط، المطابقة بالرقم القومي فقط`
+            : `نفس الكود (${code}) — تلميح مراجعة فقط، المطابقة بالرقم القومي فقط`,
         })
         .select('id')
         .maybeSingle();
@@ -175,7 +175,7 @@ export async function matchIncomingRow(params: {
         confidence: 'candidate_review',
         confidence_score: 0.5,
         match_rule: nidContradiction
-          ? `نفس الرقم الوظيفي (${code}) مع رقم قومي مختلف - بانتظار المراجعة اليدوية (لا دمج تلقائي)`
+          ? `نفس الكود (${code}) مع رقم قومي مختلف - بانتظار المراجعة اليدوية (لا دمج تلقائي)`
           : `كود مشابه (${code}) - بانتظار المراجعة اليدوية (لا مطابقة تلقائية)`,
         candidate_id: insertedCandidate?.id,
         requires_review: true,

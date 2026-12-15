@@ -271,7 +271,7 @@ async function build() {
       .order('id', { ascending: true })
       .range(from, to));
   } catch (e) {
-    notes.push(`قراءة شيت الاستقالات فشلت: ${String((e as Error)?.message || e)}`);
+    notes.push(`قراءة ورقة الاستقالات فشلت: ${String((e as Error)?.message || e)}`);
   }
   for (const r of res) {
     const v = r.resignation_date;

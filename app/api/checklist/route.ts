@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
     const accountParam  = searchParams.get('account_id') ?? searchParams.get('company_account') ?? '';
 
     if (!national_id && !employee_code) {
-      return NextResponse.json({ success: false, error: 'يجب تقديم الرقم القومي أو الرقم الوظيفي' }, { status: 400 });
+      return NextResponse.json({ success: false, error: 'يجب تقديم الرقم القومي أو الكود' }, { status: 400 });
     }
 
     // The national id identifies the person. A code repeats between the two
@@ -112,7 +112,7 @@ export async function POST(request: NextRequest) {
     } = body;
 
     if (!national_id && !employee_code) {
-      return NextResponse.json({ success: false, error: 'يجب تقديم الرقم القومي أو الرقم الوظيفي' }, { status: 400 });
+      return NextResponse.json({ success: false, error: 'يجب تقديم الرقم القومي أو الكود' }, { status: 400 });
     }
 
     const now = new Date().toISOString();
@@ -155,7 +155,7 @@ export async function POST(request: NextRequest) {
         .neq('national_id', national_id)
         .limit(1);
       if (codeOthers && codeOthers.length > 0) {
-        sideEffects.push('تنبيه: الرقم الوظيفي مسجّل لموظف آخر برقم قومي مختلف — تم الاعتماد على الرقم القومي فقط');
+        sideEffects.push('تنبيه: الكود مسجّل لموظف آخر برقم قومي مختلف — تم الاعتماد على الرقم القومي فقط');
       }
     }
 
@@ -220,7 +220,7 @@ export async function POST(request: NextRequest) {
     if (insurance_status === 'مناقضة') {
       // Find the dynamic_sheets row for شيت المنقاضات (account-scoped)
       const { sheet: discSheet, warning: discWarn } = await resolveSheetForEmployee({
-        or: 'sheet_name.eq.شيت المنقاضات,sheet_name.eq.المنقاضات',
+        or: 'sheet_name.eq.ورقة المنقاضات,sheet_name.eq.المنقاضات',
       });
 
       if (discSheet) {
@@ -250,7 +250,7 @@ export async function POST(request: NextRequest) {
             .from('sheet_data')
             .update({ row_data: discRowData, updated_at: now })
             .eq('id', existingDisc.id);
-          sideEffects.push('تم تحديث سجل الموظف في شيت المناقضات');
+          sideEffects.push('تم تحديث سجل الموظف في ورقة المناقضات');
         } else {
           await supabaseService
             .from('sheet_data')
@@ -262,10 +262,10 @@ export async function POST(request: NextRequest) {
               is_latest:       true,
               created_at:      now,
             });
-          sideEffects.push('تمت إضافة الموظف إلى شيت المناقضات');
+          sideEffects.push('تمت إضافة الموظف إلى ورقة المناقضات');
         }
       } else if (validNid) {
-        sideEffects.push(discWarn ?? 'تنبيه: لم يتم العثور على شيت المناقضات في قاعدة البيانات (يمكن استيراده أولاً)');
+        sideEffects.push(discWarn ?? 'تنبيه: لم يتم العثور على ورقة المناقضات في قاعدة البيانات (يمكن استيراده أولاً)');
       }
     }
 
@@ -301,7 +301,7 @@ export async function POST(request: NextRequest) {
             .from('sheet_data')
             .update({ row_data: incRowData, updated_at: now })
             .eq('id', existingInc.id);
-          sideEffects.push('تم تحديث حالة الموظف في شيت أرقام وارد التأمين');
+          sideEffects.push('تم تحديث حالة الموظف في ورقة أرقام وارد التأمين');
         } else {
           await supabaseService
             .from('sheet_data')
@@ -313,7 +313,7 @@ export async function POST(request: NextRequest) {
               is_latest:       true,
               created_at:      now,
             });
-          sideEffects.push('تمت إضافة الموظف إلى شيت أرقام وارد التأمين');
+          sideEffects.push('تمت إضافة الموظف إلى ورقة أرقام وارد التأمين');
         }
       }
     }
@@ -366,7 +366,7 @@ export async function POST(request: NextRequest) {
             .from('sheet_data')
             .update({ row_data: updatedRowData, updated_at: now })
             .eq('id', archRow.id);
-          sideEffects.push('تم تحديث حالة وثائق التوريد في شيت Archives');
+          sideEffects.push('تم تحديث حالة وثائق التوريد في ورقة Archives');
         } else {
           await supabaseService
             .from('sheet_data')
@@ -378,7 +378,7 @@ export async function POST(request: NextRequest) {
               is_latest:       true,
               created_at:      now,
             });
-          sideEffects.push('تم إنشاء سجل موثق للموظف في شيت Archives');
+          sideEffects.push('تم إنشاء سجل موثق للموظف في ورقة Archives');
         }
       }
     }
@@ -451,7 +451,7 @@ export async function POST(request: NextRequest) {
       }
 
       if (employeeAccountId !== null) {
-        sideEffects.push(`تم تأشير س٦ كـ "${resStateLabel}" للموظف في شيت RES.`);
+        sideEffects.push(`تم تأشير س٦ كـ "${resStateLabel}" للموظف في ورقة RES.`);
       }
     }
 
@@ -491,7 +491,7 @@ export async function POST(request: NextRequest) {
             .from('sheet_data')
             .update({ row_data: newRowData, updated_at: now })
             .eq('id', existingNew.id);
-          sideEffects.push('تم تحديث بيانات الموظف في شيت New (الموظفين الجدد)');
+          sideEffects.push('تم تحديث بيانات الموظف في ورقة New (الموظفين الجدد)');
         } else {
           await supabaseService
             .from('sheet_data')
@@ -503,7 +503,7 @@ export async function POST(request: NextRequest) {
               is_latest:       true,
               created_at:      now,
             });
-          sideEffects.push('تمت إضافة الموظف بنجاح إلى شيت New (الموظفين الجدد)');
+          sideEffects.push('تمت إضافة الموظف بنجاح إلى ورقة New (الموظفين الجدد)');
         }
       }
     }
@@ -536,7 +536,7 @@ export async function POST(request: NextRequest) {
               _action_date:   now,
             },
           });
-        sideEffects.push(`تم إضافة طلب "${request_type}" إلى شيت Requests`);
+        sideEffects.push(`تم إضافة طلب "${request_type}" إلى ورقة Requests`);
       }
     }
 

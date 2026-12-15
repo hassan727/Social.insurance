@@ -39,7 +39,7 @@ function columnsOf(rows: AssistantRow[]): string[] {
 const COLUMN_LABELS: Record<string, string> = {
   account: 'Account',
   employees: 'عدد الموظفين',
-  employee_code: 'الرقم الوظيفي',
+  employee_code: 'الكود',
   employee_name: 'الاسم',
   company_account: 'Account',
   current_status: 'حالة العمل',

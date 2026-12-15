@@ -370,7 +370,7 @@ const SHEET_NAME_AR: Record<string, string> = {
 
 const LINK_META: Record<string, { label: string; color: string; bg: string; border: string }> = {
   nid_exact: { label: 'مطابقة بالرقم القومي', color: 'var(--success)', bg: 'var(--success-wash)', border: 'var(--success-line)' },
-  code_and_name: { label: 'مطابقة بالرقم الوظيفي والاسم', color: 'var(--warn)', bg: 'var(--danger-a08-2)', border: 'var(--danger-a25-2)' },
+  code_and_name: { label: 'مطابقة بالكود والاسم', color: 'var(--warn)', bg: 'var(--danger-a08-2)', border: 'var(--danger-a25-2)' },
   name_only: { label: 'مطابقة بالاسم فقط', color: 'var(--danger)', bg: 'var(--danger-a07)', border: 'var(--danger-a25-3)' },
   unknown: { label: 'طريقة الربط غير مسجلة', color: 'var(--ink-3)', bg: 'var(--ink-wash-4)', border: 'var(--ink-wash-7)' },
 };
@@ -529,7 +529,7 @@ export default function EmployeeProfilePage({
     return true;
   }));
   const FIELD_LABELS: Record<string, string> = {
-    employee_code: 'الرقم الوظيفي', national_id: 'الرقم القومي',
+    employee_code: 'الكود', national_id: 'الرقم القومي',
     current_job_title: 'الوظيفة', current_region: 'المنطقة',
     current_department: 'الإدارة', current_status: 'حالة العمل',
     insurance_number: 'الرقم التأميني', insurance_status: 'الحالة التأمينية',
@@ -566,7 +566,7 @@ export default function EmployeeProfilePage({
 
   const TABS = [
     { id: 'overview', label: 'نظرة عامة', icon: <User style={{ width: 13, height: 13 }} /> },
-    { id: 'sheets', label: `بيانات الشيتات`, badge: meta.total_sheets_with_data, icon: <Layers style={{ width: 13, height: 13 }} /> },
+    { id: 'sheets', label: `بيانات الورقةات`, badge: meta.total_sheets_with_data, icon: <Layers style={{ width: 13, height: 13 }} /> },
     { id: 'history', label: 'سجل التغييرات', badge: meta.total_history_entries, icon: <Clock style={{ width: 13, height: 13 }} /> },
   ] as const;
 
@@ -629,7 +629,7 @@ export default function EmployeeProfilePage({
                 <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'var(--ink-3)' }}>
                   <Hash style={{ width: 12, height: 12 }} />
                   <span style={{ fontFamily: "'JetBrains Mono', monospace", fontWeight: 700, color: 'var(--primary)' }}>{emp.employee_code ?? 'لا توجد قيمة مسجلة'}</span>
-                  <CopyBtn value={emp.employee_code} label="الرقم الوظيفي" />
+                  <CopyBtn value={emp.employee_code} label="الكود" />
                 </span>
                 <span style={{ fontSize: 12, color: 'var(--ink-3)', fontWeight: 700 }}>
                   {emp.company_account === 'E.G' ? '🏢 E.G' : emp.company_account === 'm.g' ? '🏗️ m.g' : emp.company_account}
@@ -725,7 +725,7 @@ export default function EmployeeProfilePage({
             <SectionCard title="بيانات الهوية" icon={<User style={{ width: 14, height: 14 }} />} color="var(--primary)">
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 <InfoRow label="الرقم القومي" value={cv('national_id', emp.national_id)} mono icon={<Hash style={{ width: 9, height: 9 }} />} accent={ca('national_id', 'var(--primary)')} />
-                <InfoRow label="الرقم الوظيفي" value={cv('employee_code', emp.employee_code)} mono accent={ca('employee_code', 'var(--primary)')} />
+                <InfoRow label="الكود" value={cv('employee_code', emp.employee_code)} mono accent={ca('employee_code', 'var(--primary)')} />
                 <InfoRow label="Account" value={emp.company_account} />
                 <InfoRow label="حالة العمل" value={emp.resolved?.activityLabel ?? 'لا توجد قيمة مسجلة'} accent={ca('current_status')} />
               </div>
@@ -788,7 +788,7 @@ export default function EmployeeProfilePage({
             {Object.keys(sheet_data).length === 0 && (
               <div style={{ textAlign: 'center', padding: 60, color: 'var(--ink-4)' }}>
                 <Database style={{ width: 40, height: 40, opacity: 0.3, margin: '0 auto 12px' }} />
-                <div style={{ fontSize: 14 }}>لم يتم استيراد بيانات هذا الموظف من أي شيت بعد</div>
+                <div style={{ fontSize: 14 }}>لم يتم استيراد بيانات هذا الموظف من أي ورقة بعد</div>
               </div>
             )}
           </div>

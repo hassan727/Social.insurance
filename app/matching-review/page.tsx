@@ -249,7 +249,7 @@ export default function MatchingReviewPage() {
                     <div style={{ background: 'var(--surface-2)', border: '1px solid var(--ink-wash-4)', borderRadius: 14, padding: 16 }}>
                       <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--info)', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
                         <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--info)' }} />
-                        البيانات الواردة في الشيت
+                        البيانات الواردة في الورقة
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
                         <div>
@@ -257,8 +257,8 @@ export default function MatchingReviewPage() {
                           <span style={{ fontWeight: 800, color: 'var(--white)' }}>{c.raw_name || 'لا توجد قيمة مسجلة'}</span>
                         </div>
                         <div>
-                          <span style={{ color: 'var(--ink-3)' }}>الرقم الوظيفي: </span>
-                          <span style={{ fontWeight: 700, color: 'var(--ink-1)' }}><CopyValue value={c.raw_code} label="الرقم الوظيفي" /></span>
+                          <span style={{ color: 'var(--ink-3)' }}>الكود: </span>
+                          <span style={{ fontWeight: 700, color: 'var(--ink-1)' }}><CopyValue value={c.raw_code} label="الكود" /></span>
                         </div>
                         <div>
                           <span style={{ color: 'var(--ink-3)' }}>الرقم القومي: </span>
@@ -297,9 +297,9 @@ export default function MatchingReviewPage() {
                             <span style={{ fontWeight: 800, color: 'var(--white)' }}>{emp.employee_name}</span>
                           </div>
                           <div>
-                            <span style={{ color: 'var(--ink-3)' }}>الرقم الوظيفي والشركة: </span>
+                            <span style={{ color: 'var(--ink-3)' }}>الكود والشركة: </span>
                             <span style={{ fontFamily: 'monospace', fontWeight: 700, color: 'var(--success)' }}>
-                              [{emp.company_account}] <CopyValue value={emp.employee_code} label="الرقم الوظيفي" />
+                              [{emp.company_account}] <CopyValue value={emp.employee_code} label="الكود" />
                             </span>
                           </div>
                           <div>

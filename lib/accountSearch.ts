@@ -352,7 +352,7 @@ export async function resolveFailingNationalId(
       if (id.length !== 14 || !checkNationalId(id).ok) continue;
       const rel = Array.isArray(r.dynamic_sheets) ? r.dynamic_sheets[0] : r.dynamic_sheets;
       const row = tally.get(id) ?? { count: 0, sources: new Set<string>() };
-      row.count += 1; row.sources.add(rel?.sheet_name || 'شيت'); tally.set(id, row);
+      row.count += 1; row.sources.add(rel?.sheet_name || 'ورقة'); tally.set(id, row);
     }
     const { data: p2 } = await supabaseService
       .from('monthly_payroll_records').select('national_id').eq('employee_code', code).limit(200);

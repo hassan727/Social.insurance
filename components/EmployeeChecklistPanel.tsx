@@ -586,7 +586,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
       <div style={{ borderRadius: 14, overflow: 'hidden', border: `1px solid ${hasResignation ? 'var(--pink-a4)' : 'var(--ink-wash-5)'}` }}>
         <SectionHeader
           icon={FileCheck}
-          title="شيت الاستقالات — س٦ والتوريد"
+          title="ورقة الاستقالات — س٦ والتوريد"
           badge={hasResignation ? 'مسجل في RES' : state.res_ready_for_s6 ? 'جاهز للتوريد' : 'لا توجد استقالة مسجلة'}
           badgeColor={hasResignation || state.res_ready_for_s6 ? 'var(--danger)' : 'var(--success)'}
           expanded={openSections.res}
@@ -729,7 +729,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
       <div style={{ borderRadius: 14, overflow: 'hidden', border: `1px solid ${state.add_to_new_sheet ? 'var(--sky-a5)' : 'var(--ink-wash-5)'}` }}>
         <SectionHeader
           icon={UserPlus}
-          title="شيت الموظفين الجدد — إضافة / تحديث"
+          title="ورقة الموظفين الجدد — إضافة / تحديث"
           badge={state.add_to_new_sheet ? 'مؤشر للإضافة' : undefined}
           badgeColor="var(--info)"
           expanded={openSections.newEmp}
@@ -761,7 +761,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
               </div>
               <div>
                 <div style={{ fontSize: 13, fontWeight: 800, color: state.add_to_new_sheet ? 'var(--info)' : 'var(--ink-2)' }}>
-                  تأشير لإضافة / تحديث الموظف في شيت الجدد للموظفين الجدد
+                  تأشير لإضافة / تحديث الموظف في ورقة الجدد للموظفين الجدد
                 </div>
               </div>
             </label>
@@ -796,7 +796,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
                 />
               </div>
               <div>
-                <label style={{ fontSize: 11, color: 'var(--ink-4)', display: 'block', marginBottom: 4, fontWeight: 700 }}>الرقم الوظيفي</label>
+                <label style={{ fontSize: 11, color: 'var(--ink-4)', display: 'block', marginBottom: 4, fontWeight: 700 }}>الكود</label>
                 <input
                   type="text"
                   value={state.new_employee_data.code}
@@ -851,7 +851,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
       <div style={{ borderRadius: 14, overflow: 'hidden', border: '1px solid var(--ink-wash-5)' }}>
         <SectionHeader
           icon={FileText}
-          title="إضافة طلب — شيت الطلبات"
+          title="إضافة طلب — ورقة الطلبات"
           badge={details.unifiedProfile?.requests?.length ? `${details.unifiedProfile.requests.length} طلب موجود` : undefined}
           badgeColor="var(--warn)"
           expanded={openSections.requests}

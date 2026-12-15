@@ -26,7 +26,7 @@ export async function DELETE(request: Request) {
 
     if (!source_type || !period_year || !period_month) {
       return NextResponse.json(
-        { error: 'يجب تحديد نوع الشيت (source_type) والسنة (period_year) والشهر (period_month)' },
+        { error: 'يجب تحديد نوع الورقة (source_type) والسنة (period_year) والشهر (period_month)' },
         { status: 400 }
       );
     }
@@ -52,7 +52,7 @@ export async function DELETE(request: Request) {
 
     if (source_type !== 'monthly_payroll' && source_type !== 'monthly_insurance') {
       return NextResponse.json(
-        { error: 'نوع الشيت غير مدعوم للحذف. يُسمح فقط بـ monthly_payroll أو monthly_insurance' },
+        { error: 'نوع الورقة غير مدعوم للحذف. يُسمح فقط بـ monthly_payroll أو monthly_insurance' },
         { status: 400 }
       );
     }
@@ -96,7 +96,7 @@ export async function DELETE(request: Request) {
     return NextResponse.json({
       success: true,
       deletedRecords: deletedCount ?? 0,
-      message: `تم حذف شيت ${sheetLabel} شهر ${monthNames[period_month] || period_month} ${period_year} بنجاح. (${deletedCount ?? 0} سجل محذوف)`,
+      message: `تم حذف ورقة ${sheetLabel} شهر ${monthNames[period_month] || period_month} ${period_year} بنجاح. (${deletedCount ?? 0} سجل محذوف)`,
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'حدث خطأ غير متوقع أثناء الحذف';

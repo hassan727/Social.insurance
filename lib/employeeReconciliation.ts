@@ -462,7 +462,7 @@ export function buildResolvedState(
     .filter((x) => x.value && x.value !== '—');
   const sheetStatus = latestFact(statusFacts)?.value ?? null;
 
-  const printRows = rows.filter((r) => String(r.form_type || '').includes('برنت'));
+  const printRows = rows.filter((r) => String(r.form_type || '').includes('بيان التأمينات الاجتماعية'));
   if (printRows.length) {
     insurance = {
       state: 'insured',

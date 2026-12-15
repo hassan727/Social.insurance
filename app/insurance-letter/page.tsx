@@ -126,7 +126,7 @@ export default async function InsuranceLetterPage({
                 <p style={line}>تحريرا في :  {today}</p>
                 <p style={line}>المدير المسؤول / ……………………  (توقيع)</p>
                 <p style={{ fontSize: 10, color: 'var(--ink-4)', marginTop: 10 }}>
-                  الرقم الوظيفي {d.code}{m ? '' : ' — غير موجود في السجل الأساسي للموظف'} · س١ {s1 ? 'من السجل الأساسي للموظف' : 'غير موجود في السجل الأساسي للموظف، تُرك فارغًا'}
+                  الكود {d.code}{m ? '' : ' — غير موجود في السجل الأساسي للموظف'} · س١ {s1 ? 'من السجل الأساسي للموظف' : 'غير موجود في السجل الأساسي للموظف، تُرك فارغًا'}
                 </p>
               </div>
               {/* eslint-disable-next-line @next/next/no-img-element */}

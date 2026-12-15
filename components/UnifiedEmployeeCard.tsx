@@ -326,7 +326,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
               title="صالح تعني أن شكل الرقم سليم فقط، وليست تأكيدًا أن الرقم يخص هذا الموظف">
               <span>{nidState.text}</span>
             </div>
-            <CopyableBadge label="الرقم الوظيفي" value={eff('employee_code', details.identifiers.employee_code)} mono accent="var(--primary)" source={src('employee_code')} />
+            <CopyableBadge label="الكود" value={eff('employee_code', details.identifiers.employee_code)} mono accent="var(--primary)" source={src('employee_code')} />
             <CopyableBadge label="الرقم التأميني" value={eff('insurance_number', soc?.insuranceNumber || (details.incomingInsurance.record?.insurance_number as string))} mono accent="var(--success)" source={src('insurance_number')} />
             <CopyableBadge label="الوظيفة الفعلية (بالشركة)" value={eff('current_job_title', u?.jobTitle || (details.incomingInsurance.record?.job_title as string))} source={src('current_job_title')} />
             <CopyableBadge label="الوظيفة في التأمينات" value={eff('insurance_job_title', soc?.insuranceJobTitle || (details.incomingInsurance.record?.insurance_job_title as string) || 'لا توجد قيمة مسجلة')} accent="var(--violet)" source={src('insurance_job_title')} />
@@ -391,7 +391,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 12 }}>
           <CopyableBadge label="الاسم" value={eff('employee_name', u?.employeeName)} source={src('employee_name')} />
-          <CopyableBadge label="الرقم الوظيفي" value={eff('employee_code', details.identifiers.employee_code)} mono accent="var(--primary)" source={src('employee_code')} />
+          <CopyableBadge label="الكود" value={eff('employee_code', details.identifiers.employee_code)} mono accent="var(--primary)" source={src('employee_code')} />
           <CopyableBadge label="الرقم القومي" value={nidValue} mono accent="var(--info)" source={src('national_id')} />
           <CopyableBadge label="الوظيفة الفعلية" value={eff('current_job_title', u?.jobTitle)} accent="var(--ink-0)" source={src('current_job_title')} />
           <CopyableBadge label="الشركة" value={u?.companyAccount || details.incomingInsurance.company_account} mono accent="var(--success)" source={companySource} />
@@ -569,7 +569,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                   <div style={{ fontSize: 16, fontWeight: 900, color: 'var(--info)' }}>{bank.primaryBank}</div>
                 </div>
                 <div style={{ textAlign: 'left' }}>
-                  <div style={{ fontSize: 10, color: 'var(--ink-4)', fontWeight: 700, marginBottom: 4 }}>رقم الحساب البنكي / الرقم الوظيفي</div>
+                  <div style={{ fontSize: 10, color: 'var(--ink-4)', fontWeight: 700, marginBottom: 4 }}>رقم الحساب البنكي / الكود</div>
                   <CopyableBadge label="" value={bank.accountNumber} mono accent="var(--ink-0)" source={TAB_SOURCE.bank} />
                 </div>
               </div>
@@ -596,7 +596,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             </div>
           ) : (
             <div style={{ padding: '20px', textAlign: 'center', color: 'var(--ink-4)', fontSize: 12, background: 'var(--ink-wash-1)', borderRadius: 12 }}>
-              لم يتم تسجيل بيانات حساب بنكي للموظف في شيت الحساب البنكي
+              لم يتم تسجيل بيانات حساب بنكي للموظف في ورقة الحساب البنكي
             </div>
           )}
         </div>
@@ -648,7 +648,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             <div style={{ padding: '24px 16px', textAlign: 'center', background: 'var(--success-a05)', borderRadius: 12, border: '1px solid var(--success-wash)' }}>
               <CheckCircle2 style={{ width: 28, height: 28, color: 'var(--success)', margin: '0 auto 8px' }} />
               <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--success)' }}>لا توجد استقطاعات أو أحكام مسجلة للموظف</div>
-              <div style={{ fontSize: 11, color: 'var(--ink-4)', marginTop: 2 }}>لم يرد اسم الموظف في شيت الاستقطاعات والنفقات.</div>
+              <div style={{ fontSize: 11, color: 'var(--ink-4)', marginTop: 2 }}>لم يرد اسم الموظف في ورقة الاستقطاعات والنفقات.</div>
             </div>
           )}
         </div>
@@ -663,7 +663,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             </div>
             <div>
               <h3 style={{ fontSize: 16, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>
-                تدقيق المناقضات والتنبيهات الرقابية (ورقة شيت المنقاضات)
+                تدقيق المناقضات والتنبيهات الرقابية (ورقة ورقة المنقاضات)
               </h3>
               <p style={{ fontSize: 11, color: 'var(--ink-4)', margin: '2px 0 0' }}>
                 بطاقة النقابة، مؤمن خارج المؤسسة، رخص القيادة والملاحظات
@@ -700,7 +700,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
         ) : (
           <div style={{ padding: '20px 16px', textAlign: 'center', background: 'var(--success-a05)', borderRadius: 12, border: '1px solid var(--success-wash)' }}>
             <CheckCircle2 style={{ width: 28, height: 28, color: 'var(--success)', margin: '0 auto 8px' }} />
-            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--success)' }}>تم فحص شيت المناقضات — سليم</div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--success)' }}>تم فحص ورقة المناقضات — سليم</div>
             <div style={{ fontSize: 11, color: 'var(--ink-4)', marginTop: 2 }}>بطاقة النقابة والرخص والتأمين سليمة ولا تحتاج تسويات.</div>
           </div>
         )}
@@ -734,7 +734,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
           <CopyableBadge label="طريقة التوريد ومكتب التأمين" value={eff('supply_method', soc?.supplyMethod || details.incomingInsurance.record?.supply_method || 'لا توجد قيمة مسجلة')} source={src('supply_method')} />
           {workIns && (
             <>
-              <CopyableBadge label="الأجر الشامل (شيت التأمينات)" value={formatEgp(workIns.totalSalary)} mono accent="var(--warn)" />
+              <CopyableBadge label="الأجر الشامل (ورقة التأمينات)" value={formatEgp(workIns.totalSalary)} mono accent="var(--warn)" />
             </>
           )}
         </div>
@@ -773,7 +773,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
             <FileText style={{ width: 18, height: 18, color: 'var(--info)' }} />
             <h3 style={{ fontSize: 15, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>
-              كل الشيتات التي يظهر فيها الموظف ({(u?.allSheets || []).length})
+              كل الورقةات التي يظهر فيها الموظف ({(u?.allSheets || []).length})
             </h3>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

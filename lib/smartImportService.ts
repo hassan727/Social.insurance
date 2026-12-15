@@ -685,7 +685,7 @@ export async function importSheet(
       .limit(500);
     for (const r of (sheetRows ?? []) as Array<{ row_national_id: string | null; dynamic_sheets?: { sheet_name?: string } | { sheet_name?: string }[] }>) {
       const rel = Array.isArray(r.dynamic_sheets) ? r.dynamic_sheets[0] : r.dynamic_sheets;
-      candidates.push({ nationalId: r.row_national_id, source: rel?.sheet_name || 'شيت' });
+      candidates.push({ nationalId: r.row_national_id, source: rel?.sheet_name || 'ورقة' });
     }
     const { data: payRows } = await db
       .from('monthly_payroll_records')
@@ -1138,7 +1138,7 @@ export async function importSheet(
     // The official insurance print (برنت) is an incoming-insurance source in its
     // own right: its rows carry «برنت تأمينات رسمي», and the print itself states
     // the person is insured. Same behaviour the old single-tab importer had.
-    const isOfficialPrintSheet = normSheet.includes('برنت');
+    const isOfficialPrintSheet = normSheet.includes('بيان التأمينات الاجتماعية');
     const isIncomingSheet = isOfficialPrintSheet || normSheet.includes('وارد') || normSheet.includes('ارقاموارد') || normSheet === 'socialinsurance';
     const isResignationSheet = normSheet.includes('res') || normSheet.includes('استقال');
     const isMonthlyWorkSheet = normSheet.includes('شغلتامينات') || normSheet.includes('مرتبات') || normSheet.includes('رواتب') || normSheet.includes('payroll') || normSheet.includes('اجور');
@@ -1195,7 +1195,7 @@ export async function importSheet(
           rowData.employee_code ||
           rowData['الكود'] ||
           rowData['كود'] ||
-          rowData['كود الموظف'] ||
+          rowData['الكود'] ||
           rowData['رقم الموظف']
         );
 
@@ -1254,9 +1254,9 @@ export async function importSheet(
                 sources: resolution.passing[0]?.sources ?? [],
                 other_ids: resolution.conflicts,
                 row_number: rowNumber,
-                action_required: `الرقم المقروء مش صحيح (${check.reason ?? ''}) — استُخدم ${resolution.chosen} من نفس كود الأداء`,
+                action_required: `الرقم المقروء مش صحيح (${check.reason ?? ''}) — استُخدم ${resolution.chosen} من نفس الكود`,
               });
-              warnings.push(`صف ${rowNumber}: الرقم القومي المقروء (${check.digits}) مش صحيح — استُخدم ${resolution.chosen} لنفس كود الأداء من ${(resolution.passing[0]?.sources ?? []).join('، ') || 'مصادر الحساب'}`);
+              warnings.push(`صف ${rowNumber}: الرقم القومي المقروء (${check.digits}) مش صحيح — استُخدم ${resolution.chosen} لنفس الكود من ${(resolution.passing[0]?.sources ?? []).join('، ') || 'مصادر الحساب'}`);
             } else {
               // Nothing sound anywhere: keep the value as read, mark it, keep importing.
               await recordConflict('import_no_national_id', {
@@ -1267,7 +1267,7 @@ export async function importSheet(
                 row_number: rowNumber,
                 action_required: 'رقم قومي لا يجتاز الفحص ومفيش رقم صحيح لنفس الكود — محفوظ للمراجعة',
               });
-              warnings.push(`صف ${rowNumber}: الرقم القومي (${check.digits || 'فاضي'}) لا يجتاز الفحص (${check.reason ?? ''}) ومفيش رقم صحيح لنفس كود الأداء — لم يُستورد ويحتاج مراجعة`);
+              warnings.push(`صف ${rowNumber}: الرقم القومي (${check.digits || 'فاضي'}) لا يجتاز الفحص (${check.reason ?? ''}) ومفيش رقم صحيح لنفس الكود — لم يُستورد ويحتاج مراجعة`);
               // Never put an unsound national id into the master (Hassan,
               // 2026-12-15): the row is queued for review and the import moves on.
               skippedRows++;
@@ -1441,10 +1441,10 @@ export async function importSheet(
             matchedEmp = decision.employee as unknown as EmployeeLookup;
             promotion = decision.promotion;
             if (decision.codeDiffers) {
-              warnings.push(`صف ${rowNumber}: الرقم الوظيفي في الشيت (${rawCode}) مختلف عن السجل الأساسي للموظف (${matchedEmp.employee_code}) لنفس الرقم القومي — الرقم الوظيفي قيمة والسجل الأساسي ما بيتغيرش من الرفع؛ لو الرقم الجديد هو الصح عدّله من السجل الأساسي للموظف`);
+              warnings.push(`صف ${rowNumber}: الكود في الورقة (${rawCode}) مختلف عن السجل الأساسي للموظف (${matchedEmp.employee_code}) لنفس الرقم القومي — الكود قيمة والسجل الأساسي ما بيتغيرش من الرفع؛ لو الرقم الجديد هو الصح عدّله من السجل الأساسي للموظف`);
             }
             if (decision.nameDiffers) {
-              warnings.push(`صف ${rowNumber}: الاسم في الشيت (${rawName}) مختلف عن الماستر (${matchedEmp.employee_name}) لنفس الرقم القومي — الاسم تنبيه مش شرط مطابقة`);
+              warnings.push(`صف ${rowNumber}: الاسم في الورقة (${rawName}) مختلف عن السجل الأساسي للموظف (${matchedEmp.employee_name}) لنفس الرقم القومي — الاسم تنبيه مش شرط مطابقة`);
             }
           } else if (decision.kind === 'review') {
             const holders = decision.holders
@@ -1467,7 +1467,7 @@ export async function importSheet(
             });
             errors.push(
               decision.basis === 'code_belongs_to_another_national_id'
-                ? `صف ${rowNumber}: الرقم القومي ${rawNatId} غير موجود في الماستر، وكود الأداء ${rawCode || '—'} مسجّل لـ ${holders || 'شخص آخر'} — لم يُستورد؛ يحتاج مراجعة`
+                ? `صف ${rowNumber}: الرقم القومي ${rawNatId} غير موجود في السجل الأساسي للموظف، والكود ${rawCode || '—'} مسجّل لـ ${holders || 'شخص آخر'} — لم يُستورد؛ يحتاج مراجعة`
                 : `صف ${rowNumber}: مفيش رقم قومي صحيح${rawCode ? ` والكود ${rawCode} مسجّل لـ ${holders || 'شخص آخر'}` : ''} — لم يُستورد؛ يحتاج مراجعة`
             );
             threeKeyHolds++;
@@ -1500,7 +1500,7 @@ export async function importSheet(
             }
             if (!matchedEmp) {
               matchedEmp = byNo; // linked by the permanent number; the master national ID is NOT changed by an upload
-              warnings.push(`صف ${rowNumber}: الرقم القومي في الشيت (${rawNatId || 'لا توجد قيمة مسجلة'}) مختلف عن السجل الأساسي للموظف (${byNo.national_id || 'لا توجد قيمة مسجلة'}) للرقم الموحد ${rowPersonNo} (${byNo.employee_name}). اتربط الصف بالرقم الموحد، والسجل الأساسي للموظف ما اتغيرش. تغيير الرقم القومي يتم من السجل الأساسي للموظف فقط.`);
+              warnings.push(`صف ${rowNumber}: الرقم القومي في الورقة (${rawNatId || 'لا توجد قيمة مسجلة'}) مختلف عن السجل الأساسي للموظف (${byNo.national_id || 'لا توجد قيمة مسجلة'}) للرقم الموحد ${rowPersonNo} (${byNo.employee_name}). اتربط الصف بالرقم الموحد، والسجل الأساسي للموظف ما اتغيرش. تغيير الرقم القومي يتم من السجل الأساسي للموظف فقط.`);
             }
           }
         }
@@ -1653,9 +1653,9 @@ export async function importSheet(
                 held_by_person_uid: holder?.person_uid || null,
                 held_by_national_id: holder?.national_id || null,
                 row_number: rowNumber,
-                action_required: 'نفس الرقم الوظيفي برقم قومي مختلف في نفس الحساب — لم يُستورد ويحتاج مراجعة',
+                action_required: 'نفس الكود برقم قومي مختلف في نفس الحساب — لم يُستورد ويحتاج مراجعة',
               });
-              errors.push(`صف ${rowNumber}: الرقم الوظيفي ${rawCode || 'لا توجد قيمة مسجلة'} مستخدم بالفعل${holder ? ` للموظف ${holder.employee_name} (${holder.person_uid || 'لا توجد قيمة مسجلة'}، رقم قومي ${holder.national_id || 'لا توجد قيمة مسجلة'})` : ' لموظف آخر'} برقم قومي مختلف في نفس الشركة — لم يُستورد. إذا كان هذا تصحيحًا لرقمه القومي: أضف عمود "الرقم الموحد" بقيمة ${holder?.person_uid || 'رقمه'} أو اعتمد التصحيح صراحةً؛ لا توجد مطابقة بالرقم الوظيفي ولا نقل تلقائي`);
+              errors.push(`صف ${rowNumber}: الكود ${rawCode || 'لا توجد قيمة مسجلة'} مستخدم بالفعل${holder ? ` للموظف ${holder.employee_name} (${holder.person_uid || 'لا توجد قيمة مسجلة'}، رقم قومي ${holder.national_id || 'لا توجد قيمة مسجلة'})` : ' لموظف آخر'} برقم قومي مختلف في نفس الشركة — لم يُستورد. إذا كان هذا تصحيحًا لرقمه القومي: أضف عمود "الرقم الموحد" بقيمة ${holder?.person_uid || 'رقمه'} أو اعتمد التصحيح صراحةً؛ لا توجد مطابقة بالكود ولا نقل تلقائي`);
               processingFailures++;
               skippedRows++;
               continue;

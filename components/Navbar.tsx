@@ -102,7 +102,7 @@ const NAV_GROUPS: NavGroup[] = [
       {
         href: '/report-builder',
         label: 'منشئ التقارير',
-        desc: 'بناء استعلام حر باختيار الأعمدة والمرشحات واستخراج شيتات مخصصة',
+        desc: 'بناء استعلام حر باختيار الأعمدة والمرشحات واستخراج ورقات مخصصة',
         icon: Sliders,
         badge: 'تخصيص',
         badgeColor: 'var(--info-tone-1)',
@@ -133,8 +133,8 @@ const NAV_GROUPS: NavGroup[] = [
       },
       {
         href: '/conflict-review',
-        label: 'تعارضات البيانات بين الشيتات',
-        desc: 'مقارنة حقلًا بحقل — قبول أو رفض أو دمج يدوي لكل تعارض بين الشيتات',
+        label: 'تعارضات البيانات بين الورقةات',
+        desc: 'مقارنة حقلًا بحقل — قبول أو رفض أو دمج يدوي لكل تعارض بين الورقةات',
         icon: ArrowLeft,
         badge: 'جديد',
         badgeColor: 'var(--warn)',
@@ -149,8 +149,8 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       {
         href: '/smart-import',
-        label: 'استيراد الشيت الشامل',
-        desc: 'رفع شيت غاز مصر المجمع متعدد الأوراق مع التوزيع والمطابقة',
+        label: 'استيراد الورقة الشامل',
+        desc: 'رفع ورقة غاز مصر المجمع متعدد الأوراق مع التوزيع والمطابقة',
         icon: Sparkles,
         badge: 'متعدد الأوراق',
         badgeColor: 'var(--success-tone-2)',
@@ -158,7 +158,7 @@ const NAV_GROUPS: NavGroup[] = [
       {
         href: '/import',
         label: 'استيراد الملفات الدورية',
-        desc: 'رفع شيتات المرتبات الشهرية والتأمينات الشهرية ووارد التأمين والاستقالات',
+        desc: 'رفع ورقات المرتبات الشهرية والتأمينات الشهرية ووارد التأمين والاستقالات',
         icon: FileUp,
         badge: 'شهري/دوري',
         badgeColor: 'var(--success-tone-1)',

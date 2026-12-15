@@ -150,7 +150,7 @@ export async function GET(request: NextRequest) {
     const ids = ((sheets.data ?? []) as { id: string }[]).map((s) => s.id);
     if (ids.length) {
       const ns = await db.from('sheet_data').select('row_data').in('sheet_id', ids).eq('is_latest', true).limit(20000);
-      if (ns.error) { console.error('person-search new sheet:', ns.error.message); throw new Error('قراءة شيت New فشلت'); }
+      if (ns.error) { console.error('person-search new sheet:', ns.error.message); throw new Error('قراءة ورقة New فشلت'); }
       const hits = ((ns.data ?? []) as { row_data: Record<string, string> }[]).filter((r) => {
         const nid = digitsOf(r.row_data?.['الرقم القومى'] ?? r.row_data?.['الرقم القومي']);
         return isNid ? nid.includes(digits) : normName(r.row_data?.['الاسم']).includes(normName(raw));

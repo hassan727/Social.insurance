@@ -602,7 +602,7 @@ export async function generateReportData(
   if (reportType === 'hr_letter') {
     reportTitle = `تقرير HR Letter ومتوسطات الأجور - ${quarter} (${account === 'ALL' ? 'جميع الشركات' : account})`;
     columns = [
-      { key: 'code', label: 'الرقم الوظيفي', width: 10 },
+      { key: 'code', label: 'الكود', width: 10 },
       { key: 'name', label: 'الاسم', width: 34 },
       { key: 'nid', label: 'الرقم القومى', width: 18 },
       { key: 'jobTitle', label: 'الوظيفه', width: 22 },
@@ -725,7 +725,7 @@ export async function generateReportData(
     const hasInsuranceSheet = currentMonthIns.length > 0;
 
     columns = [
-      { key: 'code', label: 'الرقم الوظيفي', width: 12 },
+      { key: 'code', label: 'الكود', width: 12 },
       { key: 'name', label: 'الاسم', width: 34 },
       { key: 'nid', label: 'الرقم القومي', width: 20 },
       { key: 'jobTitle', label: 'الوظيفة', width: 22 },
@@ -796,7 +796,7 @@ export async function generateReportData(
         });
       });
     } else {
-      reportTitle = `الفاتورة التأمينية لشهر ${monthName} ${period.year} (${account}) - تنبيه: شيت التأمينات لم يُرفع بعد`;
+      reportTitle = `الفاتورة التأمينية لشهر ${monthName} ${period.year} (${account}) - تنبيه: ورقة التأمينات لم يُرفع بعد`;
 
       empList.forEach((emp) => {
         const salaryInMonth = emp.salariesByMonth[monthNum] || 0;
@@ -838,7 +838,7 @@ export async function generateReportData(
   } else if (reportType === 'compliance_2026') {
     reportTitle = `تقرير المطابقة القانونية والتأمينية لعام ${period.year} - ${account}`;
     columns = [
-      { key: 'code', label: 'الرقم الوظيفي', width: 10 },
+      { key: 'code', label: 'الكود', width: 10 },
       { key: 'name', label: 'الاسم', width: 34 },
       { key: 'nid', label: 'الرقم القومى', width: 18 },
       { key: 'jobTitle', label: 'الوظيفة الفعلية', width: 22 },
@@ -927,7 +927,7 @@ export async function generateReportData(
   } else if (reportType === 'tcoe_costs') {
     reportTitle = `تقرير التكلفة الشاملة للعمالة (TCOE) والموازنة - ${account}`;
     columns = [
-      { key: 'code', label: 'الرقم الوظيفي', width: 10 },
+      { key: 'code', label: 'الكود', width: 10 },
       { key: 'name', label: 'الاسم', width: 34 },
       { key: 'nid', label: 'الرقم القومى', width: 18 },
       { key: 'department', label: 'الإدارة', width: 22 },
@@ -989,7 +989,7 @@ export async function generateReportData(
   } else if (reportType === 'resignation_audit') {
     reportTitle = `تقرير الاستقالات وحركة العمالة وتوريد التأمينات - ${account}`;
     columns = [
-      { key: 'code', label: 'الرقم الوظيفي', width: 10 },
+      { key: 'code', label: 'الكود', width: 10 },
       { key: 'name', label: 'الاسم', width: 34 },
       { key: 'nid', label: 'الرقم القومى', width: 18 },
       { key: 'resDate', label: 'تاريخ الاستقالة', width: 18 },
@@ -1042,7 +1042,7 @@ export async function generateReportData(
     }));
 
     columns = [
-      { key: 'code', label: 'الرقم الوظيفي', width: 10 },
+      { key: 'code', label: 'الكود', width: 10 },
       { key: 'name', label: 'الاسم', width: 34 },
       { key: 'nid', label: 'الرقم القومى', width: 18 },
       { key: 'companyAcc', label: 'الشركة (الشركة)', width: 16 },
@@ -1331,7 +1331,7 @@ export function generateBlankTemplate(reportType: ReportType, account: CompanyAc
       'ملاحظات',
     ];
     sampleRow = {
-      'الرقم الوظيفي': '',
+      'الكود': '',
       'الاسم': '',
       'الرقم القومى': '',
       'الوظيفه': '',
@@ -1345,7 +1345,7 @@ export function generateBlankTemplate(reportType: ReportType, account: CompanyAc
       'ملاحظات': '',
     };
   } else if (reportType === 'insurance_invoice') {
-    sheetName = 'شيت التأمينات الاجتماعية';
+    sheetName = 'ورقة التأمينات الاجتماعية';
     headers = [
       'الكود',
       'الاسم',
@@ -1360,7 +1360,7 @@ export function generateBlankTemplate(reportType: ReportType, account: CompanyAc
       'الاجمالي',
     ];
     sampleRow = {
-      'الرقم الوظيفي': '',
+      'الكود': '',
       'الاسم': '',
       'الرقم القومي': '',
       'الوظيفة': '',
@@ -1387,7 +1387,7 @@ export function generateBlankTemplate(reportType: ReportType, account: CompanyAc
       'ملاحظات المراجعة',
     ];
     sampleRow = {
-      'الرقم الوظيفي': '',
+      'الكود': '',
       'الاسم': '',
       'الرقم القومى': '',
       'الشركة (الشركة)': '',
@@ -1413,7 +1413,7 @@ export function generateBlankTemplate(reportType: ReportType, account: CompanyAc
       'البدلات الإضافية',
     ];
     sampleRow = {
-      'الرقم الوظيفي': '',
+      'الكود': '',
       'الاسم': '',
       'الرقم القومى': '',
       'الإدارة': '',
@@ -1438,7 +1438,7 @@ export function generateBlankTemplate(reportType: ReportType, account: CompanyAc
       'ملاحظات الشؤون القانونية',
     ];
     sampleRow = {
-      'الرقم الوظيفي': '',
+      'الكود': '',
       'الاسم': '',
       'الرقم القومى': '',
       'تاريخ الاستقالة (YYYY-MM-DD)': '',
@@ -1474,7 +1474,7 @@ export function generateBlankTemplate(reportType: ReportType, account: CompanyAc
       'راتب شهر 12',
     ];
     sampleRow = {
-      'الرقم الوظيفي': '',
+      'الكود': '',
       'الاسم': '',
       'الرقم القومى': '',
       'الشركة (الشركة)': '',

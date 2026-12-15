@@ -115,7 +115,7 @@ function* walk(workbook: XLSX.WorkBook, ctx: Ctx, onlySheet?: string): Generator
     const headers = ((raw[hIdx] as unknown[]) || []).map((h) => norm(String(h || '')));
     const nidCol = headers.findIndex((h) => h.includes('قومي') || h.includes('national') || h === 'بطاقه' || h.includes('رقم البطاقه'));
     const compCol = headers.findIndex((h) => h === 'الشركه');
-    const codeCol = headers.findIndex((h) => h === 'كود' || h === 'الكود' || h === 'كود الأداء' || h === 'رقم الموظف' || h === 'code');
+    const codeCol = headers.findIndex((h) => h === 'كود' || h === 'الكود' || h === 'الكود' || h === 'رقم الموظف' || h === 'code');
     const nameCol = headers.findIndex((h) => h === 'الاسم' || h === 'اسم الموظف' || h === 'اسم' || h === 'name');
     const dataRowsList = raw.slice(hIdx + 1).map((r, i) => ({ r: r as unknown[], rowNo: startRow + hIdx + i + 2 })).filter((x) => x.r.some((v) => String(v ?? '').trim() !== ''));
     if (nidCol < 0) { yield { sheet: name, hasNid: false, notes: ['لا يوجد عمود رقم قومي في هذه الورقة'], dataRows: dataRowsList.length }; continue; }

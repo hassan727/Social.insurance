@@ -412,7 +412,7 @@ async function checkActiveResignedConflict(): Promise<DiscrepancyRecord[]> {
         field_name: 'current_status',
         value_a: master.current_status,
         value_b: 'مستقيل (موجود في RES)',
-        description: `الموظف ${master.employee_name} (${master.employee_code}) حالته Active في قاعدة البيانات لكنه موجود في شيت الاستقالات RES`,
+        description: `الموظف ${master.employee_name} (${master.employee_code}) حالته Active في قاعدة البيانات لكنه موجود في ورقة الاستقالات RES`,
       });
     }
   }

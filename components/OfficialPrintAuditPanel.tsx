@@ -72,7 +72,7 @@ function getStatusBadge(status: MatchedForensicRecord['finalForensicStatus']): {
       return { bg: 'var(--primary-soft-a12)', border: 'var(--primary-soft-a4)', color: 'var(--info)', icon: <FileText size={13} />, label: 'تم توريد س١ ' };
     case 'تم توريد س١ بعد تاريخ بيان التأمينات الاجتماعية':
       return { bg: 'var(--sky-a12)', border: 'var(--sky-a4)', color: 'var(--primary)', icon: <Clock size={13} />, label: 'توريد س١ بعد بيان التأمينات الاجتماعية ' };
-    case 'مستقيل في شيت الاستقالات (RES)':
+    case 'مستقيل في ورقة الاستقالات (RES)':
       return { bg: 'var(--slate-a12)', border: 'var(--slate-a4)', color: 'var(--ink-3)', icon: <UserX size={13} />, label: 'مستقيل' };
     case 'مخالفة تأمينية مؤكدة (غير مؤمن عليه ولم يُرصد له توريد س١)':
       return { bg: 'var(--danger-a15)', border: 'var(--danger-a5)', color: 'var(--danger)', icon: <AlertTriangle size={13} />, label: 'مخالفة مؤكدة' };
@@ -383,7 +383,7 @@ export default function OfficialPrintAuditPanel() {
                 التدقيق الجنائي لبيان التأمينات الاجتماعية
               </h2>
               <span style={{ fontSize: '0.82rem', color: 'var(--ink-3)' }}>
-                مطابقة شاملة بجميع الشيتات
+                مطابقة شاملة بجميع الورقةات
               </span>
             </div>
           </div>
@@ -492,7 +492,7 @@ export default function OfficialPrintAuditPanel() {
                   }}
                 >
                   <Download size={14} />
-                  {exporting && exportingSubset === 'all' ? 'جاري التصدير...' : '📥 تصدير المصنف الشامل (7 شيتات)'}
+                  {exporting && exportingSubset === 'all' ? 'جاري التصدير...' : '📥 تصدير المصنف الشامل (7 ورقات)'}
                 </button>
                 <button
                   onClick={() => setExportMenuOpen(!exportMenuOpen)}
@@ -520,7 +520,7 @@ export default function OfficialPrintAuditPanel() {
                     تصدير كل تقرير على حدة (Excel):
                   </div>
                   {[
-                    { id: 'all', label: '📑 المصنف الشامل الكامل (7 شيتات)', icon: FileSpreadsheet, color: 'var(--primary)' },
+                    { id: 'all', label: '📑 المصنف الشامل الكامل (7 ورقات)', icon: FileSpreadsheet, color: 'var(--primary)' },
                     { id: 'job_conflicts', label: '💼 تقرير التعارض الوظيفي وتعديل المهن', icon: Briefcase, color: 'var(--warn)' },
                     { id: 'matched', label: 'تقرير المطابقة التامة بين بيان التأمينات الاجتماعية والمرتبات', icon: CheckCircle2, color: 'var(--success)' },
                     { id: 'missing_in_print', label: 'تقرير غير المسجلين ببيان التأمينات الاجتماعية والمخالفات وس١', icon: AlertTriangle, color: 'var(--danger)' },
@@ -620,7 +620,7 @@ export default function OfficialPrintAuditPanel() {
               value={summary.resignedCount}
               color="var(--text-faint)" bg="var(--slate-a12)" border="var(--slate-a4)"
               icon={<UserX size={16} />}
-              subtitle="مسجلون في شيت الاستقالات — ليست مخالفة"
+              subtitle="مسجلون في ورقة الاستقالات — ليست مخالفة"
               onClick={() => handleFilterClick('resigned')}
               isActive={selectedFilter === 'resigned'}
             />
@@ -780,7 +780,7 @@ export default function OfficialPrintAuditPanel() {
                 <div style={{ fontWeight: 800, color: 'var(--ink-0)', fontSize: '0.95rem' }}>
                   {selectedFilter === 'all' && 'جميع السجلات المحللة'}
                   {selectedFilter === 'matched' && 'السجلات المطابقة والمعتمدة '}
-                  {selectedFilter === 'resigned' && '✋ مستقيلون في شيت الاستقالات (RES)'}
+                  {selectedFilter === 'resigned' && '✋ مستقيلون في ورقة الاستقالات (RES)'}
                   {selectedFilter === 'uninsured' && 'مخالفات تأمينية مؤكدة (غير مؤمن عليهم)'}
                   {selectedFilter === 'supplied_s1' && 'تم توريد س١ بوارد التأمين'}
                   {selectedFilter === 'new_hires' && 'تعيينات جديدة بعد تاريخ بيان التأمينات الاجتماعية'}
@@ -1227,7 +1227,7 @@ export default function OfficialPrintAuditPanel() {
             </div>
             <span style={{ fontSize: '0.72rem', color: 'var(--ink-4)' }}>
               الحفظ بيمشي على نفس مسار تعديل السجل الأساسي للموظف (فحص القيمة، منع التكرار، وسجل باسم من عدّل).
-              في قاعدة بيانات البرنامج فقط — شيتات جوجل لا تُكتب من هنا.
+              في قاعدة بيانات البرنامج فقط — ورقات جوجل لا تُكتب من هنا.
             </span>
           </div>
         </div>

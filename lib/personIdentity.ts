@@ -133,14 +133,14 @@ export function matchMasterPerson(rows: MasterCandidate[], want: IdentityWant): 
       return {
         ok: false,
         reason: 'ambiguous',
-        message: `${REVIEW_PREFIX}الرقم القومي ${nid} له ${hits.length} صفوف في الماستر — مينفعش نختار واحد منهم`,
+        message: `${REVIEW_PREFIX}الرقم القومي ${nid} له ${hits.length} صفوف في السجل الأساسي للموظف — مينفعش نختار واحد منهم`,
         candidates: hits,
       };
     }
     return {
       ok: false,
       reason: 'not_found',
-      message: `${REVIEW_PREFIX}الرقم القومي ${nid} مش في الماستر — الكود مش بديل عنه`,
+      message: `${REVIEW_PREFIX}الرقم القومي ${nid} مش في السجل الأساسي للموظف — الكود مش بديل عنه`,
       candidates: [],
     };
   }

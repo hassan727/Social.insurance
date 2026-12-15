@@ -15,7 +15,7 @@ interface Timeline {
 }
 
 const KIND: Record<string, string> = {
-  name_change: 'تعديل الاسم', identity_change: 'تعديل الرقم القومي / الرقم الوظيفي', account_transfer: 'نقل بين الشركات',
+  name_change: 'تعديل الاسم', identity_change: 'تعديل الرقم القومي / الكود', account_transfer: 'نقل بين الشركات',
   stamp_correction: 'تصحيح الشركة', initial_import: 'أول تسجيل', data_update: 'تحديث بيانات', profile_change: 'تعديل بيانات الملف', insurance_job_change: 'تعديل الوظيفة في التأمينات',
   'source_update:monthly_payroll_records': 'تحديث صف مرتبات', 'source_update:monthly_insurance_records': 'تحديث صف تأمين شهري',
   'source_update:incoming_insurance_records': 'تحديث صف الوارد', 'source_update:resignation_records': 'تحديث صف استقالة',
@@ -27,7 +27,7 @@ const box: React.CSSProperties = { background: 'var(--ink-wash-2)', border: '1px
 const inp: React.CSSProperties = { width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--ink-wash-8)', background: 'var(--surface-2)', color: 'var(--ink-1)', fontSize: 13 };
 const show = (v: unknown) => (v === null || v === undefined || v === '' ? 'لا توجد قيمة مسجلة' : typeof v === 'object' ? JSON.stringify(v) : String(v));
 
-const CORE_FIELDS: [string, string][] = [['employee_name', 'الاسم'], ['national_id', 'الرقم القومي'], ['employee_code', 'الرقم الوظيفي في الشركة'], ['insurance_job_title', 'الوظيفة في التأمينات (ثابتة، تتغير بتعديلك فقط)']];
+const CORE_FIELDS: [string, string][] = [['employee_name', 'الاسم'], ['national_id', 'الرقم القومي'], ['employee_code', 'الكود في الشركة'], ['insurance_job_title', 'الوظيفة في التأمينات (ثابتة، تتغير بتعديلك فقط)']];
 const PROFILE_FIELDS: [string, string][] = [['current_job_title', 'المهنة (المرتبات)'], ['current_region', 'المنطقة'],
   ['current_department', 'القسم'], ['insurance_number', 'الرقم التأميني'], ['insurance_status', 'حالة التأمين'], ['insurance_salary', 'الأجر التأميني'],
   ['insurance_start_date', 'بداية الاشتراك'], ['hire_date', 'تاريخ التعيين'], ['resignation_date', 'تاريخ الاستقالة'], ['last_working_day', 'آخر يوم عمل'],

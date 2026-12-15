@@ -25,7 +25,7 @@ const PURPOSE_LABELS: Record<string, string> = {
   s1: 'س١ — تسجيل جديد',
   s6: 'س٦ — إنهاء اشتراك',
   details: 'تفاصيل كاملة',
-  discrepancy: 'شيت المناقضات ',
+  discrepancy: 'ورقة المناقضات ',
   supplied: 'تم التوريد',
   archives: 'الأرشيف',
 };
@@ -375,7 +375,7 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
       return {
         'م': index + 1,
         'اسم الموظف': str(rec.employee_name),
-        'الرقم الوظيفي': str(rec.employee_code),
+        'الكود': str(rec.employee_code),
         'الرقم القومي': str(rec.national_id),
         'الرقم التأميني': str(result.insurance_number),
         'الوظيفة في التأمينات': str(result.insurance_job_title),
@@ -420,7 +420,7 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
       let s6Action = '—';
       if (cl.res_supplied_s6) s6Action = 'تم التوريد فعلياً';
       else if (cl.res_ready_for_s6) s6Action = 'جاهز للتوريد (تم التجهيز)';
-      else if (record.has_resignation) s6Action = 'مسجل في شيت RES';
+      else if (record.has_resignation) s6Action = 'مسجل في ورقة RES';
 
       const s6EndDate = resolveS6EndDate(result, rec, s6Info, cl);
       const details = resolveDetailsAndNotes(rec, result, s1Info, s6Info, cl);
@@ -428,7 +428,7 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
       return {
         'م': index + 1,
         'اسم الموظف': str(rec.employee_name),
-        'الرقم الوظيفي': str(rec.employee_code),
+        'الكود': str(rec.employee_code),
         'الرقم القومي': str(rec.national_id),
         'الرقم التأميني': str(result.insurance_number),
         'حالة س٦': s6Action,
@@ -459,8 +459,8 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
   // ── Mode 3: شيت المناقضات ──
   else if (purposeParam === 'discrepancy' || purposeParam === 'مناقضة') {
     defaultFilename = isCheckedOnly
-      ? `شيت_المناقضات_المحدد_${dateStr}_${hours}-${mins}.xlsx`
-      : `شيت_المناقضات_${dateStr}_${hours}-${mins}.xlsx`;
+      ? `ورقة_المناقضات_المحدد_${dateStr}_${hours}-${mins}.xlsx`
+      : `ورقة_المناقضات_${dateStr}_${hours}-${mins}.xlsx`;
 
     const discRows = filtered.map((record, index) => {
       const result = sr(record as AnyRecord);
@@ -470,7 +470,7 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
 
       return {
         'م': index + 1,
-        'الرقم الوظيفي': str(rec.employee_code),
+        'الكود': str(rec.employee_code),
         'اسم الموظف': str(rec.employee_name),
         'الرقم القومي': str(rec.national_id),
         'الرقم التأميني': str(result.insurance_number),
@@ -490,7 +490,7 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
       { wch: 5 }, { wch: 14 }, { wch: 34 }, { wch: 18 }, { wch: 16 },
       { wch: 38 }, { wch: 16 }, { wch: 16 }, { wch: 24 }, { wch: 16 }, { wch: 25 }, { wch: 22 }
     ];
-    XLSX.utils.book_append_sheet(workbook, sheet, 'شيت المناقضات');
+    XLSX.utils.book_append_sheet(workbook, sheet, 'ورقة المناقضات');
   }
 
   // ── Mode 4: تم التوريد (أرقام وارد التأمين) ──
@@ -506,7 +506,7 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
 
       return {
         'م': index + 1,
-        'الرقم الوظيفي': str(rec.employee_code),
+        'الكود': str(rec.employee_code),
         'اسم الموظف': str(rec.employee_name),
         'الرقم القومي': str(rec.national_id),
         'الرقم التأميني': str(result.insurance_number),
@@ -549,7 +549,7 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
 
       return {
         'م': index + 1,
-        'الرقم الوظيفي': str(rec.employee_code),
+        'الكود': str(rec.employee_code),
         'اسم الموظف': str(rec.employee_name),
         'الرقم القومي': str(rec.national_id),
         'حالة التوريد': str(cl.archives_supply_status),
@@ -601,7 +601,7 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
       return {
         'م': index + 1,
         'اسم الموظف': str(rec.employee_name),
-        'الرقم الوظيفي': str(rec.employee_code),
+        'الكود': str(rec.employee_code),
         'الرقم القومي': str(rec.national_id),
         'الرقم التأميني': str(result.insurance_number),
         'الوظيفة في التأمينات': str(result.insurance_job_title),
@@ -653,7 +653,7 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
       return {
         'م': index + 1,
         'اسم الموظف': str(rec.employee_name),
-        'الرقم الوظيفي': str(rec.employee_code),
+        'الكود': str(rec.employee_code),
         'الرقم القومي': str(rec.national_id),
         'الرقم التأميني': str(result.insurance_number),
         'الوظيفة في التأمينات': str(result.insurance_job_title),

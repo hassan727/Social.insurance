@@ -90,7 +90,7 @@ export default function TestPreviewPage() {
         <div style={{ padding: '10px 18px', borderBottom: '1px solid var(--slate-wash-2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-on-dark)' }}>موظف اختبار (بيانات تجريبية)</span>
           <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700, background: 'var(--pink-a18)', border: '1.5px solid var(--pink-a5-3)', color: 'var(--field-border-invalid)' }}>
-            شيت الرزاين: مسجل (1 سجل)
+            ورقة الرزاين: مسجل (1 سجل)
           </span>
         </div>
         <div style={{ padding: '10px 18px', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 8 }}>

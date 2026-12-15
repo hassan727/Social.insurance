@@ -549,7 +549,7 @@ export const REPORT_TEMPLATES: ReportTemplate[] = [
   },
   {
     id: 'discrepancy_and_alerts',
-    name: 'رادار شيت المناقضات والملاحظات الحرجة',
+    name: 'رادار ورقة المناقضات والملاحظات الحرجة',
     description: 'الملاحظات الرقابية الحساسة مثل انتهاء بطاقة النقابة، مؤمن عليه خارج المؤسسة ق5/ق3، رخص القيادة',
     query: {
       company_account: 'ALL',

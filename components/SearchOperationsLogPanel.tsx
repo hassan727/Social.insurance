@@ -234,7 +234,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
       all: 'سجل العمليات الشامل',
       s1: 'استمارات سن 1 - تسجيل جديد',
       s6: 'استمارات س٦ - إنهاء اشتراك',
-      discrepancy: 'شيت المناقضات',
+      discrepancy: 'ورقة المناقضات',
       supplied: 'أرقام وارد التأمين - تم التوريد',
       archives: 'سجل الأرشيف والمستندات',
       general: 'سجل البحث العام',
@@ -500,7 +500,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
   // ─── Save Manual Add (CRUD: Create) ─────────────────────────
   const handleSaveAdd = async () => {
     if (!addForm.employee_name && !addForm.national_id && !addForm.employee_code) {
-      toast.info('يرجى إدخال اسم الموظف أو الرقم القومي أو الرقم الوظيفي');
+      toast.info('يرجى إدخال اسم الموظف أو الرقم القومي أو الكود');
       return;
     }
     setSavingAdd(true);
@@ -579,7 +579,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
           { key: 'all', label: 'الكل (All)', emoji: '🌐', color: 'var(--ink-0)' },
           { key: 's1', label: 'س١ — تسجيل جديد', emoji: '', color: 'var(--success)' },
           { key: 's6', label: 'س٦ — إنهاء اشتراك', emoji: '🔴', color: 'var(--danger)' },
-          { key: 'discrepancy', label: 'شيت المناقضات', emoji: '', color: 'var(--warn)' },
+          { key: 'discrepancy', label: 'ورقة المناقضات', emoji: '', color: 'var(--warn)' },
           { key: 'supplied', label: 'تم التوريد', emoji: '📤', color: 'var(--primary)' },
           { key: 'archives', label: 'الأرشيف والمستندات', emoji: '', color: 'var(--info)' },
           { key: 'general', label: 'بحث عام', emoji: '', color: 'var(--ink-2)' },
@@ -623,7 +623,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
               type="text"
               value={tableSearch}
               onChange={(e) => setTableSearch(e.target.value)}
-              placeholder="فلترة بالاسم أو الرقم الوظيفي أو الرقم القومي أو الهاتف..."
+              placeholder="فلترة بالاسم أو الكود أو الرقم القومي أو الهاتف..."
               style={{
                 width: '100%', padding: '8px 36px 8px 12px', borderRadius: 10,
                 background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-6)',
@@ -906,7 +906,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                 </th>
                 <th style={{ padding: '12px 10px', width: 40, color: 'var(--ink-0)', fontWeight: 800 }}>#</th>
                 <th style={{ padding: '12px 14px', color: 'var(--ink-0)', fontWeight: 800 }}>اسم الموظف</th>
-                <th style={{ padding: '12px 12px', color: 'var(--ink-0)', fontWeight: 800 }}>الرقم الوظيفي</th>
+                <th style={{ padding: '12px 12px', color: 'var(--ink-0)', fontWeight: 800 }}>الكود</th>
                 <th style={{ padding: '12px 12px', color: 'var(--ink-0)', fontWeight: 800 }}>الرقم القومي</th>
                 <th style={{ padding: '12px 12px', color: 'var(--ink-0)', fontWeight: 800 }}>الرقم التأميني</th>
 
@@ -1053,7 +1053,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
 
                     {/* Code (Copyable) */}
                     <td style={{ padding: '10px 12px' }}>
-                      <CopyableNumber value={r.employee_code} label="الرقم الوظيفي" />
+                      <CopyableNumber value={r.employee_code} label="الكود" />
                     </td>
 
                     {/* National ID (Copyable) */}
@@ -1310,7 +1310,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                     />
                   </div>
                   <div>
-                    <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-1)', display: 'block', marginBottom: 4 }}>الرقم الوظيفي:</label>
+                    <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-1)', display: 'block', marginBottom: 4 }}>الكود:</label>
                     <input
                       type="text"
                       value={editForm.employee_code}
@@ -1519,7 +1519,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                     <option value="general" style={{ background: 'var(--surface)' }}>بحث عام</option>
                     <option value="s1" style={{ background: 'var(--surface)' }}>س١ — تسجيل جديد</option>
                     <option value="s6" style={{ background: 'var(--surface)' }}>س٦ — إنهاء اشتراك</option>
-                    <option value="discrepancy" style={{ background: 'var(--surface)' }}>شيت المناقضات </option>
+                    <option value="discrepancy" style={{ background: 'var(--surface)' }}>ورقة المناقضات </option>
                     <option value="supplied" style={{ background: 'var(--surface)' }}>تم التوريد</option>
                     <option value="archives" style={{ background: 'var(--surface)' }}>الأرشيف والمستندات </option>
                     <option value="details" style={{ background: 'var(--surface)' }}>تفاصيل كاملة</option>
@@ -1644,7 +1644,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                 </div>
                 <div>
                   <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-0)', display: 'block', marginBottom: 4 }}>
-                    الرقم الوظيفي:
+                    الكود:
                   </label>
                   <input
                     type="text"
@@ -1712,7 +1712,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                     <option value="general" style={{ background: 'var(--surface)' }}>بحث عام</option>
                     <option value="s1" style={{ background: 'var(--surface)' }}>س١ — تسجيل جديد</option>
                     <option value="s6" style={{ background: 'var(--surface)' }}>س٦ — إنهاء اشتراك</option>
-                    <option value="discrepancy" style={{ background: 'var(--surface)' }}>شيت المناقضات </option>
+                    <option value="discrepancy" style={{ background: 'var(--surface)' }}>ورقة المناقضات </option>
                     <option value="supplied" style={{ background: 'var(--surface)' }}>تم التوريد</option>
                     <option value="archives" style={{ background: 'var(--surface)' }}>الأرشيف والمستندات </option>
                     <option value="details" style={{ background: 'var(--surface)' }}>تفاصيل كاملة</option>

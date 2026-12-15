@@ -18,7 +18,7 @@ export default function ReviewCard({ r, statusWord, action }: { r: DetailRow; st
       <h4 id={`rc-${r.sheet}-${r.row_number}`} style={{ margin: '0 0 6px', fontSize: 16 }}>{name}</h4>
       <dl style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '2px 12px', margin: '0 0 10px', fontSize: 13 }}>
         <dt style={{ fontWeight: 700 }}>الرقم القومي</dt><dd style={{ margin: 0 }}>{r.nid_raw ? <CopyValue value={r.nid_raw} label={`الرقم القومي لـ ${name}`} /> : 'لا توجد قيمة مسجلة'}</dd>
-        <dt style={{ fontWeight: 700 }}>الرقم الوظيفي</dt><dd style={{ margin: 0 }}>{r.code ? <CopyValue value={r.code} label={`كود ${name}`} /> : '-'}</dd>
+        <dt style={{ fontWeight: 700 }}>الكود</dt><dd style={{ margin: 0 }}>{r.code ? <CopyValue value={r.code} label={`كود ${name}`} /> : '-'}</dd>
         <dt style={{ fontWeight: 700 }}>في الملف المرفوع</dt><dd style={{ margin: 0 }}>الورقة {r.sheet}، الصف {r.row_number}</dd>
       </dl>
       <p style={{ margin: '0 0 10px', fontSize: 14 }}><strong>حالة العمل: {statusWord}.</strong> الشركة المقترحة: {suggestion}.</p>

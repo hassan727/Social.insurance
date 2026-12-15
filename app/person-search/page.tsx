@@ -8,11 +8,11 @@ type Res = { query: string; mode: string; people: Person[]; total?: number; coun
 
 const SRC: Record<string, string> = {
   master: 'السجل الأساسي للموظف', print: 'بيان التأمينات الاجتماعية', payroll: 'المرتبات', incoming: 'وارد التأمين',
-  resignation: 'شيت الاستقالات', monthlyInsurance: 'التأمينات الشهري', newSheet: 'شيت New',
+  resignation: 'ورقة الاستقالات', monthlyInsurance: 'التأمينات الشهري', newSheet: 'ورقة New',
 };
 
 const FLD: Record<string, string> = {
-  code: 'الرقم الوظيفي', account: 'الشركة', jobTitle: 'الوظيفة', insuranceJobTitle: 'الوظيفة في التأمينات',
+  code: 'الكود', account: 'الشركة', jobTitle: 'الوظيفة', insuranceJobTitle: 'الوظيفة في التأمينات',
   insuranceNumber: 'الرقم التأميني', hireDate: 'تاريخ التعيين', storedStatus: 'حالة العمل المخزنة',
   insuranceSalary: 'أجر التأمين', subscriptionStart: 'بداية الاشتراك', status: 'الحالة',
   printFile: 'ملف بيان التأمينات الاجتماعية', printDate: 'تاريخ بيان التأمينات الاجتماعية', months: 'الشهور', monthsCount: 'عدد الشهور',
@@ -54,7 +54,7 @@ export default function PersonSearchPage() {
 
         <h1 style={{ fontSize: 20, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>بحث عن شخص في كل المصادر</h1>
         <p style={{ fontSize: 13, color: 'var(--ink-4)', margin: '6px 0 18px', lineHeight: 1.8 }}>
-          بالرقم القومي أو بالاسم. البحث على السيرفر في: السجل الأساسي للموظف · بيان التأمينات الاجتماعية · المرتبات · وارد التأمين · شيت الاستقالات · التأمينات الشهري · شيت New.
+          بالرقم القومي أو بالاسم. البحث على السيرفر في: السجل الأساسي للموظف · بيان التأمينات الاجتماعية · المرتبات · وارد التأمين · ورقة الاستقالات · التأمينات الشهري · ورقة New.
         </p>
 
         <div className="glass-card" style={{ borderRadius: 18, padding: '1.25rem 1.5rem', marginBottom: 16 }}>

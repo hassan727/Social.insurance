@@ -116,7 +116,7 @@ export function detectNoCode(input: {
     companyAccount: input.companyAccount,
     masterCode: null,
     otherCode: null,
-    note: 'لا يوجد رقم وظيفي لهذا الرقم القومي في السجل الأساسي للموظف ولا في وارد التأمينات ولا في شيت الريزاين ولا في المرتبات',
+    note: 'لا يوجد رقم وظيفي لهذا الرقم القومي في السجل الأساسي للموظف ولا في وارد التأمينات ولا في ورقة الريزاين ولا في المرتبات',
     sources: [],
   };
 }

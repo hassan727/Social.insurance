@@ -76,7 +76,7 @@ export function compareTitles(
   if (!a || !b) {
     return {
       status: 'غير محدد',
-      details: !b ? 'المهنة غير مسجلة ببرنت التأمينات' : 'الوظيفة غير محددة بالمرتبات',
+      details: !b ? 'المهنة غير مسجلة ببيان التأمينات الاجتماعية التأمينات' : 'الوظيفة غير محددة بالمرتبات',
       actualFamily: '', insuranceFamily: '',
       actualSource: a ? 'dictionary' : 'none', insuranceSource: b ? 'dictionary' : 'none',
     };
@@ -156,7 +156,7 @@ export async function refreshJobDictionary(): Promise<{ titles: number; families
       .select('id, current_job_title')
       .order('id', { ascending: true })
       .range(from, from + 999);
-    if (error) throw new Error(`قراءة الماستر فشلت: ${error.message}`);
+    if (error) throw new Error(`قراءة السجل الأساسي للموظف فشلت: ${error.message}`);
     const rows = (data ?? []) as Array<{ current_job_title: string | null }>;
     for (const r of rows) add(r.current_job_title);
     if (rows.length < 1000) break;
@@ -167,7 +167,7 @@ export async function refreshJobDictionary(): Promise<{ titles: number; families
       .select('id, insurance_job_title')
       .order('id', { ascending: true })
       .range(from, from + 999);
-    if (error) throw new Error(`قراءة البرنت فشلت: ${error.message}`);
+    if (error) throw new Error(`قراءة البيان التأمينات الاجتماعية فشلت: ${error.message}`);
     const rows = (data ?? []) as Array<{ insurance_job_title: string | null }>;
     for (const r of rows) add(r.insurance_job_title);
     if (rows.length < 1000) break;

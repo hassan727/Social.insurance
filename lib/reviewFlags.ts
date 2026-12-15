@@ -15,10 +15,10 @@ export function nidProblem(nid: string | null | undefined): string | null {
 }
 
 const NOTE_TEXT: Record<string, string> = {
-  hold_not_in_master_by_code: 'الرقم الوظيفي غير موجود في سجل الموظفين',
+  hold_not_in_master_by_code: 'الكود غير موجود في سجل الموظفين',
   hold_no_valid_nid: 'لا يوجد رقم قومي صالح في المصدر',
-  hold_perf_not_in_any_transfer_tab: 'الرقم الوظيفي غير موجود في أي تبويب تحويل',
-  hold_code_repeated_in_sheet: 'الرقم الوظيفي مكرر في الشيت',
+  hold_perf_not_in_any_transfer_tab: 'الكود غير موجود في أي تبويب تحويل',
+  hold_code_repeated_in_sheet: 'الكود مكرر في الورقة',
   hold_transfer_vs_master: 'بيانات التحويل تخالف سجل الموظفين',
   hold_name_differs: 'الاسم يختلف بين المصدرين',
 };

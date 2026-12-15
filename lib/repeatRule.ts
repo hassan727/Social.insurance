@@ -46,7 +46,7 @@ export interface RepeatDecision {
 }
 
 const SOURCE_AR: Record<RepeatSource, string> = {
-  tab: 'شيت',
+  tab: 'ورقة',
   payroll: 'مرتبات',
   insurance: 'تأمينات',
   warad: 'وارد التأمينات',
@@ -131,7 +131,7 @@ export function decideByRepeat(
     if (verdict === 'resolve_payroll5') summary += ` — التعادل حُسم بكود مرتبات آخر خمسة شهور: ${winner}`;
   }
   if (weakTotal > 0 && strongTotal > 0) {
-    summary += ` | صفوف بلا رقم قومي (رُبطت بالرقم الوظيفي أو الاسم) لم تُحتسب في القرار: ${weakParts.join('، ')}`;
+    summary += ` | صفوف بلا رقم قومي (رُبطت بالكود أو الاسم) لم تُحتسب في القرار: ${weakParts.join('، ')}`;
   }
 
   return { verdict, winner, counts, strongTotal, weakTotal, summary };

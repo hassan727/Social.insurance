@@ -125,7 +125,7 @@ export default function ConflictReviewPage() {
   };
 
   const resolve = async (row: Conflict, value: string, note: string, action?: 'reviewed') => {
-    if (!row.field && action !== 'reviewed') { toast.error('هذا التعارض يحتاج قرارًا في الشيت نفسه'); return; }
+    if (!row.field && action !== 'reviewed') { toast.error('هذا التعارض يحتاج قرارًا في الورقة نفسه'); return; }
     setSaving(row.id);
     try {
       const res = await fetch('/api/conflicts', {
@@ -160,7 +160,7 @@ export default function ConflictReviewPage() {
         </button>
       </div>
       <p style={{ margin: '0 0 14px', fontSize: 12.5, color: 'var(--ink-3, var(--text-muted))' }}>
-        كل تعارض معروض باسم الموظف، والقيمتين المختلفتين، ومكان القيمة في الشيت: الورقة ورقم الصف والعمود. اعتماد أي قيمة يحفظها في السجل الأساسي للموظف فورًا، والتعديل في جوجل شيت يظل بيدك.
+        كل تعارض معروض باسم الموظف، والقيمتين المختلفتين، ومكان القيمة في الورقة: الورقة ورقم الصف والعمود. اعتماد أي قيمة يحفظها في السجل الأساسي للموظف فورًا، والتعديل في جوجل ورقة يظل بيدك.
       </p>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
@@ -320,10 +320,10 @@ export default function ConflictReviewPage() {
 
               <div style={{ fontSize: 12, color: 'var(--ink-2)', marginBottom: 8 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, marginBottom: 4 }}>
-                  <MapPin style={{ width: 13, height: 13 }} /> مكان القيمة في الشيت
+                  <MapPin style={{ width: 13, height: 13 }} /> مكان القيمة في الورقة
                 </div>
                 {row.provenance.length === 0 ? (
-                  <div style={{ color: 'var(--text-muted)' }}>لا يوجد صف مقابل في الشيت لهذا الشركة</div>
+                  <div style={{ color: 'var(--text-muted)' }}>لا يوجد صف مقابل في الورقة لهذا الشركة</div>
                 ) : (
                   <ul style={{ margin: 0, paddingRight: 18, lineHeight: 1.7 }}>
                     {row.provenance.map((p, i) => (

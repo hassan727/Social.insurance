@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          error: 'هذا المسار لا يحذف: الحذف من الماستر عملية بشرية — المعاينة فقط متاحة',
+          error: 'هذا المسار لا يحذف: الحذف من السجل الأساسي للموظف عملية بشرية — المعاينة فقط متاحة',
           code: 'PREVIEW_ONLY',
           corrupted_found: corrupted.length,
           rows: corrupted.slice(0, 200),

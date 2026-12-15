@@ -676,7 +676,7 @@ export default function LookupPage() {
       return {
         'م': idx + 1,
         'اسم الموظف': c.employee_name || 'بدون اسم',
-        'الرقم الوظيفي': c.employee_code || 'لا توجد قيمة مسجلة',
+        'الكود': c.employee_code || 'لا توجد قيمة مسجلة',
         'الرقم القومي': c.national_id || 'لا توجد قيمة مسجلة',
         'الرقم التأميني': c.insurance_number || 'لا توجد قيمة مسجلة',
         'الوظيفة الحالية': c.job_title || 'لا توجد قيمة مسجلة',
@@ -717,7 +717,7 @@ export default function LookupPage() {
       s1: 'س١ — تسجيل جديد',
       s6: 'س٦ — إنهاء اشتراك',
       details: 'تفاصيل موظف كاملة',
-      discrepancy: 'شيت المناقضات',
+      discrepancy: 'ورقة المناقضات',
       supplied: 'تم التوريد',
       archives: 'الأرشيف والمستندات',
     };
@@ -930,7 +930,7 @@ export default function LookupPage() {
                       استدعاء وفحص ملف الموظف
                     </h1>
                     <p style={{ fontSize: 13, color: 'var(--ink-4)', margin: 0, maxWidth: 640 }}>
-                      البحث بالرقم الوظيفي أو الاسم أو الرقم القومي — دقة تامة في تدقيق السجلات ومطابقة المرتبات والتأمينات ومنع تكرار السجلات
+                      البحث بالكود أو الاسم أو الرقم القومي — دقة تامة في تدقيق السجلات ومطابقة المرتبات والتأمينات ومنع تكرار السجلات
                     </p>
                   </div>
 
@@ -1100,7 +1100,7 @@ export default function LookupPage() {
                     { key: 'general', label: 'بحث عام', emoji: '', border: 'var(--primary)' },
                     { key: 's1', label: 'س١ — تسجيل تأمين جديد', emoji: '', border: 'var(--info)' },
                     { key: 's6', label: 'س٦ — إنهاء اشتراك', emoji: '🔴', border: 'var(--danger)' },
-                    { key: 'discrepancy', label: 'شيت المناقضات', emoji: '', border: 'var(--warn)' },
+                    { key: 'discrepancy', label: 'ورقة المناقضات', emoji: '', border: 'var(--warn)' },
                     { key: 'supplied', label: 'تم التوريد', emoji: '📤', border: 'var(--primary)' },
                     { key: 'archives', label: 'الأرشيف والمستندات', emoji: '', border: 'var(--success)' },
                     { key: 'details', label: 'تفاصيل موظف كاملة', emoji: '👤', border: 'var(--violet)' },
@@ -1144,10 +1144,10 @@ export default function LookupPage() {
                       gap: 6,
                     }}>
                       <ShieldCheck style={{ width: 14, height: 14, color: 'var(--info)' }} />
-                      <span>البحث بالرقم الوظيفي أو الاسم أو الرقم القومي أو أي رقم داخلي</span>
+                      <span>البحث بالكود أو الاسم أو الرقم القومي أو أي رقم داخلي</span>
                     </span>
                     <span style={{ fontSize: 11, color: 'var(--ink-4)' }}>
-                      (الرقم الوظيفي قد يتكرر بين الشركات: تظهر كل النتائج، كل واحدة باسم الشركة الخاص بها)
+                      (الكود قد يتكرر بين الشركات: تظهر كل النتائج، كل واحدة باسم الشركة الخاص بها)
                     </span>
                   </div>
 
@@ -1236,7 +1236,7 @@ export default function LookupPage() {
                     style={{ padding: '10px 12px', minWidth: 140, borderRadius: 10, background: 'var(--ink-wash-4)', color: 'var(--ink-0)', border: '1px solid var(--ink-wash-9)', fontSize: 14, fontWeight: 700 }}
                   >
                     <option value="nid">الرقم القومي</option>
-                    <option value="code">الرقم الوظيفي</option>
+                    <option value="code">الكود</option>
                     <option value="name">الاسم</option>
                   </select>
                 </label>
@@ -1281,7 +1281,7 @@ export default function LookupPage() {
                     />
                     <input
                       type="text"
-                      aria-label={searchMode === 'code' ? 'صندوق البحث بالرقم الوظيفي' : searchMode === 'name' ? 'صندوق البحث باسم الموظف' : 'صندوق البحث بالرقم القومي'}
+                      aria-label={searchMode === 'code' ? 'صندوق البحث بالكود' : searchMode === 'name' ? 'صندوق البحث باسم الموظف' : 'صندوق البحث بالرقم القومي'}
                       value={query}
                       onChange={(e) => handleQueryChange(e.target.value)}
                       onFocus={() => { if (query.trim().length >= 3) setDropdownOpen(true); }}
@@ -1295,7 +1295,7 @@ export default function LookupPage() {
                       }}
                       placeholder={
                         searchMode === 'code'
-                          ? "اكتب الرقم الوظيفي ثم اضغط بحث"
+                          ? "اكتب الكود ثم اضغط بحث"
                           : searchMode === 'name'
                             ? "اكتب اسم الموظف ثم اضغط بحث"
                             : searchTargetPeriod === 'auto'
@@ -1415,7 +1415,7 @@ export default function LookupPage() {
             {nidCorrection && candidates.length > 0 && (
               <div style={{ marginBottom: 14, padding: '10px 14px', borderRadius: 12, background: 'var(--ink-wash-4)', border: '1px solid var(--ink-wash-8)', fontSize: 12, color: 'var(--ink-1)', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <span style={{ fontWeight: 800 }}>الرقم المكتوب ({nidCorrection.searched}) غير صالح.</span>
-                <span>تم الوصول للموظف بكود الأداء {nidCorrection.codes.join(' / ')}.</span>
+                <span>تم الوصول للموظف بالكود {nidCorrection.codes.join(' / ')}.</span>
                 {nidCorrection.corrected_national_id && (
                   <span>
                     الرقم الصحيح: <span className="font-mono-pro">{nidCorrection.corrected_national_id}</span>
@@ -1622,10 +1622,10 @@ export default function LookupPage() {
 
                           {/* Fields grid: every label+value is its own card; wraps responsively, never scrolls sideways */}
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
-                            <FieldCard label="الرقم الوظيفي">
+                            <FieldCard label="الكود">
                               {c.employee_code ? (
                                 <>
-                                  <CopyableCellNumber value={c.employee_code} label="الرقم الوظيفي" />
+                                  <CopyableCellNumber value={c.employee_code} label="الكود" />
                                   {details?.identifiers?.employee_code_source ? (
                                     <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-3)', marginTop: 2 }}>{details.identifiers.employee_code_source}</div>
                                   ) : null}
@@ -1982,7 +1982,7 @@ export default function LookupPage() {
                               )}
                               {details.code_disagreement?.status === 'disagree' && (
                                 <span style={{ fontSize: 11, padding: '2px 9px', borderRadius: 7, fontWeight: 800, background: 'rgba(251,191,36,0.15)', border: '1px solid rgba(251,191,36,0.5)', color: 'var(--warn)' }}>
-                                  تعارض في الرقم الوظيفي: {details.code_disagreement.values.map((v) => `${v.code} (${v.sources.join(' / ')})`).join(' مقابل ')} — للمراجعة، لم يُختر واحد
+                                  تعارض في الكود: {details.code_disagreement.values.map((v) => `${v.code} (${v.sources.join(' / ')})`).join(' مقابل ')} — للمراجعة، لم يُختر واحد
                                 </span>
                               )}
                               {details.accountDisplay?.status === 'conflict' ? (
@@ -2446,7 +2446,7 @@ export default function LookupPage() {
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10 }}>
                               {[
                                 { label: 'الاسم الكامل', value: details.incomingInsurance.record?.employee_name || details.identifiers.employee_name },
-                                { label: 'الرقم الوظيفي', value: details.incomingInsurance.record?.employee_code || details.identifiers.employee_code || 'لا يوجد رقم وظيفي', mono: true },
+                                { label: 'الكود', value: details.incomingInsurance.record?.employee_code || details.identifiers.employee_code || 'لا يوجد رقم وظيفي', mono: true },
                                 { label: 'الرقم القومي', value: details.incomingInsurance.record?.national_id || details.identifiers.national_id, mono: true },
                                 { label: 'الشركة (الشركة)', value: details.incomingInsurance.company_account, accent: 'var(--success)' },
                                 { label: 'الوظيفة', value: details.incomingInsurance.record?.job_title },

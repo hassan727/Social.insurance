@@ -199,7 +199,7 @@ export async function POST(request: Request) {
           total_rows_read: accountPayroll.length,
           rows_accepted: accountPayroll.length,
           rows_rejected: 0,
-          notes: `تم توليد شيت التأمينات آلياً من كشف مرتبات ${monthName} ${period_year} لعدد ${accountPayroll.length} موظف وفقاً لبيانات التأمينات المعتمدة.`,
+          notes: `تم توليد ورقة التأمينات آلياً من كشف مرتبات ${monthName} ${period_year} لعدد ${accountPayroll.length} موظف وفقاً لبيانات التأمينات المعتمدة.`,
         })
         .select('id')
         .single();
@@ -313,7 +313,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       message:
-        `تم توليد وحفظ شيت تأمينات شهر ${monthName} ${period_year} بنجاح لـ ${totalEmployees} موظف` +
+        `تم توليد وحفظ ورقة تأمينات شهر ${monthName} ${period_year} بنجاح لـ ${totalEmployees} موظف` +
         (accountSummary ? ` (${accountSummary})` : '') +
         (review.length > 0 ? ` — ${review.length} صف بلا حساب لم يُولَّد ويحتاج مراجعة` : ''),
       summary: {
@@ -330,7 +330,7 @@ export async function POST(request: Request) {
     });
   } catch (err: unknown) {
     console.error('POST /api/insurance/generate error:', err);
-    const msg = err instanceof Error ? err.message : 'حدث خطأ أثناء توليد شيت التأمينات';
+    const msg = err instanceof Error ? err.message : 'حدث خطأ أثناء توليد ورقة التأمينات';
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

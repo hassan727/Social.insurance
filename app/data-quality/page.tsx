@@ -82,7 +82,7 @@ const TYPE_LABELS: Record<string, string> = {
   missing_phone: 'بلا رقم هاتف',
   missing_hire_date: 'بلا تاريخ استلام عمل',
   missing_insurance_number: 'بلا رقم تأميني',
-  name_variation_same_code: 'تغيير اسم لنفس الرقم الوظيفي',
+  name_variation_same_code: 'تغيير اسم لنفس الكود',
   code_in_insurance_not_in_master: 'كود في التأمينات غير موجود في السجل الأساسي للموظف',
   invalid_national_id: 'رقم قومي لا يجتاز الفحص',
 };

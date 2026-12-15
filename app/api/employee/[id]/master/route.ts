@@ -15,7 +15,7 @@ const MESSAGES: Record<string, string> = {
   national_id_required: 'الرقم القومي مطلوب',
   national_id_must_be_14_digits: 'الرقم القومي لازم يكون 14 رقم',
   national_id_taken: 'هذا الرقم القومي مسجل لموظف آخر',
-  code_taken: 'الرقم الوظيفي مسجل لموظف آخر في نفس الشركة',
+  code_taken: 'الكود مسجل لموظف آخر في نفس الشركة',
   invalid_value: 'قيمة غير صالحة في أحد الحقول',
   duplicate_blocked: 'التعديل يسبب تكرار ورُفض',
 };

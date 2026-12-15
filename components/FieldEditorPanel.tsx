@@ -159,7 +159,7 @@ export default function FieldEditorPanel({ employeeId, displayedNationalId }: { 
         <h2 style={{ fontSize: 15, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>تعديل يدوي على خانات الكارت</h2>
       </div>
       <p style={{ fontSize: 12, color: 'var(--ink-4)', margin: '0 0 14px' }}>
-        أي تعديل هنا يغلب قيمة الشيت ويفضل ثابت مع أي رفع، لحد ما تلغيه.
+        أي تعديل هنا يغلب قيمة الورقة ويفضل ثابت مع أي رفع، لحد ما تلغيه.
       </p>
 
       {msg && (

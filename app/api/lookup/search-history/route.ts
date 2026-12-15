@@ -967,7 +967,7 @@ async function syncEmployeeWithDatabase(params: {
     let discQuery = supabaseService
       .from('dynamic_sheets')
       .select('id')
-      .or('sheet_name.eq.شيت المنقاضات,sheet_name.eq.المنقاضات');
+      .or('sheet_name.eq.ورقة المنقاضات,sheet_name.eq.المنقاضات');
     if (accountId !== null) discQuery = discQuery.eq('account_id', accountId);
     const { data: discSheet } = await discQuery.limit(1).maybeSingle();
 

@@ -45,7 +45,7 @@ export async function resolveUnknownCompany(inputs: InputRow[], accountLabel: (i
   // 1) saved sheet rows (sheet_data) with their real row number, 2) resignation records.
   const sheetNames = new Map<string, { name: string; account_id: number | null }>();
   const { data: dsRows, error: dsErr } = await supabaseService.from('dynamic_sheets').select('id, sheet_name, account_id');
-  if (dsErr) throw new Error(`تعذرت قراءة الشيتات: ${dsErr.message}`);
+  if (dsErr) throw new Error(`تعذرت قراءة الورقةات: ${dsErr.message}`);
   for (const d of (dsRows || []) as unknown as { id: string; sheet_name: string; account_id: number | null }[]) sheetNames.set(String(d.id), { name: d.sheet_name, account_id: d.account_id });
   const extra = new Map<string, SourceLine[]>();
   const flags = new Map<string, { kind: 'resigned' | 'not_active' | 'not_insured'; text: string }[]>();
@@ -54,7 +54,7 @@ export async function resolveUnknownCompany(inputs: InputRow[], accountLabel: (i
     const chunk = nids.slice(i, i + 100);
     for (let from = 0; ; from += 1000) {
       const { data, error } = await supabaseService.from('sheet_data').select('id, sheet_id, row_national_id, row_number, created_at').in('row_national_id', chunk).order('id').range(from, from + 999);
-      if (error) throw new Error(`تعذرت قراءة صفوف الشيتات: ${error.message}`);
+      if (error) throw new Error(`تعذرت قراءة صفوف الورقةات: ${error.message}`);
       for (const r of (data || []) as unknown as { sheet_id: string; row_national_id: string; row_number: number | null; created_at: string | null }[]) {
         const sn = sheetNames.get(String(r.sheet_id));
         const k = `${r.row_national_id}|${r.sheet_id}`;
@@ -81,7 +81,7 @@ export async function resolveUnknownCompany(inputs: InputRow[], accountLabel: (i
     const rows = [...new Set(a.rows)].sort((x, y) => x - y);
     const shown = rows.slice(0, 6).join('، ') + (rows.length > 6 ? ` وغيرها (${rows.length} صفًا)` : '');
     const l = extra.get(a.nid) ?? []; extra.set(a.nid, l);
-    l.push({ source: 'شيت محفوظ (للعرض فقط)', account_id: a.account_id, file_name: null, sheet_name: a.sheet, months: null, imported_at: a.imported, detail: null, row_text: rows.length ? shown : (a.noRow ? 'غير مسجل لهذا الصف' : null) });
+    l.push({ source: 'ورقة محفوظ (للعرض فقط)', account_id: a.account_id, file_name: null, sheet_name: a.sheet, months: null, imported_at: a.imported, detail: null, row_text: rows.length ? shown : (a.noRow ? 'غير مسجل لهذا الصف' : null) });
   }
   const actx = await loadActivityContext();
   const out = new Map<string, Resolution>();

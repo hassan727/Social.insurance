@@ -87,24 +87,24 @@ const SPEC: Record<string, Spec> = {
     proposed: (d) => str(d.file_name),
   },
   import_code_conflict: {
-    label: 'الرقم الوظيفي يختلف',
+    label: 'الكود يختلف',
     column: 'الكود',
     field: 'employee_code',
     needsMasterCode: true,
     current: (d, emp) => str(d.master_code) || str(emp?.employee_code),
     proposed: (d) => str(d.file_code) || str(d.incoming_employee_code),
     reviewNote:
-      'الرقم الوظيفي الموجود في الملف مسجل بالفعل لشخص آخر في نفس الحساب، فلا توجد قيمة تُعتمد على هذا الموظف من هنا. الرقم الوظيفي يُصحَّح في الشيت نفسه.',
+      'الكود الموجود في الملف مسجل بالفعل لشخص آخر في نفس الحساب، فلا توجد قيمة تُعتمد على هذا الموظف من هنا. الكود يُصحَّح في الورقة نفسه.',
   },
   code_source_disagreement: {
-    label: 'الرقم الوظيفي يختلف بين مصدرين',
+    label: 'الكود يختلف بين مصدرين',
     column: 'الكود',
     field: 'employee_code',
     current: (d) => str(d.master_code),
     proposed: (d) => str(d.other_code),
   },
   code_nid_conflict: {
-    label: 'نفس الرقم الوظيفي برقمين قوميين',
+    label: 'نفس الكود برقمين قوميين',
     column: 'الرقم القومي',
     field: 'national_id',
     current: (d) => str(d.existing_national_id),
@@ -117,7 +117,7 @@ const SPEC: Record<string, Spec> = {
     current: () => 'لا توجد قيمة مسجلة',
     proposed: (d) => str(d.national_id),
     reviewNote:
-      'الصف محفوظ بالرقم الوظيفي والاسم فقط، وبدون رقم قومي لا يمكن ربطه بشخص في السجل الأساسي للموظف. الرقم يُضاف في ملف المرتبات نفسه ثم يُرفع الملف من جديد.',
+      'الصف محفوظ بالكود والاسم فقط، وبدون رقم قومي لا يمكن ربطه بشخص في السجل الأساسي للموظف. الرقم يُضاف في ملف المرتبات نفسه ثم يُرفع الملف من جديد.',
   },
   import_unmatched_person: {
     label: 'رقم قومي غير موجود في السجل الأساسي للموظف',
@@ -126,7 +126,7 @@ const SPEC: Record<string, Spec> = {
     current: () => 'لا توجد قيمة مسجلة',
     proposed: (d) => str(d.national_id),
     reviewNote:
-      'الصف محفوظ، لكن رقمه القومي غير موجود في السجل الأساسي للموظف. يحتاج تسجيل الشخص في السجل الأساسي للموظف من الشيت، وليس من هذه الصفحة.',
+      'الصف محفوظ، لكن رقمه القومي غير موجود في السجل الأساسي للموظف. يحتاج تسجيل الشخص في السجل الأساسي للموظف من الورقة، وليس من هذه الصفحة.',
   },
   register_code_taken: {
     label: 'كود مستخدم بالفعل',
@@ -135,7 +135,7 @@ const SPEC: Record<string, Spec> = {
     current: () => 'لا توجد قيمة مسجلة',
     proposed: (d) => str(d.code),
     reviewNote:
-      'الرقم الوظيفي مسجل لشخص آخر في تابات الحساب، فلم يُسجَّل هذا الشخص برقم وظيفي مكرر. الرقم الوظيفي يُراجع في الشيت.',
+      'الكود مسجل لشخص آخر في تابات الحساب، فلم يُسجَّل هذا الشخص برقم وظيفي مكرر. الكود يُراجع في الورقة.',
   },
   register_bad_or_missing_nid: {
     label: 'رقم قومي ناقص أو غير صحيح',
@@ -143,7 +143,7 @@ const SPEC: Record<string, Spec> = {
     field: null,
     current: () => 'لا توجد قيمة مسجلة',
     proposed: (d) => str(d.national_id),
-    reviewNote: 'الرقم القومي في الشيت ناقص أو غير صحيح، فلم يُسجَّل الشخص. الرقم يُصحَّح في الشيت.',
+    reviewNote: 'الرقم القومي في الورقة ناقص أو غير صحيح، فلم يُسجَّل الشخص. الرقم يُصحَّح في الورقة.',
   },
   s6_without_end_date: {
     label: 'استمارة س٦ بدون تاريخ نهاية',

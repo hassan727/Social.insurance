@@ -31,9 +31,9 @@ export type Activity = {
   resignation_date?: string | null;
 };
 
-const PAYROLL_LABEL = 'شيت المرتبات';
-const REZAIN_LABEL = 'شيت الرزاين';
-const RESIGNATION_LABEL = 'شيت الاستقالات (RES)';
+const PAYROLL_LABEL = 'ورقة المرتبات';
+const REZAIN_LABEL = 'ورقة الرزاين';
+const RESIGNATION_LABEL = 'ورقة الاستقالات (RES)';
 const ACCOUNT_IDS = [1, 2, 3, 4, 5, 6, 7];
 
 type AccountCtx = {

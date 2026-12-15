@@ -320,12 +320,12 @@ export interface MatchedForensicRecord {
     | 'تعيين جديد بعد تاريخ بيان التأمينات الاجتماعية'
     | 'تم توريد س١ بوارد التأمين وجارٍ الاعتماد'
     | 'تم توريد س١ بعد تاريخ بيان التأمينات الاجتماعية'
-    | 'مستقيل في شيت الاستقالات (RES)'
+    | 'مستقيل في ورقة الاستقالات (RES)'
     | 'مخالفة تأمينية مؤكدة (غير مؤمن عليه ولم يُرصد له توريد س١)'
     | 'مسجل بالتأمينات ولا يتقاضى راتباً بالمرتبات'
     | 'تعارض مسميات وظيفية رسمي'
     | 'تعارض أرقام تأمينية أو أسماء'
-    | 'تعيين جديد لم يبدأ العمل بعد (شيت New)'
+    | 'تعيين جديد لم يبدأ العمل بعد (ورقة New)'
     | 'لا يوجد سجل في أي مصدر';
 
   actionRequired: string;
@@ -451,7 +451,7 @@ async function fetchNewSheetRows(): Promise<Record<string, any>[]> {
     .from('dynamic_sheets')
     .select('id, sheet_name, display_name, account_id')
     .eq('sheet_name', 'New');
-  if (sheetError) throw new Error(`قراءة شيت New فشلت: ${sheetError.message}`);
+  if (sheetError) throw new Error(`قراءة ورقة New فشلت: ${sheetError.message}`);
   const ids = ((sheets ?? []) as { id: string }[]).map((s) => s.id);
   if (!ids.length) return [];
   const all: Record<string, unknown>[] = [];
@@ -464,7 +464,7 @@ async function fetchNewSheetRows(): Promise<Record<string, any>[]> {
       .eq('is_latest', true)
       .order('id', { ascending: true })
       .range(from, from + page - 1);
-    if (error) throw new Error(`قراءة صفوف شيت New فشلت: ${error.message}`);
+    if (error) throw new Error(`قراءة صفوف ورقة New فشلت: ${error.message}`);
     const rows = (data ?? []) as Record<string, unknown>[];
     all.push(...rows);
     if (rows.length < page) break;
@@ -865,7 +865,7 @@ export async function runOfficialPrintForensicAudit(
       // resignations record is «مستقيل», whatever the dates say and whatever the
       // other sources hold. A leaver is not a print gap, not a new hire, not a
       // supplied form, not a confirmed violation and not an approved match.
-      finalStatus = 'مستقيل في شيت الاستقالات (RES)';
+      finalStatus = 'مستقيل في ورقة الاستقالات (RES)';
       actionRequired = inPay
         ? 'الموظف مستقيل — مراجعة عدم صرف مرتبات بعد الاستقالة'
         : 'الموظف مستقيل - يلزم توريد س٦ لغلق مدته التأمينية';
@@ -919,12 +919,12 @@ export async function runOfficialPrintForensicAudit(
       // أو مستقيل، أو مفيش له سجل خالص. كل واحد منهم بياخد لافتته الحقيقية.
       if (newRec) {
         const rawNew = (newRec.row_data || {}) as Record<string, string>;
-        finalStatus = 'تعيين جديد لم يبدأ العمل بعد (شيت New)';
-        actionRequired = `مسجل في شيت New (${rawNew['الحاله'] || rawNew['الحاله التامينيه'] || 'بدون حالة'}) — تاريخ الإمضاء ${rawNew['تاريخ الامضاء'] || 'لا توجد قيمة مسجلة'} — يلزم توريد س١ عند بدء العمل`;
+        finalStatus = 'تعيين جديد لم يبدأ العمل بعد (ورقة New)';
+        actionRequired = `مسجل في ورقة New (${rawNew['الحاله'] || rawNew['الحاله التامينيه'] || 'بدون حالة'}) — تاريخ الإمضاء ${rawNew['تاريخ الامضاء'] || 'لا توجد قيمة مسجلة'} — يلزم توريد س١ عند بدء العمل`;
         newSheetCount++;
       } else {
         finalStatus = 'لا يوجد سجل في أي مصدر';
-        actionRequired = 'مراجعة: لا يوجد سجل في بيان التأمينات الاجتماعية ولا المرتبات ولا وارد التأمين ولا شيت New — تحقق من الرقم الوظيفي والرقم القومي قبل أي إجراء';
+        actionRequired = 'مراجعة: لا يوجد سجل في بيان التأمينات الاجتماعية ولا المرتبات ولا وارد التأمين ولا ورقة New — تحقق من الكود والرقم القومي قبل أي إجراء';
         noRecordCount++;
       }
     }
@@ -1072,7 +1072,7 @@ export async function generateOfficialPrintForensicWorkbook(
       'م': i + 1,
       'المعرف المركب (Account#Code)': r.compositeKey,
       'الشركة': r.companyAccount,
-      'الرقم الوظيفي': r.employeeCode,
+      'الكود': r.employeeCode,
       'الرقم القومي': r.nationalId,
       'اسم الموظف بالشركة': r.employeeName,
       'اسم المؤمن عليه بالتأمينات': r.insuredNameInPrint,
@@ -1093,7 +1093,7 @@ export async function generateOfficialPrintForensicWorkbook(
       'م': i + 1,
       'المعرف المركب': r.compositeKey,
       'الشركة': r.companyAccount,
-      'الرقم الوظيفي': r.employeeCode,
+      'الكود': r.employeeCode,
       'الرقم القومي': r.nationalId,
       'اسم الموظف': r.employeeName,
       'الوظيفة الفعلية (بالمرتبات)': r.actualJobTitle,
@@ -1112,12 +1112,12 @@ export async function generateOfficialPrintForensicWorkbook(
       'م': i + 1,
       'المعرف المركب': r.compositeKey,
       'الشركة': r.companyAccount,
-      'الرقم الوظيفي': r.employeeCode,
+      'الكود': r.employeeCode,
       'الرقم القومي': r.nationalId,
       'الاسم بالشركة': r.employeeName,
-      'الاسم ببرنت التأمينات': r.insuredNameInPrint,
+      'الاسم ببيان التأمينات الاجتماعية التأمينات': r.insuredNameInPrint,
       'تطابق الأسماء': r.nameMatchConfidence,
-      'الرقم التأميني ببرنت التأمينات': r.insuranceNumberInPrint,
+      'الرقم التأميني ببيان التأمينات الاجتماعية التأمينات': r.insuranceNumberInPrint,
       'الرقم التأميني المسجل بالشركة': r.insuranceNumberInMaster,
       'حالة الرقم التأميني': r.insNumberMatch,
       'ملاحظات الرواتب': r.salaryNotes,
@@ -1133,7 +1133,7 @@ export async function generateOfficialPrintForensicWorkbook(
       'م': i + 1,
       'المعرف المركب': r.compositeKey,
       'الشركة': r.companyAccount,
-      'الرقم الوظيفي': r.employeeCode,
+      'الكود': r.employeeCode,
       'الرقم القومي': r.nationalId,
       'اسم الموظف': r.employeeName,
       'الوظيفة الفعلية': r.actualJobTitle,
@@ -1163,7 +1163,7 @@ export async function generateOfficialPrintForensicWorkbook(
       'المهنة المسجلة بالتأمينات': r.insuranceJobTitle,
       'الأجر التأميني': r.insuranceSalaryInPrint,
       'تاريخ بداية الاشتراك': r.insuranceStartDate,
-      'هل مسجل بشيت الاستقالات (RES)؟': r.resignationDetails ? `مستقيل (${r.resignationDetails.resignationDate || 'لا توجد قيمة مسجلة'})` : 'لا توجد استقالة مسجلة',
+      'هل مسجل بورقة الاستقالات (RES)؟': r.resignationDetails ? `مستقيل (${r.resignationDetails.resignationDate || 'لا توجد قيمة مسجلة'})` : 'لا توجد استقالة مسجلة',
       'نوع الاستقالة': r.resignationDetails?.resignationType || 'لا توجد قيمة مسجلة',
       'آخر يوم عمل': r.resignationDetails?.lastWorkingDay || 'لا توجد قيمة مسجلة',
       'التصنيف الرقابي': r.finalForensicStatus,
@@ -1187,7 +1187,7 @@ export async function generateOfficialPrintForensicWorkbook(
           'الرقم القومي': nid,
           'المعرف المركب': r.compositeKey,
           'الشركة': r.companyAccount,
-          'الرقم الوظيفي': r.employeeCode,
+          'الكود': r.employeeCode,
           'اسم الموظف': r.employeeName,
           'الرقم التأميني': r.insuranceNumberInPrint,
           'الموقف': 'رقم قومي مكرر في أكثر من سجل أو الشركة',
@@ -1205,7 +1205,7 @@ export async function generateOfficialPrintForensicWorkbook(
       'م': i + 1,
       'المعرف المركب': r.compositeKey,
       'الشركة': r.companyAccount,
-      'الرقم الوظيفي': r.employeeCode,
+      'الكود': r.employeeCode,
       'الرقم القومي': r.nationalId,
       'اسم الموظف': r.employeeName,
       'الوظيفة الفعلية': r.actualJobTitle,

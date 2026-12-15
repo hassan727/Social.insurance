@@ -41,7 +41,7 @@ export const ASSISTANT_QUERIES: AssistantQuery[] = [
   { id: 'missing_national_id', ar: 'رقم قومي ناقص أو غير صحيح', params: 'limit?' },
   { id: 'active_without_payroll', ar: 'نشطون بلا سجل مرتبات في شهر', params: 'month, year, limit?' },
   { id: 'insurance_status_counts', ar: 'توزيع حالة التأمين', params: 'account?' },
-  { id: 'employee_by_code', ar: 'بحث بكود الأداء', params: 'code, account?' },
+  { id: 'employee_by_code', ar: 'بحث بالكود', params: 'code, account?' },
 ];
 
 export const ASSISTANT_QUERY_IDS = ASSISTANT_QUERIES.map((q) => q.id);
