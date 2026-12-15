@@ -324,6 +324,35 @@ export default function HrLetterPage() {
             {loading ? 'جاري البحث…' : 'بحث'}
           </button>
         </div>
+        {/* The company and the quarter are picked before the search: the quarter
+            list comes from the payroll data itself (Hassan, 2026-12-15). */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12, marginTop: 12 }}>
+            <div>
+              <label style={labelStyle}>الشركة</label>
+              <select style={selectStyle} value={account} onChange={(e) => { setAccount(e.target.value); setPreview(null); }}>
+                <option value="all" style={optionStyle}>كل الشركات</option>
+                {accounts.map((a) => <option key={a.code} value={a.code} style={optionStyle}>{a.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label style={labelStyle}>الربع</label>
+              <select
+                style={selectStyle}
+                value={quarterKey}
+                disabled={quartersLoading || quarterOptions.length === 0}
+                onChange={(e) => { setQuarterKey(e.target.value); setPreview(null); }}
+              >
+                {quarterOptions.map((q) => (
+                  <option key={q.key} value={q.key} style={optionStyle}>
+                    {q.label} — {q.monthNames.join(' · ')}
+                  </option>
+                ))}
+              </select>
+              {!quartersLoading && quarterOptions.length === 0 && (
+                <div style={{ marginTop: 6, fontSize: 12, color: 'var(--warn)' }}>لا توجد مرتبات مرفوعة</div>
+              )}
+            </div>
+        </div>
         {error && (
           <div style={{ marginTop: 12, borderRadius: 12, border: '1px solid var(--danger-a28)', background: 'var(--danger-a07)', padding: '10px 14px', fontSize: 13, color: 'var(--danger)' }}>
             {error}
@@ -367,31 +396,6 @@ export default function HrLetterPage() {
                 {entities.map((en) => <option key={en} value={en} style={optionStyle}>{en}</option>)}
                 <option value="__custom__" style={optionStyle}>أخرى… (كتابة يدوية)</option>
               </select>
-            </div>
-            <div>
-              <label style={labelStyle}>الشركة</label>
-              <select style={selectStyle} value={account} onChange={(e) => { setAccount(e.target.value); setPreview(null); }}>
-                <option value="all" style={optionStyle}>كل الشركات</option>
-                {accounts.map((a) => <option key={a.code} value={a.code} style={optionStyle}>{a.name}</option>)}
-              </select>
-            </div>
-            <div>
-              <label style={labelStyle}>الربع</label>
-              <select
-                style={selectStyle}
-                value={quarterKey}
-                disabled={quartersLoading || quarterOptions.length === 0}
-                onChange={(e) => { setQuarterKey(e.target.value); setPreview(null); }}
-              >
-                {quarterOptions.map((q) => (
-                  <option key={q.key} value={q.key} style={optionStyle}>
-                    {q.label} — {q.monthNames.join(' · ')}
-                  </option>
-                ))}
-              </select>
-              {!quartersLoading && quarterOptions.length === 0 && (
-                <div style={{ marginTop: 6, fontSize: 12, color: 'var(--warn)' }}>لا توجد مرتبات مرفوعة</div>
-              )}
             </div>
           </div>
           {entity === '__custom__' && (
