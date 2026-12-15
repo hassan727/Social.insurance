@@ -482,7 +482,11 @@ export function buildResolvedState(
           form === 'س٦'
             ? ymd(r.subscription_end_date) || ymd(r.record_date)
             : ymd(r.subscription_start_date) || ymd(r.record_date);
-        return { movement: (form === 'س6' ? 'س٦' : 'س١') as Movement, date };
+        // normForm writes the form type with Arabic-Indic digits, so the comparison
+        // must be against 'س٦'. It used to test 'س6' (a Latin 6), which never matched:
+        // every exit form was recorded as a registration and the person showed as
+        // insured (found 2026-12-15 while tracing employee 1002).
+        return { movement: (form === 'س٦' ? 'س٦' : 'س١') as Movement, date };
       })
       .filter((m): m is { movement: Movement; date: string | null } => !!m);
 

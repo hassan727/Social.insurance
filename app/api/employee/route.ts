@@ -173,6 +173,15 @@ export async function GET(request: NextRequest) {
       };
     });
 
+    // The insurance counter needs a number the axes can stand behind: how many people
+    // the official sources say are insured, computed here from the same resolution the
+    // list shows (Hassan, 2026-12-15).
+    const by_insurance: Record<string, number> = {};
+    for (const e of page) {
+      const st = (e as { insurance_state?: string | null }).insurance_state ?? 'unknown';
+      by_insurance[st] = (by_insurance[st] ?? 0) + 1;
+    }
+
     return NextResponse.json({
       employees: page,
       total: rows.length,
@@ -182,6 +191,7 @@ export async function GET(request: NextRequest) {
         by_status: snap.by_status,
         by_account: snap.by_account,
         by_activity: snap.by_activity,
+        by_insurance,
       },
       snapshot: { age_ms: Date.now() - snap.loadedAt, load_ms: snap.loadMs, rows: snap.rows.length },
     });

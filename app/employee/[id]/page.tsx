@@ -230,8 +230,10 @@ function CopyBtn({ value, label }: { value: string | null | undefined; label?: s
   );
 }
 
-function InfoRow({ label, value, mono = false, accent, icon }: {
+function InfoRow({ label, value, mono = false, accent, icon, source }: {
   label: string; value?: string | number | null; mono?: boolean; accent?: string; icon?: React.ReactNode;
+  /** where the value came from, on the same line as the value (Hassan, 2026-12-15) */
+  source?: string | null;
 }) {
   const str = value != null ? String(value) : '';
   // A missing employee code is stated, never shown as a dash: a placeholder is
@@ -243,6 +245,9 @@ function InfoRow({ label, value, mono = false, accent, icon }: {
         {icon}
         {label}
       </div>
+      {source && (
+        <div style={{ fontSize: 9, color: 'var(--ink-4)', marginTop: 1 }}>المصدر: {source}</div>
+      )}
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
         <span style={{
           fontSize: 13, fontWeight: 700,
@@ -454,6 +459,13 @@ function insuranceWords(ins?: { state?: string | null; movement?: string | null;
 
 /** Which form actually moved (Hassan, 2026-12-15): س١ registered him, س٦ took him
  *  out. The decision is employeeReconciliation's; this only states it with its date. */
+/** The sheet a written insurance value came from, as the sheet spells it. */
+function insuranceSourceLabel(ins?: { source?: string | null } | null): string | null {
+  if (ins?.source === 'print') return 'بيان التأمينات الاجتماعية';
+  if (ins?.source === 'warad') return 'ارقام وارد التامين';
+  return null;
+}
+
 function insuranceMovementWords(ins?: { movement?: string | null; asOf?: string | null } | null): string {
   if (!ins?.movement) return 'لا توجد استمارة مسجلة';
   const when = ins.asOf ? dmy(ins.asOf) : '';
@@ -763,6 +775,7 @@ export default function EmployeeProfilePage({
                 <InfoRow label="الرقم التأميني" value={cv('insurance_number', emp.insurance_number)} mono accent={ca('insurance_number', 'var(--success)')} />
                 <InfoRow
                   label="الحالة التأمينية"
+                  source={insuranceSourceLabel(emp.resolved?.insurance as { source?: string | null } | null | undefined)}
                   value={insuranceWords(emp.resolved?.insurance) || cv('insurance_status', emp.insurance_status)}
                   accent={emp.resolved?.insurance?.state === 'insured' ? 'var(--success)' : emp.resolved?.insurance?.state === 'not_insured' ? 'var(--danger)' : ca('insurance_status', 'var(--success)')}
                 />
@@ -770,6 +783,7 @@ export default function EmployeeProfilePage({
                   label="حركة الاستمارة (س١/س٦)"
                   value={insuranceMovementWords(emp.resolved?.insurance as { movement?: string | null; asOf?: string | null } | null | undefined)}
                   accent={(emp.resolved?.insurance as { movement?: string | null } | null | undefined)?.movement ? 'var(--success)' : 'var(--warn)'}
+                  source={(emp.resolved?.insurance as { sourceLabel?: string | null } | null | undefined)?.sourceLabel ?? null}
                 />
                 <InfoRow label="الأجر التأميني" value={cv('insurance_salary', emp.insurance_salary != null ? formatEgp(emp.insurance_salary) : null)} accent={ca('insurance_salary', 'var(--warn-tone-5)')} />
                 <InfoRow label="الوظيفة في التأمينات" value={cv('insurance_job_title', emp.insurance_job_title)} accent={ca('insurance_job_title')} />

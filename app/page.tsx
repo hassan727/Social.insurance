@@ -57,9 +57,10 @@ export default function HomePage() {
           matchData = await matchRes.value.json();
         }
 
-        const countsByAccount = empData.stats?.by_account || {};
-        const countsByStatus = empData.stats?.by_status || {};
-        const countsByInsurance = empData.stats?.by_insurance || {};
+        // The list endpoint answers with `aggregates`; reading `stats` left every card
+        // at zero (found 2026-12-15).
+        const agg = empData.aggregates || empData.stats || {};
+        const countsByAccount = agg.by_account || {};
 
         setStats({
           totalEmployees: empData.total || 0,
@@ -67,8 +68,8 @@ export default function HomePage() {
           mgCount: countsByAccount['m.g'] || 0,
           // The counters read the axes, not the sheet's words (Hassan, 2026-12-15):
           // active comes from payroll presence, insurance from the official sources.
-          activeCount: empData.aggregates?.by_activity?.active ?? empData.stats?.by_activity?.active ?? 0,
-          insuredCount: empData.aggregates?.by_insurance?.insured ?? 0,
+          activeCount: agg.by_activity?.active ?? 0,
+          insuredCount: agg.by_insurance?.insured ?? 0,
           openDiscrepancies: dqData.stats?.total_open || 0,
           criticalDiscrepancies: dqData.stats?.by_severity?.critical || 0,
           pendingMatches: matchData.count || 0,
