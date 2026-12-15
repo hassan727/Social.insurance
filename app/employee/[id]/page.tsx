@@ -451,6 +451,14 @@ function insuranceWords(ins?: { state?: string | null; movement?: string | null;
   return ins.movement ? `${words} · ${ins.movement}` : words;
 }
 
+/** Which form actually moved (Hassan, 2026-12-15): س١ registered him, س٦ took him
+ *  out. The decision is employeeReconciliation's; this only states it with its date. */
+function insuranceMovementWords(ins?: { movement?: string | null; asOf?: string | null } | null): string {
+  if (!ins?.movement) return 'لا توجد استمارة مسجلة';
+  const when = ins.asOf ? dmy(ins.asOf) : '';
+  return when ? `تم توريد ${ins.movement} — ${when}` : `تم توريد ${ins.movement}`;
+}
+
 export default function EmployeeProfilePage({
   params,
 }: {
@@ -756,6 +764,11 @@ export default function EmployeeProfilePage({
                   label="الحالة التأمينية"
                   value={insuranceWords(emp.resolved?.insurance) || cv('insurance_status', emp.insurance_status)}
                   accent={emp.resolved?.insurance?.state === 'insured' ? 'var(--success)' : emp.resolved?.insurance?.state === 'not_insured' ? 'var(--danger)' : ca('insurance_status', 'var(--success)')}
+                />
+                <InfoRow
+                  label="حركة الاستمارة (س١/س٦)"
+                  value={insuranceMovementWords(emp.resolved?.insurance as { movement?: string | null; asOf?: string | null } | null | undefined)}
+                  accent={(emp.resolved?.insurance as { movement?: string | null } | null | undefined)?.movement ? 'var(--success)' : 'var(--warn)'}
                 />
                 <InfoRow label="الأجر التأميني" value={cv('insurance_salary', emp.insurance_salary != null ? formatEgp(emp.insurance_salary) : null)} accent={ca('insurance_salary', 'var(--warn-tone-5)')} />
                 <InfoRow label="الوظيفة في التأمينات" value={cv('insurance_job_title', emp.insurance_job_title)} accent={ca('insurance_job_title')} />
