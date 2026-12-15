@@ -54,9 +54,16 @@ export function noBreakDate(s: string): string {
 }
 
 // yyyy-mm-dd -> «dd / mm / yyyy» (اليوم يمين، الشهر في النص، السنة شمال)
-export function egDate(iso: string): string {
-  const m = String(iso || '').trim().match(/(\d{4})-(\d{2})-(\d{2})/);
-  if (!m) return iso;
+/**
+ * The letter's own shape «dd / mm / yyyy», built from the text that is already stored
+ * (Hassan, 2026-12-15): it reorders the digits it reads and never adds, subtracts or
+ * invents a day. A stored «2018-08-01» prints «01 / 08 / 2018»; any other text is
+ * printed exactly as it came.
+ */
+export function egDate(stored: string): string {
+  const text = String(stored || '').trim();
+  const m = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return text;
   return noBreakDate(`${m[3]} / ${m[2]} / ${m[1]}`);
 }
 

@@ -14,6 +14,10 @@ execFileSync(join(process.cwd(), 'node_modules/.bin/tsc'), [
 ], { stdio: 'inherit' });
 const require = createRequire(import.meta.url);
 const { dateOnly, fromExcelSerial, todayInSheets } = require(join(out, 'dateOnly.js'));
+const out2 = mkdtempSync(join(tmpdir(), 'hr-date-'));
+execFileSync(join(process.cwd(), 'node_modules/.bin/tsc'), [
+  '--target', 'es2022', '--module', 'commonjs', '--outDir', out2, 'lib/hrLetterEngine.ts',
+], { stdio: 'inherit' });
 
 let failures = 0;
 const check = (name, cond, extra = '') => {
@@ -62,6 +66,15 @@ check('the workbook cell comes back as a Date', cell.v instanceof Date, String(c
 check('and its day is 2018-08-01', dateOnly(cell.v) === '2018-08-01', String(dateOnly(cell.v)));
 
 check('today is a real yyyy-mm-dd in Cairo', /^\d{4}-\d{2}-\d{2}$/.test(todayInSheets()), todayInSheets());
+
+// The letter keeps its «dd / mm / yyyy» shape, but only reorders the stored text.
+const { egDate } = require(join(out2, 'hrLetterEngine.js'));
+const plain = (x) => String(x).replace(/\u00A0/g, ' ');
+check('the letter prints 01 / 08 / 2018 from a stored 2018-08-01', plain(egDate('2018-08-01')) === '01 / 08 / 2018', plain(egDate('2018-08-01')));
+check('and 31 / 07 / 2018 from a stored 2018-07-31', plain(egDate('2018-07-31')) === '31 / 07 / 2018');
+check('a stored dd/mm/yyyy is printed as it came', egDate('01/08/2018') === '01/08/2018');
+check('a word is printed as it came', egDate('مستمر') === 'مستمر');
+check('no day is added or removed', plain(egDate('2026-01-01')) === '01 / 01 / 2026');
 
 console.log(failures === 0 ? '\nALL CHECKS PASSED' : `\n${failures} CHECK(S) FAILED`);
 process.exit(failures === 0 ? 0 : 1);
