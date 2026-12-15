@@ -40,6 +40,13 @@ export function sourceLine(sheetName: string | null | undefined): string {
   return String(sheetName ?? '').trim();
 }
 
+/**
+ * English words inside an Arabic sentence are not a mistake (Hassan, 2026-12-15):
+ * sheet names, stored values and approved terms stay exactly as they are. They are
+ * never translated and never replaced, and the terminology test does not fail on them.
+ */
+export const LATIN_WORDS_ARE_FINE = true;
+
 /** Words that must not appear in a user-facing string any more. */
 export const BANNED_TERMS = [
   'الماستر',

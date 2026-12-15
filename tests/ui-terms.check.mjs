@@ -92,6 +92,9 @@ check('a sheet is «ورقة»', dict.TERMS.sheet === 'ورقة');
 check('Active stays English', dict.TERMS.active === 'Active' && dict.TERMS.notActive === 'Not Active');
 check('the source line is the sheet name verbatim', dict.sourceLine('Social.insurance') === 'Social.insurance');
 check('no banned word, colloquial word or arrow in any user-facing string', hits.length === 0, hits.slice(0, 10).join(' | '));
+// English words inside an Arabic sentence are allowed by decision: the check above
+// never looks at Latin letters, and this states it so nobody adds that rule later.
+check('English words inside Arabic text are allowed', dict.LATIN_WORDS_ARE_FINE === true);
 
 console.log(failures === 0 ? '\nALL CHECKS PASSED' : `\n${failures} CHECK(S) FAILED`);
 process.exit(failures === 0 ? 0 : 1);
