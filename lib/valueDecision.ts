@@ -11,6 +11,10 @@
  * Nothing here invents a value, and nothing deletes one: a rejected value leaves
  * with its reason, so the review details can show what was refused and why.
  *
+ * The insurance status is NOT decided here: it is one of two separate axes with
+ * their own sources and rules (lib/statusAxes.ts). Comparing it across sheets would
+ * mix «Active» from payroll with «مؤمن عليه» from the insurance print.
+ *
  * The national id is checked by its own module (lib/nationalId.ts): 14 digits, a
  * century digit, a birth date that exists and is plausible, and a governorate code
  * from the registry list. The 14th (control) digit is NOT computed — its algorithm
@@ -76,7 +80,6 @@ const NORMALIZERS: Record<string, (v: string) => string> = {
   insurance_number: (v) => v.replace(/\D/g, ''),
   employee_code: (v) => v.trim(),
   employee_name: stripDiacritics,
-  insurance_status: stripDiacritics,
 };
 
 /** The value in the shape the card shows and the comparison uses. */
@@ -115,10 +118,6 @@ export const VALIDITY: Record<string, ValidityCheck> = {
     const d = v.replace(/\D/g, '');
     return d.length >= 6 && d.length <= 15 ? { ok: true } : { ok: false, reason: 'الرقم التأميني غير صالح' };
   },
-  // The insurance status has no fixed list: its vocabulary comes from the sheets
-  // (see buildVocabulary) and is passed to decideValue. Without a vocabulary the
-  // check only refuses an empty value — the program never invents allowed states.
-  insurance_status: (v) => (v.trim() ? { ok: true } : { ok: false, reason: 'قيمة فارغة' }),
 };
 
 export interface DecideOptions {
