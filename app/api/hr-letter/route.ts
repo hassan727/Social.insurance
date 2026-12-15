@@ -11,6 +11,9 @@ import { HR_LETTER_TEMPLATE_B64 } from '@/lib/hrLetterTemplate';
 // مفردات مرتب — read-only letter engine. No writes to any table.
 // GET ?nid=14digits&quarter=Q1..Q4&sector=bank|consumer|installment|gov&entity=...&download=docx
 
+const QUARTER_WORD: Record<number, string> = { 1: 'الأول', 2: 'الثاني', 3: 'الثالث', 4: 'الرابع' };
+const quarterOfMonth = (m: number) => Math.floor((m - 1) / 3) + 1;
+
 const MONTH_NAMES: Record<number, string> = {
   1: 'يناير', 2: 'فبراير', 3: 'مارس', 4: 'أبريل', 5: 'مايو', 6: 'يونيو',
   7: 'يوليو', 8: 'أغسطس', 9: 'سبتمبر', 10: 'أكتوبر', 11: 'نوفمبر', 12: 'ديسمبر',
@@ -67,6 +70,57 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
 
+    // ── The quarter list is built from the data, not from a fixed Q1..Q4 list
+    // (Hassan, 2026-12-15): a quarter appears only when at least one of its months
+    // has payroll rows, newest first, and it says which months exist.
+    if (searchParams.get('quarters') === '1') {
+      const accountCode = String(searchParams.get('account') || '').trim();
+      const { data: accounts } = await supabaseService
+        .from('company_accounts').select('id, account_code, account_name').order('id');
+      let accountId: number | null = null;
+      if (accountCode && accountCode !== 'all') {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        accountId = (accounts || []).find((a: any) => String(a.account_code) === accountCode)?.id ?? null;
+      }
+      let q = supabaseService
+        .from('monthly_payroll_records')
+        .select('period_year, period_month, account_id')
+        .order('period_year', { ascending: false })
+        .order('period_month', { ascending: false })
+        .limit(5000);
+      if (accountId !== null) q = q.eq('account_id', accountId);
+      const { data: rows } = await q;
+      const seen = new Map<string, { year: number; quarter: number; months: number[] }>();
+      for (const r of (rows || []) as Array<{ period_year: number | null; period_month: number | null }>) {
+        const year = Number(r.period_year);
+        const month = Number(r.period_month);
+        if (!year || !month) continue;
+        const quarter = quarterOfMonth(month);
+        const key = `${year}-Q${quarter}`;
+        const item = seen.get(key) ?? { year, quarter, months: [] };
+        if (!item.months.includes(month)) item.months.push(month);
+        seen.set(key, item);
+      }
+      const quarters = [...seen.values()]
+        .map((it) => {
+          const months = it.months.sort((a, b) => a - b);
+          return {
+            key: `${it.year}-Q${it.quarter}`,
+            year: it.year,
+            quarter: it.quarter,
+            label: `الربع ${QUARTER_WORD[it.quarter]} ${it.year}`,
+            months,
+            monthNames: months.map((m) => MONTH_NAMES[m]),
+          };
+        })
+        .sort((a, b) => b.year - a.year || b.quarter - a.quarter);
+      return NextResponse.json({
+        quarters,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        accounts: (accounts || []).map((a: any) => ({ code: a.account_code, name: a.account_name })),
+      });
+    }
+
     // Template pictures (logo + footer banner) for the on-screen two-page preview. No employee data.
     if (searchParams.get('assets') === '1') {
       const z = await JSZip.loadAsync(Buffer.from(HR_LETTER_TEMPLATE_B64, 'base64'));
@@ -93,11 +147,23 @@ export async function GET(request: Request) {
       .limit(1);
     const master = masterRows?.[0];
 
-    const { data: payrollRows } = await db
+    const yearParam = Number(searchParams.get('year') || '') || null;
+    const accountParam = String(searchParams.get('account') || '').trim();
+    let accountIdFilter: number | null = null;
+    if (accountParam && accountParam !== 'all') {
+      const { data: accRows } = await db
+        .from('company_accounts').select('id, account_code');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      accountIdFilter = (accRows || []).find((a: any) => String(a.account_code) === accountParam)?.id ?? null;
+    }
+    let payrollQuery = db
       .from('monthly_payroll_records')
-      .select('period_month,job_title,region,department,raw_data')
+      .select('period_year,period_month,job_title,region,department,raw_data')
       .eq('national_id', nid)
       .order('period_month', { ascending: true });
+    if (yearParam) payrollQuery = payrollQuery.eq('period_year', yearParam);
+    if (accountIdFilter !== null) payrollQuery = payrollQuery.eq('account_id', accountIdFilter);
+    const { data: payrollRows } = await payrollQuery;
 
     if (!master && (!payrollRows || payrollRows.length === 0)) {
       return NextResponse.json({ error: 'الموظف غير موجود في قاعدة البيانات' }, { status: 404 });
@@ -114,6 +180,12 @@ export async function GET(request: Request) {
     const months = quarterMonths(quarter);
     // Monthly net = صافى التحويل only (Hassan's rule, 2026-11-27). Key match is spelling-tolerant.
     const netByMonth: Record<number, number> = {};
+    // The salary column is not the same in every month (Hassan, 2026-12-15):
+    // «الراتب» in July, «اجمالي المستحق» in August and September. Each month is read
+    // by trying the names it can carry, so the quarter works across the change.
+    const SALARY_KEYS = ['صافي المرتب', 'صافى المرتب', 'الصافي', 'اجمالي المستحق', 'إجمالي المستحق', 'الراتب'];
+    const DAYS_KEYS = ['ايام الحضور', 'أيام الحضور', 'عدد ايام الحضور', 'عدد أيام الحضور', 'ايام العمل'];
+    const detailByMonth: Record<number, { salary: number; transferNet: number; days: number | null; present: boolean }> = {};
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const pr = (payrollRows || []) as any[];
     for (const r of pr) {
@@ -121,6 +193,10 @@ export async function GET(request: Request) {
       const raw = (r.raw_data || {}) as Record<string, unknown>;
       const net = parseAmount(rawPick(raw, ['صافى التحويل']));
       if (net > 0 || !netByMonth[month]) netByMonth[month] = net;
+      const salary = parseAmount(rawPick(raw, SALARY_KEYS));
+      const daysText = rawPick(raw, DAYS_KEYS);
+      const days = daysText ? parseAmount(daysText) : null;
+      detailByMonth[month] = { salary, transferNet: net, days, present: true };
     }
     // Job / region / department: payroll rows of the chosen quarter first (latest month first),
     // then the other months (latest first). The first non-empty value wins.
@@ -139,9 +215,32 @@ export async function GET(request: Request) {
     const region = String(master?.current_region || '').trim() || pickFromPayroll('region', ['المنطقة نهائي', 'المنطقة']);
     const department = String(master?.current_department || '').trim() || pickFromPayroll('department', ['الادارة نهائي', 'الادارة']);
 
-    const monthDetails = months.map((m) => ({ month: m, name: MONTH_NAMES[m], net: netByMonth[m] || 0 }));
+    const monthDetails = months.map((m) => {
+      const d = detailByMonth[m];
+      return {
+        month: m,
+        name: MONTH_NAMES[m],
+        net: netByMonth[m] || 0, // kept: the letter's amount is the average of this
+        salary: d?.salary ?? 0,
+        transferNet: d?.transferNet ?? 0,
+        days: d?.days ?? null,
+        present: Boolean(d),
+      };
+    });
     const worked = monthDetails.filter((d) => d.net > 0);
     const average = worked.length ? Math.round(worked.reduce((a, d) => a + d.net, 0) / worked.length) : 0;
+    // The quarter average counts only the months that exist: a missing month is
+    // named on screen, never filled with a zero (Hassan, 2026-12-15).
+    const presentMonths = monthDetails.filter((d) => d.present);
+    const avgOf = (pick: (d: (typeof monthDetails)[number]) => number) => {
+      const vals = presentMonths.map(pick).filter((v) => v > 0);
+      return vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : 0;
+    };
+    const quarterAverages = {
+      months: presentMonths.length,
+      salary: avgOf((d) => d.salary),
+      transferNet: avgOf((d) => d.transferNet),
+    };
 
     // Insurance data: برنت row first, then the master record.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -206,6 +305,7 @@ export async function GET(request: Request) {
       quarter, sector, entity,
       warning: startMissing ? 'لا يوجد تاريخ بداية اشتراك تأميني مسجل لهذا الموظف — طُبع الخطاب بدون تاريخ بداية الفترة' : undefined,
       months: monthDetails,
+      quarterAverages,
       workedMonths: worked.length,
       average,
       words: tafqeet(amount),

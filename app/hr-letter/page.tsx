@@ -5,14 +5,29 @@ import * as XLSX from 'xlsx';
 import { Search, Printer, FileSpreadsheet, Plus, Trash2, Landmark, Download } from 'lucide-react';
 import { buildLetterPdf } from '@/lib/hrLetterPdf';
 
-type MonthDetail = { month: number; name: string; net: number };
+const qTh: React.CSSProperties = { padding: '8px 10px', textAlign: 'right', fontWeight: 800, color: 'var(--ink-1)' };
+const qTd: React.CSSProperties = { padding: '8px 10px', textAlign: 'right', color: 'var(--ink-1)' };
+
+type QOption = { key: string; year: number; quarter: number; label: string; months: number[]; monthNames: string[] };
+
+type MonthDetail = {
+  month: number; name: string; net: number;
+  /** the salary column of that month: «الراتب» in July, «اجمالي المستحق» in August and September */
+  salary: number;
+  transferNet: number;
+  /** null when the file has no attendance column for that month */
+  days: number | null;
+  /** false when the quarter has no payroll row for that month */
+  present: boolean;
+};
 type Preview = {
   employee: {
     code: string; name: string; nid: string; job: string; insJob: string; insWage: number;
     hireDate: string; region: string; department: string; address: string; account: string;
   };
   quarter: string; sector: string; entity: string;
-  months: MonthDetail[]; workedMonths: number; average: number; words: string; amount: number; startIso: string;
+  months: MonthDetail[]; quarterAverages: { months: number; salary: number; transferNet: number };
+  workedMonths: number; average: number; words: string; amount: number; startIso: string;
   warning?: string;
   letter: {
     entity: string; bodyText: string; printDate: string;
@@ -140,7 +155,16 @@ export default function HrLetterPage() {
   const [sector, setSector] = useState('bank');
   const [entity, setEntity] = useState(DEFAULT_ENTITIES.bank[0]);
   const [customEntity, setCustomEntity] = useState('');
-  const [quarter, setQuarter] = useState('Q3');
+  // The quarters come from the data itself (Hassan, 2026-12-15): only a quarter that
+  // has at least one month with payroll rows is offered, newest first.
+  const [quarterOptions, setQuarterOptions] = useState<QOption[]>([]);
+  const [quarterKey, setQuarterKey] = useState('');
+  const [account, setAccount] = useState('all');
+  const [accounts, setAccounts] = useState<Array<{ code: string; name: string }>>([]);
+  const [quartersLoading, setQuartersLoading] = useState(true);
+  const selectedQuarter = quarterOptions.find((q) => q.key === quarterKey) || null;
+  const quarter = selectedQuarter ? `Q${selectedQuarter.quarter}` : '';
+  const quarterYear = selectedQuarter ? selectedQuarter.year : null;
   const [preview, setPreview] = useState<Preview | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -155,6 +179,24 @@ export default function HrLetterPage() {
       setCustomLists(JSON.parse(localStorage.getItem('hr-letter-entities') || '{}'));
     } catch { /* ignore */ }
   }, []);
+
+  // One read builds the list; a new import shows up on the next open, no code change.
+  useEffect(() => {
+    let alive = true;
+    setQuartersLoading(true);
+    fetch(`/api/hr-letter?quarters=1&account=${encodeURIComponent(account)}`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (!alive) return;
+        const list: QOption[] = d.quarters || [];
+        setQuarterOptions(list);
+        setAccounts(d.accounts || []);
+        setQuarterKey((prev) => (list.some((q) => q.key === prev) ? prev : list[0]?.key || ''));
+      })
+      .catch(() => { if (alive) setQuarterOptions([]); })
+      .finally(() => { if (alive) setQuartersLoading(false); });
+    return () => { alive = false; };
+  }, [account]);
 
   useEffect(() => {
     if (preview && !assets) {
@@ -173,7 +215,7 @@ export default function HrLetterPage() {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch(`/api/hr-letter?nid=${encodeURIComponent(n)}&sector=${s}&entity=${encodeURIComponent(e)}&quarter=${q}`);
+      const res = await fetch(`/api/hr-letter?nid=${encodeURIComponent(n)}&sector=${s}&entity=${encodeURIComponent(e)}&quarter=${q}${quarterYear ? `&year=${quarterYear}` : ''}&account=${encodeURIComponent(account)}`);
       const data = await res.json();
       if (!res.ok) { setPreview(null); setError(data.error || 'حصل خطأ'); return; }
       setPreview(data);
@@ -184,15 +226,15 @@ export default function HrLetterPage() {
     }
   }
 
-  function search() { if (nid.trim()) load(nid.trim(), sector, effectiveEntity, quarter); }
-  function reselect(nextSector: string, nextEntity: string, nextQuarter: string) {
-    setSector(nextSector); setEntity(nextEntity); setQuarter(nextQuarter);
-    if (preview) load(nid.trim(), nextSector, nextEntity === '__custom__' ? customEntity.trim() : nextEntity, nextQuarter);
+  function search() { if (nid.trim() && quarter) load(nid.trim(), sector, effectiveEntity, quarter); }
+  function reselect(nextSector: string, nextEntity: string) {
+    setSector(nextSector); setEntity(nextEntity);
+    if (preview && quarter) load(nid.trim(), nextSector, nextEntity === '__custom__' ? customEntity.trim() : nextEntity, quarter);
   }
 
   function printWord() {
     if (!preview || !effectiveEntity) return;
-    const url = `/api/hr-letter?nid=${encodeURIComponent(nid.trim())}&sector=${sector}&entity=${encodeURIComponent(effectiveEntity)}&quarter=${quarter}&download=docx`;
+    const url = `/api/hr-letter?nid=${encodeURIComponent(nid.trim())}&sector=${sector}&entity=${encodeURIComponent(effectiveEntity)}&quarter=${quarter}${quarterYear ? `&year=${quarterYear}` : ''}&account=${encodeURIComponent(account)}&download=docx`;
     window.location.href = url;
   }
 
@@ -315,22 +357,41 @@ export default function HrLetterPage() {
             <div>
               <label style={labelStyle}>القطاع</label>
               <select style={selectStyle} value={sector}
-                onChange={(e) => { const s = e.target.value; setEntity((DEFAULT_ENTITIES[s] || [])[0] || ''); reselect(s, (DEFAULT_ENTITIES[s] || [])[0] || '', quarter); }}>
+                onChange={(e) => { const s = e.target.value; setEntity((DEFAULT_ENTITIES[s] || [])[0] || ''); reselect(s, (DEFAULT_ENTITIES[s] || [])[0] || ''); }}>
                 {SECTORS.map((s) => <option key={s.id} value={s.id} style={optionStyle}>{s.label}</option>)}
               </select>
             </div>
             <div>
               <label style={labelStyle}>الجهة</label>
-              <select style={selectStyle} value={entity} onChange={(e) => reselect(sector, e.target.value, quarter)}>
+              <select style={selectStyle} value={entity} onChange={(e) => reselect(sector, e.target.value)}>
                 {entities.map((en) => <option key={en} value={en} style={optionStyle}>{en}</option>)}
                 <option value="__custom__" style={optionStyle}>أخرى… (كتابة يدوية)</option>
               </select>
             </div>
             <div>
-              <label style={labelStyle}>الربع (2026)</label>
-              <select style={selectStyle} value={quarter} onChange={(e) => reselect(sector, entity, e.target.value)}>
-                {QUARTERS.map((q) => <option key={q.id} value={q.id} style={optionStyle}>{q.label}</option>)}
+              <label style={labelStyle}>الشركة</label>
+              <select style={selectStyle} value={account} onChange={(e) => { setAccount(e.target.value); setPreview(null); }}>
+                <option value="all" style={optionStyle}>كل الشركات</option>
+                {accounts.map((a) => <option key={a.code} value={a.code} style={optionStyle}>{a.name}</option>)}
               </select>
+            </div>
+            <div>
+              <label style={labelStyle}>الربع</label>
+              <select
+                style={selectStyle}
+                value={quarterKey}
+                disabled={quartersLoading || quarterOptions.length === 0}
+                onChange={(e) => { setQuarterKey(e.target.value); setPreview(null); }}
+              >
+                {quarterOptions.map((q) => (
+                  <option key={q.key} value={q.key} style={optionStyle}>
+                    {q.label} — {q.monthNames.join(' · ')}
+                  </option>
+                ))}
+              </select>
+              {!quartersLoading && quarterOptions.length === 0 && (
+                <div style={{ marginTop: 6, fontSize: 12, color: 'var(--warn)' }}>لا توجد مرتبات مرفوعة</div>
+              )}
             </div>
           </div>
           {entity === '__custom__' && (
@@ -369,6 +430,52 @@ export default function HrLetterPage() {
             )}
             <br />التفقيط: <b style={{ color: 'var(--ink-0)' }}>فقط {preview.words} جنيها مصري لا غير</b>
           </div>
+          {/* The quarter itself: its three months, then the average over the months
+              that exist. A missing month is named, never shown as a zero. */}
+          <div style={{ marginTop: 14, borderRadius: 12, border: '1px solid var(--ink-wash-7)', overflow: 'hidden' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+              <thead>
+                <tr style={{ background: 'var(--ink-wash-4)' }}>
+                  <th style={qTh}>الشهر</th>
+                  <th style={qTh}>الصافي</th>
+                  <th style={qTh}>صافي التحويل</th>
+                  <th style={qTh}>أيام الحضور</th>
+                </tr>
+              </thead>
+              <tbody>
+                {preview.months.map((m) => (
+                  <tr key={m.month} style={{ borderTop: '1px solid var(--ink-wash-5)' }}>
+                    <td style={{ ...qTd, fontWeight: 800 }}>{m.name}</td>
+                    {m.present ? (
+                      <>
+                        <td style={qTd}>{m.salary ? m.salary.toLocaleString('en-US') : 'لا توجد قيمة مسجلة'}</td>
+                        <td style={qTd}>{m.transferNet ? m.transferNet.toLocaleString('en-US') : 'لا توجد قيمة مسجلة'}</td>
+                        <td style={qTd}>{m.days === null ? 'لا توجد قيمة مسجلة' : m.days}</td>
+                      </>
+                    ) : (
+                      <td style={{ ...qTd, color: 'var(--warn)' }} colSpan={3}>
+                        لا توجد بيانات لهذا الشهر في مفردات المرتب
+                      </td>
+                    )}
+                  </tr>
+                ))}
+                <tr style={{ borderTop: '2px solid var(--ink-wash-9)', background: 'var(--ink-wash-3)' }}>
+                  <td style={{ ...qTd, fontWeight: 900 }}>
+                    متوسط الربع ({preview.quarterAverages.months === 3 ? '3 شهور' : preview.quarterAverages.months === 2 ? 'شهرين' : 'شهر واحد'})
+                  </td>
+                  <td style={{ ...qTd, fontWeight: 900 }}>{preview.quarterAverages.salary.toLocaleString('en-US')}</td>
+                  <td style={{ ...qTd, fontWeight: 900 }}>{preview.quarterAverages.transferNet.toLocaleString('en-US')}</td>
+                  <td style={qTd}>—</td>
+                </tr>
+              </tbody>
+            </table>
+            {preview.quarterAverages.months < 3 && (
+              <div style={{ padding: '8px 12px', fontSize: 12, color: 'var(--warn)', background: 'var(--warn-a07)' }}>
+                الربع ناقص: المتوسط محسوب على {preview.quarterAverages.months} شهر من 3.
+              </div>
+            )}
+          </div>
+
           {preview.warning && (
             <div style={{ marginTop: 10, borderRadius: 12, border: '1px solid var(--danger-a28)', background: 'var(--danger-a07)', padding: '10px 14px', fontSize: 13, color: 'var(--danger)' }}>
               {preview.warning}
@@ -396,7 +503,7 @@ export default function HrLetterPage() {
             </button>
           </div>
           <p style={{ fontSize: 12, color: 'var(--ink-4)', margin: '10px 0 0' }}>
-            `تعرض المعاينة الورقتين بالشكل النهائي. يُنزّل خيار «تحميل PDF» ملفًا جاهزًا من النظام دون عناصر الطباعة الخاصة بالمتصفح، مثل وقت الطباعة والروابط وأرقام الصفحات. ويُنزّل خيار «طباعة وورد» ملف Word يتضمن الخطاب في الوجه الأول، ووجهًا خلفيًا أبيض يحتوي على المحافظة والمنطقة والإدارة وتاريخ الطباعة والشركة. ويصدر ملف Excel بالأعمدة نفسها الموجودة في ورقة الطلبات.`</p>
+            تعرض المعاينة الورقتين بالشكل النهائي. يُنزّل خيار «تحميل PDF» ملفًا جاهزًا من النظام دون عناصر الطباعة الخاصة بالمتصفح، مثل وقت الطباعة والروابط وأرقام الصفحات. ويُنزّل خيار «طباعة وورد» ملف Word يتضمن الخطاب في الوجه الأول، ووجهًا خلفيًا أبيض يحتوي على المحافظة والمنطقة والإدارة وتاريخ الطباعة والشركة. ويصدر ملف Excel بالأعمدة نفسها الموجودة في ورقة الطلبات.</p>
         </div>
       )}
 
