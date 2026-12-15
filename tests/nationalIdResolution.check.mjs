@@ -31,7 +31,7 @@ const reference = [
 ];
 const r1 = resolveNationalIdForRow('38303218800511', reference);
 check('a failing id resolves to the code’s repeating good id', r1.chosen === '28303218800511' && r1.basis === 'majority', `${r1.chosen} / ${r1.basis}`);
-check('the failing value is recorded with its reason', r1.failing.length === 1 && /2083/.test(r1.failing[0].reason), JSON.stringify(r1.failing));
+check('the failing value is recorded with its administrative reason', r1.failing.length === 1 && r1.failing[0].reason === 'تاريخ الميلاد المسجل داخل الرقم غير صحيح', JSON.stringify(r1.failing));
 check('the good id is counted three times with its sources', r1.passing[0]?.count === 3 && r1.passing[0].sources.length === 3);
 
 // 2. Two different passing ids: the more frequent wins, the other is a conflict.

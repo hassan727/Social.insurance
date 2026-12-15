@@ -120,6 +120,31 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
   const completeness = arch?.completenessScore ?? 0;
   const scoreColor = completeness >= 80 ? 'var(--success)' : completeness >= 50 ? 'var(--warn)' : 'var(--danger)';
 
+  // ── National id: value, state and source in one place ──
+  // «صالح» = the digits hold together, not that the id belongs to this employee.
+  const nidRes = details.national_id_resolution;
+  const nidSource = src('national_id');
+  const nidCheck = details.national_id_check;
+  const nidAdopted = nidRes && nidRes.basis === 'majority' && nidRes.chosen ? nidRes.chosen : null;
+  const nidValue = nidAdopted || eff('national_id', details.identifiers.national_id);
+  const nidSheet = nidSource?.source_sheet || 'Database';
+  const nidState = (() => {
+    if (nidSource?.is_manual) return { text: 'تعديل يدوي', color: 'var(--ink-3)' };
+    if (nidAdopted) return { text: 'صالح · تم اعتماد قيمة صالحة من مصدر آخر', color: 'var(--success)' };
+    if (nidCheck?.ok) return { text: `صالح · معتمد من ${nidSheet}`, color: 'var(--success)' };
+    if (!nidCheck || nidCheck.issue === 'empty') {
+      // Two different situations, never mixed: sources empty vs sources filled with a failing id.
+      if (nidRes && nidRes.failing.length > 0) {
+        return { text: 'غير متوفر · لم يتم العثور على رقم قومي صالح في المصادر المتاحة · يتطلب مراجعة البيانات', color: 'var(--warn)' };
+      }
+      return { text: 'لا توجد قيمة مسجلة في المصادر المتاحة', color: 'var(--ink-3)' };
+    }
+    if (nidRes && nidRes.failing.length > 0) {
+      return { text: 'غير متوفر · لم يتم العثور على رقم قومي صالح في المصادر المتاحة · يتطلب مراجعة البيانات', color: 'var(--warn)' };
+    }
+    return { text: `غير صالح · المصدر: ${nidSheet}`, color: 'var(--warn)' };
+  })();
+
   const s1 = details.s1_calculation;
   const s6 = details.s6_calculation;
 
@@ -295,16 +320,14 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
           </h4>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10 }}>
             <CopyableBadge label="الاسم" value={eff('employee_name', details.identifiers.employee_name)} accent="var(--ink-0)" source={src('employee_name')} />
-            <CopyableBadge label="الرقم القومي" value={eff('national_id', details.identifiers.national_id)} mono accent="var(--info)" source={src('national_id')} />
-            {details.national_id_check && !details.national_id_check.ok && details.national_id_check.issue !== 'empty' && (
-              // A failing id is a search signal, not a wall (Hassan, 2026-12-15).
-              // No banner and no wording here: a small mark only, until the
-              // sentence to show comes from ChatGPT.
-              <div style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: 6, fontSize: 10, color: 'var(--warn)' }}
-                title={String(details.national_id_check.reason ?? '')}>
-                <AlertTriangle style={{ width: 12, height: 12 }} />
-              </div>
-            )}
+            <CopyableBadge label="الرقم القومي" value={nidValue} mono accent="var(--info)" source={src('national_id')} />
+            {/* One line under the field: the state and where the value came from
+                (ChatGPT/Hassan, 2026-12-15). Not a red bar — red is for errors that
+                block an action, and this one never blocks anything. */}
+            <div style={{ gridColumn: '1 / -1', fontSize: 11, color: nidState.color, display: 'flex', gap: 6, flexWrap: 'wrap' }}
+              title="صالح تعني أن شكل الرقم سليم فقط، وليست تأكيدًا أن الرقم يخص هذا الموظف">
+              <span>{nidState.text}</span>
+            </div>
             <CopyableBadge label="الرقم الوظيفي" value={eff('employee_code', details.identifiers.employee_code)} mono accent="var(--primary)" source={src('employee_code')} />
             <CopyableBadge label="الرقم التأميني" value={eff('insurance_number', soc?.insuranceNumber || (details.incomingInsurance.record?.insurance_number as string))} mono accent="var(--success)" source={src('insurance_number')} />
             <CopyableBadge label="الوظيفة الفعلية (بالشركة)" value={eff('current_job_title', u?.jobTitle || (details.incomingInsurance.record?.job_title as string))} source={src('current_job_title')} />

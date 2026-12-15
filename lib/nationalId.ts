@@ -55,34 +55,30 @@ export function checkNationalId(raw: string | null | undefined): NationalIdCheck
   const done = (issue: NationalIdIssue | null, reason: string | null): NationalIdCheck =>
     ({ ok: issue === null, issue, reason, digits });
 
-  if (!digits) return done('empty', 'مفيش رقم قومي في الخلية');
-  if (digits.length !== 14) return done('not_14_digits', `الرقم القومي ${digits.length} رقم مش 14`);
+  if (!digits) return done('empty', 'لا توجد قيمة مسجلة');
+  if (digits.length !== 14) return done('not_14_digits', `عدد أرقام الرقم القومي غير صحيح (${digits.length} بدلًا من 14)`);
 
   const century = digits[0];
   if (century !== '2' && century !== '3') {
-    return done('century_digit', `أول رقم في الرقم القومي ${century} — لازم 2 (1900-1999) أو 3 (2000-2099)`);
+    return done('century_digit', 'بادئة الرقم القومي غير صحيحة');
   }
   const year = Number(`${century === '2' ? '19' : '20'}${digits.slice(1, 3)}`);
-  // A working person cannot have been born in the future, and cannot be a
-  // toddler: the year must sit between 1900 and (this year - 15). A century
-  // digit of 3 with YY above that is not a young employee, it is a wrong digit
-  // (38303218800511 reads as 2083) — reported, never rewritten.
-  const oldestPlausible = 1900;
-  const youngestPlausible = new Date().getFullYear() - 15;
-  if (year < oldestPlausible || year > youngestPlausible) {
-    return done(
-      'birth_year',
-      `سنة الميلاد داخل الرقم (${year}) مش سنة معقولة لعامل — لازم بين ${oldestPlausible} و${youngestPlausible}`
-    );
+  // Only what the digits can prove: a birth date cannot lie after today. There is
+  // no age limit here — whether an employee is 15 or 70 is not a fact about the
+  // number (ChatGPT/Hassan, 2026-12-15). A year like 2083 fails because the date
+  // it spells has not happened, not because of the person's age.
+  const thisYear = new Date().getFullYear();
+  if (year > thisYear) {
+    return done('birth_year', 'تاريخ الميلاد المسجل داخل الرقم غير صحيح');
   }
   const month = Number(digits.slice(3, 5));
   const day = Number(digits.slice(5, 7));
   if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) {
-    return done('birth_date', `تاريخ الميلاد داخل الرقم (${digits.slice(1, 7)}) مش تاريخ موجود في التقويم`);
+    return done('birth_date', 'تاريخ الميلاد المسجل داخل الرقم غير صحيح');
   }
   const gov = digits.slice(7, 9);
   if (!GOVERNORATE_CODES.has(gov)) {
-    return done('governorate_code', `كود المحافظة داخل الرقم (${gov}) مش من أكواد مصلحة الأحوال المدنية`);
+    return done('governorate_code', 'كود المحافظة المسجل داخل الرقم غير معتمد');
   }
   return done(null, null);
 }

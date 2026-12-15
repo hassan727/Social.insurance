@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { searchEmployees } from '@/lib/lookupService';
 import { resolveEmployeeStatesBulk } from '@/lib/employeeReconciliation';
 import { resolveS1 } from '@/lib/subscriptionDates';
-import { searchRecords } from '@/lib/accountSearch';
+import { searchRecords, resolveFailingNationalId } from '@/lib/accountSearch';
+import { checkNationalId } from '@/lib/nationalId';
 import { visibleAccountOf } from '@/lib/visibleAccounts';
 import { supabaseService } from '@/lib/supabaseServer';
 import { nidProblem, holdReason } from '@/lib/reviewFlags';
@@ -51,6 +52,41 @@ export async function GET(request: Request) {
 
     // Perform the search
     let results = await searchEmployees(query, targetYear, targetMonth);
+
+    // A failing national id must not dead-end the search (Hassan, 2026-12-15):
+    // the rows that carry it also carry the performance code, and that code
+    // reaches the id that passes the check. Read-only.
+    const singleQueryId = tokens.length === 1 ? tokens[0] : (digitsOnly.length === 14 ? digitsOnly : null);
+    let nidCorrection: JsonValue = null;
+    if (singleQueryId && !checkNationalId(singleQueryId).ok) {
+      const fix = await resolveFailingNationalId(singleQueryId, accountScope);
+      if (fix.corrected.length || fix.codes.length) {
+        const lookups = [...fix.corrected.slice(0, 3).map((c) => c.nationalId), ...fix.codes.slice(0, 3)];
+        const byKey = new Map<string, (typeof results)[number]>();
+        for (const term of lookups) {
+          const [records, employees] = await Promise.all([
+            searchRecords(term, accountScope, 'code').catch(() => []),
+            searchEmployees(term, targetYear, targetMonth).catch(() => []),
+          ]);
+          for (const r of [...employees, ...records]) {
+            const key = `${r.account_id ?? ''}|${r.employee_code ?? ''}|${r.national_id ?? ''}|${r.employee_name ?? ''}`;
+            if (!byKey.has(key)) byKey.set(key, r);
+          }
+        }
+        if (byKey.size) {
+          nidCorrection = {
+            searched: fix.searched,
+            codes: fix.codes,
+            corrected_national_id: fix.corrected[0]?.nationalId ?? null,
+            source: fix.corrected[0]?.sources ?? [],
+            basis: fix.corrected.length
+              ? 'الرقم اللي اتكتب فاشل، والكود اللي شايله عنده رقم تاني سليم متكرر أكتر'
+              : 'الرقم اللي اتكتب فاشل، والكود اتلقى لكن مفيش رقم سليم في أي مصدر',
+          };
+          results = [...byKey.values()];
+        }
+      }
+    }
     // Only غاز مصر and مودرن جاز come back. A row that names no account is kept,
     // so a person is never hidden just because a label is missing.
     results = results.filter((r) => {
@@ -134,7 +170,7 @@ export async function GET(request: Request) {
     // The Vercel preview reads the production database and must stay read-only: no history rows from it.
     const previewReadOnly = process.env.VERCEL_ENV === 'preview' || process.env.PREVIEW_READ_ONLY === '1';
     if (previewReadOnly) {
-      return NextResponse.json({ success: true, results, history_logged: false });
+      return NextResponse.json({ success: true, results, history_logged: false, national_id_correction: nidCorrection });
     }
     if (results.length > 0) {
       try {
@@ -235,7 +271,7 @@ export async function GET(request: Request) {
       }
     }
 
-    return NextResponse.json({ success: true, results });
+    return NextResponse.json({ success: true, results, national_id_correction: nidCorrection });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'حدث خطأ أثناء البحث';
     return NextResponse.json({ error: message }, { status: 500 });

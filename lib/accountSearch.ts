@@ -11,6 +11,7 @@ import { getSnapshot } from '@/lib/employeeSnapshot';
 import { computeActivity, loadActivityContextForPeople } from '@/lib/activityStatus';
 import type { SearchCandidate } from '@/lib/lookupService';
 import { nidProblem, holdReason } from '@/lib/reviewFlags';
+import { checkNationalId } from '@/lib/nationalId';
 
 type AccountRow = { id: number; account_code: string; account_name: string; aliases: string[] | null };
 type MasterRow = {
@@ -300,4 +301,70 @@ export async function searchRecords(term: string, scope?: string | null, mode?: 
   };
   out.sort((a, b) => rank(a) - rank(b) || ((a as { account_id?: number }).account_id ?? 0) - ((b as { account_id?: number }).account_id ?? 0) || String(a.employee_name).localeCompare(String(b.employee_name), 'ar'));
   return out.slice(0, MAX_CARDS);
+}
+
+/**
+ * A failing national id is a search signal (Hassan, 2026-12-15): when someone
+ * searches with an id that does not hold together, the program follows the
+ * performance code those rows carry, finds the id that passes the check, and
+ * the person is still reached. Read-only: nothing is written.
+ */
+export async function resolveFailingNationalId(
+  nationalId: string,
+  scope?: string | null
+): Promise<{ searched: string; codes: string[]; corrected: Array<{ nationalId: string; sources: string[]; count: number }> }> {
+  const searched = String(nationalId || '').replace(/\D/g, '');
+  const out: { searched: string; codes: string[]; corrected: Array<{ nationalId: string; sources: string[]; count: number }> } =
+    { searched, codes: [], corrected: [] };
+  if (searched.length !== 14) return out;
+
+  const { data: accRaw } = await supabaseService.from('company_accounts').select('id, account_code, account_name, aliases');
+  const accounts = (accRaw || []) as AccountRow[];
+  const scopeId = resolveScope(accounts, scope);
+  if (scopeId === -1) return out;
+
+  // Every code that carries this id, from the sources that hold both.
+  const codes = new Set<string>();
+  const { data: payRows } = await supabaseService
+    .from('monthly_payroll_records').select('employee_code, account_id').eq('national_id', searched).limit(200);
+  for (const r of (payRows || []) as Array<{ employee_code: string | null; account_id: number | null }>) {
+    if (r.employee_code && (scopeId === null || r.account_id === scopeId)) codes.add(String(r.employee_code).trim());
+  }
+  const { data: sheetRows } = await supabaseService
+    .from('sheet_data').select('row_code').eq('row_national_id', searched).limit(200);
+  for (const r of (sheetRows || []) as Array<{ row_code: string | null }>) {
+    if (r.row_code) codes.add(String(r.row_code).trim());
+  }
+  const { data: incRows } = await supabaseService
+    .from('incoming_insurance_records').select('employee_code').eq('national_id', searched).limit(200);
+  for (const r of (incRows || []) as Array<{ employee_code: string | null }>) {
+    if (r.employee_code) codes.add(String(r.employee_code).trim());
+  }
+  out.codes = [...codes];
+
+  // For each code, the ids that pass the check, most repeated first.
+  const tally = new Map<string, { count: number; sources: Set<string> }>();
+  for (const code of out.codes.slice(0, 5)) {
+    const { data: s2 } = await supabaseService
+      .from('sheet_data').select('row_national_id, dynamic_sheets(sheet_name)').eq('row_code', code).limit(200);
+    for (const r of (s2 || []) as Array<{ row_national_id: string | null; dynamic_sheets?: { sheet_name?: string } | { sheet_name?: string }[] | null }>) {
+      const id = String(r.row_national_id || '').replace(/\D/g, '');
+      if (id.length !== 14 || !checkNationalId(id).ok) continue;
+      const rel = Array.isArray(r.dynamic_sheets) ? r.dynamic_sheets[0] : r.dynamic_sheets;
+      const row = tally.get(id) ?? { count: 0, sources: new Set<string>() };
+      row.count += 1; row.sources.add(rel?.sheet_name || 'شيت'); tally.set(id, row);
+    }
+    const { data: p2 } = await supabaseService
+      .from('monthly_payroll_records').select('national_id').eq('employee_code', code).limit(200);
+    for (const r of (p2 || []) as Array<{ national_id: string | null }>) {
+      const id = String(r.national_id || '').replace(/\D/g, '');
+      if (id.length !== 14 || !checkNationalId(id).ok) continue;
+      const row = tally.get(id) ?? { count: 0, sources: new Set<string>() };
+      row.count += 1; row.sources.add('بيان المرتبات'); tally.set(id, row);
+    }
+  }
+  out.corrected = [...tally.entries()]
+    .map(([id, v]) => ({ nationalId: id, count: v.count, sources: [...v.sources] }))
+    .sort((a, b) => b.count - a.count || a.nationalId.localeCompare(b.nationalId));
+  return out;
 }

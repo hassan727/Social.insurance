@@ -7,6 +7,7 @@ import { resolveAccountRecord } from '@/lib/accountResolver';
 import { addAccountToPersonContext, computeActivity, loadActivityContext, loadActivityContextForPeople, type ActivityInput } from '@/lib/activityStatus';
 import { resignationDateOf } from '@/lib/sheetDates';
 import { checkNationalId } from '@/lib/nationalId';
+import { resolveNationalIdForRow, type NationalIdResolution, type NationalIdCandidate } from '@/lib/nationalIdResolution';
 import { visibleAccountOf } from './visibleAccounts';
 import { buildLitMonths, monthKey, monthSource, monthSourceLabel, monthStatusPhrase, normCode, normNid, type MonthRow } from '@/lib/monthLighting';
 import {
@@ -1084,6 +1085,8 @@ export interface EmployeeDetailsResult {
    * not applied — the card then prints no source line instead of a guess.
    */
   field_sources?: Record<string, FieldSourceView>;
+  /** the id to display, its source, and the failing originals kept for review */
+  national_id_resolution?: NationalIdResolution | null;
   masterStatus?: {
     value: string | null;
     insuranceValue: string | null;
@@ -1168,6 +1171,37 @@ async function hasDataOfNid(nid: string): Promise<boolean> {
     supabaseService.from('monthly_insurance_records').select('id', { head: true, count: 'exact' }).eq('national_id', nid),
   ]);
   return (pay.count ?? 0) + (ins.count ?? 0) > 0;
+}
+
+
+/**
+ * Every id the same performance code carries, from the sources that hold both,
+ * resolved into one answer (Hassan, 2026-12-15). Read-only: nothing is written.
+ */
+async function resolveNidAcrossSources(
+  code: string | null,
+  ownNid: string | null
+): Promise<NationalIdResolution | null> {
+  const key = String(code || '').trim();
+  if (!key) return null;
+  const candidates: NationalIdCandidate[] = [];
+  const { data: sheets } = await supabaseService
+    .from('sheet_data').select('row_national_id, dynamic_sheets(sheet_name)').eq('row_code', key).limit(200);
+  for (const r of (sheets || []) as Array<{ row_national_id: string | null; dynamic_sheets?: { sheet_name?: string } | { sheet_name?: string }[] | null }>) {
+    const rel = Array.isArray(r.dynamic_sheets) ? r.dynamic_sheets[0] : r.dynamic_sheets;
+    candidates.push({ nationalId: r.row_national_id, source: rel?.sheet_name || 'شيت' });
+  }
+  const { data: pay } = await supabaseService
+    .from('monthly_payroll_records').select('national_id').eq('employee_code', key).limit(200);
+  for (const r of (pay || []) as Array<{ national_id: string | null }>) {
+    candidates.push({ nationalId: r.national_id, source: 'بيان المرتبات' });
+  }
+  const { data: inc } = await supabaseService
+    .from('incoming_insurance_records').select('national_id').eq('employee_code', key).limit(200);
+  for (const r of (inc || []) as Array<{ national_id: string | null }>) {
+    candidates.push({ nationalId: r.national_id, source: 'وارد التأمين' });
+  }
+  return resolveNationalIdForRow(ownNid, candidates);
 }
 
 export async function getEmployeeFullDetails(params: {
@@ -1984,6 +2018,14 @@ export async function getEmployeeFullDetails(params: {
   const fieldSources = masterEmp?.id
     ? toFieldSourceView(await getEffectiveFields(String(masterEmp.id)))
     : await getUnregisteredFieldSources(hasValidNid ? cleanNid : '', resolvedAccountId);
+
+  // The id that should be shown for this employee, from every source that carries
+  // one for the same performance code (Hassan, 2026-12-15): a failing value is
+  // never printed as the person's number when a sound one exists elsewhere.
+  const nidResolution = await resolveNidAcrossSources(
+    String(masterEmp?.employee_code || cleanDbCode || targetCode || '').trim() || null,
+    String(masterEmp?.national_id || cleanDbNid || national_id || '').trim() || null
+  ).catch(() => null);
   {
     const effOf = <T extends string | null | undefined>(field: string, fallback: T): T | string | null => {
       const evidence = fieldSources[field];
@@ -2320,6 +2362,10 @@ export async function getEmployeeFullDetails(params: {
       source: 'employees_master',
     },
     national_id_check: checkNationalId(hasValidNid ? cleanNid : (national_id || null)),
+    // Where the displayed number came from, and what was left out of it. The card
+    // prints one line from this; the wrong original and its reason go to the
+    // review details, never into the value (ChatGPT/Hassan, 2026-12-15).
+    national_id_resolution: nidResolution,
     resignation: {
       found: resignationRecords.length > 0,
       records: resignationRecords,

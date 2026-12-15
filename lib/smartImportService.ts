@@ -1267,7 +1267,11 @@ export async function importSheet(
                 row_number: rowNumber,
                 action_required: 'رقم قومي لا يجتاز الفحص ومفيش رقم صحيح لنفس الكود — محفوظ للمراجعة',
               });
-              warnings.push(`صف ${rowNumber}: الرقم القومي (${check.digits || 'فاضي'}) لا يجتاز الفحص (${check.reason ?? ''}) ومفيش رقم صحيح لنفس كود الأداء — محفوظ زي ما هو وللمراجعة`);
+              warnings.push(`صف ${rowNumber}: الرقم القومي (${check.digits || 'فاضي'}) لا يجتاز الفحص (${check.reason ?? ''}) ومفيش رقم صحيح لنفس كود الأداء — لم يُستورد ويحتاج مراجعة`);
+              // Never put an unsound national id into the master (Hassan,
+              // 2026-12-15): the row is queued for review and the import moves on.
+              skippedRows++;
+              continue;
             }
           }
           if (!rawNatId) { skippedRows++; continue; }
