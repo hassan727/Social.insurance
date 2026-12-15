@@ -274,14 +274,14 @@ function SectionCard({ title, icon, children, color = 'var(--primary)', badge }:
   );
 }
 
-function StatusBadge({ status }: { status: string | null | undefined }) {
+/**
+ * The status chip shows the sheet's word and takes its colour from the activity axis
+ * (Hassan, 2026-12-15). The word itself decides nothing: no list of active/inactive
+ * words is read here any more.
+ */
+function StatusBadge({ status, state }: { status: string | null | undefined; state?: string | null }) {
   if (!status) return <span style={{ color: 'var(--ink-3)', fontSize: 12 }}>لا توجد قيمة مسجلة</span>;
-  const lower = status.toLowerCase();
-  const isNotActive = /not\s*active|غير\s*(نشط|مستمر|فعال)/i.test(status);
-  const isActive = !isNotActive && (lower.includes('active') || lower.includes('نشط') || lower.includes('مستمر'));
-  const isResigned = lower.includes('resign') || lower.includes('استق') || lower.includes('منتهي');
-  const isNew = lower.includes('new') || lower.includes('جديد');
-  const color = isNotActive ? 'var(--danger)' : isActive ? 'var(--success)' : isResigned ? 'var(--danger)' : isNew ? 'var(--warn)' : 'var(--ink-3)';
+  const color = state === 'active' ? 'var(--success)' : state === 'not_active' || state === 'resigned' ? 'var(--danger)' : 'var(--ink-3)';
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 12px', borderRadius: 999, background: `${color}18`, border: `1px solid ${color}40`, fontSize: 12, fontWeight: 700, color }}>
       <span style={{ width: 6, height: 6, borderRadius: '50%', background: color, display: 'inline-block' }} />
@@ -632,7 +632,7 @@ export default function EmployeeProfilePage({
                   }}>
                     {emp.resolved.activityLabel}
                   </span>
-                ) : (emp as any).activity ? <ActivityBadge activity={(emp as any).activity} stored={emp.current_status} /> : <StatusBadge status={emp.current_status} />}
+                ) : (emp as any).activity ? <ActivityBadge activity={(emp as any).activity} stored={emp.current_status} /> : <StatusBadge status={emp.current_status} state={(emp as { activity?: { state?: string } }).activity?.state} />}
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'var(--ink-3)' }}>

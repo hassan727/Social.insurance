@@ -75,24 +75,9 @@ function activityBadge(activity: ActivityInfo | null | undefined) {
   return { text: 'لا توجد بيانات مرتبات للشركة', bg: 'var(--slate-a15)', color: 'var(--ink-3)', border: 'var(--slate-a3)' };
 }
 
-function statusBadge(status: string | null) {
-  if (!status) return { text: 'غير محدد', bg: 'var(--slate-a15)', color: 'var(--ink-3)', border: 'var(--slate-a3)' };
-  const s = status.trim();
-  const l = s.toLowerCase();
-  if (/not\s*active|غير\s*(نشط|مستمر|فعال)/i.test(s)) {
-    return { text: s, bg: 'var(--white-tone-2)', color: 'var(--danger-tone-2)', border: 'var(--danger)' };
-  }
-  if (l.includes('active') || l.includes('نشط') || l.includes('مستمر')) {
-    return { text: s, bg: 'var(--success-a12-2)', color: 'var(--success)', border: 'var(--success-a3-2)' };
-  }
-  if (l.includes('resign') || l.includes('استق') || l.includes('منتهي') || l.includes('انهاء')) {
-    return { text: s, bg: 'var(--pink-a12)', color: 'var(--danger)', border: 'var(--pink-a3-2)' };
-  }
-  if (l.includes('new') || l.includes('جديد')) {
-    return { text: s, bg: 'var(--warn-a12-3)', color: 'var(--warn)', border: 'var(--warn-a3-3)' };
-  }
-  return { text: s, bg: 'var(--ink-wash-5)', color: 'var(--ink-2)', border: 'var(--slate-a35)' };
-}
+// The list colours its status from the activity axis (ActivityBadge below). A second
+// badge that read the words «active / نشط / مستمر» used to live here; it was dead code
+// and it decided status from text, so it is gone (Hassan, 2026-12-15).
 
 function completenessColor(score: number | null) {
   if (score == null) return 'var(--ink-3)';

@@ -2079,11 +2079,8 @@ export async function getEmployeeFullDetails(params: {
   // Source-separated status conflicts: facts from different sources are
   // surfaced side by side, never reconciled by an inferred precedence, and
   // missing payroll is never treated as proof of termination.
-  const waradStatus = String(incomingRecord?.status || '');
-  const waradLooksActive = /مستمر|active|نشط/i.test(waradStatus) && !/غير|not/i.test(waradStatus);
-  const masterStatusStr = String(masterEmp?.current_status || '');
-  const masterLooksInactive = /غير|not active|منته|ملغ/i.test(masterStatusStr);
-  const masterLooksActive = /مستمر|active|نشط/i.test(masterStatusStr) && !/غير|not/i.test(masterStatusStr);
+  // No activity or insurance is inferred from a status word here (Hassan, 2026-12-15):
+  // the two axes decide, and the sheet's own word is only ever displayed.
   // The supplied س1 date comes from the person's own row in أرقام وارد التأمين and
   // is applied inside buildResolvedState; here the date is computed.
   // س1 — قاعدة حسن (2026-12-13): الأقدم بين أول شهر مرتب، وأول شهر تأمين فيه رقم

@@ -27,7 +27,7 @@ export async function resolveUnknownCompany(inputs: InputRow[], accountLabel: (i
     await paged('monthly_insurance_records', 'id, import_id, account_id, national_id, employee_code, employee_name, period_year, period_month', chunk, (r) =>
       push(dated, String(r.national_id), { import_id: r.import_id as number | null, account_id: r.account_id as number | null, year: Number(r.period_year), month: Number(r.period_month), code: r.employee_code as string | null, name: r.employee_name as string | null, source: 'insurance' }));
     await paged('incoming_insurance_records', 'id, import_id, national_id, employee_code, employee_name, company_account, insurance_status, termination_reason, status', chunk, (r) =>
-      { push(undated, String(r.national_id), { import_id: r.import_id as number | null, account_id: accountFromText(r.company_account as string | null), code: r.employee_code as string | null, name: r.employee_name as string | null, source: 'incoming', insured: String(r.insurance_status ?? '').trim() === 'مؤمن عليه', note: [r.insurance_status, r.termination_reason].filter(Boolean).join('، ') || null }); });
+      { push(undated, String(r.national_id), { import_id: r.import_id as number | null, account_id: accountFromText(r.company_account as string | null), code: r.employee_code as string | null, name: r.employee_name as string | null, source: 'incoming', note: [r.insurance_status, r.termination_reason].filter(Boolean).join('، ') || null }); });
     await paged('employees_master', 'id, last_import_id, account_id, national_id, employee_code, employee_name, current_status, company_account', chunk, (r) =>
       { push(masterRows, String(r.national_id), { company_account: r.company_account as string | null, employee_code: r.employee_code as string | null, employee_name: r.employee_name as string | null }); push(undated, String(r.national_id), { import_id: r.last_import_id as number | null, employee_id: String(r.id), account_id: r.account_id as number | null, code: r.employee_code as string | null, name: r.employee_name as string | null, source: 'master' }); });
   }
@@ -91,7 +91,8 @@ export async function resolveUnknownCompany(inputs: InputRow[], accountLabel: (i
     const fl = [...(flags.get(inp.nid) ?? [])];
     const byAcc = new Map<number | null, UndatedRec[]>();
     for (const x of u) if (x.source === 'incoming') { const l = byAcc.get(x.account_id) ?? []; byAcc.set(x.account_id, l); l.push(x); }
-    for (const [acc, l] of byAcc) if (!l.some((x) => x.insured)) fl.push({ kind: 'not_insured', text: `غير مؤمن عليه: الشركة ${accountLabel(acc)}${l[0].note ? ` (${l[0].note})` : ''}` });
+    // The insurance state comes from the official sources through the axes, never from
+    // comparing a status word (Hassan, 2026-12-15), so this flag is not raised here.
     // New rule (fixed code): Not active comes from the last two months of payroll/insurance, not from the stored value.
     const acts: Activity[] = (masterRows.get(inp.nid) ?? []).map((m) => computeActivity({ company_account: m.company_account, employee_code: m.employee_code, national_id: inp.nid, employee_name: m.employee_name }, actx));
     const na = acts.find((a) => a.state === 'not_active');

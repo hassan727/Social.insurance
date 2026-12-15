@@ -65,8 +65,10 @@ export default function HomePage() {
           totalEmployees: empData.total || 0,
           egCount: countsByAccount['E.G'] || 0,
           mgCount: countsByAccount['m.g'] || 0,
-          activeCount: countsByStatus['Active'] || countsByStatus['نشط'] || 0,
-          insuredCount: countsByInsurance['مؤمن عليه'] || countsByInsurance['ساري'] || 0,
+          // The counters read the axes, not the sheet's words (Hassan, 2026-12-15):
+          // active comes from payroll presence, insurance from the official sources.
+          activeCount: empData.aggregates?.by_activity?.active ?? empData.stats?.by_activity?.active ?? 0,
+          insuredCount: empData.aggregates?.by_insurance?.insured ?? 0,
           openDiscrepancies: dqData.stats?.total_open || 0,
           criticalDiscrepancies: dqData.stats?.by_severity?.critical || 0,
           pendingMatches: matchData.count || 0,

@@ -509,27 +509,11 @@ export function buildResolvedState(
       const statuses = rows
         .map((r) => ({ status: String(r.insurance_status || '').trim(), date: ymd(r.record_date) }))
         .filter((r) => r.status && r.status !== '—');
-      const winner = latestFact(statuses.map((s) => ({ value: s.status, date: s.date, source: 'وارد التأمين' })));
-      if (winner) {
-        const s = winner.value;
-        const state: InsuranceState = /غير|ملغ|منته|not|inactive/i.test(s)
-          ? 'not_insured'
-          : /مؤمن|مشترك|نشط|مستمر/i.test(s)
-            ? 'insured'
-            : 'unknown';
-        if (state !== 'unknown') {
-          const d = fmtDMY(winner.date);
-          insurance = {
-            state,
-            source: 'warad',
-            asOf: winner.date,
-            movement: null,
-            sourceLabel: d ? `وارد التأمين (${d})` : 'وارد التأمين',
-            printAvailable: !!printDate,
-            sheetStatus: s,
-          };
-        }
-      }
+      // A status word is shown, never judged (Hassan, 2026-12-15): «تم التامين»,
+      // «تم التوريد» and «مؤمن عليه» are the sheet's vocabulary, and turning them into
+      // insured / not insured needs a rule the data does not carry. The movement (س١/س٦)
+      // and the print are the evidence; without them the state stays unknown and the
+      // written word is shown as it is.
     }
   }
 
