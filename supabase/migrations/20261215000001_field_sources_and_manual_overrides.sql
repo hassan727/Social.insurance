@@ -12,47 +12,45 @@
 --      upload.
 --   4. One action cancels the manual edit of one field and brings back the last
 --      imported value.
---   5. The last imported value of every field is kept even while a manual edit
---      is showing (so cancelling has something to go back to).
+--   5. The last imported value is always available, even while a manual edit is
+--      showing.
 --   6. A blank cell in a sheet never erases an existing value.
 --   7. The job code is not an identifier and may repeat — it is never a key
 --      here and never carries a unique constraint in this layer.
 --
+-- Where the sources live: NOT in a table. They are computed from sheet_data when
+-- the card asks (computed_field_sources / employee_effective_fields). The first
+-- design stored one row per employee and field and refreshed it on every import
+-- statement; measured on real PostgreSQL that cost 0.69 ms per employee and
+-- added ~17% to a full gas-sheet import, while reading one employee costs
+-- ~0.4 ms. So the import path carries no source work at all, and nothing can go
+-- stale: the tab under a value is always the tab the value comes from now.
+--
+-- What IS stored: the manual edit itself, one row per employee and field, with
+-- the value the sheet carried at the moment of the edit (evidence, and what the
+-- card can show if asked) — plus its origin, who approved it and which override
+-- it replaced. The import history itself is never deleted: sheet_data keeps every
+-- row it ever imported with its import_id and date, and
+-- employee_field_import_history() reads that history back per field.
+--
+-- Cancelling a manual edit restores the LAST IMPORTED VALUE at the moment of
+-- cancelling — not the value that existed before the edit. Imported 0100, hand
+-- edit 0111, new import 0122, cancel -> 0122.
+--
 -- How it fits the schema that already exists (checked against the live database
 -- on 2026-12-15, project cwahfoeehmlppifffapx, PostgreSQL 17.11):
 --   * employees_master        the profile columns the card reads.
---   * sheet_data              one row per sheet row, row_data jsonb, is_latest.
+--   * sheet_data              one row per sheet row, row_data jsonb, is_latest,
+--                             import_id, created_at — the import record itself.
 --   * dynamic_sheets          the tab registry; sheet_name is the name shown.
 --   * employee_history        the change log the history tab already reads.
---   * _smart_consolidate /    the merge that decides which sheet value counts
---     _smart_field_decision   (newest per source, agreement across sources).
+--   * _smart_consolidate      the merge that decides which sheet value counts.
 --   * guard_employee_master   the existing rules that protect the master.
---   * field_conflicts         review queue for disagreements (left untouched).
---   * source_row_changes      old/new of source-row updates (left untouched).
--- There is no per-field source table and no manual override table today:
--- consolidated_data.values_by_source keeps only the newest value per sheet key
--- with its sheet name, keyed by the raw header, and nothing survives a later
--- upload. This file adds exactly the two missing facts and nothing else.
+--   * field_conflicts         review queue; an approval becomes a manual edit.
 --
--- Design in one paragraph: employee_field_map is the single list of profile
--- fields with the header spellings that carry them (the same lists
--- _smart_consolidate uses) and which master column each one feeds.
--- employee_field_sources keeps, per employee and field, the newest imported
--- value with the tab it came from (rule 5) plus the tab that carried the value
--- currently in the master column (rule 1). employee_manual_overrides keeps the
--- manual value, who set it, when, and whether it is active or cancelled
--- (rules 2-4). A BEFORE UPDATE trigger on employees_master re-applies active
--- overrides on every write path, so no importer or script can quietly undo a
--- manual edit (rule 3). An AFTER UPDATE trigger records a manual edit made
--- through edit_employee_profile as an override, so the app needs no second
--- place to edit (rule 2). A statement trigger on sheet_data refreshes the
--- sources once per statement after any import (rules 1 and 5). Blank cells are
--- skipped before anything is compared (rule 6). Nothing is keyed on the job
--- code (rule 7).
---
--- Safe to run twice: every object is created with IF NOT EXISTS / OR REPLACE,
--- the seed upserts on the primary key, and the backfill is a separate opt-in
--- function that is never called from this file.
+-- Safe to run twice: every object is created with IF NOT EXISTS / OR REPLACE and
+-- the seed upserts on the primary key. Nothing is written to employees_master,
+-- sheet_data or employee_history by this file.
 -- Reversal: 20261215000001_field_sources_and_manual_overrides.down.sql
 -- =============================================================================
 
@@ -96,8 +94,6 @@ comment on function public.norm_field_value(text) is
 -- they are the same number written differently (1,000 / 1000 / 1000.00).
 -- Deliberately NOT date-aware: 05/01/2020 and 01/05/2020 are different facts and
 -- a guess between them would put a wrong source under a right value.
--- Plain SQL (not plpgsql) so the planner can inline it: this runs once per
--- sheet cell on every import.
 create or replace function public.same_field_value(a text, b text)
 returns boolean language sql immutable as $fn$
   select case
@@ -256,76 +252,42 @@ create trigger trg_employee_field_map_keys
   for each row execute function public.employee_field_map_keep_keys();
 
 -- ─────────────────────────────────────────────────────────────────────────────
--- 2. Where each value came from (rules 1 and 5).
---    imported_*  = the newest value any sheet carried, and the tab that carried
---                  it. Kept even while a manual edit is showing.
---    source_*    = the tab that carried the value the master column holds right
---                  now. Null when no sheet carries that exact value — the card
---                  then shows no source line instead of a guessed one.
---    other_values= the other values the sheets carried for the same field, kept
---                  for review only; the card never prints them.
--- ─────────────────────────────────────────────────────────────────────────────
-
-create table if not exists public.employee_field_sources (
-  employee_id        uuid not null references public.employees_master(id) on delete cascade,
-  field_name         text not null references public.employee_field_map(field_name) on delete cascade,
-  imported_value     text,
-  imported_sheet     text,
-  imported_sheet_id  uuid,
-  imported_row_id    uuid,
-  imported_row_number integer,
-  imported_key       text,
-  imported_at        timestamptz,
-  import_id          uuid,
-  has_disagreement   boolean not null default false,
-  other_values       jsonb not null default '[]'::jsonb,
-  source_sheet       text,
-  source_row_id      uuid,
-  source_row_number  integer,
-  source_key         text,
-  updated_at         timestamptz not null default now(),
-  primary key (employee_id, field_name)
-);
-
-comment on table public.employee_field_sources is
-  'لكل خانة في كارت الموظف: آخر قيمة مستوردة واسم الورقة اللي جابت القيمة الظاهرة، من غير أي تخمين';
-comment on column public.employee_field_sources.imported_sheet is
-  'اسم التاب اللي جاب آخر قيمة مستوردة — ده اللي بيتعرض تحت القيمة';
-comment on column public.employee_field_sources.source_sheet is
-  'اسم التاب اللي جاب القيمة الموجودة حاليًا في الماستر — فاضي لو مفيش ورقة بتحمل نفس القيمة بالظبط';
-
-create index if not exists idx_employee_field_sources_field
-  on public.employee_field_sources(field_name);
-
-alter table public.employee_field_sources enable row level security;
-drop policy if exists "Allow all for service role on employee_field_sources" on public.employee_field_sources;
-create policy "Allow all for service role on employee_field_sources"
-  on public.employee_field_sources for all using (true) with check (true);
-
--- ─────────────────────────────────────────────────────────────────────────────
--- 3. Manual overrides (rules 2, 3, 4). One active row per employee and field;
+-- 2. Manual overrides (rules 2, 3, 4). One active row per employee and field;
 --    cancelled rows stay as the record of what was changed back.
---    imported_value_when_set is the evidence of what the sheet said at the
---    moment of the edit.
+--    imported_value_when_set / imported_sheet_when_set: what the sheets carried
+--    at the moment of the edit — evidence, and what the edit replaced.
+--    origin: a hand edit in the card, or an approval on the conflict screen.
+--    replaces_override_id: the override this one superseded, so a chain of
+--    decisions on one field stays readable.
 -- ─────────────────────────────────────────────────────────────────────────────
 
 create table if not exists public.employee_manual_overrides (
-  id                      uuid primary key default gen_random_uuid(),
-  employee_id             uuid not null references public.employees_master(id) on delete cascade,
-  field_name              text not null references public.employee_field_map(field_name) on delete cascade,
-  value                   text,
-  status                  text not null default 'active' check (status in ('active', 'cancelled')),
-  set_by                  text not null,
-  set_at                  timestamptz not null default now(),
-  cancelled_by            text,
-  cancelled_at            timestamptz,
-  note                    text,
-  imported_value_when_set text,
-  updated_at              timestamptz not null default now()
+  id                       uuid primary key default gen_random_uuid(),
+  employee_id              uuid not null references public.employees_master(id) on delete cascade,
+  field_name               text not null references public.employee_field_map(field_name) on delete cascade,
+  value                    text,
+  status                   text not null default 'active' check (status in ('active', 'cancelled')),
+  origin                   text not null default 'manual_edit'
+                             check (origin in ('manual_edit', 'conflict_decision')),
+  set_by                   text not null,
+  set_at                   timestamptz not null default now(),
+  cancelled_by             text,
+  cancelled_at             timestamptz,
+  restored_value           text,
+  restored_sheet           text,
+  note                     text,
+  imported_value_when_set  text,
+  imported_sheet_when_set  text,
+  imported_import_id_when_set uuid,
+  conflict_id              uuid references public.field_conflicts(id) on delete set null,
+  replaces_override_id     uuid references public.employee_manual_overrides(id) on delete set null,
+  updated_at               timestamptz not null default now()
 );
 
 comment on table public.employee_manual_overrides is
-  'التعديل اليدوي لكل خانة: القيمة، مين عدّل، إمتى، والحالة (ساري/ملغي) — الصفوف الملغية بتفضل كسجل';
+  'التعديل اليدوي لكل خانة: القيمة، مصدرها (تعديل يدوي أو قرار تعارض)، مين، إمتى، القيمة اللي الشيت كان شايلها وقتها، والقيمة اللي رجعت عند الإلغاء';
+comment on column public.employee_manual_overrides.imported_value_when_set is
+  'القيمة اللي الشيت كان شايلها لحظة التعديل اليدوي (دليل، مش هدف الإلغاء)';
 
 create unique index if not exists uq_employee_manual_overrides_active
   on public.employee_manual_overrides(employee_id, field_name)
@@ -333,6 +295,10 @@ create unique index if not exists uq_employee_manual_overrides_active
 
 create index if not exists idx_employee_manual_overrides_employee
   on public.employee_manual_overrides(employee_id, status);
+
+create index if not exists idx_employee_manual_overrides_conflict
+  on public.employee_manual_overrides(conflict_id)
+  where conflict_id is not null;
 
 alter table public.employee_manual_overrides enable row level security;
 drop policy if exists "Allow all for service role on employee_manual_overrides" on public.employee_manual_overrides;
@@ -352,11 +318,10 @@ create trigger trg_employee_manual_overrides_touch
   for each row execute function public.touch_employee_manual_overrides();
 
 -- ─────────────────────────────────────────────────────────────────────────────
--- 4. What the sheets currently say about one employee's fields.
---    Same rule as the merge: newest non-blank value per sheet, and across
---    sheets the newest one wins as "last imported"; a disagreement is recorded,
---    never silently resolved (the merge keeps withholding the scalar and the
---    conflict review page shows it).
+-- 3. What the sheets say about one employee's fields — computed, never stored.
+--    Same rule as the merge: newest non-blank value per sheet, and across sheets
+--    the newest one wins as "last imported"; a disagreement is recorded, never
+--    silently resolved.
 -- ─────────────────────────────────────────────────────────────────────────────
 
 create or replace function public.computed_field_sources(p_employee_ids uuid[])
@@ -370,12 +335,14 @@ returns table (
   imported_row_number integer,
   imported_key       text,
   imported_at        timestamptz,
+  imported_import_id uuid,
   has_disagreement   boolean,
   other_values       jsonb,
   source_sheet       text,
   source_row_id      uuid,
   source_row_number  integer,
-  source_key         text
+  source_key         text,
+  source_import_id   uuid
 )
 language sql stable as $fn$
   with em as (
@@ -394,6 +361,7 @@ language sql stable as $fn$
            sd.row_number,
            sd.created_at,
            sd.sheet_id,
+           sd.import_id,
            ds.sheet_name,
            e.key as raw_key,
            (e.value #>> '{}') as value,
@@ -444,22 +412,23 @@ language sql stable as $fn$
          n.row_number,
          n.raw_key,
          n.created_at,
+         n.import_id,
          coalesce(a.nvals, 0) > 1,
          coalesce(a.others, '[]'::jsonb),
          -- the tab that carried the value now in the master column
          case when a.master_value is null then n.sheet_name else m.sheet_name end,
          case when a.master_value is null then n.row_id else m.row_id end,
          case when a.master_value is null then n.row_number else m.row_number end,
-         case when a.master_value is null then n.raw_key else m.raw_key end
+         case when a.master_value is null then n.raw_key else m.raw_key end,
+         case when a.master_value is null then n.import_id else m.import_id end
     from newest n
     join agg a on a.employee_id = n.employee_id and a.field_name = n.field_name
     left join matched m on m.employee_id = n.employee_id and m.field_name = n.field_name;
 $fn$;
 
 comment on function public.computed_field_sources(uuid[]) is
-  'يحسب من غير ما يكتب: مصدر كل خانة وقيمة آخر استيراد لموظف واحد أو دفعة موظفين';
+  'مصدر كل خانة وقيمة آخر استيراد، محسوب من صفوف الشيتات وقت الطلب — مش مخزّن';
 
--- Single-employee form, kept because the readers and the backfill ask one at a time.
 create or replace function public.computed_field_sources(p_employee_id uuid)
 returns table (
   field_name         text,
@@ -470,127 +439,179 @@ returns table (
   imported_row_number integer,
   imported_key       text,
   imported_at        timestamptz,
+  imported_import_id uuid,
   has_disagreement   boolean,
   other_values       jsonb,
   source_sheet       text,
   source_row_id      uuid,
   source_row_number  integer,
-  source_key         text
+  source_key         text,
+  source_import_id   uuid
 )
 language sql stable as $fn$
   select c.field_name, c.imported_value, c.imported_sheet, c.imported_sheet_id,
          c.imported_row_id, c.imported_row_number, c.imported_key, c.imported_at,
-         c.has_disagreement, c.other_values, c.source_sheet, c.source_row_id,
-         c.source_row_number, c.source_key
+         c.imported_import_id, c.has_disagreement, c.other_values, c.source_sheet,
+         c.source_row_id, c.source_row_number, c.source_key, c.source_import_id
     from public.computed_field_sources(array[p_employee_id]) c;
 $fn$;
 
 comment on function public.computed_field_sources(uuid) is
-  'يحسب من غير ما يكتب: مصدر كل خانة وقيمة آخر استيراد للموظف الواحد';
+  'نفس الحساب لموظف واحد';
 
--- Write the computation for a batch of employees in one statement. Called by the
--- sheet_data trigger (one call per statement, not per row) and by the backfill.
-create or replace function public.refresh_field_sources_for(p_employee_ids uuid[])
-returns integer language plpgsql as $fn$
-declare
-  v_count integer := 0;
-  v_ids uuid[];
-begin
-  if p_employee_ids is null or array_length(p_employee_ids, 1) is null then
-    return 0;
-  end if;
+-- The import record stays queryable: every value a field ever carried, with the
+-- import that brought it and the date. Nothing is deleted — this reads sheet_data
+-- as it is, superseded rows included.
+create or replace function public.employee_field_import_history(
+  p_employee_id uuid,
+  p_field       text default null)
+returns table (
+  field_name   text,
+  value        text,
+  sheet_name   text,
+  row_number   integer,
+  imported_at  timestamptz,
+  import_id    uuid,
+  is_latest    boolean,
+  row_id       uuid
+)
+language sql stable as $fn$
+  select k.field_name,
+         (e.value #>> '{}') as value,
+         ds.sheet_name,
+         sd.row_number,
+         sd.created_at,
+         sd.import_id,
+         sd.is_latest,
+         sd.id
+    from public.sheet_data sd
+    join public.dynamic_sheets ds on ds.id = sd.sheet_id
+    cross join lateral jsonb_each(sd.row_data) e
+    join public.employee_field_key k on k.norm_key = public.norm_sheet_key(e.key)
+   where sd.employee_id = p_employee_id
+     and (p_field is null or k.field_name = p_field)
+     and e.value <> 'null'::jsonb
+     and (jsonb_typeof(e.value) <> 'string' or btrim(e.value #>> '{}') <> '')
+   order by k.field_name, sd.created_at desc, sd.row_number desc;
+$fn$;
 
-  select array_agg(id) into v_ids
-    from public.employees_master where id = any (p_employee_ids);
-  if v_ids is null then
-    return 0;
-  end if;
+comment on function public.employee_field_import_history(uuid, text) is
+  'تاريخ كل قيمة استوردتها الشيتات لخانات الموظف، مع الاستيراد والتاريخ — للاستعلام، ومفيش حذف';
 
-  delete from public.employee_field_sources where employee_id = any (v_ids);
+-- Read-only preview for verification: what the card would label, without writing.
+create or replace function public.preview_field_sources(p_limit integer default 20)
+returns table (
+  employee_id    uuid,
+  employee_name  text,
+  field_name     text,
+  label_ar       text,
+  imported_value text,
+  imported_sheet text,
+  source_sheet   text,
+  has_disagreement boolean
+)
+language sql stable as $fn$
+  select e.id, e.employee_name, c.field_name, m.label_ar,
+         c.imported_value, c.imported_sheet, c.source_sheet, c.has_disagreement
+    from (select id, employee_name from public.employees_master order by id limit greatest(coalesce(p_limit, 20), 1)) e
+    cross join lateral public.computed_field_sources(e.id) c
+    join public.employee_field_map m on m.field_name = c.field_name
+   where c.imported_value is not null
+   order by e.id, m.sort_order;
+$fn$;
 
-  insert into public.employee_field_sources (
-    employee_id, field_name, imported_value, imported_sheet, imported_sheet_id,
-    imported_row_id, imported_row_number, imported_key, imported_at,
-    has_disagreement, other_values,
-    source_sheet, source_row_id, source_row_number, source_key, updated_at)
-  select c.employee_id, c.field_name, c.imported_value, c.imported_sheet, c.imported_sheet_id,
-         c.imported_row_id, c.imported_row_number, c.imported_key, c.imported_at,
-         c.has_disagreement, c.other_values,
-         c.source_sheet, c.source_row_id, c.source_row_number, c.source_key, now()
-    from public.computed_field_sources(v_ids) c;
-
-  get diagnostics v_count = row_count;
-  return v_count;
-end $fn$;
-
-comment on function public.refresh_field_sources_for(uuid[]) is
-  'يعيد بناء مصدر كل خانة لدفعة موظفين في بيان واحد';
-
-create or replace function public.refresh_field_sources(p_employee_id uuid)
-returns integer language plpgsql as $fn$
-begin
-  if p_employee_id is null then return 0; end if;
-  return public.refresh_field_sources_for(array[p_employee_id]);
-end $fn$;
-
-comment on function public.refresh_field_sources(uuid) is
-  'يعيد بناء مصدر كل خانة للموظف الواحد من صفوف الشيتات الحالية';
-
--- ─────────────────────────────────────────────────────────────────────────────
--- 5. Keep the sources current after any sheet write, once per statement.
---    The per-row merge trigger (after_sheet_data_change) already ran for every
---    row by the time an AFTER STATEMENT trigger fires, so the master column is
---    settled when the sources are recomputed.
--- ─────────────────────────────────────────────────────────────────────────────
-
-create or replace function public.refresh_field_sources_from_rows()
-returns trigger language plpgsql as $fn$
-declare
-  v_ids uuid[];
-begin
-  if tg_op = 'DELETE' then
-    select array_agg(distinct employee_id) into v_ids
-      from old_rows where employee_id is not null;
-  else
-    select array_agg(distinct employee_id) into v_ids
-      from new_rows where employee_id is not null;
-  end if;
-  -- one statement for the whole batch: a 250-row import statement costs one
-  -- refresh, not 250
-  perform public.refresh_field_sources_for(v_ids);
-  return null;
-end $fn$;
-
-drop trigger if exists zzz_sheet_data_field_sources on public.sheet_data;
-create trigger zzz_sheet_data_field_sources
-  after insert on public.sheet_data
-  referencing new table as new_rows
-  for each statement execute function public.refresh_field_sources_from_rows();
-
-drop trigger if exists zzz_sheet_data_field_sources_upd on public.sheet_data;
-create trigger zzz_sheet_data_field_sources_upd
-  after update on public.sheet_data
-  referencing new table as new_rows
-  for each statement execute function public.refresh_field_sources_from_rows();
-
-drop trigger if exists zzz_sheet_data_field_sources_del on public.sheet_data;
-create trigger zzz_sheet_data_field_sources_del
-  after delete on public.sheet_data
-  referencing old table as old_rows
-  for each statement execute function public.refresh_field_sources_from_rows();
+comment on function public.preview_field_sources(integer) is
+  'معاينة من غير كتابة: مصدر كل خانة لأول N موظف';
 
 -- ─────────────────────────────────────────────────────────────────────────────
--- 6. Rule 3 in one place: a write that is not a deliberate manual edit can
+-- 4. The effective value, for the card and for the API (rules 1-5).
+--    manual override  -> its value, labelled «تعديل يدوي»
+--    else master      -> the column, with the tab that carried it (or nothing)
+--    else sheet       -> the last imported value, with its tab
+--    else             -> nothing, origin 'none'
+-- ─────────────────────────────────────────────────────────────────────────────
+
+create or replace function public.employee_effective_fields(p_employee_id uuid)
+returns table (
+  field_name     text,
+  label_ar       text,
+  effective_value text,
+  value_origin   text,
+  source_sheet   text,
+  is_manual      boolean,
+  imported_value text,
+  imported_sheet text,
+  imported_at    timestamptz,
+  imported_import_id uuid,
+  has_disagreement boolean,
+  is_overridable boolean,
+  override_imported_value text,
+  override_imported_sheet text
+)
+language sql stable as $fn$
+  with em as (
+    select * from public.employees_master where id = p_employee_id
+  ),
+  act as (
+    select o.*
+      from public.employee_manual_overrides o
+     where o.employee_id = p_employee_id and o.status = 'active'
+  ),
+  mv as (
+    select m.field_name, nullif(btrim(to_jsonb(em) ->> m.master_column), '') as master_value
+      from public.employee_field_map m, em
+     where m.master_column is not null
+  ),
+  -- one computation for the whole card, not one per field
+  cs as (
+    select * from public.computed_field_sources(array[p_employee_id])
+  )
+  select m.field_name,
+         m.label_ar,
+         case
+           when act.field_name is not null then act.value
+           when mv.master_value is not null then mv.master_value
+           else nullif(btrim(s.imported_value), '')
+         end as effective_value,
+         case
+           when act.field_name is not null then 'manual'
+           when mv.master_value is not null then 'master'
+           when nullif(btrim(s.imported_value), '') is not null then 'sheet'
+           else 'none'
+         end as value_origin,
+         case
+           when act.field_name is not null then null
+           when mv.master_value is not null then s.source_sheet
+           else s.imported_sheet
+         end as source_sheet,
+         act.field_name is not null as is_manual,
+         s.imported_value,
+         s.imported_sheet,
+         s.imported_at,
+         s.imported_import_id,
+         coalesce(s.has_disagreement, false),
+         m.is_overridable,
+         act.imported_value_when_set,
+         act.imported_sheet_when_set
+    from public.employee_field_map m
+    cross join em
+    left join act on act.field_name = m.field_name
+    left join mv on mv.field_name = m.field_name
+    left join cs s on s.field_name = m.field_name
+   order by m.sort_order;
+$fn$;
+
+comment on function public.employee_effective_fields(uuid) is
+  'القيمة الفعالة لكل خانة: التعديل اليدوي لو موجود، وإلا الماستر، وإلا آخر قيمة مستوردة — ومعاها اسم الورقة';
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- 5. Rule 3 in one place: a write that is not a deliberate manual edit can
 --    never change a field that has an active manual override.
---    Runs BEFORE UPDATE and before zzz_employees_master_guard, so the existing
---    guard sees the corrected value and writes no history row for a change that
---    did not happen.
+--    The trigger listens only to the protected columns (UPDATE OF ...), built
+--    from employee_field_map, so an import that only writes consolidated_data /
+--    last_updated_at / last_import_id never reaches this function at all.
 -- ─────────────────────────────────────────────────────────────────────────────
 
--- The columns this rule is about: the master columns of the fields a hand edit
--- can own. Everything else on employees_master (consolidated_data,
--- last_updated_at, last_import_id, identity columns, the sheet-source keys) is
--- none of this layer's business.
 create or replace function public.employee_override_columns()
 returns text[] language sql stable as $fn$
   select coalesce(array_agg(master_column order by sort_order), '{}'::text[])
@@ -646,10 +667,6 @@ end $fn$;
 comment on function public.enforce_manual_overrides() is
   'التعديل اليدوي الساري بيغلب أي كتابة تانية على نفس الخانة (استيراد أو سكربت)';
 
--- The triggers listen only to the protected columns (UPDATE OF ...), built from
--- employee_field_map. An update that touches only consolidated_data,
--- last_updated_at or last_import_id — which is what the app's own import path
--- writes for every matched employee — never reaches these functions at all.
 create or replace function public.rebuild_employee_override_triggers()
 returns text language plpgsql as $fn$
 declare
@@ -678,28 +695,130 @@ comment on function public.rebuild_employee_override_triggers() is
   'يبني تريجرات التعديل اليدوي من employee_field_map — ناديه بعد أي تغيير في قائمة الخانات';
 
 -- ─────────────────────────────────────────────────────────────────────────────
--- 7. Rule 2: a manual edit made through the app (edit_employee_profile sets
---    app.manual_edit) becomes an override on its own, so the card can label it
---    and the next upload cannot undo it. Its trigger is AFTER UPDATE OF the
---    protected columns only. A manual value that equals the sheet's
---    value is not an override — it protects nothing, so any active override for
---    that field is cancelled instead.
+-- 6. The one writer of a manual value. Every path (a hand edit in the card, a
+--    hand edit through edit_employee_profile, an approval on the conflict
+--    screen) goes through here, so the row, the master column and the change
+--    log can never disagree.
 -- ─────────────────────────────────────────────────────────────────────────────
 
+create or replace function public.write_manual_value(
+  p_employee_id uuid,
+  p_field       text,
+  p_value       text,
+  p_by          text,
+  p_origin      text default 'manual_edit',
+  p_conflict_id uuid default null,
+  p_note        text default null)
+returns jsonb language plpgsql as $fn$
+declare
+  m record;
+  v_old text;
+  v_prev_override record;
+  v_imported text;
+  v_imported_sheet text;
+  v_imported_import uuid;
+  v_new_id uuid;
+begin
+  select * into m from public.employee_field_map where field_name = p_field;
+  if not found then
+    return jsonb_build_object('success', false, 'error', 'unknown_field', 'field', p_field);
+  end if;
+  if m.master_column is null or not m.is_overridable then
+    return jsonb_build_object('success', false, 'error', 'field_not_overridable', 'field', p_field);
+  end if;
+
+  if not exists (select 1 from public.employees_master where id = p_employee_id) then
+    return jsonb_build_object('success', false, 'error', 'employee_not_found');
+  end if;
+
+  execute format('select %I::text from public.employees_master where id = $1', m.master_column)
+     using p_employee_id into v_old;
+
+  -- what the sheets carry right now: evidence on the row, and the target a
+  -- cancel will restore
+  select c.imported_value, c.imported_sheet, c.imported_import_id
+    into v_imported, v_imported_sheet, v_imported_import
+    from public.computed_field_sources(p_employee_id) c
+   where c.field_name = p_field;
+
+  select * into v_prev_override
+    from public.employee_manual_overrides
+   where employee_id = p_employee_id and field_name = p_field and status = 'active'
+   for update;
+
+  if v_prev_override.id is not null then
+    update public.employee_manual_overrides
+       set status = 'cancelled', cancelled_by = btrim(p_by), cancelled_at = now()
+     where id = v_prev_override.id;
+  end if;
+
+  insert into public.employee_manual_overrides
+    (employee_id, field_name, value, status, origin, set_by, note,
+     imported_value_when_set, imported_sheet_when_set, imported_import_id_when_set,
+     conflict_id, replaces_override_id)
+  values (p_employee_id, p_field, p_value, 'active', coalesce(p_origin, 'manual_edit'), btrim(p_by), p_note,
+          v_imported, v_imported_sheet, v_imported_import,
+          p_conflict_id, v_prev_override.id)
+  returning id into v_new_id;
+
+  perform set_config('app.manual_edit', 'on', true);
+  perform set_config('app.manual_override_write', 'on', true);
+  perform set_config('app.confirmed_by', btrim(p_by), true);
+  perform set_config('app.change_reason', coalesce(p_note, 'manual override'), true);
+
+  execute format('update public.employees_master set %I = $1, last_updated_at = now() where id = $2',
+                 m.master_column)
+     using p_value, p_employee_id;
+
+  insert into public.employee_history
+    (employee_id, change_type, changed_fields, old_values, new_values, change_reason, confirmed_by, effective_date)
+  values (p_employee_id,
+          case when coalesce(p_origin, 'manual_edit') = 'conflict_decision'
+               then 'conflict_decision_override' else 'manual_override' end,
+          array[p_field],
+          jsonb_build_object(p_field, v_old)
+            || case when v_prev_override.id is not null
+                    then jsonb_build_object('replaced_override_id', v_prev_override.id,
+                                            'replaced_override_value', v_prev_override.value)
+                    else '{}'::jsonb end,
+          jsonb_build_object(p_field, p_value, 'origin', coalesce(p_origin, 'manual_edit'))
+            || case when p_conflict_id is not null
+                    then jsonb_build_object('conflict_id', p_conflict_id) else '{}'::jsonb end
+            || case when v_imported is not null
+                    then jsonb_build_object('imported_value_when_set', v_imported,
+                                            'imported_sheet_when_set', v_imported_sheet)
+                    else '{}'::jsonb end,
+          p_note, btrim(p_by), current_date);
+
+  return jsonb_build_object('success', true, 'field', p_field, 'value', p_value,
+                            'previous_value', v_old,
+                            'override_id', v_new_id,
+                            'replaced_override_id', v_prev_override.id,
+                            'origin', coalesce(p_origin, 'manual_edit'),
+                            'conflict_id', p_conflict_id,
+                            'imported_value_when_set', v_imported,
+                            'imported_sheet_when_set', v_imported_sheet);
+end $fn$;
+
+comment on function public.write_manual_value(uuid, text, text, text, text, uuid, text) is
+  'الكاتب الوحيد للتعديل اليدوي: صف التعديل + عمود الماستر + سجل التغيير في مكان واحد';
+
+-- A hand edit that went through edit_employee_profile (the app's own edit path)
+-- becomes an override on its own, so the card can label it and the next upload
+-- cannot undo it. A manual value that equals the sheet's value protects nothing,
+-- so any active override for that field is cancelled instead.
 create or replace function public.record_manual_edit_as_override()
 returns trigger language plpgsql as $fn$
 declare
   m record;
   v_new text;
   v_old text;
-  v_imported text;
   v_by text;
-  v_touched boolean := false;
 begin
   if coalesce(current_setting('app.manual_edit', true), '') <> 'on' then
     return NEW;
   end if;
-  -- set_manual_override / cancel_manual_override write their own rows
+  -- write_manual_value writes its own row
   if coalesce(current_setting('app.manual_override_write', true), '') = 'on' then
     return NEW;
   end if;
@@ -711,120 +830,30 @@ begin
     v_new := nullif(btrim(to_jsonb(NEW) ->> m.master_column), '');
     v_old := nullif(btrim(to_jsonb(OLD) ->> m.master_column), '');
     continue when v_new is not distinct from v_old;
-    v_touched := true;
 
-    select s.imported_value into v_imported
-      from public.employee_field_sources s
-     where s.employee_id = NEW.id and s.field_name = m.field_name;
-
-    if v_new is null or (v_imported is not null and public.same_field_value(v_new, v_imported)) then
+    if v_new is null then
       update public.employee_manual_overrides
          set status = 'cancelled', cancelled_by = v_by, cancelled_at = now()
        where employee_id = NEW.id and field_name = m.field_name and status = 'active';
     else
-      insert into public.employee_manual_overrides
-        (employee_id, field_name, value, status, set_by, note, imported_value_when_set)
-      values (NEW.id, m.field_name, v_new, 'active', v_by,
-              nullif(current_setting('app.change_reason', true), ''), v_imported)
-      on conflict (employee_id, field_name) where status = 'active'
-      do update set value = excluded.value,
-                    set_by = excluded.set_by,
-                    set_at = now(),
-                    note = excluded.note,
-                    imported_value_when_set = excluded.imported_value_when_set;
+      perform public.write_manual_value(NEW.id, m.field_name, v_new, v_by, 'manual_edit', null,
+                                        nullif(current_setting('app.change_reason', true), ''));
     end if;
   end loop;
-
-  -- a manual edit moved the master value: the label under it must follow
-  if v_touched then
-    perform public.refresh_field_sources(NEW.id);
-  end if;
 
   return NEW;
 end $fn$;
 
 -- Both triggers are created here, now that both functions exist: BEFORE UPDATE OF
 -- the protected columns (rule 3) and AFTER UPDATE OF the same columns (rule 2).
--- A hand edit is always one of them, so the recording covers every manual edit
--- the app can make.
 select public.rebuild_employee_override_triggers();
 
 -- ─────────────────────────────────────────────────────────────────────────────
--- 8. The effective value, for the card and for the API (rules 1-5).
---    manual override  -> its value, labelled «تعديل يدوي»
---    else master      -> the column, with the tab that carried it (or nothing)
---    else sheet       -> the last imported value, with its tab
---    else             -> nothing, origin 'none'
--- ─────────────────────────────────────────────────────────────────────────────
-
-create or replace function public.employee_effective_fields(p_employee_id uuid)
-returns table (
-  field_name     text,
-  label_ar       text,
-  effective_value text,
-  value_origin   text,
-  source_sheet   text,
-  is_manual      boolean,
-  imported_value text,
-  imported_sheet text,
-  imported_at    timestamptz,
-  has_disagreement boolean,
-  is_overridable boolean
-)
-language sql stable as $fn$
-  with em as (
-    select * from public.employees_master where id = p_employee_id
-  ),
-  act as (
-    select o.field_name, o.value
-      from public.employee_manual_overrides o
-     where o.employee_id = p_employee_id and o.status = 'active'
-  ),
-  mv as (
-    select m.field_name, nullif(btrim(to_jsonb(em) ->> m.master_column), '') as master_value
-      from public.employee_field_map m, em
-     where m.master_column is not null
-  )
-  select m.field_name,
-         m.label_ar,
-         case
-           when act.field_name is not null then act.value
-           when mv.master_value is not null then mv.master_value
-           else nullif(btrim(s.imported_value), '')
-         end as effective_value,
-         case
-           when act.field_name is not null then 'manual'
-           when mv.master_value is not null then 'master'
-           when nullif(btrim(s.imported_value), '') is not null then 'sheet'
-           else 'none'
-         end as value_origin,
-         case
-           when act.field_name is not null then null
-           when mv.master_value is not null then s.source_sheet
-           else s.imported_sheet
-         end as source_sheet,
-         act.field_name is not null as is_manual,
-         s.imported_value,
-         s.imported_sheet,
-         s.imported_at,
-         coalesce(s.has_disagreement, false),
-         m.is_overridable
-    from public.employee_field_map m
-    cross join em
-    left join act on act.field_name = m.field_name
-    left join mv on mv.field_name = m.field_name
-    left join public.employee_field_sources s
-           on s.employee_id = em.id and s.field_name = m.field_name
-   order by m.sort_order;
-$fn$;
-
-comment on function public.employee_effective_fields(uuid) is
-  'القيمة الفعالة لكل خانة: التعديل اليدوي لو موجود، وإلا الماستر، وإلا آخر قيمة مستوردة — ومعاها اسم الورقة';
-
--- ─────────────────────────────────────────────────────────────────────────────
--- 9. The one manual-edit entry point (rule 2) and the one cancel action
---    (rule 4). Both write a row in employee_history, so the history tab and the
---    change log show them without a second log table.
+-- 7. Rule 4: the one cancel action, for one field. It restores the last
+--    imported value as the sheets carry it at that moment — imported 0100, hand
+--    edit 0111, new import 0122, cancel restores 0122 — and records what it
+--    restored. The override row keeps the value the sheet had when the edit was
+--    made, so both facts stay readable.
 -- ─────────────────────────────────────────────────────────────────────────────
 
 create or replace function public.set_manual_override(
@@ -836,10 +865,7 @@ create or replace function public.set_manual_override(
 returns jsonb language plpgsql as $fn$
 declare
   m record;
-  v_old text;
   v_val text;
-  v_imported text;
-  v_imported_sheet text;
 begin
   if nullif(btrim(coalesce(p_by, '')), '') is null then
     return jsonb_build_object('success', false, 'error', 'confirmed_by_required');
@@ -865,53 +891,11 @@ begin
     end;
   end if;
 
-  if not exists (select 1 from public.employees_master where id = p_employee_id) then
-    return jsonb_build_object('success', false, 'error', 'employee_not_found');
-  end if;
-
-  execute format('select %I::text from public.employees_master where id = $1', m.master_column)
-     using p_employee_id into v_old;
-
-  select s.imported_value, s.imported_sheet into v_imported, v_imported_sheet
-    from public.employee_field_sources s
-   where s.employee_id = p_employee_id and s.field_name = p_field;
-
-  perform set_config('app.manual_edit', 'on', true);
-  perform set_config('app.manual_override_write', 'on', true);
-  perform set_config('app.confirmed_by', btrim(p_by), true);
-  perform set_config('app.change_reason', coalesce(p_note, 'manual override'), true);
-
-  insert into public.employee_manual_overrides
-    (employee_id, field_name, value, status, set_by, note, imported_value_when_set)
-  values (p_employee_id, p_field, v_val, 'active', btrim(p_by), p_note, v_imported)
-  on conflict (employee_id, field_name) where status = 'active'
-  do update set value = excluded.value,
-                set_by = excluded.set_by,
-                set_at = now(),
-                note = excluded.note,
-                imported_value_when_set = excluded.imported_value_when_set;
-
-  execute format('update public.employees_master set %I = $1, last_updated_at = now() where id = $2',
-                 m.master_column)
-     using v_val, p_employee_id;
-
-  insert into public.employee_history
-    (employee_id, change_type, changed_fields, old_values, new_values, change_reason, confirmed_by, effective_date)
-  values (p_employee_id, 'manual_override', array[p_field],
-          jsonb_build_object(p_field, v_old), jsonb_build_object(p_field, v_val),
-          p_note, btrim(p_by), current_date);
-
-  -- the master column changed, so the label under it must follow it
-  perform public.refresh_field_sources(p_employee_id);
-
-  return jsonb_build_object('success', true, 'field', p_field, 'value', v_val,
-                            'previous_value', v_old,
-                            'imported_value', v_imported,
-                            'imported_sheet', v_imported_sheet);
+  return public.write_manual_value(p_employee_id, p_field, v_val, p_by, 'manual_edit', null, p_note);
 end $fn$;
 
 comment on function public.set_manual_override(uuid, text, text, text, text) is
-  'تعديل يدوي لخانة واحدة: يتسجل في employee_manual_overrides وemployee_history ويغلب الشيت';
+  'تعديل يدوي لخانة واحدة: يغلب الشيت ويسجل في employee_manual_overrides وemployee_history';
 
 create or replace function public.cancel_manual_override(
   p_employee_id uuid,
@@ -924,6 +908,7 @@ declare
   v_old text;
   v_imported text;
   v_imported_sheet text;
+  v_imported_import uuid;
 begin
   if nullif(btrim(coalesce(p_by, '')), '') is null then
     return jsonb_build_object('success', false, 'error', 'confirmed_by_required');
@@ -944,15 +929,18 @@ begin
     return jsonb_build_object('success', false, 'error', 'no_active_override', 'field', p_field);
   end if;
 
-  select s.imported_value, s.imported_sheet into v_imported, v_imported_sheet
-    from public.employee_field_sources s
-   where s.employee_id = p_employee_id and s.field_name = p_field;
+  -- the last imported value NOW (not the one stored when the edit was made)
+  select c.imported_value, c.imported_sheet, c.imported_import_id
+    into v_imported, v_imported_sheet, v_imported_import
+    from public.computed_field_sources(p_employee_id) c
+   where c.field_name = p_field;
 
   execute format('select %I::text from public.employees_master where id = $1', m.master_column)
      using p_employee_id into v_old;
 
   update public.employee_manual_overrides
-     set status = 'cancelled', cancelled_by = btrim(p_by), cancelled_at = now()
+     set status = 'cancelled', cancelled_by = btrim(p_by), cancelled_at = now(),
+         restored_value = v_imported, restored_sheet = v_imported_sheet
    where id = v_o.id;
 
   perform set_config('app.manual_edit', 'on', true);
@@ -964,76 +952,110 @@ begin
                  m.master_column)
      using v_imported, p_employee_id;
 
-  -- the master column changed, so the label under it must follow it
-  perform public.refresh_field_sources(p_employee_id);
-
   insert into public.employee_history
     (employee_id, change_type, changed_fields, old_values, new_values, change_reason, confirmed_by, effective_date)
   values (p_employee_id, 'manual_override_cancelled', array[p_field],
-          jsonb_build_object(p_field, v_old), jsonb_build_object(p_field, v_imported),
+          jsonb_build_object(p_field, v_old,
+                             'cancelled_override_id', v_o.id,
+                             'cancelled_override_value', v_o.value,
+                             'imported_value_when_set', v_o.imported_value_when_set),
+          jsonb_build_object(p_field, v_imported,
+                             'restored_sheet', v_imported_sheet,
+                             'restored_import_id', v_imported_import),
           'manual override cancelled', btrim(p_by), current_date);
 
   return jsonb_build_object('success', true, 'field', p_field,
                             'cancelled_value', v_o.value,
                             'restored_value', v_imported,
                             'restored_from_sheet', v_imported_sheet,
+                            'restored_import_id', v_imported_import,
+                            'imported_value_when_set', v_o.imported_value_when_set,
                             'has_imported_value', v_imported is not null);
 end $fn$;
 
 comment on function public.cancel_manual_override(uuid, text, text) is
-  'إلغاء التعديل اليدوي لخانة واحدة والرجوع لآخر قيمة مستوردة';
+  'إلغاء التعديل اليدوي لخانة واحدة والرجوع لآخر قيمة مستوردة وقت الإلغاء';
 
 -- ─────────────────────────────────────────────────────────────────────────────
--- 10. Backfill / preview for the rows that already exist. Never called here:
---     run it deliberately, preview first (see the README next to this file).
+-- 8. The conflict screen: approving a value is a manual edit like any other, so
+--    it goes through the same writer — it becomes the new active override, beats
+--    the previous one, and the log keeps the previous value, the approved value,
+--    the conflict it came from, the time, who approved it and which override it
+--    replaced. Non-overridable fields (identity) keep the old plain behaviour.
 -- ─────────────────────────────────────────────────────────────────────────────
 
-create or replace function public.backfill_field_sources(
-  p_limit integer default 500,
-  p_after uuid default null)
-returns jsonb language plpgsql as $fn$
-declare
-  r record;
-  v_done integer := 0;
-  v_last uuid := p_after;
-begin
-  for r in select id from public.employees_master
-            where (p_after is null or id > p_after)
-            order by id
-            limit greatest(coalesce(p_limit, 500), 1)
-  loop
-    perform public.refresh_field_sources(r.id);
-    v_done := v_done + 1;
-    v_last := r.id;
-  end loop;
-  return jsonb_build_object('success', true, 'refreshed', v_done, 'last_id', v_last);
-end $fn$;
-
-comment on function public.backfill_field_sources(integer, uuid) is
-  'تعبئة رجعية لمصادر الخانات — بجرعات (p_limit) وتكمل من p_after';
-
-create or replace function public.preview_field_sources(p_limit integer default 20)
-returns table (
-  employee_id    uuid,
-  employee_name  text,
-  field_name     text,
-  label_ar       text,
-  imported_value text,
-  imported_sheet text,
-  source_sheet   text,
-  has_disagreement boolean
+create or replace function public.apply_conflict_decision(
+    conflict_id_param UUID,
+    decision TEXT,          -- 'approved' | 'rejected' | 'merged'
+    merged_val TEXT DEFAULT NULL,
+    reviewed_by_param TEXT DEFAULT 'User'
 )
-language sql stable as $fn$
-  select e.id, e.employee_name, c.field_name, m.label_ar,
-         c.imported_value, c.imported_sheet, c.source_sheet, c.has_disagreement
-    from (select id, employee_name from public.employees_master order by id limit greatest(coalesce(p_limit, 20), 1)) e
-    cross join lateral public.computed_field_sources(e.id) c
-    join public.employee_field_map m on m.field_name = c.field_name
-   where c.imported_value is not null
-   order by e.id, m.sort_order;
-$fn$;
+RETURNS BOOLEAN AS $fn$
+DECLARE
+    cf RECORD;
+    final_value TEXT;
+    v_field RECORD;
+    v_res jsonb;
+BEGIN
+    SELECT * INTO cf FROM field_conflicts WHERE id = conflict_id_param AND status = 'pending';
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'التعارض غير موجود أو تمت معالجته بالفعل: %', conflict_id_param;
+    END IF;
 
-comment on function public.preview_field_sources(integer) is
-  'معاينة من غير كتابة: مصدر كل خانة لأول N موظف';
+    IF decision = 'approved' THEN
+        final_value := cf.proposed_value;
+    ELSIF decision = 'rejected' THEN
+        final_value := cf.current_value;  -- keep current, no update needed
+    ELSIF decision = 'merged' THEN
+        final_value := merged_val;
+    ELSE
+        RAISE EXCEPTION 'قرار غير معروف: %', decision;
+    END IF;
+
+    IF decision IN ('approved', 'merged') AND final_value IS NOT NULL THEN
+        SELECT * INTO v_field FROM public.employee_field_map WHERE field_name = cf.field_name;
+
+        IF FOUND AND v_field.is_overridable AND v_field.master_column IS NOT NULL THEN
+            -- the approval becomes the new manual value for this field
+            v_res := public.write_manual_value(cf.employee_id, cf.field_name, final_value,
+                                               reviewed_by_param, 'conflict_decision',
+                                               conflict_id_param,
+                                               'اعتماد قيمة من شاشة التعارضات');
+            IF COALESCE((v_res->>'success')::boolean, false) IS NOT TRUE THEN
+                RAISE EXCEPTION 'تعذّر اعتماد القيمة: %', v_res->>'error';
+            END IF;
+        ELSE
+            -- identity fields keep the plain write and the plain log row
+            EXECUTE format(
+                'UPDATE employees_master SET %I = $1, last_updated_at = NOW() WHERE id = $2',
+                cf.field_name
+            ) USING final_value, cf.employee_id;
+
+            INSERT INTO employee_history(
+                employee_id, change_type, changed_fields, old_values, new_values, confirmed_by
+            ) VALUES (
+                cf.employee_id,
+                'conflict_resolved',
+                ARRAY[cf.field_name],
+                jsonb_build_object(cf.field_name, cf.current_value),
+                jsonb_build_object(cf.field_name, final_value, 'conflict_id', conflict_id_param),
+                reviewed_by_param
+            );
+        END IF;
+    END IF;
+
+    UPDATE field_conflicts
+    SET status = decision,
+        merged_value = merged_val,
+        reviewed_by = reviewed_by_param,
+        reviewed_at = NOW()
+    WHERE id = conflict_id_param;
+
+    RETURN TRUE;
+END;
+$fn$ LANGUAGE plpgsql;
+
+COMMENT ON FUNCTION apply_conflict_decision IS
+    'يطبق قرار المراجعة: القبول بيبقى تعديل يدوي جديد (ويغلب اللي قبله)، ويسجل القيمة السابقة والمعتمدة ومرجع التعارض ومين وافق';
 
 commit;
