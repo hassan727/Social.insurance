@@ -47,9 +47,12 @@ for (const t of written) check(`import writes a declared type: ${t}`, !!declared
 
 // 3. Every type the review API can label and settle.
 const route = readFileSync(join(ROOT, 'app/api/conflicts/route.ts'), 'utf8');
-const labelled = new Set([...route.matchAll(/^\s{2}([a-z_]+):\s*\{\s*$/gm)].map((m) => m[1]));
+const labelled = new Set([...route.matchAll(/^\s{2}([a-z0-9_]+):\s*\{\s*$/gm)].map((m) => m[1]));
 check('the review API labels at least one type', labelled.size > 0, `${labelled.size} specs`);
 for (const t of labelled) check(`review API labels a declared type: ${t}`, !!declared?.has(t));
+// The other direction matters too: a declared type with no spec reaches the
+// review screen with its raw English name, which is what the operator saw.
+for (const t of declared ?? []) check(`declared type has a label: ${t}`, labelled.has(t));
 
 // 4. A refused row must never be counted as queued when the queue rejected it.
 check(

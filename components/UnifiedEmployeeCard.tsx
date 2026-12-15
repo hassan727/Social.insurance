@@ -92,6 +92,17 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
   // Only what the database recorded is printed; nothing is inferred here
   // (Hassan, 2026-12-15).
   const src = (field: string) => details.field_sources?.[field];
+  // Sections whose values come straight from one tab that the field-source layer
+  // does not cover yet: Medical, Bank ACC., Deductions and the notes column of
+  // Database. The tab IS the source of every value in that section, so the card
+  // prints it under the value — a real tab name, never an invented one, and never
+  // the word «الماستر».
+  const TAB_SOURCE = {
+    medical: { source_sheet: 'Medical' },
+    bank: { source_sheet: 'Bank ACC.' },
+    deductions: { source_sheet: 'Deductions' },
+    database: { source_sheet: 'Database' },
+  } as const;
   /**
    * The value a badge must print for a field the source layer knows: the EFFECTIVE
    * value (manual edit > master > sheet), never the imported one. A manual edit used
@@ -341,7 +352,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
           <CopyableBadge label="رقم الهاتف" value={eff('phone_number', u?.phoneNumber)} mono source={src('phone_number')} />
           <CopyableBadge label="العنوان" value={eff('address', u?.address)} source={src('address')} />
           <CopyableBadge label="الحالة الوظيفية (حسب المرتبات)" value={payrollActivity} source={src('payroll_activity')} />
-          <CopyableBadge label="الملاحظات الإدارية" value={u?.notes || 'لا توجد ملاحظات'} />
+          <CopyableBadge label="الملاحظات الإدارية" value={u?.notes || 'لا توجد ملاحظات'} source={TAB_SOURCE.database} />
         </div>
       </div>
 
@@ -466,15 +477,15 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
 
         {med ? (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12 }}>
-            <CopyableBadge label="نموذج 111" value={med.exam111Status} accent={med.exam111Status?.includes('تم') ? 'var(--success)' : 'var(--danger)'} />
-            <CopyableBadge label="البطاقة العلاجية" value={med.medicalCardStatus} accent="var(--info)" />
-            <CopyableBadge label="تاريخ الإصدار" value={med.issueDate} mono />
-            <CopyableBadge label="تاريخ الاستلام" value={med.receiveDate} mono />
-            <CopyableBadge label="التجديد الأول" value={med.renewal1} />
-            <CopyableBadge label="التجديد الثاني" value={med.renewal2} />
-            <CopyableBadge label="برايفت ميديكال" value={med.privateMedical} />
-            <CopyableBadge label="الدفعة" value={med.batch} />
-            <CopyableBadge label="تاريخ الإرسال" value={med.sendDate} mono />
+            <CopyableBadge label="نموذج 111" value={med.exam111Status} accent={med.exam111Status?.includes('تم') ? 'var(--success)' : 'var(--danger)'} source={TAB_SOURCE.medical} />
+            <CopyableBadge label="البطاقة العلاجية" value={med.medicalCardStatus} accent="var(--info)" source={TAB_SOURCE.medical} />
+            <CopyableBadge label="تاريخ الإصدار" value={med.issueDate} mono source={TAB_SOURCE.medical} />
+            <CopyableBadge label="تاريخ الاستلام" value={med.receiveDate} mono source={TAB_SOURCE.medical} />
+            <CopyableBadge label="التجديد الأول" value={med.renewal1} source={TAB_SOURCE.medical} />
+            <CopyableBadge label="التجديد الثاني" value={med.renewal2} source={TAB_SOURCE.medical} />
+            <CopyableBadge label="برايفت ميديكال" value={med.privateMedical} source={TAB_SOURCE.medical} />
+            <CopyableBadge label="الدفعة" value={med.batch} source={TAB_SOURCE.medical} />
+            <CopyableBadge label="تاريخ الإرسال" value={med.sendDate} mono source={TAB_SOURCE.medical} />
           </div>
         ) : (
           <div style={{ padding: '20px', textAlign: 'center', color: 'var(--ink-4)', fontSize: 13, background: 'var(--ink-wash-1)', borderRadius: 12 }}>
@@ -510,7 +521,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                 </div>
                 <div style={{ textAlign: 'left' }}>
                   <div style={{ fontSize: 10, color: 'var(--ink-4)', fontWeight: 700, marginBottom: 4 }}>رقم الحساب البنكي / الرقم الوظيفي</div>
-                  <CopyableBadge label="" value={bank.accountNumber} mono accent="var(--ink-0)" />
+                  <CopyableBadge label="" value={bank.accountNumber} mono accent="var(--ink-0)" source={TAB_SOURCE.bank} />
                 </div>
               </div>
 
@@ -532,6 +543,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                   <strong className="font-mono-pro" style={{ fontSize: 12, color: bank.dopay && bank.dopay !== '0' ? 'var(--ink-0)' : 'var(--ink-3)' }}>{bank.dopay || '0'}</strong>
                 </div>
               </div>
+              <FieldSourceLine source={TAB_SOURCE.bank} />
             </div>
           ) : (
             <div style={{ padding: '20px', textAlign: 'center', color: 'var(--ink-4)', fontSize: 12, background: 'var(--ink-wash-1)', borderRadius: 12 }}>
@@ -581,6 +593,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                   </div>
                 </div>
               ))}
+              <FieldSourceLine source={TAB_SOURCE.deductions} />
             </div>
           ) : (
             <div style={{ padding: '24px 16px', textAlign: 'center', background: 'var(--success-a05)', borderRadius: 12, border: '1px solid var(--success-wash)' }}>
