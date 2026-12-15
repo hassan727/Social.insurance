@@ -49,6 +49,9 @@
 | `incoming_insurance_records` | `process_id` (جديد) | مطابقة/كتابة | معرّف العملية: مفتاح الصف بدون الحالة. قيد فريد جزئي على الصفوف الجديدة بس (`keyed_by='process'`) |
 | `incoming_insurance_records` | `keyed_by` (جديد) | كتابة | `row_key` = صف قديم، `process` = صف مكتوب بالمسار الجديد |
 | `incoming_status_events` (جديد) | - | كتابة/عرض | تاريخ الحالات: من/إلى/الوقت/المصدر/الاستيراد، مع قيد يمنع تكرار نفس الحالة من نفس الاستيراد |
+| `incoming_insurance_records` | `insurance_state` / `procedure_status` / `supply_status` (جديد) | عرض | المعنى المفصول: مؤمن/غير مؤمن، تم التأمين/جاري التأمين/تم التجهيز، تم التوريد/لم يتم/غير محدد |
+| `incoming_insurance_records` | `has_contradiction` / `contradiction_reason` (جديد) | عرض | «مناقضه» بتتحفظ كنص، والعلم ما بيتحطش غير لما حد يتحقق |
+| `incoming_insurance_records` | `status_raw` / `activity_state` (جديد) | عرض | النص الخام + الشكل المقروء (نشط/غير نشط/غير محددة/غير معروف/غير مصنفة) |
 | `resignation_records` | `employee_code` | عرض | فهرس عادي |
 | `search_history` | `employee_code` | بحث (سجل عمليات) | القيد الفريد اليومي اتشال |
 | `account_review_decisions` | `employee_code` | عرض/قرار مراجعة | ما اتغيرش |
@@ -102,6 +105,8 @@
 | `incoming_process_key()` | جديد | مطابقة | مفتاح العملية بدون الحالة (رقم قومي، وإلا كود، وإلا اسم) + الحساب + نوع الاستمارة + التاريخ + بداية الاشتراك |
 | `log_incoming_status_change()` (trigger) | جديد | كتابة | بيسجّل حدث حالة بس لما الحالة تتغير فعلاً، وما بيكررش نفس الحالة من نفس الاستيراد |
 | `upsert_incoming_batch()` | جديد | كتابة | مسار الكتابة الوحيد لوارد التأمين: بيحدّد العملية وبيحدّث صفها الحالي أو ينشئه، والحالة بتتسجل حدث |
+| `incoming_status_split()` | جديد | عرض | خريطة القيمة الخام للثلاث أعمدة + سبب المناقضة + حالة النشاط، في مكان واحد |
+| `apply_incoming_status_split()` (trigger) | جديد | كتابة | بيملا الأعمدة المشتقة من الخام، وما بيمسحش الخام، وما بيصفّرش مناقضة متحققة لو الخام ما اتغيرش |
 | `register_people_from_account_sheets()` | code, person_uid | كتابة/مطابقة | باقية، محتاجة مراجعة لاحقة (بتقرا الكود من الشيتات) |
 | `register_unknown_account_person()` | code, person_uid | كتابة | باقية، محتاجة مراجعة لاحقة |
 | `import_source_records()` | code | كتابة | باقية، بتستقبل الكود كقيمة |
@@ -133,7 +138,7 @@
 | `app/api/person-search/route.ts`, `app/api/employee/route.ts`, `app/api/employee/[id]/route.ts`, `app/api/employee/[id]/master/route.ts` | عرض + بحث | ما اتغيروش |
 | `app/api/conflicts/route.ts`, `app/api/data-check/route.ts`, `app/api/data-quality/*`, `app/api/database-control/route.ts` | عرض | ما اتغيروش |
 | `lib/reportsEngine.ts`, `lib/reports/monthlyStatement.ts`, `lib/monthLighting.ts`, `lib/employeeSnapshot.ts` | عرض | الكود بيظهر في التقارير كقيمة. **اتعدل**: التقارير بتقرا `v_incoming_current` (صف لكل عملية) بدل عدّ صفوف الوارد |
-| `lib/lookupService.ts`, `lib/dataQualityEngine.ts`, `lib/employeeReconciliation.ts` | عرض/بحث | **اتعدلوا**: بيقروا `v_incoming_current` فالحالة اللي بتظهر هي الحالية مش حالة صف قديم |
+| `lib/lookupService.ts`, `lib/dataQualityEngine.ts`, `lib/employeeReconciliation.ts` | عرض/بحث | **اتعدلوا**: بيقروا `v_incoming_current` فالحالة اللي بتظهر هي الحالية مش حالة صف قديم، والحالة التأمينية بقت من `insurance_state` (والخام جنبها في `insurance_status_raw`)، وفلتر النشاط في فحص الجودة بقى `activity_state='نشط'` بدل قيم `status` المخلوطة |
 | `components/UnifiedEmployeeCard.tsx`, `components/EmployeeCoreAndTimeline.tsx`, `components/SearchOperationsLogPanel.tsx`, `components/EmployeeChecklistPanel.tsx`, `components/CrossSheetReportsView.tsx` | عرض | ما اتغيروش |
 | `app/lookup/page.tsx`, `app/employees/page.tsx`, `app/employee/[id]/page.tsx`, `app/data-quality/page.tsx`, `app/insurance-letter/page.tsx` | عرض + بحث | ما اتغيروش |
 
@@ -154,6 +159,7 @@
 | `20261215000007_source_row_log_null_raw_data.sql` | إصلاح تريجر سجل التغييرات مع `raw_data` فاضي |
 | `20261215000008_incoming_rows_keyed_by_national_id.sql` (+ down) | مفتاح صف وارد التأمين بقى الرقم القومي بدل الكود + الاسم (20,003 صف، صفر تصادم) |
 | `20261215000009_incoming_process_and_status_history.sql` (+ down) | معرّف العملية (بدون الحالة) + جدول تاريخ الحالات + تريجر الحالة + `v_incoming_current` و`v_incoming_current_status` + `upsert_incoming_batch()` |
+| `20261215000010_incoming_status_split.sql` (+ down) | فصل معنى الحالة: `insurance_state` + `procedure_status` + `supply_status` + `has_contradiction` + `contradiction_reason` + `status_raw` + `activity_state`. القيم الخام ما اتلمستش |
 
 **كود التطبيق:** `lib/identityMatching.ts` (جديد)، `lib/smartImportService.ts` (مطابقة + ترقية).
 
@@ -192,6 +198,12 @@
 | إعادة رفع نفس الحالة | صفر حدث جديد، صف واحد |
 | تغيير الحالة | نفس الصف + حدث تاني، والحالة الحالية من آخر حدث |
 | صفين لعملية واحدة (شكل الـ310 مجموعة) | الصفوف بتفضل زي ما هي ومترابطة بمعرّف العملية، والعرض بيرجّع صف واحد حالي |
+| «مؤمن عليه» / «غير مؤمن» | `insurance_state` = مؤمن / غير مؤمن، والخام زي ما هو |
+| «جارى التامين» / «تم التامين» / «تم التجهيز» | `procedure_status` = جاري التأمين / تم التأمين / تم التجهيز |
+| «تم التوريد» | `supply_status` = تم التوريد، والفاضي = غير محدد |
+| «مناقضه» | `contradiction_reason` = مناقضه، و`has_contradiction` = false لحد التحقق |
+| `status` = Active/active/Not Active/not Active/0/فاضي/Salary 9 | نشط / نشط / غير نشط / غير نشط / غير محددة / غير معروف / غير مصنفة، والخام في `status_raw` |
+| مناقضة متحققة ثم إعادة رفع بنفس القيمة | العلم والنص بيفضلوا زي ما هما |
 
 ---
 
@@ -203,6 +215,7 @@
 4. `000004`، `000005`، `000006`، `000007` (دوال، بدون قفل بيانات).
 4b. `000008` (إعادة بناء `row_key` في وارد التأمين + الفهرس الفريد؛ بتفشل لو هتدمج صفوف، والفحص المسبق بيطبع عدد الصفوف والمفاتيح).
 4c. `000009` (معرّف العملية + تاريخ الحالات). دي بتكتب بيانات إضافية: `process_id` لكل الصفوف + حدث حالة أساسي لكل صف (20,003 حدث، مصدره `legacy_backfill`)، وما بتحذفش ولا تدمج أي صف. الفحص المسبق بيطبع عدد الصفوف والمفاصل، وبيفشل لو فيه تكرار (process, status, import) — في الإنتاج صفر.
+4d. `000010` (فصل الحالة). بتضيف أعمدة وتملاها من القيم الخام؛ ما بتكتبش على `insurance_status` ولا `status`. التوزيع المتوقع: مؤمن 10,484 / غير مؤمن 186 / تم التأمين 6,006 / جاري التأمين 627 / تم التجهيز 442 / تم التوريد 845 / مناقضة 19 / فاضي 1,394، وحالة النشاط: نشط 135 / غير نشط 715 / غير محددة 244 / غير معروف 2,377 / غير مصنفة 2,811.
 5. تشغيل `select * from v_identity_drift;` (لازم يرجّع صفر صفوف).
 6. **بعدها بس**: نشر كود التطبيق (البرانش) على Vercel، لأن `smartImportService` بيعتمد على القواعد الجديدة.
 7. اختبار رفع تجريبي: ملف فيه موظف «نيو» وكوده، وموظف بكود مكرر، وصف برقم قومي مختلف لنفس الكود. النتيجة المتوقعة: ترقية، وكود مشترك مقبول، وصف مراجعة.
@@ -222,7 +235,7 @@
 
 ---
 
-## 10. تحليل عمود الحالة في وارد التأمين (طلب مراجعة، **مفيش تنفيذ**)
+## 10. فصل عمود الحالة في وارد التأمين (منفذ في المايجريشن 10)
 
 ### أ) الـ310 مجموعة: إيه هي بالظبط؟
 | السؤال | الجواب من البيانات |
@@ -256,4 +269,11 @@
 
 **`supply_method`** فيه قيم زي «سيستم التأمينات الاجتماعية» (6,740)، «عجوزه» (524)، «هرم» (182)، «توكن» (151)، «علاء» (115)، «مكتب الهرم» (19): دي طريقة توريد فعلاً، بس «توكن» و«علاء» شكلهم قناة/شخص مش طريقة، محتاجين تأكيد من المستخدم.
 
-كل ده تحليل بس. مفيش أي تعديل على الأعمدة أو القيم.
+### د) اللي اتنفذ في المايجريشن 10
+- الأعمدة المضافة: `insurance_state`، `procedure_status`، `supply_status`، `has_contradiction`، `contradiction_reason`، `status_raw`، `activity_state`، مع قيود CHECK على القيم المسموحة.
+- **اسم عمود الحالة التأمينية `insurance_state` مش `insurance_status`**: لأن `insurance_status` هو العمود الخام اللي لازم يفضل زي ما جاله من الشيت. لو سميناه بنفس الاسم كنا هنكتب فوق القيم الخام، وده اللي منعته.
+- القيم الخام ما اتلمستش: `insurance_status` و`status` ما دخلوش في أي SET، والـtrigger بيقرا منهم بس.
+- «مناقضه»: بتتحفظ كنص في `contradiction_reason`، و`has_contradiction` بيفضل false لحد ما حد يتحقق. لو الخام ما اتغيرش، إعادة الرفع ما بتصفّرش التحقق.
+- رقم CRM: مرجع اختياري بيظهر في `v_incoming_current_status` باسم `crm_reference`، ومش جزء من مفتاح العملية، واختلافه ما بيتحسبش تعارض.
+- `supply_method` ما اتلمسش: «توكن» و«علاء» زي ما هم.
+- القراءة الجديدة: `v_incoming_current_status` بترجّع `raw_insurance_status` + الثلاث أعمدة + حالة النشاط + المناقضة + مرجع CRM، و`lookupService` بيعرض `insurance_state` ويحط الخام جنبه في `insurance_status_raw`.

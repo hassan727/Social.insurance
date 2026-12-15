@@ -166,7 +166,7 @@ export async function loadWaradRows(nid: string | null): Promise<WaradRow[]> {
     const sb: any = supabaseService;
     const { data, error } = await sb
       .from('v_incoming_current')
-      .select('form_type, insurance_status, record_date, subscription_start_date, subscription_end_date, crm_number, supply_method, job_title, termination_reason')
+      .select('form_type, insurance_status, insurance_state, procedure_status, supply_status, activity_state, has_contradiction, contradiction_reason, record_date, subscription_start_date, subscription_end_date, crm_number, supply_method, job_title, termination_reason')
       .eq('national_id', nid)
       .limit(50);
     if (error || !data) return [];
@@ -228,7 +228,7 @@ export async function loadWaradRowsFor(nids: string[]): Promise<Map<string, Wara
     const sb: any = supabaseService;
     const { data, error } = await sb
       .from('v_incoming_current')
-      .select('national_id, form_type, insurance_status, record_date, subscription_start_date, subscription_end_date, crm_number, supply_method, job_title, termination_reason')
+      .select('national_id, form_type, insurance_status, insurance_state, procedure_status, supply_status, activity_state, has_contradiction, contradiction_reason, record_date, subscription_start_date, subscription_end_date, crm_number, supply_method, job_title, termination_reason')
       .in('national_id', clean)
       .limit(5000);
     if (error || !data) return out;

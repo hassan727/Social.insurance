@@ -303,6 +303,57 @@ check('legacy rows of one operation are kept, not merged', Number(legacyRows.n) 
 check('the current view returns exactly one row for that operation', legacyCurrent.length === 1 && legacyCurrent[0].insurance_status === 'تم التامين',
   `view rows=${legacyCurrent.length}`);
 
+// ── 15d. The status split: raw values untouched, meaning in the new columns ──
+const rawRow = async (status, st, day) => one(
+  `INSERT INTO incoming_insurance_records (import_id, employee_code, employee_name, national_id, company_account, form_type, record_date, insurance_status, status, raw_data)
+   VALUES ($1,'1001','أحمد محمد علي','29001011234567','E.G','س1',$2,$3,$4,'{}'::jsonb)
+   RETURNING insurance_status, status, insurance_state, procedure_status, supply_status, activity_state,
+             has_contradiction, contradiction_reason, status_raw`,
+  [log, `2027-03-${day}`, status, st]
+);
+
+let r1 = await rawRow('مؤمن عليه', 'Active', '01');
+check('«مؤمن عليه» becomes insurance_state=مؤمن and the raw value stays', r1.insurance_state === 'مؤمن' && r1.insurance_status === 'مؤمن عليه',
+  `${r1.insurance_state} / ${r1.insurance_status}`);
+check('a work status is normalised for display only', r1.activity_state === 'نشط' && r1.status === 'Active' && r1.status_raw === 'Active',
+  `${r1.activity_state} / ${r1.status_raw}`);
+
+let r2 = await rawRow('جارى التامين', 'Not Active', '02');
+check('«جارى التامين» becomes procedure_status=جاري التأمين', r2.procedure_status === 'جاري التأمين' && r2.insurance_state === null,
+  `${r2.procedure_status} / ins=${r2.insurance_state}`);
+check('«Not Active» becomes غير نشط', r2.activity_state === 'غير نشط');
+
+let r3 = await rawRow('تم التجهيز', 'not Active', '03');
+check('«تم التجهيز» is a procedure state', r3.procedure_status === 'تم التجهيز', String(r3.procedure_status));
+check('«not Active» normalises the same as «Not Active»', r3.activity_state === 'غير نشط');
+
+let r4 = await rawRow('تم التوريد', '0', '04');
+check('«تم التوريد» becomes supply_status=تم التوريد', r4.supply_status === 'تم التوريد', String(r4.supply_status));
+check('status «0» becomes غير محددة', r4.activity_state === 'غير محددة');
+
+let r5 = await rawRow('مناقضه', 'Salary 9', '05');
+check('«مناقضه» is not a status: kept as text, flag stays false',
+  r5.has_contradiction === false && r5.contradiction_reason === 'مناقضه' && r5.insurance_state === null && r5.procedure_status === null,
+  `${r5.has_contradiction} / ${r5.contradiction_reason}`);
+check('«Salary 9» is غير مصنفة, never a work state', r5.activity_state === 'غير مصنفة' && r5.status === 'Salary 9');
+
+let r6 = await rawRow('', '', '06');
+check('an empty raw status leaves the insured/procedure states empty and supply غير محدد',
+  r6.insurance_state === null && r6.procedure_status === null && r6.supply_status === 'غير محدد', JSON.stringify(r6));
+check('an empty work status is غير معروف', r6.activity_state === 'غير معروف');
+
+// a verified contradiction survives a re-import that does not change the raw value
+await db.query(`UPDATE incoming_insurance_records SET has_contradiction = TRUE, contradiction_reason = 'اتأكدت من الشيت: بطاقة منتهية' WHERE national_id='29001011234567' AND insurance_status='مناقضه'`);
+await db.query(`UPDATE incoming_insurance_records SET insurance_status='مناقضه' WHERE national_id='29001011234567' AND insurance_status='مناقضه'`);
+const verified = await one(`SELECT has_contradiction, contradiction_reason FROM incoming_insurance_records WHERE national_id='29001011234567' AND insurance_status='مناقضه' LIMIT 1`);
+check('a verified contradiction is not reset by a same-value re-import', verified.has_contradiction === true && String(verified.contradiction_reason).includes('بطاقة'),
+  JSON.stringify(verified));
+
+const splitView = await one(`SELECT * FROM v_incoming_current_status WHERE process_id=$1`, [afterFirst.pid]);
+check('the current-status view exposes the split and the optional CRM reference',
+  splitView && 'insurance_state' in splitView && 'procedure_status' in splitView && 'supply_status' in splitView
+    && 'activity_state' in splitView && 'crm_reference' in splitView, Object.keys(splitView || {}).join(','));
+
 // ── 16. The unique indexes that must NOT exist anymore ────────────────────
 const uniq = await q(
   `SELECT indexname FROM pg_indexes WHERE schemaname='public' AND indexdef ILIKE '%UNIQUE%' AND indexdef ILIKE '%employee_code%'`

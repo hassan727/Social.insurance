@@ -163,7 +163,10 @@ const MASTER_SEARCH_COLS = 'id, national_id, employee_code, employee_name, compa
 const incomingCurrent = () =>
   (supabaseService as unknown as { from: (t: string) => any }).from('v_incoming_current');
 
-const WARAD_SEARCH_COLS = 'id, national_id, employee_code, employee_name, company_account, status, insurance_status, insurance_number, job_title, insurance_job_title, subscription_start_date, subscription_end_date';
+// The raw status columns travel with their derived meaning: insurance_state /
+// procedure_status / supply_status / activity_state are what the screens read
+// (migration 20261215000010). The raw values stay for evidence.
+const WARAD_SEARCH_COLS = 'id, national_id, employee_code, employee_name, company_account, status, insurance_status, insurance_state, procedure_status, supply_status, activity_state, has_contradiction, contradiction_reason, insurance_number, job_title, insurance_job_title, subscription_start_date, subscription_end_date';
 const PAYROLL_SEARCH_COLS = 'id, national_id, employee_code, employee_name, job_title';
 const INSURANCE_SEARCH_COLS = 'id, national_id, employee_code, employee_name, job_title, insurance_number';
 const RESIGNATION_SEARCH_COLS = 'id, national_id, employee_code, employee_name';
@@ -327,7 +330,7 @@ async function enrichPersonDrafts(
           // Fetch from incoming_insurance (ordered latest first)
           incomingCurrent()
             
-            .select('company_account, status, insurance_status, employee_name, employee_code, insurance_number, job_title, insurance_job_title, subscription_start_date, subscription_end_date, termination_reason')
+            .select('company_account, status, insurance_status, insurance_state, procedure_status, supply_status, activity_state, employee_name, employee_code, insurance_number, job_title, insurance_job_title, subscription_start_date, subscription_end_date, termination_reason')
             .or(orClause)
             .order('created_at', { ascending: false })
             .limit(5),
@@ -371,9 +374,9 @@ async function enrichPersonDrafts(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const incomingRows = (incomingRes.data || []) as any[];
         const incomingData = {
-          data: incomingRows.find((r) => r.insurance_number && String(r.insurance_number).trim() !== '0' && r.insurance_status) ||
+          data: incomingRows.find((r) => r.insurance_number && String(r.insurance_number).trim() !== '0' && r.insurance_state) ||
                 incomingRows.find((r) => r.insurance_number && String(r.insurance_number).trim() !== '0') ||
-                incomingRows.find((r) => r.insurance_status) ||
+                incomingRows.find((r) => r.insurance_state) ||
                 incomingRows[0] || null
         };
 
@@ -1267,9 +1270,12 @@ export async function getEmployeeFullDetails(params: {
       if (matchPool.length > 0) candidatePool = matchPool;
     }
 
-    incomingRecord = candidatePool.find(r => r.insurance_number && String(r.insurance_number).trim() !== '0' && r.insurance_status) ||
+    // The person's own row with an insurance number and a stated insured state first, then a
+    // number, then any stated insured state. insurance_state is the derived column, so a raw
+    // word like «مناقضه» no longer counts as an insured state (migration 20261215000010).
+    incomingRecord = candidatePool.find(r => r.insurance_number && String(r.insurance_number).trim() !== '0' && r.insurance_state) ||
                      candidatePool.find(r => r.insurance_number && String(r.insurance_number).trim() !== '0') ||
-                     candidatePool.find(r => r.insurance_status) ||
+                     candidatePool.find(r => r.insurance_state) ||
                      candidatePool[0];
 
     // Check for code conflict within THIS person's own records only
@@ -2202,7 +2208,14 @@ export async function getEmployeeFullDetails(params: {
         job_title: (incomingRecord?.job_title as string) || (masterEmp?.current_job_title as string) || cleanDbJob || null,
         insurance_job_title: (incomingRecord?.insurance_job_title as string) || (masterEmp?.insurance_job_title as string) || (socialInsData?.insuranceJobTitle as string) || null,
         status: (incomingRecord?.status as string) || null, // warad record's own status only — master status is reported separately
-        insurance_status: (incomingRecord?.insurance_status as string) || null, // warad's own insurance status only
+        // The screen shows the derived insured state; the raw sheet word travels beside it.
+        insurance_status: (incomingRecord?.insurance_state as string) || (incomingRecord?.insurance_status as string) || null,
+        insurance_status_raw: (incomingRecord?.insurance_status as string) || null,
+        procedure_status: (incomingRecord?.procedure_status as string) || null,
+        supply_status: (incomingRecord?.supply_status as string) || null,
+        activity_state: (incomingRecord?.activity_state as string) || null,
+        has_contradiction: (incomingRecord?.has_contradiction as boolean) || false,
+        contradiction_reason: (incomingRecord?.contradiction_reason as string) || null,
         subscription_start_date: (incomingRecord?.subscription_start_date as string) || (masterEmp?.insurance_start_date as string) || (socialInsData?.subscriptionStartDate as string) || null,
         company_account: companyAccount || (masterEmp?.company_account as string) || null,
         employee_code: (incomingRecord?.employee_code as string) || (masterEmp?.employee_code as string) || cleanDbCode || targetCode || null,

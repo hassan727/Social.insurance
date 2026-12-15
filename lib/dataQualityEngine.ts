@@ -467,7 +467,7 @@ async function checkInInsuranceNotInMaster(): Promise<DiscrepancyRecord[]> {
   const { data: insRecords } = await (supabaseService as unknown as { from: (t: string) => any })
     .from('v_incoming_current')
     .select('id, employee_code, national_id, employee_name, company_account, status')
-    .in('status', ['Active', 'نشط', 'مؤمن عليه', 'مستمر'])
+    .in('activity_state', ['نشط'])   // derived from status; the raw values mixed a work state with a payroll code
     .limit(500);
 
   const discrepancies: DiscrepancyRecord[] = [];
