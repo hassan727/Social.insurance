@@ -13,7 +13,7 @@ import {
   XCircle, Info, ChevronDown, ChevronUp, Hash,
 } from 'lucide-react';
 import { EmployeeCoreEditor, EmployeeTimeline } from '@/components/EmployeeCoreAndTimeline';
-import { todayInSheets } from '@/lib/dateOnly.ts';
+import { todayInSheets } from '@/lib/dateOnly';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // TYPES

@@ -33,7 +33,7 @@ function headerStateOf(details: EmployeeDetailsResult) {
 }
 
 import SearchOperationsLogPanel from '@/components/SearchOperationsLogPanel';
-import { todayInSheets } from '@/lib/dateOnly.ts';
+import { todayInSheets } from '@/lib/dateOnly';
 
 /* ─── Status helpers ─── */
 // The colors are keyed on the month's own words, produced by the single

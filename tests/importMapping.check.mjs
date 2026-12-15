@@ -1,8 +1,18 @@
 // Plain node check for lib/importMapping.ts. No test framework, nothing installed.
 //   node --experimental-strip-types tests/importMapping.check.mjs [sheets.json]
 // sheets.json is the dump of every real file: { "f1.xlsx": [ {name, rows}, ... ] }
-import { readFileSync } from 'node:fs';
-import { findHeaderRow, mapColumns, fileSignature, foldHeader } from '../lib/importMapping.ts';
+import { readFileSync, mkdtempSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+// compiled here so the module's own relative imports resolve the way they do in the app
+const buildDir = mkdtempSync(join(tmpdir(), 'import-mapping-'));
+execFileSync(join(process.cwd(), 'node_modules/.bin/tsc'), [
+  '--target', 'es2022', '--module', 'commonjs', '--esModuleInterop', '--outDir', buildDir, 'lib/importMapping.ts',
+], { stdio: 'inherit' });
+const require = createRequire(import.meta.url);
+const { findHeaderRow, mapColumns, fileSignature, foldHeader } = require(join(buildDir, 'importMapping.js'));
 
 // The real-file section needs a dump of the actual monthly files; without it
 // only the synthetic checks run.

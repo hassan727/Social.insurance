@@ -7,7 +7,7 @@ import {
   Database, Shield, Calendar, Bookmark, BookmarkCheck
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { todayInSheets } from '@/lib/dateOnly.ts';
+import { todayInSheets } from '@/lib/dateOnly';
 
 interface FilterRow {
   field: string;

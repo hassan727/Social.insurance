@@ -6,7 +6,7 @@
 import { supabaseService } from './supabaseServer';
 import { getSnapshot } from './employeeSnapshot';
 import * as XLSX from 'xlsx';
-import { todayInSheets } from './dateOnly.ts';
+import { todayInSheets } from './dateOnly';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // TYPES

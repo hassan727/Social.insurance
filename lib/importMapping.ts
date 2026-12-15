@@ -1,5 +1,5 @@
 // Header-tolerant column mapping for monthly files.
-import { dateOnly } from './dateOnly.ts';
+import { dateOnly } from './dateOnly';
 //
 // A file is never refused or mis-read because a header is written a little
 // differently. Each column is matched in this order, and the result says which

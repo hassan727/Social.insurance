@@ -3,7 +3,7 @@
  * Purpose: Intelligently import multi-sheet Excel files with automatic matching and update logic
  */
 
-import { dateOnly } from '@/lib/dateOnly.ts';
+import { dateOnly } from '@/lib/dateOnly';
 import { supabaseService } from './supabaseServer';
 import { accountIdOfText } from './accountIdResolver';
 import { storeExactTab } from './exactSheetStore';

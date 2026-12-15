@@ -7,7 +7,7 @@ import { checkNationalId } from '@/lib/nationalId';
 import { visibleAccountOf } from '@/lib/visibleAccounts';
 import { supabaseService } from '@/lib/supabaseServer';
 import { nidProblem, holdReason } from '@/lib/reviewFlags';
-import { todayInSheets } from '@/lib/dateOnly.ts';
+import { todayInSheets } from '@/lib/dateOnly';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type JsonValue = any;

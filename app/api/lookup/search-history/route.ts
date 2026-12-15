@@ -11,7 +11,7 @@ import {
   type MasterMatch,
 } from '@/lib/personIdentity';
 import { visibleAccountOf } from '@/lib/visibleAccounts';
-import { todayInSheets } from '@/lib/dateOnly.ts';
+import { todayInSheets } from '@/lib/dateOnly';
 
 /**
  * The account a free-text company label names. The catalog is the source (code and

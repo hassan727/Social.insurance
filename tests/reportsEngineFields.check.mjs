@@ -1,7 +1,17 @@
 // Checks the field reads the old reports use for insurance figures.
 // Both real header spellings must land on the same field, so a Modern row and a Gas
 // row of the same shape read the same way. Run: npx tsx tests/reportsEngineFields.check.mjs
-import { readNumberField, readFieldValue } from '../lib/importMapping.ts';
+import { mkdtempSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+const buildDir = mkdtempSync(join(tmpdir(), 'reports-fields-'));
+execFileSync(join(process.cwd(), 'node_modules/.bin/tsc'), [
+  '--target', 'es2022', '--module', 'commonjs', '--esModuleInterop', '--outDir', buildDir, 'lib/importMapping.ts',
+], { stdio: 'inherit' });
+const require = createRequire(import.meta.url);
+const { readNumberField, readFieldValue } = require(join(buildDir, 'importMapping.js'));
 
 let pass = 0;
 let fail = 0;

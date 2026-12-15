@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx';
-import { dateOnly } from './dateOnly.ts';
+import { dateOnly } from './dateOnly';
 
 export type SourceType = 'incoming_insurance' | 'res' | 'monthly_payroll' | 'monthly_insurance' | 'official_insurance_print';
 

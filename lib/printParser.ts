@@ -1,5 +1,5 @@
 // Reading a برنت التأمينات file.
-import { dateOnly } from './dateOnly.ts';
+import { dateOnly } from './dateOnly';
 //
 // Nothing here is positional. Every column is found by its header text, after
 // the header has been normalized (spaces, tatweel, diacritics, alef/ya/ta

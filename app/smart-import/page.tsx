@@ -11,7 +11,7 @@ import { motion } from 'framer-motion';
 import { StatCards, SheetTable, NoteList } from '@/components/ImportReport';
 import ReviewCard from '@/components/ReviewCard';
 import ImportRowsPanel, { type DetailRow } from '@/components/ImportRowsPanel';
-import { todayInSheets } from '@/lib/dateOnly.ts';
+import { todayInSheets } from '@/lib/dateOnly';
 
 interface SheetInfo {
   excel_name: string;
