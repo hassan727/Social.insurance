@@ -720,11 +720,15 @@ language sql stable as $fn$
          m.label_ar,
          case
            when act.field_name is not null then act.value
+           -- Preserve established master basics when the source workbook has no live value.
+           -- Do not apply this fallback to payroll, official print or Warad-only fields.
+           when policy.rule = 'basic' then coalesce(pv.value, mv.master_value)
            when policy.rule is not null then pv.value
            else coalesce(mv.master_value, s.imported_value)
          end as effective_value,
          case
            when act.field_name is not null then 'manual'
+           when policy.rule = 'basic' and pv.value is null and mv.master_value is not null then 'master'
            when policy.rule is not null then case when pv.value is null then 'none' else 'sheet' end
            when mv.master_value is not null then 'master'
            when s.imported_value is not null then 'sheet'
@@ -732,6 +736,7 @@ language sql stable as $fn$
          end as value_origin,
          case
            when act.field_name is not null then null
+           when policy.rule = 'basic' and pv.value is null and mv.master_value is not null then 'السجل الأساسي للموظف'
            when policy.rule is not null then case when pv.value is not null then pv.source_sheet end
            when mv.master_value is not null then s.source_sheet
            else s.imported_sheet

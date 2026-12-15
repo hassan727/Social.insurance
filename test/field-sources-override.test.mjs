@@ -114,6 +114,24 @@ const computed = async (field) =>
 
 // ── 4. the rules ─────────────────────────────────────────────────────────────
 
+// With no living sheet row, a master value stays visible and never gets a guessed tab label.
+const masterOnly = (await db.query(`insert into employees_master
+  (company_account,account_id,employee_code,national_id,employee_name,phone_number,current_status)
+  values ('E.G',1,'9088','29201011234567','اسم من السجل الأساسي','01010101010','Active') returning id`)).rows[0].id;
+const masterOnlyField = (field) => one(`select * from public.employee_effective_fields($1) where field_name = $2`, [masterOnly,field]);
+const savedName = await masterOnlyField('employee_name');
+const savedPhone = await masterOnlyField('phone_number');
+check('master-only name is shown with explicit master provenance',
+  savedName.effective_value === 'اسم من السجل الأساسي' && savedName.source_sheet === 'السجل الأساسي للموظف' && savedName.value_origin === 'master' && savedName.imported_value === null);
+check('master-only phone is shown with explicit master provenance, not a guessed sheet',
+  savedPhone.effective_value === '01010101010' && savedPhone.source_sheet === 'السجل الأساسي للموظف' && savedPhone.value_origin === 'master' && savedPhone.imported_value === null);
+const savedActivity = await masterOnlyField('payroll_activity');
+check('master-only status does not displace payroll-only status rule', savedActivity.effective_value === null && savedActivity.source_sheet === null);
+await db.query(`select public.set_manual_override($1,'phone_number','01212121212','حسن')`, [masterOnly]);
+const editedPhone = await masterOnlyField('phone_number');
+check('app override still wins over a master-only phone, with no sheet falsely credited',
+  editedPhone.effective_value === '01212121212' && editedPhone.value_origin === 'manual' && editedPhone.is_manual && editedPhone.source_sheet === null && editedPhone.imported_value === null);
+
 // nothing stored, nothing to keep in step
 const sourceTable = await one(
   `select count(*)::int n from information_schema.tables
