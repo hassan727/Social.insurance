@@ -23,6 +23,8 @@ import { getEffectiveFields, getUnregisteredFieldSources, toFieldSourceView, typ
 import { parseAnyDate } from '@/lib/dates';
 import { rowsOfAccount, resignationIsRecorded, resignationRowsOf, rowAccountId } from './profileScope';
 import { readIncomingRows } from './incomingRows';
+import { sheetDateTextOf } from './sheetCellText';
+import { WARAD_COLUMNS } from './waradColumns';
 import { EMPTY_VALUE } from './uiText';
 
 /** A date cell from any source as yyyy-mm-dd; other values keep their text. */
@@ -94,6 +96,10 @@ export interface SearchCandidate {
   subscription_start_date?: string | null;
   subscription_end_date?: string | null;
   hire_date?: string | null;
+  /** the same dates as the sheet writes them, for display only */
+  subscription_start_date_text?: string | null;
+  subscription_end_date_text?: string | null;
+  hire_date_text?: string | null;
   status?: string | null;
   has_resignation?: boolean;
   resignation_summary?: string;
@@ -147,6 +153,10 @@ type PersonDraft = {
   subscription_start_date?: string | null;
   subscription_end_date?: string | null;
   hire_date?: string | null;
+  /** the same dates as the sheet writes them, for display only */
+  subscription_start_date_text?: string | null;
+  subscription_end_date_text?: string | null;
+  hire_date_text?: string | null;
   phone_number?: string | null;
   masterAccountRaw?: string | null;
   waradAccountRaw?: string | null;
@@ -194,7 +204,7 @@ const incomingCurrent = () =>
 // The raw status columns travel with their derived meaning: insurance_state /
 // procedure_status / supply_status / activity_state are what the screens read
 // (migration 20261215000010). The raw values stay for evidence.
-const WARAD_SEARCH_COLS = 'id, national_id, employee_code, employee_name, company_account, status, insurance_status, insurance_state, procedure_status, supply_status, activity_state, has_contradiction, contradiction_reason, insurance_number, job_title, insurance_job_title, subscription_start_date, subscription_end_date';
+const WARAD_SEARCH_COLS = 'id, national_id, employee_code, employee_name, company_account, status, insurance_status, insurance_state, procedure_status, supply_status, activity_state, has_contradiction, contradiction_reason, insurance_number, job_title, insurance_job_title, subscription_start_date, subscription_end_date, raw_data';
 const PAYROLL_SEARCH_COLS = 'id, national_id, employee_code, employee_name, job_title';
 const INSURANCE_SEARCH_COLS = 'id, national_id, employee_code, employee_name, job_title, insurance_number';
 const RESIGNATION_SEARCH_COLS = 'id, national_id, employee_code, employee_name, resignation_date, last_working_day, resignation_type';
@@ -236,6 +246,8 @@ function mergeIntoPersonMap(
     subscription_end_date?: string | null;
     hire_date?: string | null;
     phone_number?: string | null;
+    /** the row as the sheet wrote it; a date cell keeps the sheet's own text here */
+    raw_data?: Record<string, unknown> | null;
   }>,
   source: string
 ) {
@@ -251,9 +263,14 @@ function mergeIntoPersonMap(
       insurance_number: raw.insurance_number ? String(raw.insurance_number).trim() : null,
       job_title: (raw.current_job_title || raw.job_title) ? String(raw.current_job_title || raw.job_title).trim() : null,
       insurance_job_title: raw.insurance_job_title ? String(raw.insurance_job_title).trim() : null,
+      // The parsed day for anything that compares or writes dates (the edit form),
+      // and the sheet's own text for anything that shows one (Hassan, 2026-12-16).
       subscription_start_date: isoDateOrNull(raw.insurance_start_date || raw.subscription_start_date),
       subscription_end_date: isoDateOrNull(raw.subscription_end_date),
       hire_date: isoDateOrNull(raw.hire_date),
+      subscription_start_date_text: sheetDateTextOf(raw, ['تاريخ بدايه الاشتراك', 'تاريخ بداية الاشتراك']) ?? (raw.insurance_start_date || raw.subscription_start_date || null),
+      subscription_end_date_text: sheetDateTextOf(raw, ['تاريخ نهاية الاشتراك', 'تاريخ نهايه الاشتراك']) ?? (raw.subscription_end_date || null),
+      hire_date_text: sheetDateTextOf(raw, ['تاريخ استلام العمل', 'تاريخ التعيين']) ?? (raw.hire_date || null),
       phone_number: raw.phone_number ? String(raw.phone_number).trim() : null,
     };
 
@@ -278,6 +295,9 @@ function mergeIntoPersonMap(
         subscription_start_date: r.subscription_start_date,
         subscription_end_date: r.subscription_end_date,
         hire_date: r.hire_date,
+        subscription_start_date_text: r.subscription_start_date_text,
+        subscription_end_date_text: r.subscription_end_date_text,
+        hire_date_text: r.hire_date_text,
         phone_number: r.phone_number,
         sources: new Set([source]),
       });
@@ -297,6 +317,9 @@ function mergeIntoPersonMap(
       if (!existing.job_title && r.job_title) existing.job_title = r.job_title;
       if (!existing.insurance_job_title && r.insurance_job_title) existing.insurance_job_title = r.insurance_job_title;
       if (!existing.subscription_start_date && r.subscription_start_date) existing.subscription_start_date = r.subscription_start_date;
+      if (!existing.subscription_start_date_text && r.subscription_start_date_text) existing.subscription_start_date_text = r.subscription_start_date_text;
+      if (!existing.subscription_end_date_text && r.subscription_end_date_text) existing.subscription_end_date_text = r.subscription_end_date_text;
+      if (!existing.hire_date_text && r.hire_date_text) existing.hire_date_text = r.hire_date_text;
       if (!existing.subscription_end_date && r.subscription_end_date) existing.subscription_end_date = r.subscription_end_date;
       if (!existing.hire_date && r.hire_date) existing.hire_date = r.hire_date;
       if (!existing.phone_number && r.phone_number) existing.phone_number = r.phone_number;
@@ -664,10 +687,13 @@ async function enrichPersonDrafts(
           job_title: p.job_title || (incomingData?.data?.job_title as string) || null,
           insurance_job_title: p.insurance_job_title || (incomingData?.data?.insurance_job_title as string) || null,
           subscription_start_date: p.subscription_start_date || (incomingData?.data?.subscription_start_date as string) || null,
+          subscription_start_date_text: p.subscription_start_date_text || null,
+          subscription_end_date_text: p.subscription_end_date_text || null,
+          hire_date_text: p.hire_date_text || null,
           subscription_end_date: p.subscription_end_date || (incomingData?.data?.subscription_end_date as string) || null,
           hire_date: p.hire_date || null,
           phone_number: p.phone_number || null,
-          status: status || 'لا توجد قيمة مسجلة',
+          status: status || EMPTY_VALUE,
           has_resignation: hasResignation,
           resignation_summary: resignationSummary,
           resignation_date: act.resignation_date ?? null,
@@ -710,10 +736,13 @@ async function enrichPersonDrafts(
         job_title: p.job_title || null,
         insurance_job_title: p.insurance_job_title || null,
         subscription_start_date: p.subscription_start_date || null,
+        subscription_start_date_text: p.subscription_start_date_text || null,
+        subscription_end_date_text: p.subscription_end_date_text || null,
+        hire_date_text: p.hire_date_text || null,
         subscription_end_date: p.subscription_end_date || null,
         hire_date: p.hire_date || null,
         phone_number: p.phone_number || null,
-        status: status || 'لا توجد قيمة مسجلة',
+        status: status || EMPTY_VALUE,
         has_resignation: hasResignation,
         resignation_summary: resignationSummary,
         resignation_date: act.resignation_date ?? null,
@@ -1069,6 +1098,12 @@ export interface EmployeeDetailsResult {
    * they are; a column the row does not carry prints «--».
    */
   warad_row?: Record<string, unknown> | null;
+  /**
+   * His row in أرقام وارد التأمين as the exact copy of the tab spells it — the
+   * sheet's own text, cell by cell. Dates here are «12/3/2026», not the calendar
+   * day the importer stored. Empty when the exact copy has no row for him.
+   */
+  warad_cells?: Record<string, string>;
   /** what the account rule kept and left out, for review — never rendered as a value */
   account_scope?: {
     resignation: { kept: number; otherAccount: number; unknownAccount: number };
@@ -2307,6 +2342,31 @@ export async function getEmployeeFullDetails(params: {
   const exactRows = await exactRowsP;
   lap('exactRows');
 
+  // ── The tab as the file shows it ──────────────────────────────────────────
+  // The importer stores a date cell as a calendar day (2026-12-03), so the sheet's
+  // own text (12/3/2026) is only kept in the exact copy of the tab, which is
+  // written with raw:false. Hassan, 2026-12-16: a date that comes from a sheet is
+  // shown exactly as the sheet writes it. His row there is the display source for
+  // the nineteen columns; the stored row stays the logic's source.
+  const waradCells: Record<string, string> = (() => {
+    const wanted = new Set(WARAD_COLUMNS.flatMap((c) => c.headers ?? [c.label]));
+    const nid = hasValidNid ? cleanNid : '';
+    let best: { cells: Record<string, string>; score: number } | null = null;
+    for (const r of exactRows) {
+      if (!/وارد/.test(String(r.tab ?? ''))) continue;
+      const cells = (r.cells || {}) as Record<string, string | null>;
+      if (nid && !Object.values(cells).some((v) => String(v ?? '').replace(/\D/g, '') === nid)) continue;
+      const score = Object.keys(cells).filter((h) => wanted.has(h.trim())).length;
+      if (score > 0 && (!best || score > best.score)) {
+        best = {
+          score,
+          cells: Object.fromEntries(Object.entries(cells).map(([h, v]) => [h.trim(), String(v ?? '')])),
+        };
+      }
+    }
+    return best?.cells ?? {};
+  })();
+
   const resolvedActivity = await resolvedActivityP;
   const resignationRow = resignationRecords[0] as { resignation_date?: string | null; supply_date?: string | null } | undefined;
   // The state is decided over facts this request already holds: the warad rows,
@@ -2439,6 +2499,7 @@ export async function getEmployeeFullDetails(params: {
     exact_rows: exactRows,
     master_id: (masterEmp?.id as string | undefined) ?? null,
     warad_row: incomingRecord,
+    warad_cells: waradCells,
     account_scope: {
       resignation: { kept: resScope.recorded.length, otherAccount: resScope.otherAccount, unknownAccount: resScope.unknownAccount },
       warad: { kept: waradScope.kept.length, otherAccount: waradScope.otherAccount, unknownAccount: waradScope.unknownAccount },
@@ -2540,4 +2601,4 @@ export async function getEmployeeFullDetails(params: {
       return out;
     })(),
   };
-}
+  }
