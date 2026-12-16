@@ -128,6 +128,36 @@ function dateInWords(value: unknown): string {
   return `${toArabicDigits(String(Number(d)))} ${AR_MONTHS[Number(m) - 1]} ${toArabicDigits(y)}`;
 }
 
+const TIMESTAMP_RE = /^(\d{4})-(\d{2})-(\d{2})[T ]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/;
+
+/**
+ * The day a stored value holds, whether the import wrote a plain day (2026-12-03)
+ * or a timestamp. A timestamp with a zone is read as the day it falls on in Cairo,
+ * the sheets' own timezone — the same day the import itself wrote. A timestamp
+ * without a zone keeps the day it spells. Anything else has no day.
+ *
+ * A timestamp's day can be the wrong side of midnight, so a day read this way still
+ * has to be spelled by the sheet's own text before any line is printed (Hassan,
+ * 2026-12-16): a missing line, never a wrong one.
+ */
+function dayOfStoredValue(value: unknown): string | null {
+  const plain = isoDayOf(value);
+  if (plain) return plain;
+  const text = String(value ?? '').trim();
+  const m = TIMESTAMP_RE.exec(text);
+  if (!m) return null;
+  if (!m[4]) return isoDayOf(text.slice(0, 10));
+  const at = new Date(text);
+  if (Number.isNaN(at.getTime())) return null;
+  const cairo = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Cairo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(at);
+  return isoDayOf(cairo);
+}
+
 /**
  * Whether the sheet's own text spells this stored day, under either order the
  * sheets use. True only when the text and the day are the same day, so the words
@@ -137,12 +167,16 @@ function textSpellsDay(isoDay: unknown, sheetText: unknown): boolean {
   const iso = isoDayOf(isoDay);
   if (!iso) return false;
   const [, m, d] = iso.split('-').map(Number);
-  const parts = String(sheetText ?? '').trim().split(/[/.-]/).map((p) => Number(p));
+  const year = Number(iso.slice(0, 4));
+  // the day part only: a text that carries a time still spells its day
+  const dayPart = String(sheetText ?? '').trim().split(/[\sT]/)[0] ?? '';
+  const parts = dayPart.split(/[/.-]/).map((p) => Number(p));
   if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return false;
-  // yyyy-mm-dd written as text: the year is first, so the order is already settled
-  if (parts[0] === Number(iso.slice(0, 4))) return parts[1] === m && parts[2] === d;
   const [a, b, c] = parts;
-  if (c !== Number(iso.slice(0, 4))) return false;
+  const yearSaid = c === year || (c < 100 && c === year % 100);
+  // yyyy-mm-dd written as text: the year is first, so the order is already settled
+  if (a === year && parts[1] === m && parts[2] === d) return true;
+  if (!yearSaid) return false;
   return (a === m && b === d) || (a === d && b === m);
 }
 
@@ -171,10 +205,24 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
    * own text spells that same day. A text cell, or a cell whose text and stored day
    * disagree, prints nothing (Hassan, 2026-12-16).
    */
+  /**
+   * The stored day for a cell: the column first, then the same header inside the
+   * row the import kept. Both are values the import wrote; neither is a guess.
+   */
+  const storedDayOf = (key: string, headers: readonly string[]): unknown => {
+    const row = (waradRow ?? null) as Record<string, unknown> | null;
+    const direct = row?.[key];
+    if (dayOfStoredValue(direct)) return direct;
+    const raw = (row?.raw_data ?? null) as Record<string, unknown> | null;
+    for (const h of headers) {
+      const v = raw?.[h];
+      if (dayOfStoredValue(v)) return v;
+    }
+    return direct;
+  };
   const dayWords = (col: (typeof WARAD_COLUMNS)[number]): string | null => {
-    const stored = (waradRow as Record<string, unknown> | null)?.[col.key];
-    const shown = waradCell(col);
-    return textSpellsDay(stored, shown) ? dateInWords(stored) : null;
+    const day = dayOfStoredValue(storedDayOf(col.key, col.headers ?? [col.label]));
+    return day && textSpellsDay(day, waradCell(col)) ? dateInWords(day) : null;
   };
   const soc = u?.socialInsuranceSheet;
 
@@ -234,6 +282,16 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
     stored: dmyOrEmpty(eff('insurance_start_date')),
   });
   const recordedS1 = s1Shown.value;
+  /**
+   * س١ in words, on the same rule as the nineteen columns: only when a stored day
+   * exists and the sheet's own text spells that same day (Hassan, 2026-12-16).
+   */
+  const s1Words = (() => {
+    const stored = storedDayOf('subscription_start_date', ['تاريخ بدايه الاشتراك', 'تاريخ بداية الاشتراك']);
+    const day = dayOfStoredValue(stored);
+    return textSpellsDay(day, recordedS1) ? dateInWords(day) : null;
+  })();
+
   const s1Source = s1Shown.source === 'manual'
     ? s1Manual
     : s1Shown.source === 'warad'
@@ -364,6 +422,11 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                   <FieldSourceLine source={s1Source} />
                   {s1?.calculatedDate ? `تاريخ بداية الاشتراك المحسوب للمراجعة: ${dmy(s1.calculatedDate)}` : null}
                 </div>
+                {s1Words ? (
+                  <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--info)', marginTop: 4 }}>
+                    {s1Words}
+                  </div>
+                ) : null}
                 {(details.attendance_overages || []).map((o) => (
                   <div key={`${o.year}-${o.month}`} style={{
                     display: 'inline-block', marginTop: 6, marginInlineEnd: 6, fontSize: 11, fontWeight: 900,
@@ -1039,4 +1102,4 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
 
     </div>
   );
-}
+          }
