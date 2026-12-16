@@ -1,6 +1,7 @@
 'use client';
 import { formatEgp } from '@/lib/money';
 import { dmy } from '@/lib/dates';
+import { EMPTY_VALUE } from '@/lib/uiText';
 import PhoneLines from '@/components/PhoneLines';
 
 import ActivityBadge from '@/components/ActivityBadge';
@@ -750,7 +751,15 @@ export default function EmployeeProfilePage({
                 <InfoRow label="الرقم القومي" value={cv('national_id', emp.national_id)} mono icon={<Hash style={{ width: 9, height: 9 }} />} accent={ca('national_id', 'var(--primary)')} />
                 <InfoRow label="الكود" value={cv('employee_code', emp.employee_code)} mono accent={ca('employee_code', 'var(--primary)')} />
                 <InfoRow label="Account" value={emp.company_account} />
-                <InfoRow label="حالة العمل" value={emp.resolved?.activityLabel ?? 'لا توجد قيمة مسجلة'} accent={ca('current_status')} />
+                {/* The value and its accent come from the same answer: a resignation
+                    the newest resignation sheet of his account still records, else the
+                    Database sheet's own word, else «--». The stored field's accent is
+                    not painted on a computed value (Hassan, 2026-12-16). */}
+                <InfoRow
+                  label="حالة العمل"
+                  value={emp.resolved?.activityLabel ?? EMPTY_VALUE}
+                  accent={emp.resolved?.activityLabel && emp.resolved.activityLabel !== '--' ? 'var(--ink-3)' : undefined}
+                />
               </div>
             </SectionCard>
 
