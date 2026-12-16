@@ -63,8 +63,15 @@ export function resignationDateByNid(
   return out;
 }
 
-/** The red resignation badge: «استقالة», with the sheet's date when it records one. */
-export function resignationChipLabel(dateIso?: string | null): string {
+/**
+ * The red resignation badge: «استقالة», with the sheet's date when it records one.
+ * `sheetText` is the date exactly as the sheet writes it (raw_data); when it is
+ * there it is printed as it is, and the ISO form is only the fallback (Hassan,
+ * 2026-12-16: a date from a sheet is never reformatted).
+ */
+export function resignationChipLabel(dateIso?: string | null, sheetText?: string | null): string {
+  const shown = String(sheetText ?? '').trim();
+  if (shown) return `استقالة ${shown}`;
   const dmy = sheetDateDmy(dateIso);
   return dmy ? `استقالة ${dmy}` : 'استقالة';
 }
