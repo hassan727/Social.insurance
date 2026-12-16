@@ -403,6 +403,44 @@ check(Boolean(cand), 'the search still finds him');
 check(cand?.subscription_start_date === '2026-12-03', 'the form value stays the parsed day', String(cand?.subscription_start_date));
 check(cand?.subscription_start_date_text === '12/3/2026', 'the display value is the sheet text', String(cand?.subscription_start_date_text));
 
+
+// ── an OLD row: raw_data has no text and there is no exact copy ──────────────
+// The saved row of the tab still carries the sheet's own cells, so the block must
+// find «12/3/2026» there instead of printing the stored calendar day.
+reset();
+seed('company_accounts', [
+  { id: 1, account_code: 'EG', account_name: 'غاز مصر', aliases: ['E.G', 'غاز مصر'], is_active: true },
+]);
+seed('employees_master', [
+  { id: 'm-gas', national_id: GAS_NID, employee_code: '51020', employee_name: person.employee_name, company_account: 'E.G', account_id: 1, current_status: 'Active', consolidated_data: null, person_uid: null },
+]);
+seed('monthly_payroll_records', [
+  { id: 'p-gas', account_id: 1, national_id: GAS_NID, employee_code: '51020', employee_name: person.employee_name, period_year: 2026, period_month: 11, attendance_days: '30', import_id: 'imp-gas' },
+]);
+seed('monthly_insurance_records', []);
+seed('incoming_insurance_records', [
+  { id: 'raw-1', national_id: GAS_NID, employee_code: '51020', employee_name: person.employee_name, company_account: 'E.G', insurance_number: '1234567', insurance_status: 'تم التوريد', form_type: 'س1', subscription_start_date: '2026-12-03', record_date: '2026-03-15', import_id: 'imp-gas', created_at: '2026-03-15T00:00:00Z', raw_data: { 'الكود': '51020' } },
+]);
+seed('sheet_data', [
+  {
+    id: 'sd-warad', sheet_id: 'sh-warad', employee_id: 'm-gas', row_national_id: GAS_NID, is_latest: true, created_at: '2026-03-15T00:00:00Z',
+    row_data: { 'الكود': '51020', 'تاريخ بدايه الاشتراك': '12/3/2026', 'نوع الاستماره': 'س1' },
+    dynamic_sheets: { sheet_name: 'ارقام وارد التامين (EG)', display_name: 'ارقام وارد التامين', account_id: 1 },
+  },
+]);
+seed('resignation_records', []);
+seed('import_logs', [{ id: 'imp-gas', account_id: 1, source_type: 'incoming_insurance', file_name: 'gas.xlsx', created_at: '2026-03-15T00:00:00Z' }]);
+markMissing('v_incoming_current');
+setRpc('exact_person_rows', []);
+
+const oldRow = await getEmployeeFullDetails({ national_id: GAS_NID, company_account: 'EG' });
+check(oldRow.warad_cells?.['تاريخ بدايه الاشتراك'] === '12/3/2026', 'the saved row of the tab supplies the text for an old row', JSON.stringify(oldRow.warad_cells));
+check(
+  waradDisplayValue(oldRow.warad_row, oldRow.warad_cells, startCol) === '12/3/2026',
+  'an old row prints 12/3/2026 from the saved sheet row',
+  String(waradDisplayValue(oldRow.warad_row, oldRow.warad_cells, startCol))
+);
+
 console.log(`RESULT pass=${pass} fail=${fail}`);
 for (const f of failures) console.log('FAIL', f);
 process.exit(fail === 0 ? 0 : 1);
