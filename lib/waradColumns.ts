@@ -9,6 +9,8 @@
  * added, renamed or reformatted. A date keeps the text the sheet stored.
  */
 
+import { sheetDateOrderOf, type DateOrder } from './sheetCellText';
+
 export interface WaradColumn {
   /** the stored column, or `raw:<header>` for a column the import kept only in raw_data */
   key: string;
@@ -93,4 +95,15 @@ export function recordedS1Value(parts: {
   const stored = text(parts.stored);
   if (stored) return { value: stored, source: 'stored' };
   return { value: '', source: 'none' };
+}
+
+/**
+ * Which number comes first in this cell, from the format the import saved with the
+ * text. Null when the sheet does not say, and then no label is printed.
+ */
+export function waradDateOrder(
+  row: Record<string, unknown> | null | undefined,
+  col: WaradColumn
+): DateOrder | null {
+  return sheetDateOrderOf(row, col.headers ?? [col.label]);
 }
