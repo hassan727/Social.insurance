@@ -1,6 +1,7 @@
 import 'server-only';
 import { supabaseService } from './supabaseServer';
 import { loadActivityContext, computeActivity, type Activity } from './activityStatus';
+import { sheetDateTextOf } from './sheetCellText';
 import { decide, buildSources, accountFromText, type DatedRec, type UndatedRec, type InputRow, type Resolution, type ResolutionStatus, type SourceLine } from './accountResolutionRules';
 
 export type { InputRow, Resolution, ResolutionStatus };
@@ -65,13 +66,19 @@ export async function resolveUnknownCompany(inputs: InputRow[], accountLabel: (i
       if (!data || data.length < 1000) break;
     }
     for (let from = 0; ; from += 1000) {
-      const { data, error } = await supabaseService.from('resignation_records').select('id, national_id, resignation_date, last_working_day, resignation_type, import_id').in('national_id', chunk).order('id').range(from, from + 999);
+      const { data, error } = await supabaseService.from('resignation_records').select('id, national_id, resignation_date, last_working_day, resignation_type, import_id, raw_data').in('national_id', chunk).order('id').range(from, from + 999);
       if (error) throw new Error(`تعذرت قراءة سجلات الاستقالة: ${error.message}`);
-      for (const r of (data || []) as unknown as { national_id: string; resignation_date: string | null; last_working_day: string | null; resignation_type: string | null }[]) {
-        const parts = [r.resignation_date ? `تاريخ الاستقالة ${String(r.resignation_date).slice(0, 10)}` : null, r.last_working_day ? `آخر يوم عمل ${String(r.last_working_day).slice(0, 10)}` : null, r.resignation_type].filter(Boolean);
+      for (const r of (data || []) as unknown as { national_id: string; resignation_date: string | null; last_working_day: string | null; resignation_type: string | null; raw_data?: Record<string, unknown> | null }[]) {
+        // The sheet's own text first, the stored day only as a fallback (Hassan,
+        // 2026-12-16: no date from a sheet is reformatted on the way out).
+        const resShown = sheetDateTextOf(r, ['تاريخ الاستقاله', 'تاريخ الاستقالة'])
+          ?? (r.resignation_date ? String(r.resignation_date).slice(0, 10) : null);
+        const lastShown = sheetDateTextOf(r, ['اخر يوم عمل', 'آخر يوم عمل'])
+          ?? (r.last_working_day ? String(r.last_working_day).slice(0, 10) : null);
+        const parts = [resShown ? `تاريخ الاستقالة ${resShown}` : null, lastShown ? `آخر يوم عمل ${lastShown}` : null, r.resignation_type].filter(Boolean);
         const l = extra.get(r.national_id) ?? []; extra.set(r.national_id, l);
         const fl = flags.get(r.national_id) ?? []; flags.set(r.national_id, fl);
-        fl.push({ kind: 'resigned', text: ['استقالة', r.resignation_date ? String(r.resignation_date).slice(0, 10) : null, r.last_working_day ? `آخر يوم عمل ${String(r.last_working_day).slice(0, 10)}` : null].filter(Boolean).join(' ') });
+        fl.push({ kind: 'resigned', text: ['استقالة', resShown, lastShown ? `آخر يوم عمل ${lastShown}` : null].filter(Boolean).join(' ') });
         l.push({ source: 'سجل استقالة (للعرض فقط)', account_id: null, file_name: null, sheet_name: null, months: null, imported_at: null, detail: parts.join('، ') || 'بدون تفاصيل', row_text: null });
       }
       if (!data || data.length < 1000) break;
