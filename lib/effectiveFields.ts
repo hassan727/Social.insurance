@@ -55,9 +55,18 @@ export type FieldSourceView = {
 };
 
 /** Compact form for the details payload: only what a card prints. */
+/**
+ * Fields whose value is computed, never stored. The field-source layer holds a
+ * stored word for them (the Database cell, the master column), and printing it is
+ * exactly what Hassan ruled out on 2026-12-16: «تجاهل اي حاله للموظف». They are
+ * dropped here, so no screen can read a stored status from this map.
+ */
+const COMPUTED_ONLY_FIELDS = new Set(['current_status', 'status', 'activity_state', 'activity_label']);
+
 export function toFieldSourceView(fields: FieldSourcesMap): Record<string, FieldSourceView> {
   const out: Record<string, FieldSourceView> = {};
   for (const [name, f] of Object.entries(fields)) {
+    if (COMPUTED_ONLY_FIELDS.has(name)) continue;
     out[name] = {
       source_sheet: f.source_sheet,
       is_manual: f.is_manual,
