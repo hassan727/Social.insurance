@@ -12,11 +12,16 @@
 import { register } from 'node:module';
 register('./_route-loader-data.mjs', import.meta.url);
 
-const { seed, reset, markMissing } = await import('./_stub-supabase-data.mjs');
+const { seed, reset, markMissing, setRpc } = await import('./_stub-supabase-data.mjs');
 const { getEmployeeFullDetails } = await import('../lib/lookupService.ts');
 const { EMPTY_VALUE, emptyOr } = await import('../lib/uiText.ts');
 const { resignationIsRecorded, rowsOfAccount, resignationRowsOf } = await import('../lib/profileScope.ts');
-const { WARAD_COLUMNS, waradValueOf } = await import('../lib/waradColumns.ts');
+const { WARAD_COLUMNS, waradValueOf, waradDisplayValue } = await import('../lib/waradColumns.ts');
+const { dateCellTextByHeader } = await import('../lib/sheetCellText.ts');
+const { parsePrintSheet } = await import('../lib/printParser.ts');
+const { sheetDateTextOf } = await import('../lib/sheetCellText.ts');
+const { resignationChipLabel } = await import('../lib/sheetDates.ts');
+const { searchEmployees } = await import('../lib/lookupService.ts');
 const { computeActivity } = await import('../lib/activityStatus.ts');
 
 let pass = 0;
@@ -251,6 +256,152 @@ check(
   'no view: an empty column still prints --'
 );
 check(noViewDetails.warad_row?.insurance_status === 'تم التوريد', 'no view: the newest row of the operation wins', String(noViewDetails.warad_row?.insurance_status));
+
+
+// ── the sheet's own text for a date, not the calendar day ────────────────────
+// The importer stores a date cell as 2026-12-03; the sheet writes 12/3/2026 and the
+// exact copy of the tab keeps that text. The card shows the sheet's text.
+const startCol = WARAD_COLUMNS.find((c) => c.key === 'subscription_start_date');
+check(
+  waradDisplayValue({ subscription_start_date: '2026-12-03' }, { 'تاريخ بدايه الاشتراك': '12/3/2026' }, startCol) === '12/3/2026',
+  'a sheet date shows as the sheet wrote it'
+);
+check(
+  waradDisplayValue({ subscription_start_date: '2026-12-03' }, {}, startCol) === '2026-12-03',
+  'without the exact copy the stored text shows unchanged, never reformatted'
+);
+check(
+  emptyOr(waradDisplayValue({ subscription_start_date: null }, {}, startCol)) === EMPTY_VALUE,
+  'an empty date prints --'
+);
+
+// and the details carry the exact copy's cells for his warad tab
+reset();
+seed('company_accounts', [
+  { id: 1, account_code: 'EG', account_name: 'غاز مصر', aliases: ['E.G', 'غاز مصر'], is_active: true },
+]);
+seed('employees_master', [
+  { id: 'm-gas', national_id: GAS_NID, employee_code: '51020', employee_name: person.employee_name, company_account: 'E.G', account_id: 1, current_status: 'Active', consolidated_data: null, person_uid: 'p-1' },
+]);
+seed('monthly_payroll_records', [
+  { id: 'p-gas', account_id: 1, national_id: GAS_NID, employee_code: '51020', employee_name: person.employee_name, period_year: 2026, period_month: 11, attendance_days: '30', import_id: 'imp-gas' },
+]);
+seed('monthly_insurance_records', []);
+seed('incoming_insurance_records', [
+  { id: 'raw-1', national_id: GAS_NID, employee_code: '51020', employee_name: person.employee_name, company_account: 'E.G', insurance_number: '1234567', insurance_status: 'تم التوريد', form_type: 'س1', subscription_start_date: '2026-12-03', record_date: '2026-03-15', import_id: 'imp-gas', created_at: '2026-03-15T00:00:00Z' },
+]);
+seed('resignation_records', []);
+seed('import_logs', [{ id: 'imp-gas', account_id: 1, source_type: 'incoming_insurance', file_name: 'gas.xlsx', created_at: '2026-03-15T00:00:00Z' }]);
+markMissing('v_incoming_current');
+setRpc('exact_person_rows', [
+  {
+    account_code: 'EG', workbook: 'gas.xlsx', tab: 'ارقام وارد التامين', row_number: 3782, basis: 'national_id',
+    nid_seen: GAS_NID,
+    cells: { 'الكود': '51020', 'الاسم': person.employee_name, 'الرقم القومى': GAS_NID, 'تاريخ بدايه الاشتراك': '12/3/2026', 'الحاله التامينية': 'تم التوريد', 'طريقه التوريد': 'عجوزه' },
+  },
+  // a different tab of the same workbook must not be used for the warad row
+  { account_code: 'EG', workbook: 'gas.xlsx', tab: 'Medical', row_number: 12, basis: 'national_id', nid_seen: GAS_NID, cells: { '111': 'تم' } },
+]);
+
+const sheetText = await getEmployeeFullDetails({ national_id: GAS_NID, company_account: 'EG' });
+check(
+  sheetText.warad_cells?.['تاريخ بدايه الاشتراك'] === '12/3/2026',
+  'the exact copy of his warad tab supplies the sheet text',
+  JSON.stringify(sheetText.warad_cells)
+);
+check(
+  waradDisplayValue(sheetText.warad_row, sheetText.warad_cells, startCol) === '12/3/2026',
+  'the card prints 12/3/2026, not the stored calendar day',
+  String(waradDisplayValue(sheetText.warad_row, sheetText.warad_cells, startCol))
+);
+
+
+// ── the importer keeps the sheet's text for a date cell ──────────────────────
+// The raw read turns the cell into a calendar day; the text read keeps «12/3/2026».
+// Only the date cells are copied, and only into raw_data.
+const headers = ['الكود', 'تاريخ بدايه الاشتراك', 'الاسم'];
+const rawRow = ['51020', new Date(2026, 11, 3), person.employee_name];
+const textRow = ['51020', '12/3/2026', person.employee_name];
+const kept = dateCellTextByHeader(rawRow, textRow, headers);
+check(kept['تاريخ بدايه الاشتراك'] === '12/3/2026', 'the importer keeps the sheet text of a date cell', JSON.stringify(kept));
+check(!('الكود' in kept) && !('الاسم' in kept), 'only date cells are copied, nothing else');
+check(dateCellTextByHeader(['51020', '12/3/2026', 'x'], textRow, headers)['تاريخ بدايه_الاشتراك'] === undefined, 'a text cell is not treated as a date');
+
+// raw_data is the first display source, before the exact copy of the tab
+const startCol2 = WARAD_COLUMNS.find((c) => c.key === 'subscription_start_date');
+check(
+  waradDisplayValue(
+    { subscription_start_date: '2026-12-03', raw_data: { 'تاريخ بدايه الاشتراك': '12/3/2026' } },
+    { 'تاريخ بدايه الاشتراك': '3/12/2026' },
+    startCol2
+  ) === '12/3/2026',
+  'raw_data wins: the text the import saved is the one shown'
+);
+check(
+  waradDisplayValue(
+    { subscription_start_date: '2026-12-03', raw_data: { 'تاريخ بدايه الاشتراك': '12/3/2026' } },
+    {},
+    startCol2
+  ) === '12/3/2026',
+  'raw_data alone is enough, with no exact copy'
+);
+
+
+// ── the official print keeps the sheet's text too ────────────────────────────
+const printMatrix = [
+  ['الكود', 'الاسم', 'الرقم القومى', 'تاريخ بداية المده', 'تاريخ بداية الاجر'],
+  ['51020', person.employee_name, GAS_NID, 46389, 46389],
+];
+const printText = [
+  ['الكود', 'الاسم', 'الرقم القومى', 'تاريخ بداية المده', 'تاريخ بداية الاجر'],
+  ['51020', person.employee_name, GAS_NID, '3/11/2026', '3/11/2026'],
+];
+const printParsed = parsePrintSheet(printMatrix, printText);
+check(printParsed.rows.length === 1, 'the print parser still reads its row');
+check(printParsed.rows[0].raw['تاريخ بداية المده'] === '3/11/2026', 'the print keeps the sheet text of a date cell', JSON.stringify(printParsed.rows[0].raw));
+check(typeof printParsed.rows[0].subscription_start_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(printParsed.rows[0].subscription_start_date), 'and still computes the calendar day for the rules', String(printParsed.rows[0].subscription_start_date));
+check(parsePrintSheet(printMatrix).rows[0].raw['تاريخ بداية المده'] === 46389, 'without the text grid nothing changes for the old caller');
+
+
+// ── display text vs the parsed day, and the resignation chip ─────────────────
+check(
+  sheetDateTextOf({ raw_data: { 'تاريخ بدايه الاشتراك': '12/3/2026' } }, ['تاريخ بدايه الاشتراك']) === '12/3/2026',
+  'sheetDateTextOf reads the sheet text the import saved'
+);
+check(sheetDateTextOf({ raw_data: {} }, ['تاريخ بدايه الاشتراك']) === null, 'and says nothing when it is not there');
+check(
+  resignationChipLabel('2026-12-03', '12/3/2026') === 'استقالة 12/3/2026',
+  'the resignation chip prints the sheet text when it has one',
+  resignationChipLabel('2026-12-03', '12/3/2026')
+);
+check(resignationChipLabel('2026-12-03') === 'استقالة 03/12/2026', 'and keeps the old shape without it', resignationChipLabel('2026-12-03'));
+
+// the search result carries both: the day the form writes, the text the screen shows
+reset();
+seed('company_accounts', [
+  { id: 1, account_code: 'EG', account_name: 'غاز مصر', aliases: ['E.G', 'غاز مصر'], is_active: true },
+]);
+seed('employees_master', [
+  { id: 'm-gas', national_id: GAS_NID, employee_code: '51020', employee_name: person.employee_name, company_account: 'E.G', account_id: 1, current_status: 'Active' },
+]);
+seed('v_incoming_current', [
+  {
+    id: 'w-gas', national_id: GAS_NID, employee_code: '51020', employee_name: person.employee_name,
+    company_account: 'E.G', insurance_number: '1234567', insurance_status: 'تم التوريد',
+    subscription_start_date: '2026-12-03', import_id: 'imp-gas', created_at: '2026-03-15T00:00:00Z',
+    raw_data: { 'تاريخ بدايه الاشتراك': '12/3/2026' },
+  },
+]);
+seed('monthly_payroll_records', []);
+seed('monthly_insurance_records', []);
+seed('resignation_records', []);
+seed('import_logs', [{ id: 'imp-gas', account_id: 1, source_type: 'incoming_insurance', file_name: 'gas.xlsx', created_at: '2026-03-15T00:00:00Z' }]);
+
+const found = await searchEmployees(GAS_NID);
+const cand = found.find((c) => String(c.national_id) === GAS_NID);
+check(Boolean(cand), 'the search still finds him');
+check(cand?.subscription_start_date === '2026-12-03', 'the form value stays the parsed day', String(cand?.subscription_start_date));
+check(cand?.subscription_start_date_text === '12/3/2026', 'the display value is the sheet text', String(cand?.subscription_start_date_text));
 
 console.log(`RESULT pass=${pass} fail=${fail}`);
 for (const f of failures) console.log('FAIL', f);
