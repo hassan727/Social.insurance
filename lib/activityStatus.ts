@@ -1,7 +1,10 @@
 // Dynamic activity status. Fixed rules, no AI, nothing is written to the database.
 //
 // Rules (Hassan, 2026-12-04, refined 2026-12-07):
-//  1. Resignation wins: national ID found in resignation_records => "resigned".
+//  1. Resignation wins, inside the account that records it: a row in
+//     resignation_records that carries a date, a last working day or a type, read
+//     from the account it was uploaded into => "resigned" (Hassan, 2026-12-16).
+//     An empty row is not a resignation, and another account's row is not his.
 //  2. Not active when he is absent from the last two payroll months that really
 //     exist for his own account AND is not registered in شيت الرزاين.
 //  3. Otherwise active. A gap in the middle does NOT matter (Hassan, 2026-12-07):
@@ -18,6 +21,7 @@
 //     records for him, and only when its rows agree on a single date.
 import { supabaseService } from '@/lib/supabaseServer';
 import { resignationDateByNid } from '@/lib/sheetDates';
+import { resignationIsRecorded, type SourceRowLike } from '@/lib/profileScope';
 import { fetchAllRows, fetchAllRowsParallel } from '@/lib/pagedSelect';
 
 export type ActivityState = 'active' | 'not_active' | 'resigned' | 'no_data';
@@ -46,6 +50,12 @@ type AccountCtx = {
 export type ActivityContext = {
   accounts: Map<number, AccountCtx>;
   resignedNids: Set<string>;
+  /**
+   * national id -> the accounts whose resignation sheet records a resignation for
+   * him. A resignation row belongs to the account it was uploaded into, so a Modern
+   * row never marks a Gas employee (Hassan, 2026-12-16).
+   */
+  resignedAccounts: Map<string, Set<number>>;
   /** national id -> the single resignation date the sheet records, null when none or two */
   resignedDates: Map<string, string | null>;
   rezainNids: Set<string>;
@@ -84,6 +94,78 @@ function monthSort(a: string, b: string) {
   const [am, ay] = a.split('/').map(Number);
   const [bm, by] = b.split('/').map(Number);
   return ay * 12 + am - (by * 12 + bm);
+}
+
+type ResignationFactRow = SourceRowLike & {
+  national_id?: string | null;
+  resignation_date?: string | null;
+  last_working_day?: string | null;
+  resignation_type?: string | null;
+  import_id?: string | null;
+};
+
+const RESIGNATION_COLS = 'national_id, resignation_date, last_working_day, resignation_type, import_id';
+
+/**
+ * Every resignation the sheets really record, with the account each row was
+ * uploaded into.
+ *
+ * Two filters, both from Hassan's rule of 2026-12-16:
+ *   1. a row counts only when it records a resignation (a date, a last working
+ *      day or a type). An empty row in RES. is a name the sheet lists, not a
+ *      resignation, and it used to print «استقالة» on the card;
+ *   2. a row belongs to the account it was uploaded into (import_logs.account_id),
+ *      so a Modern row never marks a Gas employee who shares his national id.
+ * A row whose account nothing proves is kept out of every account and counted.
+ */
+async function loadResignationFacts(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  sb: any,
+  nid?: string
+): Promise<{ nids: Set<string>; dates: Map<string, string | null>; accounts: Map<string, Set<number>> }> {
+  let rows: ResignationFactRow[] = [];
+  try {
+    if (nid) {
+      const { data } = await sb.from('resignation_records').select(RESIGNATION_COLS).eq('national_id', nid).limit(50);
+      rows = (data || []) as ResignationFactRow[];
+    } else {
+      rows = await fetchAllRows<ResignationFactRow>((from, to) =>
+        sb.from('resignation_records').select(RESIGNATION_COLS).not('national_id', 'is', null).order('id', { ascending: true }).range(from, to)
+      );
+    }
+  } catch {
+    return { nids: new Set<string>(), dates: new Map<string, string | null>(), accounts: new Map<string, Set<number>>() };
+  }
+
+  const recorded = rows.filter((r) => resignationIsRecorded(r) && String(r.national_id ?? '').trim());
+
+  // The account each row came from: the import it was read by, nothing else.
+  const importIds = [...new Set(recorded.map((r) => String(r.import_id ?? '')).filter(Boolean))];
+  const accountByImport = new Map<string, number>();
+  for (let i = 0; i < importIds.length; i += 200) {
+    try {
+      const { data } = await sb.from('import_logs').select('id, account_id').in('id', importIds.slice(i, i + 200));
+      for (const log of (data || []) as { id: string | number; account_id: number | null }[]) {
+        if (log.account_id !== null && log.account_id !== undefined) accountByImport.set(String(log.id), Number(log.account_id));
+      }
+    } catch {
+      // The upload record could not be read: the rows stay unattributed, and an
+      // unattributed resignation marks nobody.
+    }
+  }
+
+  const nids = new Set<string>();
+  const accounts = new Map<string, Set<number>>();
+  for (const r of recorded) {
+    const n = String(r.national_id ?? '').trim();
+    nids.add(n);
+    const a = accountByImport.get(String(r.import_id ?? ''));
+    if (a === undefined) continue;
+    const set = accounts.get(n) ?? new Set<number>();
+    set.add(a);
+    accounts.set(n, set);
+  }
+  return { nids, dates: resignationDateByNid(recorded), accounts };
 }
 
 let cache: ActivityContext | null = null;
@@ -175,11 +257,10 @@ export async function loadActivityContextRecent(accountIds: number[]): Promise<A
     }
   }
 
-  const res = await fetchAllRows<{ national_id: string | null; resignation_date: string | null }>(
-    (from, to) => sb.from('resignation_records').select('national_id, resignation_date').not('national_id', 'is', null).order('id', { ascending: true }).range(from, to)
-  );
-  const resignedNids = new Set(res.map((r) => String(r.national_id ?? '').trim()).filter(Boolean));
-  const resignedDates = resignationDateByNid(res);
+  const resignation = await loadResignationFacts(sb);
+  const resignedNids = resignation.nids;
+  const resignedDates = resignation.dates;
+  const resignedAccounts = resignation.accounts;
 
   let rezainNids = new Set<string>();
   let rezainLoaded = false;
@@ -193,7 +274,7 @@ export async function loadActivityContextRecent(accountIds: number[]): Promise<A
     rezainLoaded = false;
   }
 
-  return { accounts, resignedNids, resignedDates, rezainNids, rezainLoaded, loadedAt: Date.now() };
+  return { accounts, resignedNids, resignedAccounts, resignedDates, rezainNids, rezainLoaded, loadedAt: Date.now() };
 }
 
 export async function loadActivityContext(): Promise<ActivityContext> {
@@ -256,11 +337,10 @@ async function buildActivityContext(): Promise<ActivityContext> {
   }
   await Promise.all(jobs);
 
-  const res = await fetchAllRows<{ national_id: string | null; resignation_date: string | null }>(
-    (from, to) => sb.from('resignation_records').select('national_id, resignation_date').not('national_id', 'is', null).order('id', { ascending: true }).range(from, to)
-  );
-  const resignedNids = new Set(res.map((r) => String(r.national_id ?? '').trim()).filter(Boolean));
-  const resignedDates = resignationDateByNid(res);
+  const resignation = await loadResignationFacts(sb);
+  const resignedNids = resignation.nids;
+  const resignedDates = resignation.dates;
+  const resignedAccounts = resignation.accounts;
 
   // شيت الرزاين: the tracker of insurance forms in hand / in progress. A person
   // registered there is not treated as a leaver by the payroll test alone.
@@ -277,7 +357,7 @@ async function buildActivityContext(): Promise<ActivityContext> {
     rezainLoaded = false;
   }
 
-  cache = { accounts, resignedNids, resignedDates, rezainNids, rezainLoaded, loadedAt: Date.now() };
+  cache = { accounts, resignedNids, resignedAccounts, resignedDates, rezainNids, rezainLoaded, loadedAt: Date.now() };
   return cache;
 }
 
@@ -285,7 +365,14 @@ export type ActivityInput = { company_account: string | null; employee_code: str
 
 export function computeActivity(p: ActivityInput, ctx: ActivityContext): Activity {
   const nid = String(p.national_id ?? '').trim();
-  if (nid && ctx.resignedNids.has(nid)) {
+  const accountId = accountIdOf(p.company_account);
+  // A resignation counts inside the account that records it (Hassan, 2026-12-16).
+  // With no account for this person there is nothing to contradict the row, so a
+  // recorded resignation still stands.
+  const resignedIn = nid ? ctx.resignedAccounts?.get(nid) : undefined;
+  const resignedHere = Boolean(nid) && ctx.resignedNids.has(nid) &&
+    (accountId === null ? true : Boolean(resignedIn?.has(accountId)));
+  if (resignedHere) {
     return {
       state: 'resigned',
       reason: `مسجل باستقالة في ${RESIGNATION_LABEL}`,
@@ -295,7 +382,6 @@ export function computeActivity(p: ActivityInput, ctx: ActivityContext): Activit
       resignation_date: ctx.resignedDates?.get(nid) ?? null,
     };
   }
-  const accountId = accountIdOf(p.company_account);
   const a = accountId ? ctx.accounts.get(accountId) : undefined;
   if (!a) {
     return { state: 'no_data', reason: 'لا توجد بيانات مرتبات لهذا الـ Account في البرنامج', months: [], sources: [] };
@@ -496,14 +582,9 @@ async function buildPersonContext(p: ActivityInput): Promise<ActivityContext> {
   const accountId = accountIdOf(p.company_account);
   const accounts = new Map<number, AccountCtx>();
 
-  const resignationP = (async (): Promise<{ nids: Set<string>; dates: Map<string, string | null> }> => {
-    if (!nid) return { nids: new Set<string>(), dates: new Map<string, string | null>() };
-    const { data } = await sb.from('resignation_records').select('national_id, resignation_date').eq('national_id', nid).limit(10);
-    const rows = (data || []) as Array<{ national_id: string | null; resignation_date: string | null }>;
-    return {
-      nids: new Set<string>(rows.map((r) => String(r.national_id ?? '').trim()).filter(Boolean)),
-      dates: resignationDateByNid(rows),
-    };
+  const resignationP = (async (): Promise<{ nids: Set<string>; dates: Map<string, string | null>; accounts: Map<string, Set<number>> }> => {
+    if (!nid) return { nids: new Set<string>(), dates: new Map<string, string | null>(), accounts: new Map<string, Set<number>>() };
+    return loadResignationFacts(sb, nid);
   })();
 
   const rezainP = (async (): Promise<{ nids: Set<string>; loaded: boolean }> => {
@@ -530,6 +611,7 @@ async function buildPersonContext(p: ActivityInput): Promise<ActivityContext> {
   return {
     accounts,
     resignedNids: resignation.nids,
+    resignedAccounts: resignation.accounts,
     resignedDates: resignation.dates,
     rezainNids: rez.nids,
     rezainLoaded: rez.loaded,
@@ -545,11 +627,17 @@ export async function loadActivityContextForPeople(people: ActivityInput[]): Pro
   const ctxs = await Promise.all(people.map((p) => loadActivityContextForPerson(p)));
   const accounts = new Map<number, AccountCtx>();
   const resignedNids = new Set<string>();
+  const resignedAccounts = new Map<string, Set<number>>();
   const resignedDates = new Map<string, string | null>();
   const rezainNids = new Set<string>();
   let rezainLoaded = false;
   for (const ctx of ctxs) {
     ctx.resignedNids.forEach((n) => resignedNids.add(n));
+    ctx.resignedAccounts?.forEach((set, n) => {
+      const t = resignedAccounts.get(n) ?? new Set<number>();
+      set.forEach((a) => t.add(a));
+      resignedAccounts.set(n, t);
+    });
     ctx.resignedDates?.forEach((d, n) => resignedDates.set(n, d));
     ctx.rezainNids.forEach((n) => rezainNids.add(n));
     if (ctx.rezainLoaded) rezainLoaded = true;
@@ -574,7 +662,7 @@ export async function loadActivityContextForPeople(people: ActivityInput[]): Pro
       });
     });
   }
-  return { accounts, resignedNids, resignedDates, rezainNids, rezainLoaded, loadedAt: Date.now() };
+  return { accounts, resignedNids, resignedAccounts, resignedDates, rezainNids, rezainLoaded, loadedAt: Date.now() };
 }
 
 /**
