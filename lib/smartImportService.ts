@@ -507,6 +507,12 @@ export async function upsertEmployee(
         employee_code: row_code || existingEmp.employee_code,
         national_id: row_national_id || existingEmp.national_id,
         employee_name: row_name || existingEmp.employee_name,
+        // The Database sheet's own status cell, refreshed on every import. It used to
+        // be written only when the master row was created, so a status from an older
+        // import (another account, an older file) stayed on the card forever
+        // (Hassan, 2026-12-16). A sheet row with no status cell leaves it as it was.
+        current_status:
+          (row_data.status as string) || (row_data.الحاله as string) || existingEmp.current_status || null,
         consolidated_data: toJson(newConsolidatedData),
         last_updated_at: new Date().toISOString(),
         last_import_id: importId,
@@ -1624,6 +1630,13 @@ export async function importSheet(
             last_updated_at: new Date().toISOString(),
             last_import_id: importLogId,
           };
+          // The status cell of this import, on the same rule as the single-row path:
+          // the newest sheet wins, and a row with no status cell leaves the stored
+          // word alone (Hassan, 2026-12-16).
+          {
+            const statusCell = (rowData.status as string) || (rowData['الحاله'] as string) || '';
+            if (String(statusCell).trim()) updateData.current_status = String(statusCell).trim();
+          }
           if (promotion && rawCode) {
             updateData.employee_code = rawCode;
             matchedEmp.employee_code = rawCode;

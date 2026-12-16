@@ -5,7 +5,7 @@ import { supabaseService } from '@/lib/supabaseServer';
 import { canonicalizeRow, baseSheetName, buildEmployeeSheetViews, displayPhone, type EmployeeSheetView } from './sheetFields';
 import { loadPhonesForPerson, type PhoneValue } from './employeeContacts';
 import { resolveAccountRecord } from '@/lib/accountResolver';
-import { addAccountToPersonContext, computeActivity, loadActivityContext, loadActivityContextForPeople, type ActivityInput } from '@/lib/activityStatus';
+import { addAccountToPersonContext, computeActivity, latestResignationImportByAccount, loadActivityContext, loadActivityContextForPeople, type ActivityInput } from '@/lib/activityStatus';
 import { resignationDateOf } from '@/lib/sheetDates';
 import { checkNationalId } from '@/lib/nationalId';
 import { resolveNationalIdForRow, type NationalIdResolution, type NationalIdCandidate } from '@/lib/nationalIdResolution';
@@ -21,10 +21,11 @@ import {
 import { getOfficialPrintDate } from '@/lib/officialPrintRecord';
 import { getEffectiveFields, getUnregisteredFieldSources, toFieldSourceView, type FieldSourceView } from './effectiveFields';
 import { parseAnyDate } from '@/lib/dates';
-import { rowsOfAccount, resignationIsRecorded, resignationRowsOf, rowAccountId } from './profileScope';
+import { resignationsFromLatestImport, rowsOfAccount, resignationIsRecorded, resignationRowsOf, rowAccountId } from './profileScope';
 import { readIncomingRows } from './incomingRows';
 import { sheetDateTextOf } from './sheetCellText';
 import { WARAD_COLUMNS } from './waradColumns';
+import { statusWordOf } from '@/lib/employeeState';
 import { EMPTY_VALUE } from './uiText';
 
 /** A date cell from any source as yyyy-mm-dd; other values keep their text. */
@@ -258,7 +259,8 @@ function mergeIntoPersonMap(
       employee_code: raw.employee_code ? String(raw.employee_code).trim() : null,
       employee_name: raw.employee_name ? String(raw.employee_name).trim() : null,
       company_account: raw.company_account ? String(raw.company_account).trim() : null,
-      status: (raw.current_status || raw.status) ? String(raw.current_status || raw.status).trim() : null,
+      // No stored status: the state is computed from the payroll months (Hassan, 2026-12-16).
+      status: null,
       insurance_status: raw.insurance_status ? String(raw.insurance_status).trim() : null,
       insurance_number: raw.insurance_number ? String(raw.insurance_number).trim() : null,
       job_title: (raw.current_job_title || raw.job_title) ? String(raw.current_job_title || raw.job_title).trim() : null,
@@ -462,7 +464,6 @@ async function enrichPersonDrafts(
         if (masterData.data) {
           if (!companyAccount && masterData.data.company_account) companyAccount = masterData.data.company_account;
           if (!insuranceStatus && masterData.data.insurance_status) insuranceStatus = masterData.data.insurance_status;
-          if (!status && masterData.data.current_status) status = masterData.data.current_status;
           if ((!p.employee_name || p.employee_name === 'بدون اسم') && masterData.data.employee_name) {
             p.employee_name = masterData.data.employee_name;
           }
@@ -1589,6 +1590,17 @@ export async function getEmployeeFullDetails(params: {
 
   const resScope = resignationRowsOf(resignationRecords, resolvedAccountId, accountOfRow);
   resignationRecords = resScope.recorded;
+  // The newest resignation sheet of his account decides: a row the newer file no
+  // longer has was cancelled by it, not kept (Hassan, 2026-12-16). Nothing is
+  // deleted — the older upload simply stops being the current word on him.
+  if (resignationRecords.length && resolvedAccountId !== null) {
+    const latestRes = await latestResignationImportByAccount(supabaseService, [resolvedAccountId]);
+    resignationRecords = resignationsFromLatestImport(
+      resignationRecords,
+      (id) => accountOfRow({ import_id: id as string | number | null }),
+      latestRes
+    );
+  }
 
   // ── Two reads that depend only on wave 1, started now ──
   // The activity verdict is decided from one person's own monthly rows plus his
@@ -1968,10 +1980,10 @@ export async function getEmployeeFullDetails(params: {
   const cleanDbDept = isShifted ? String(dbRow.hire_date) : (dbRow.department ? String(dbRow.department) : '');
   const cleanDbHireDate = isShifted ? String(dbRow.address) : (dbRow.hire_date ? String(dbRow.hire_date) : '');
   const cleanDbAddress = isShifted ? String(dbRow.phone_number) : (dbRow.address ? String(dbRow.address) : '');
-  const masterPhoneOk = !!masterEmp?.phone_number && !['0', '-', '—', ''].includes(String(masterEmp.phone_number).trim());
-  const cleanDbPhone = isShifted ? String(dbRow.status) : (masterPhoneOk ? displayPhone(masterEmp?.phone_number) : (dbRow.phone_number ? displayPhone(dbRow.phone_number) : ''));
+  // The phone comes from his sheet row and from the phone lines only — never from
+  // the master record (Hassan, 2026-12-16).
+  const cleanDbPhone = isShifted ? String(dbRow.status) : (dbRow.phone_number ? displayPhone(dbRow.phone_number) : '');
   // Nothing recorded stays empty: «Active» was an invented status (Hassan, 2026-12-16).
-  const cleanDbStatus = isShifted ? String(dbRow.note) : (dbRow.status ? String(dbRow.status) : (incomingRecord?.status as string) || '');
 
   // 2. Archives Sheet (اكتمال مسوغات التعيين)
   const archRow = sheetsByName['Archives']?.[0] || {};
@@ -2137,14 +2149,16 @@ export async function getEmployeeFullDetails(params: {
   const unifiedProfile: UnifiedEmployeeProfile = {
     found: Boolean(masterEmp || allSheetRecords.length > 0 || incomingRecord),
     masterId: masterEmp?.id as string || null,
-    // The master is the settled account; the warad company cell is a label from its tab.
-    companyAccount: (masterEmp?.company_account as string) || (incomingRecord?.company_account as string) || (requestedAccount && requestedAccount !== '—' ? requestedAccount : null), // no default: unknown stays unknown
-    companySource: masterEmp?.company_account ? 'السجل الأساسي للموظف'
-      : incomingRecord?.company_account ? 'أرقام وارد التأمينات' : null,
+    // The account is the one his sheet rows were uploaded into, and the warad company
+    // cell is a label from its tab. The master record is not a source (Hassan, 2026-12-16).
+    companyAccount: (incomingRecord?.company_account as string) || (requestedAccount && requestedAccount !== '—' ? requestedAccount : null), // no default: unknown stays unknown
+    companySource: incomingRecord?.company_account ? 'أرقام وارد التأمينات' : null,
     employeeCode: cleanDbCode || targetCode,
-    employeeName: cleanDbName || (masterEmp?.employee_name as string) || targetName,
+    employeeName: cleanDbName || targetName,
     nationalId: cleanDbNid || targetNid,
-    currentStatus: cleanDbStatus,
+    // Filled from the computed state once it resolves: a stored status word is not
+    // a source (Hassan, 2026-12-16).
+    currentStatus: null,
     jobTitle: cleanDbJob,
     region: cleanDbRegion,
     department: cleanDbDept,
@@ -2391,6 +2405,8 @@ export async function getEmployeeFullDetails(params: {
   })();
 
   const resolvedActivity = await resolvedActivityP;
+  // The status cell and the profile carry the computed word, from one place.
+  unifiedProfile.currentStatus = statusWordOf(resolvedActivity.state);
   const resignationRow = resignationRecords[0] as { resignation_date?: string | null; supply_date?: string | null } | undefined;
   // The state is decided over facts this request already holds: the warad rows,
   // the official print date, and the س1/وظيفة cells of the sheet rows above.
@@ -2408,7 +2424,7 @@ export async function getEmployeeFullDetails(params: {
       crm: (incomingRecord?.crm_number as string | undefined) ?? null,
     },
     activity: resolvedActivity,
-    systemNumber: (incomingRecord?.insurance_number as string) || (masterEmp?.insurance_number as string) || null,
+    systemNumber: (incomingRecord?.insurance_number as string) || null,
     s1SocialDate: socialS1FromRows(activityNid, allSheetRecords),
     jobTitleSheet: jobTitleFromRows(activityNid, allSheetRecords),
   };
@@ -2534,7 +2550,7 @@ export async function getEmployeeFullDetails(params: {
       national_id: national_id || (incomingRecord?.national_id as string) || cleanDbNid || null,
       employee_code: personCode || employee_code || (incomingRecord?.employee_code as string) || cleanDbCode || null,
       employee_code_source: personCodeSource,
-      employee_name: employee_name || (incomingRecord?.employee_name as string) || cleanDbName || (masterEmp?.employee_name as string) || null,
+      employee_name: employee_name || (incomingRecord?.employee_name as string) || cleanDbName || null,
     },
     conflicts,
     accountDisplay,
@@ -2543,9 +2559,9 @@ export async function getEmployeeFullDetails(params: {
       found: Boolean(incomingRecord || masterEmp || socialInsData),
       record: {
         ...(incomingRecord || {}),
-        insurance_number: (incomingRecord?.insurance_number as string) || (masterEmp?.insurance_number as string) || (socialInsData?.insuranceNumber as string) || null,
-        job_title: (incomingRecord?.job_title as string) || (masterEmp?.current_job_title as string) || cleanDbJob || null,
-        insurance_job_title: (incomingRecord?.insurance_job_title as string) || (masterEmp?.insurance_job_title as string) || (socialInsData?.insuranceJobTitle as string) || null,
+        insurance_number: (incomingRecord?.insurance_number as string) || (socialInsData?.insuranceNumber as string) || null,
+        job_title: (incomingRecord?.job_title as string) || cleanDbJob || null,
+        insurance_job_title: (incomingRecord?.insurance_job_title as string) || (socialInsData?.insuranceJobTitle as string) || null,
         status: (incomingRecord?.status as string) || null, // warad record's own status only — master status is reported separately
         // Display exact source values; classifications remain a separate field for rules.
         insurance_status: (incomingRecord?.insurance_status as string | null) ?? null,
@@ -2556,17 +2572,19 @@ export async function getEmployeeFullDetails(params: {
         activity_classification: (incomingRecord?.activity_state as string | null) ?? null,
         has_contradiction: (incomingRecord?.has_contradiction as boolean) || false,
         contradiction_reason: (incomingRecord?.contradiction_reason as string) || null,
-        subscription_start_date: (incomingRecord?.subscription_start_date as string) || (masterEmp?.insurance_start_date as string) || (socialInsData?.subscriptionStartDate as string) || null,
-        company_account: companyAccount || (masterEmp?.company_account as string) || null,
-        employee_code: (incomingRecord?.employee_code as string) || (masterEmp?.employee_code as string) || cleanDbCode || targetCode || null,
-        national_id: (incomingRecord?.national_id as string) || (masterEmp?.national_id as string) || cleanDbNid || targetNid || null,
-        employee_name: (incomingRecord?.employee_name as string) || (masterEmp?.employee_name as string) || cleanDbName || targetName || 'بدون اسم',
+        subscription_start_date: (incomingRecord?.subscription_start_date as string) || (socialInsData?.subscriptionStartDate as string) || null,
+        company_account: companyAccount || null,
+        employee_code: (incomingRecord?.employee_code as string) || cleanDbCode || targetCode || null,
+        national_id: (incomingRecord?.national_id as string) || cleanDbNid || targetNid || null,
+        employee_name: (incomingRecord?.employee_name as string) || cleanDbName || targetName || 'بدون اسم',
       },
-      company_account: companyAccount || (masterEmp?.company_account as string) || null,
+      company_account: companyAccount || null,
     },
     masterStatus: {
-      value: (masterEmp?.current_status as string) || null,
-      insuranceValue: (masterEmp?.insurance_status as string) || null,
+      // The computed state word, never the Database cell or the master (Hassan,
+      // 2026-12-16): «منطق الحاله دايما محسوب من اخر شهر او شهرين».
+      value: statusWordOf(resolvedActivity.state),
+      insuranceValue: (incomingRecord?.insurance_status as string) || null,
       source: 'employees_master',
     },
     national_id_check: checkNationalId(hasValidNid ? cleanNid : (national_id || null)),

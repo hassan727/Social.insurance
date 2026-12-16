@@ -21,7 +21,7 @@
 //     records for him, and only when its rows agree on a single date.
 import { supabaseService } from '@/lib/supabaseServer';
 import { resignationDateByNid } from '@/lib/sheetDates';
-import { resignationIsRecorded, type SourceRowLike } from '@/lib/profileScope';
+import { resignationsFromLatestImport, resignationIsRecorded, type SourceRowLike } from '@/lib/profileScope';
 import { fetchAllRows, fetchAllRowsParallel } from '@/lib/pagedSelect';
 
 export type ActivityState = 'active' | 'not_active' | 'resigned' | 'no_data';
@@ -154,9 +154,14 @@ async function loadResignationFacts(
     }
   }
 
+  // A row from an older resignation upload of the same account is cancelled by the
+  // newer one (Hassan, 2026-12-16): the import never deletes rows.
+  const latest = await latestResignationImportByAccount(sb, [...new Set([...accountByImport.values()])]);
+  const kept = resignationsFromLatestImport(recorded, (id) => accountByImport.get(String(id ?? '')) ?? null, latest);
+
   const nids = new Set<string>();
   const accounts = new Map<string, Set<number>>();
-  for (const r of recorded) {
+  for (const r of kept) {
     const n = String(r.national_id ?? '').trim();
     nids.add(n);
     const a = accountByImport.get(String(r.import_id ?? ''));
@@ -165,7 +170,41 @@ async function loadResignationFacts(
     set.add(a);
     accounts.set(n, set);
   }
-  return { nids, dates: resignationDateByNid(recorded), accounts };
+  return { nids, dates: resignationDateByNid(kept), accounts };
+}
+
+
+/**
+ * The newest resignation-sheet upload of each account, from the upload records.
+ *
+ * A resignation row from an older upload of the same account is cancelled: the
+ * import never deletes rows, so a row the newer file no longer has stayed behind
+ * and kept marking the person resigned (Hassan, 2026-12-16).
+ */
+export async function latestResignationImportByAccount(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  sb: any,
+  accountIds: number[]
+): Promise<Map<number, string>> {
+  const out = new Map<number, string>();
+  const ids = [...new Set(accountIds.filter((a) => Number.isFinite(a) && a > 0))];
+  if (!ids.length) return out;
+  try {
+    const { data } = await sb
+      .from('import_logs')
+      .select('id, account_id, created_at')
+      .eq('source_type', 'res')
+      .in('account_id', ids)
+      .order('created_at', { ascending: false });
+    for (const log of (data || []) as { id: string | number; account_id: number | null }[]) {
+      const account = Number(log.account_id);
+      if (!Number.isFinite(account) || out.has(account)) continue; // newest first
+      out.set(account, String(log.id));
+    }
+  } catch {
+    // No upload record readable: nothing is cancelled on a guess.
+  }
+  return out;
 }
 
 let cache: ActivityContext | null = null;
@@ -683,4 +722,48 @@ export async function addAccountToPersonContext(ctx: ActivityContext, p: Activit
     String(p.employee_code ?? '').trim()
   ));
   return ctx;
+}
+
+/**
+ * Does this account's newest resignation sheet still record a resignation for him?
+ *
+ * One answer for every screen: the row must record a resignation, it must belong to
+ * his account, and it must come from that account's newest resignation upload. A row
+ * from another account, an empty row, or a row the newer file dropped all answer no.
+ */
+export async function currentResignationFor(
+  nationalId: string | null | undefined,
+  accountId: number | null
+): Promise<{ found: boolean; date: string | null }> {
+  const nid = String(nationalId ?? '').trim();
+  if (!nid || accountId === null) return { found: false, date: null };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const sb: any = supabaseService;
+  let rows: ResignationFactRow[] = [];
+  try {
+    const { data } = await sb.from('resignation_records').select(RESIGNATION_COLS).eq('national_id', nid).limit(50);
+    rows = (data || []) as ResignationFactRow[];
+  } catch {
+    return { found: false, date: null };
+  }
+  const recorded = rows.filter((r) => resignationIsRecorded(r));
+  if (!recorded.length) return { found: false, date: null };
+  const importIds = [...new Set(recorded.map((r) => String(r.import_id ?? '')).filter(Boolean))];
+  const accountByImport = new Map<string, number>();
+  try {
+    const { data } = await sb.from('import_logs').select('id, account_id').in('id', importIds);
+    for (const log of (data || []) as { id: string | number; account_id: number | null }[]) {
+      if (log.account_id !== null && log.account_id !== undefined) accountByImport.set(String(log.id), Number(log.account_id));
+    }
+  } catch {
+    return { found: false, date: null };
+  }
+  const latest = await latestResignationImportByAccount(sb, [accountId]);
+  const kept = resignationsFromLatestImport(
+    recorded.filter((r) => accountByImport.get(String(r.import_id ?? '')) === accountId),
+    (id) => accountByImport.get(String(id ?? '')) ?? null,
+    latest
+  );
+  if (!kept.length) return { found: false, date: null };
+  return { found: true, date: resignationDateByNid(kept).get(nid) ?? null };
 }

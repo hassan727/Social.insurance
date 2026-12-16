@@ -120,3 +120,31 @@ export function resignationRowsOf<T extends SourceRowLike>(
   const split = rowsOfAccount(rows, accountId, accountOf);
   return { ...split, recorded: split.kept.filter((r) => resignationIsRecorded(r)) };
 }
+
+/**
+ * A resignation counts only while the newest resignation sheet of that account
+ * still records it (Hassan, 2026-12-16).
+ *
+ * The import writes rows; it never deletes the ones a later file no longer has. So
+ * a row that was removed from the sheet stayed in the database and kept marking the
+ * person resigned. The upload is whole-file: if his row is not in the newest
+ * resignation import of his account, the older row is cancelled — nothing is
+ * deleted, and no date is compared.
+ *
+ * `latestByAccount` is the newest `import_logs` row with source_type 'res' for each
+ * account. An account with no known resignation upload keeps every row: absence of
+ * a record is not evidence of a cancellation.
+ */
+export function resignationsFromLatestImport<T extends SourceRowLike>(
+  rows: readonly T[],
+  accountOfImport: (importId: unknown) => number | null,
+  latestByAccount: ReadonlyMap<number, string>
+): T[] {
+  return rows.filter((row) => {
+    const account = accountOfImport(row.import_id);
+    if (account === null) return false;
+    const newest = latestByAccount.get(account);
+    if (!newest) return true;
+    return newest === text(row.import_id);
+  });
+}

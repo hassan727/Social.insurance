@@ -75,10 +75,8 @@ export function resolveChips(input: {
   const rawInsurance = (input.insuranceStatus || '').trim();
   // The value shown is the source's own word, whatever the axis tone says.
   if (insurance && rawInsurance && rawInsurance !== '—') insurance = { ...insurance, label: rawInsurance };
-  const rawActivity = input.activityText;
-  if (activity && rawActivity && /^(active|not active)$/i.test(rawActivity.trim()) && input.activity !== 'resigned' && !input.resigned) {
-    activity = { ...activity, label: rawActivity };
-  }
+  // A stored word never rewrites the computed label: the state is the answer
+  // (Hassan, 2026-12-16 — «منطق الحاله دايما محسوب من اخر شهر او شهرين»).
   return { insurance, activity, resigned: !!input.resigned };
 }
 
@@ -87,3 +85,16 @@ export const chipColors: Record<Tone, { fg: string; bg: string; border: string }
   success: { fg: 'var(--success)', bg: 'var(--success-a13)', border: 'var(--success-a4)' },
   neutral: { fg: 'var(--ink-3)', bg: 'var(--ink-wash-4)', border: 'var(--ink-wash-6)' },
 };
+
+/**
+ * The one word a computed state is shown as. Nothing stored decides this: Active
+ * when he is in the last payroll month(s) of his account, Not active when he is
+ * not, «استقالة» when the resignation sheet of his account records him, and «--»
+ * when his account has no payroll data at all (Hassan, 2026-12-16).
+ */
+export function statusWordOf(state: Activity | 'resigned' | 'unknown' | null | undefined): string | null {
+  if (state === 'active') return 'Active';
+  if (state === 'not_active') return 'Not active';
+  if (state === 'resigned') return 'استقالة';
+  return null;
+}

@@ -5,7 +5,10 @@ import { getOfficialPrintDate } from '@/lib/officialPrintRecord';
 import type { Activity } from '@/lib/employeeState';
 import { parseAnyDate } from '@/lib/dates';
 import { resignationChipLabel } from '@/lib/sheetDates';
+import { statusWordOf } from '@/lib/employeeState';
 import { resolveS1, type S1CalculationInfo, type S1Resolution } from '@/lib/subscriptionDates';
+import { currentResignationFor } from '@/lib/activityStatus';
+import { accountIdOfText } from '@/lib/accountIdResolver';
 
 /**
  * One place that resolves a person's insurance, activity, س6 and resignation facts
@@ -107,7 +110,8 @@ export interface ResolvedEmployeeState {
   /** the job he actually does, from the sheets or the warad row — never «—» when a source has it */
   jobTitle: string | null;
   /** the state the file shows next to his name: a resignation record wins over the stored flag */
-  activityLabel: string;
+  /** the status cell's one answer; null means nothing is recorded for him */
+  activityLabel: string | null;
   gaps: Gap[];
   /** plain Arabic lines the screen can show as facts, never as warnings */
   notes: string[];
@@ -319,15 +323,33 @@ export async function resolveEmployeeState(input: ReconcileInput): Promise<Resol
   // These four reads are independent, and each one is a round trip to the
   // database. Run them together: the search box waits on the slowest, not on
   // their sum (2026-12-07 latency work).
+  const nid = String(input.national_id ?? '').trim();
   const [printDate, rows, social, titles] = await Promise.all([
     getOfficialPrintDate(),
     loadWaradRows(input.national_id),
     input.s1SocialDate ? Promise.resolve(null) : loadSocialS1For(input.national_id ? [input.national_id] : []),
     input.jobTitleSheet ? Promise.resolve(null) : loadJobTitleFor(input.national_id ? [input.national_id] : []),
   ]);
+  // The account his own sheet rows were uploaded into — a sheet fact, not a stored
+  // label on the master record.
+  const accountText = ((rows[0] as unknown as { company_account?: string | null } | undefined)?.company_account) ?? null;
+  const accountId = accountText ? await accountIdOfText(accountText) : null;
+
+  // A claimed resignation is verified before it is printed: it has to be in the
+  // newest resignation sheet of his own account, not in an older upload or another
+  // account's file (Hassan, 2026-12-16). No resignation word decides this.
+  let resignation = input.resignation ?? null;
+  if (resignation?.found) {
+    const current = await currentResignationFor(nid, accountId);
+    resignation = current.found
+      ? { ...resignation, found: true, date: current.date ?? resignation.date ?? null }
+      : { found: false, date: null };
+  }
+
   return buildResolvedState(
     {
       ...input,
+      resignation,
       s1SocialDate: input.s1SocialDate ?? (input.national_id ? social?.get(input.national_id) ?? null : null),
       jobTitleSheet: input.jobTitleSheet ?? (input.national_id ? titles?.get(input.national_id) ?? null : null),
     },
@@ -635,13 +657,12 @@ export function buildResolvedState(
     s6,
     s1,
     jobTitle: resolveJobTitle(input, rows),
-    activityLabel: resignationFound || input.activity.state === 'resigned'
+    // One answer for the status cell, computed and never read from a stored word
+    // (Hassan, 2026-12-16): a resignation the newest resignation sheet of his account
+    // records, else his state in the account's last payroll month(s), else «--».
+    activityLabel: resignationFound
       ? resignationChipLabel(input.resignation?.date)
-      : input.activity.state === 'active'
-        ? 'Active'
-        : input.activity.state === 'not_active'
-          ? 'Not active'
-          : 'غير محدد',
+      : statusWordOf(input.activity.state),
     gaps,
     notes,
     dateNotes,
