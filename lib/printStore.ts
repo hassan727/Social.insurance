@@ -147,7 +147,10 @@ export async function importPrintWorkbook(
   if (!sheetName) throw new Error('الملف مفيهوش أي ورقة');
   const sheet = wb.Sheets[sheetName];
   const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, raw: true, defval: null });
-  const parsed = parsePrintSheet(matrix as unknown[][]);
+  // The same grid with the file's own text, so a date keeps the sheet's spelling
+  // next to the day the parser computes (Hassan, 2026-12-16).
+  const matrixText = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, raw: false, defval: null });
+  const parsed = parsePrintSheet(matrix as unknown[][], matrixText as unknown[][]);
   if (parsed.rows.length === 0) throw new Error('لا توجد صفوف مقروءة في الملف');
   if (Object.keys(parsed.columns).length < 3) {
     throw new Error(`الأعمدة غير مفهومة: تم التعرف على ${Object.keys(parsed.columns).length} عمود فقط`);
