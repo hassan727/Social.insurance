@@ -150,11 +150,17 @@ function builder(table) {
   return api;
 }
 
+/** Answers for named RPCs, so a check can feed the reads that go through one. */
+export const rpcs = new Map();
+export function setRpc(name, data) {
+  rpcs.set(name, data);
+}
+
 export const supabaseService = {
   from: (t) => builder(t),
-  rpc: (...a) => {
-    calls.push({ table: 'rpc', ops: [['rpc', ...a]] });
-    return Promise.resolve({ data: null, error: null });
+  rpc: (name, ...rest) => {
+    calls.push({ table: 'rpc', ops: [['rpc', name, ...rest]] });
+    return Promise.resolve({ data: rpcs.has(name) ? rpcs.get(name) : null, error: null });
   },
 };
 export const supabaseServer = supabaseService;
