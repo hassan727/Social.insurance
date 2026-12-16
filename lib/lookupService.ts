@@ -21,6 +21,8 @@ import {
 import { getOfficialPrintDate } from '@/lib/officialPrintRecord';
 import { getEffectiveFields, getUnregisteredFieldSources, toFieldSourceView, type FieldSourceView } from './effectiveFields';
 import { parseAnyDate } from '@/lib/dates';
+import { rowsOfAccount, resignationIsRecorded, resignationRowsOf, rowAccountId } from './profileScope';
+import { EMPTY_VALUE } from './uiText';
 
 /** A date cell from any source as yyyy-mm-dd; other values keep their text. */
 const isoDateOrNull = (v: unknown): string | null => {
@@ -194,7 +196,24 @@ const incomingCurrent = () =>
 const WARAD_SEARCH_COLS = 'id, national_id, employee_code, employee_name, company_account, status, insurance_status, insurance_state, procedure_status, supply_status, activity_state, has_contradiction, contradiction_reason, insurance_number, job_title, insurance_job_title, subscription_start_date, subscription_end_date';
 const PAYROLL_SEARCH_COLS = 'id, national_id, employee_code, employee_name, job_title';
 const INSURANCE_SEARCH_COLS = 'id, national_id, employee_code, employee_name, job_title, insurance_number';
-const RESIGNATION_SEARCH_COLS = 'id, national_id, employee_code, employee_name';
+const RESIGNATION_SEARCH_COLS = 'id, national_id, employee_code, employee_name, resignation_date, last_working_day, resignation_type';
+
+/**
+ * The account a source row was uploaded into (import_logs.account_id). Null when
+ * the upload record does not name one — an unattributed row is never shown as
+ * another account's fact (Hassan, 2026-12-16).
+ */
+async function importAccountIdOf(importId: unknown): Promise<number | null> {
+  const id = String(importId ?? '').trim();
+  if (!id) return null;
+  try {
+    const { data } = await supabaseService.from('import_logs').select('account_id').eq('id', id).maybeSingle();
+    const a = (data as { account_id?: number | null } | null)?.account_id;
+    return a === null || a === undefined ? null : Number(a);
+  } catch {
+    return null;
+  }
+}
 
 function mergeIntoPersonMap(
   personMap: Map<string, PersonDraft>,
@@ -327,7 +346,7 @@ async function enrichPersonDrafts(
       let insuranceStatus = p.insurance_status;
       let status = p.status;
       let hasResignation = false;
-      let resignationSummary = 'لا توجد استقالة مسجلة';
+      let resignationSummary = EMPTY_VALUE;
       let firstBothMonth: string | null = null;
       let firstBothYear: number | null = null;
       let firstBothM: number | null = null;
@@ -379,7 +398,7 @@ async function enrichPersonDrafts(
           // Fetch resignation records
           supabaseService
             .from('resignation_records')
-            .select('resignation_date, resignation_type, last_working_day')
+            .select('resignation_date, resignation_type, last_working_day, import_id')
             .or(orClause)
             .limit(1)
             .maybeSingle(),
@@ -481,12 +500,19 @@ async function enrichPersonDrafts(
         const insurances = miData.data || [];
         const resRec = resData.data;
 
-        // Check resignation
-        if (resRec) {
-          hasResignation = true;
-          const rDate = resRec.resignation_date ? `بتاريخ ${resRec.resignation_date}` : '';
-          const rType = resRec.resignation_type ? `(${resRec.resignation_type})` : '';
-          resignationSummary = `مستقيل ${rDate} ${rType}`.trim();
+        // Check resignation — two conditions, the same ones the file uses
+        // (Hassan, 2026-12-16): the row has to record a resignation (a date, a
+        // last working day or a type), and it has to belong to his account. An
+        // empty Modern row used to mark a Gas employee as resigned here.
+        if (resRec && resignationIsRecorded(resRec as { resignation_date?: string | null; last_working_day?: string | null; resignation_type?: string | null })) {
+          const resAccount = await importAccountIdOf((resRec as { import_id?: string | null }).import_id);
+          const belongs = resAccount === null ? decidedAcc === null : decidedAcc !== null && resAccount === decidedAcc.id;
+          if (belongs) {
+            hasResignation = true;
+            const rDate = resRec.resignation_date ? `بتاريخ ${resRec.resignation_date}` : '';
+            const rType = resRec.resignation_type ? `(${resRec.resignation_type})` : '';
+            resignationSummary = `مستقيل ${rDate} ${rType}`.trim();
+          }
         }
 
         // ── Month lighting (owner rule, 2026-12-07) ──────────────────────────
@@ -777,7 +803,7 @@ export async function searchEmployees(
       mergeIntoPersonMap(personMap, iRes.data || [], 'وارد التأمين');
       mergeIntoPersonMap(personMap, pRes.data || [], 'المرتبات');
       mergeIntoPersonMap(personMap, miRes.data || [], 'التأمينات');
-      mergeIntoPersonMap(personMap, rRes.data || [], 'الاستقالات');
+      mergeIntoPersonMap(personMap, (rRes.data || []).filter((r) => resignationIsRecorded(r as { resignation_date?: string | null })), 'الاستقالات');
 
       await findArchiveAndRequestCandidates(personMap, batchNatIds);
       const distinct = Array.from(personMap.values()).slice(0, 100);
@@ -806,7 +832,7 @@ export async function searchEmployees(
     mergeIntoPersonMap(personMap, insRes.data || [], 'وارد التأمين');
     mergeIntoPersonMap(personMap, payRes.data || [], 'المرتبات');
     mergeIntoPersonMap(personMap, miRes.data || [], 'التأمينات');
-    mergeIntoPersonMap(personMap, resRes.data || [], 'الاستقالات');
+    mergeIntoPersonMap(personMap, (resRes.data || []).filter((r) => resignationIsRecorded(r as { resignation_date?: string | null })), 'الاستقالات');
 
     await findArchiveAndRequestCandidates(personMap, [digitsOnly]);
     // Strict filter: only people who actually have this exact 14-digit national ID
@@ -976,8 +1002,12 @@ export interface UnifiedEmployeeProfile {
     month6?: string | number | null;
     month7?: string | number | null;
     totalMonths?: string | number | null;
+    /** «الاجر الشامل» in شغل تامينات — one column of that row, never the salary */
     totalSalary?: string | number | null;
+    /** «الاجر التامينى» in the same row */
     insuranceSalary?: string | number | null;
+    /** «الحاله التامينيه» in the same row */
+    insuranceStatus?: string | null;
     raw?: Record<string, unknown> | null;
   } | null;
 
@@ -1035,6 +1065,17 @@ export interface EmployeeDetailsResult {
     found: boolean;
     record: Record<string, unknown> | null;
     company_account: string | null; // Account
+  };
+  /**
+   * His own row in أرقام وارد التأمين, every column as the sheet holds it, from
+   * his account only (Hassan, 2026-12-16). The card prints these 19 columns as
+   * they are; a column the row does not carry prints «--».
+   */
+  warad_row?: Record<string, unknown> | null;
+  /** what the account rule kept and left out, for review — never rendered as a value */
+  account_scope?: {
+    resignation: { kept: number; otherAccount: number; unknownAccount: number };
+    warad: { kept: number; otherAccount: number; unknownAccount: number };
   };
   /** the formal check on the digits themselves — a flag for review, never a corrected value */
   national_id_check: { ok: boolean; issue: string | null; reason: string | null };
@@ -1358,6 +1399,21 @@ export async function getEmployeeFullDetails(params: {
   // with a status, then the first row. Nothing is invented when none qualifies.
   let incomingRecord: Record<string, unknown> | null = null;
   const { data } = incomingRes as { data: Record<string, unknown>[] | null };
+  /**
+   * The person's own row in أرقام وارد التأمين: the one with an insurance number
+   * and a stated insured state first, then a number, then any stated insured
+   * state, then the first row. insurance_state is the derived column, so a raw
+   * word like «مناقضه» never counts as an insured state (migration 20261215000010).
+   * The ladder is one function because the row is chosen again after the account
+   * is known — the same rule, applied to the rows that belong to him.
+   */
+  const pickWaradRow = (rows: Record<string, unknown>[]): Record<string, unknown> | null =>
+    rows.find(r => r.insurance_number && String(r.insurance_number).trim() !== '0' && r.insurance_state) ||
+    rows.find(r => r.insurance_number && String(r.insurance_number).trim() !== '0') ||
+    rows.find(r => r.insurance_state) ||
+    rows[0] ||
+    null;
+
   if (data && data.length > 0) {
     let candidatePool = data;
     if (requestedAccount && requestedAccount !== '—') {
@@ -1366,14 +1422,7 @@ export async function getEmployeeFullDetails(params: {
         : data.filter(r => r.company_account && String(r.company_account).trim().toLowerCase() === requestedAccount.trim().toLowerCase());
       if (matchPool.length > 0) candidatePool = matchPool;
     }
-
-    // The person's own row with an insurance number and a stated insured state first, then a
-    // number, then any stated insured state. insurance_state is the derived column, so a raw
-    // word like «مناقضه» no longer counts as an insured state (migration 20261215000010).
-    incomingRecord = candidatePool.find(r => r.insurance_number && String(r.insurance_number).trim() !== '0' && r.insurance_state) ||
-                     candidatePool.find(r => r.insurance_number && String(r.insurance_number).trim() !== '0') ||
-                     candidatePool.find(r => r.insurance_state) ||
-                     candidatePool[0];
+    incomingRecord = pickWaradRow(candidatePool);
 
     // Check for code conflict within THIS person's own records only
     data.forEach((r) => {
@@ -1456,6 +1505,43 @@ export async function getEmployeeFullDetails(params: {
   const accountContradiction = false;
   const withholdMonthly = resolvedAccountId === null;
 
+  // ── One rule for the whole file: his rows live inside his account ─────────
+  // Hassan, 2026-12-16: every sheet read for this person is confined to the
+  // account his file belongs to. The evidence is the upload the row was read by
+  // (import_logs.account_id); the sheet's own company cell is the fallback. A row
+  // from another account is dropped and counted — never printed on his file, and
+  // never turned into «استقالة» on a Gas employee because a Modern row shares his
+  // national id. A resignation row also has to record a resignation: a date, a
+  // last working day or a type. An empty row says nothing about him.
+  const waradRowsAll = (data || []) as Record<string, unknown>[];
+  const importIds = new Set<string>();
+  for (const r of [...waradRowsAll, ...resignationRecords]) {
+    const id = (r as { import_id?: string | number | null }).import_id;
+    if (id !== null && id !== undefined && String(id).trim()) importIds.add(String(id));
+  }
+  const accountByImport = new Map<string, number>();
+  if (importIds.size > 0 && resolvedAccountId !== null) {
+    const ids = [...importIds];
+    for (let i = 0; i < ids.length; i += 200) {
+      const { data: logRows } = await supabaseService
+        .from('import_logs')
+        .select('id, account_id')
+        .in('id', ids.slice(i, i + 200));
+      for (const log of (logRows || []) as { id: string | number; account_id: number | null }[]) {
+        if (log.account_id !== null && log.account_id !== undefined) accountByImport.set(String(log.id), Number(log.account_id));
+      }
+    }
+  }
+  const accountOfRow = (r: { import_id?: string | number | null; company_account?: string | null }) =>
+    rowAccountId(r, (id) => accountByImport.get(String(id ?? '')) ?? null, resolveAccountText);
+
+  const waradScope = rowsOfAccount(waradRowsAll, resolvedAccountId, accountOfRow);
+  if (waradScope.kept.length > 0) incomingRecord = pickWaradRow(waradScope.kept);
+  else if (resolvedAccountId !== null) incomingRecord = null;
+
+  const resScope = resignationRowsOf(resignationRecords, resolvedAccountId, accountOfRow);
+  resignationRecords = resScope.recorded;
+
   // ── Two reads that depend only on wave 1, started now ──
   // The activity verdict is decided from one person's own monthly rows plus his
   // account's last two months; nothing read below can change it. The sheet rows
@@ -1497,7 +1583,7 @@ export async function getEmployeeFullDetails(params: {
   // asked for now and awaited where it is used, instead of one round trip after
   // another at the end of the request.
   const activityNid = hasValidNid ? cleanNid : null;
-  const waradRowsP = loadWaradRows(activityNid);
+  const waradRowsP = loadWaradRows(activityNid, resolvedAccountId);
   const printDateP = getOfficialPrintDate();
   const exactRowsP = masterEmp?.person_uid
     ? getExactRowsForPerson(String(masterEmp.person_uid))
@@ -1794,9 +1880,27 @@ export async function getEmployeeFullDetails(params: {
   }
 
   if (process.env.DETAILS_TIMING) console.log(`[details] sheet_data ${Date.now() - __sheetT0}ms rows=${allSheetRecords.length}`);
+  // ── The same account rule, on the saved sheets ────────────────────────────
+  // His rows in the workbook are read from the workbook of his own account
+  // (dynamic_sheets.account_id). A row of the other company's workbook never
+  // feeds his card — Medical, Bank, Deductions, Requests, شغل تامينات and
+  // Social.insurance all come from here (Hassan, 2026-12-16). A sheet whose
+  // account nothing proves is a shared legacy sheet: it still holds his row by
+  // national id, so it is kept and counted, never silently dropped.
+  const sheetScope = rowsOfAccount(
+    allSheetRecords,
+    resolvedAccountId,
+    (sr) => (sr.dynamic_sheets?.account_id ?? null),
+    { keepUnknown: true }
+  );
+  const scopedSheetRecords = sheetScope.kept;
+  if (sheetScope.otherAccount > 0) {
+    conflicts.push(`${sheetScope.otherAccount} صف في ورقةات حساب آخر — لم تُعرض على هذا الملف`);
+  }
+
   // Organize by sheet_name
   const sheetsByName: Record<string, Record<string, unknown>[]> = {};
-  for (const sr of allSheetRecords) {
+  for (const sr of scopedSheetRecords) {
     // one sheet, per-account copies share a name ("... (من EGYPT GAS)"); rows get the profile's
     // field names added next to their original headers
     const sName = baseSheetName(sr.dynamic_sheets?.sheet_name || 'unknown');
@@ -1818,7 +1922,8 @@ export async function getEmployeeFullDetails(params: {
   const cleanDbAddress = isShifted ? String(dbRow.phone_number) : (dbRow.address ? String(dbRow.address) : '');
   const masterPhoneOk = !!masterEmp?.phone_number && !['0', '-', '—', ''].includes(String(masterEmp.phone_number).trim());
   const cleanDbPhone = isShifted ? String(dbRow.status) : (masterPhoneOk ? displayPhone(masterEmp?.phone_number) : (dbRow.phone_number ? displayPhone(dbRow.phone_number) : ''));
-  const cleanDbStatus = isShifted ? String(dbRow.note) : (dbRow.status ? String(dbRow.status) : (incomingRecord?.status as string) || 'Active');
+  // Nothing recorded stays empty: «Active» was an invented status (Hassan, 2026-12-16).
+  const cleanDbStatus = isShifted ? String(dbRow.note) : (dbRow.status ? String(dbRow.status) : (incomingRecord?.status as string) || '');
 
   // 2. Archives Sheet (اكتمال مسوغات التعيين)
   const archRow = sheetsByName['Archives']?.[0] || {};
@@ -1901,7 +2006,7 @@ export async function getEmployeeFullDetails(params: {
       adib,
       dopay,
       bankTransfer: transfer,
-      primaryBank: primaryBank || 'غير محدد',
+      primaryBank: primaryBank || '',
       // No literal placeholder here: the card says «لا توجد قيمة مسجلة» itself,
       // and a placeholder value would give the empty field a copy button.
       accountNumber: accountNumber || '',
@@ -1912,9 +2017,9 @@ export async function getEmployeeFullDetails(params: {
   // 5. Deductions Sheet
   const deductionRows = sheetsByName['Deductions'] || [];
   const deductionsList = deductionRows.map((d) => ({
-    type: (d.deduction_type as string) || (d['نوع الاستقطاع'] as string) || 'نفقة',
-    amount: (d.amount as number | string) || (d['المبلغ'] as number | string) || 0,
-    beneficiary: (d.beneficiary as string) || (d['المستفيد'] as string) || 'لا توجد قيمة مسجلة',
+    type: (d.deduction_type as string) || (d['نوع الاستقطاع'] as string) || '',
+    amount: (d.amount as number | string) || (d['المبلغ'] as number | string) || '',
+    beneficiary: (d.beneficiary as string) || (d['المستفيد'] as string) || '',
     department: (d.department as string) || (d['الاداره'] as string) || '',
     raw: d,
   }));
@@ -1922,7 +2027,7 @@ export async function getEmployeeFullDetails(params: {
   // 6. شيت المنقاضات / Discrepancies
   const discRows = sheetsByName['المنقاضات'] || sheetsByName['ورقة المنقاضات'] || sheetsByName['ورقة المناقضات'] || [];
   const discrepanciesList = discRows.map((dc) => ({
-    note: (dc.note as string) || (dc.NOTE as string) || (dc['ملاحظات'] as string) || 'تنبيه تدقيق',
+    note: (dc.note as string) || (dc.NOTE as string) || (dc['ملاحظات'] as string) || '',
     actualSite: (dc.actual_site as string) || (dc['الموقع الفعلى'] as string) || '',
     region: (dc.region as string) || (dc['المنطقه'] as string) || '',
     hireDate: (dc.hire_date as string) || (dc['تاريخ استلام العمل'] as string) || '',
@@ -1932,8 +2037,8 @@ export async function getEmployeeFullDetails(params: {
   // 7. Requests Sheet
   const reqRows = sheetsByName['Requests'] || [];
   const requestsList = reqRows.map((rq) => ({
-    requestType: (rq.request as string) || (rq['الطلب'] as string) || 'طلب مستندات',
-    status: (rq.status as string) || (rq['الحاله'] as string) || 'جاري',
+    requestType: (rq.request as string) || (rq['الطلب'] as string) || '',
+    status: (rq.status as string) || (rq['الحاله'] as string) || '',
     date: (rq.date as string) || (rq['التاريخ'] as string) || '',
     recipient: (rq.recipient as string) || (rq['المستلم'] as string) || '',
     notes: (rq.note as string) || (rq['ملاحضات'] as string) || '',
@@ -1948,19 +2053,20 @@ export async function getEmployeeFullDetails(params: {
       if (typeof v === 'string' && v.trim() === '') continue;
       return v as string | number;
     }
-    return '—';
+    return '';
   };
   // 8. شغل تأمينات
   const workInsRow = sheetsByName['شغل تامينات']?.[0] || sheetsByName['شغل تامينات ']?.[0] || {};
   let workInsuranceData: UnifiedEmployeeProfile['workInsurance'] = null;
   if (Object.keys(workInsRow).length > 0) {
     workInsuranceData = {
-      month5: (workInsRow['شهر 5'] as string | number) || workInsRow.month_5 as string | number || 'لا توجد قيمة مسجلة',
-      month6: (workInsRow['شهر 6'] as string | number) || workInsRow.month_6 as string | number || 'لا توجد قيمة مسجلة',
-      month7: (workInsRow['شهر 7'] as string | number) || workInsRow.month_7 as string | number || 'لا توجد قيمة مسجلة',
+      month5: (workInsRow['شهر 5'] as string | number) || workInsRow.month_5 as string | number || '',
+      month6: (workInsRow['شهر 6'] as string | number) || workInsRow.month_6 as string | number || '',
+      month7: (workInsRow['شهر 7'] as string | number) || workInsRow.month_7 as string | number || '',
       totalMonths: pickKeepZero(workInsRow['عدد اشهر العمل'], workInsRow.work_months),
       totalSalary: pickKeepZero(workInsRow['الاجر الشامل'], workInsRow.gross_salary),
       insuranceSalary: pickKeepZero(workInsRow['الاجر التامينى'], workInsRow.insurance_salary),
+      insuranceStatus: (workInsRow['الحاله التامينيه'] as string) || (workInsRow['الحالة التأمينية'] as string) || (workInsRow.insurance_status as string) || '',
       raw: workInsRow,
     };
   }
@@ -2006,7 +2112,7 @@ export async function getEmployeeFullDetails(params: {
     requests: requestsList,
     workInsurance: workInsuranceData,
     socialInsuranceSheet: socialInsData,
-    allSheets: buildEmployeeSheetViews(allSheetRecords as unknown as Parameters<typeof buildEmployeeSheetViews>[0]),
+    allSheets: buildEmployeeSheetViews(scopedSheetRecords as unknown as Parameters<typeof buildEmployeeSheetViews>[0]),
     allSheetsRaw: Object.fromEntries(
       Object.entries(sheetsByName).map(([k, v]) => [k, v[0] || {}])
     ),
@@ -2122,7 +2228,7 @@ export async function getEmployeeFullDetails(params: {
   const s6_calculation = (withholdMonthly || accountContradiction)
     ? {
         calculatedDate: null,
-        formula: 'لا توجد قيمة مسجلة',
+        formula: EMPTY_VALUE,
         sourceMonth: null,
         sourceYear: null,
         daysInMonth: null,
@@ -2307,7 +2413,7 @@ export async function getEmployeeFullDetails(params: {
       personCode = masterCode;
       personCodeSource = 'من السجل الأساسي للموظف';
     } else {
-      const otherRow = (data || []).find((r) => personCodeOf(r.employee_code));
+      const otherRow = waradScope.kept.find((r) => personCodeOf(r.employee_code));
       if (otherRow) {
         personCode = personCodeOf(otherRow.employee_code);
         const ft = String(otherRow.form_type || '').trim();
@@ -2319,6 +2425,11 @@ export async function getEmployeeFullDetails(params: {
   return {
     exact_rows: exactRows,
     master_id: (masterEmp?.id as string | undefined) ?? null,
+    warad_row: incomingRecord,
+    account_scope: {
+      resignation: { kept: resScope.recorded.length, otherAccount: resScope.otherAccount, unknownAccount: resScope.unknownAccount },
+      warad: { kept: waradScope.kept.length, otherAccount: waradScope.otherAccount, unknownAccount: waradScope.unknownAccount },
+    },
     field_conflicts: fieldConflicts,
     possible_duplicates: possibleDuplicates,
     code_disagreement: codeDisagreement,
@@ -2416,4 +2527,4 @@ export async function getEmployeeFullDetails(params: {
       return out;
     })(),
   };
-}
+    }
