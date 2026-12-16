@@ -8,7 +8,8 @@ import {
 } from 'lucide-react';
 import { resignationChipLabel, resignationDateOf } from '@/lib/sheetDates';
 import { EMPTY_VALUE, emptyOr } from '@/lib/uiText';
-import { WARAD_COLUMNS, waradValueOf } from '@/lib/waradColumns';
+import { sheetDateTextOf } from '@/lib/sheetCellText';
+import { WARAD_COLUMNS, waradDisplayValue } from '@/lib/waradColumns';
 import { formatEgp } from '@/lib/money';
 import { dmy, dmyOrEmpty } from '@/lib/dates';
 import PhoneLines from '@/components/PhoneLines';
@@ -92,6 +93,15 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
   const workIns = u?.workInsurance;
   /** his own row in أرقام وارد التأمين, from his account only */
   const waradRow = details.warad_row || null;
+  /** the same row as the exact copy of the tab spells it (the sheet's own text) */
+  const waradCells = details.warad_cells || {};
+  /**
+   * One cell of his warad row, as the sheet writes it (Hassan, 2026-12-16):
+   * the exact copy of the tab first — the importer stores a date as a calendar
+   * day, so «12/3/2026» only survives there — then the row's own raw_data, then
+   * the stored column. Nothing is converted on the way out.
+   */
+  const waradCell = (col: (typeof WARAD_COLUMNS)[number]) => waradDisplayValue(waradRow, waradCells, col);
   const soc = u?.socialInsuranceSheet;
 
   // The source line under a value: the sheet/tab it came from, or «تعديل يدوي».
@@ -126,7 +136,23 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
     const out = formatEgp(v);
     return out === '—' ? null : out;
   };
-  const recordedS1 = dmyOrEmpty(eff('insurance_start_date'));
+  /**
+   * س١ as recorded: the value-source layer when it has one, otherwise his own row
+   * in أرقام وارد التأمين — the sheet's text exactly. It printed «--» while the
+   * warad row carried the date (Hassan, 2026-12-16).
+   */
+  const waradS1Text = (() => {
+    for (const h of ['تاريخ بدايه الاشتراك', 'تاريخ بداية الاشتراك']) {
+      const v = waradCells[h];
+      if (v !== undefined && String(v).trim() !== '') return String(v).trim();
+    }
+    const raw = (details.warad_row as Record<string, unknown> | null | undefined)?.subscription_start_date;
+    return raw === null || raw === undefined ? '' : String(raw).trim();
+  })();
+  const recordedS1 = dmyOrEmpty(eff('insurance_start_date')) || waradS1Text;
+  const s1Source = eff('insurance_start_date')
+    ? src('insurance_start_date')
+    : (waradS1Text ? { source_sheet: 'ارقام وارد التامين' } : null);
   /**
    * The insurance movement (Hassan, 2026-12-15): which form was actually supplied —
    * س١ (registration) or س٦ (exit) — and when. The decision is employeeReconciliation's;
@@ -249,7 +275,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                   </span>
                 </div>
                 <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-3)', marginTop: 2 }}>
-                  <FieldSourceLine source={src('insurance_start_date')} />
+                  <FieldSourceLine source={s1Source} />
                   {s1?.calculatedDate ? `تاريخ بداية الاشتراك المحسوب للمراجعة: ${dmy(s1.calculatedDate)}` : null}
                 </div>
                 {(details.attendance_overages || []).map((o) => (
@@ -390,9 +416,13 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
               // because a Modern row carried the same national id (Hassan,
               // 2026-12-16). With nothing recorded the field prints «--».
               const resDate = resignationDateOf(details.resignation?.records);
+              const resSheetText = sheetDateTextOf(
+                (details.resignation?.records?.[0] ?? null) as { raw_data?: unknown } | null,
+                ['تاريخ الاستقاله', 'تاريخ الاستقالة']
+              );
               const resRecorded = Boolean(details.resignation?.found);
               const term = (details.incomingInsurance.record?.termination_reason as string) || '';
-              const value = resRecorded ? resignationChipLabel(resDate) : term;
+              const value = resRecorded ? resignationChipLabel(resDate, resSheetText) : term;
               return <CopyableBadge label="سبب انتهاء الخدمة (س٦)" value={value} accent={resRecorded || term ? 'var(--danger)' : undefined} source={resRecorded ? null : src('termination_reason')} />;
             })()}
           </div>
@@ -782,7 +812,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
           <CopyableBadge label="حركة الاستمارة (س١/س٦)" value={insAction} accent={insRec?.movement ? 'var(--success)' : 'var(--warn)'} source={insSource} />
           <CopyableBadge label="الأجر التأميني" value={money(eff('insurance_salary', soc?.insuranceSalary))} mono accent="var(--info)" source={src('insurance_salary')} />
           <CopyableBadge label="الوظيفة في التأمينات" value={eff('insurance_job_title', soc?.insuranceJobTitle || details.incomingInsurance.record?.insurance_job_title)} source={src('insurance_job_title')} />
-          <CopyableBadge label="تاريخ بداية الاشتراك" value={recordedS1} mono source={src('insurance_start_date')} />
+          <CopyableBadge label="تاريخ بداية الاشتراك" value={recordedS1} mono source={s1Source} />
           <CopyableBadge label="حالة التوريد" value={eff('supply_status')} source={src('supply_status')} />
           <CopyableBadge label="طريقة التوريد ومكتب التأمين" value={eff('supply_method', soc?.supplyMethod || details.incomingInsurance.record?.supply_method)} source={src('supply_method')} />
           {/* The three columns of his row in شغل تامينات, each one named for the
@@ -838,7 +868,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
               <CopyableBadge
                 key={col.key}
                 label={col.label}
-                value={waradValueOf(waradRow, col.key)}
+                value={waradCell(col)}
                 mono={col.key !== 'employee_name' && !col.key.startsWith('raw:') && !['job_title', 'status', 'insurance_status', 'termination_reason', 'form_type', 'insurance_job_title', 'supply_method', 'note'].includes(col.key)}
                 source={TAB_SOURCE.warad}
               />
