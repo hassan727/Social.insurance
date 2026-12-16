@@ -47,6 +47,25 @@ export function sourceLine(sheetName: string | null | undefined): string {
  */
 export const LATIN_WORDS_ARE_FINE = true;
 
+/**
+ * The placeholder for a field the sheets record nothing for (Hassan, 2026-12-16):
+ * «اي معلومه عن الموظف مش مسجله في الكارت او في عامود يتكتب مكانها --».
+ * One constant, so no screen writes a sentence where a value belongs.
+ */
+export const EMPTY_VALUE = '--';
+
+/** What a field prints: the recorded value as it is, or the placeholder. */
+export function emptyOr(value: unknown): string {
+  const s = value === null || value === undefined ? '' : String(value).trim();
+  if (!s || s === '—' || s === '-') return EMPTY_VALUE;
+  return s;
+}
+
+/** Whether a cell holds something a person can read. */
+export function hasRecordedValue(value: unknown): boolean {
+  return emptyOr(value) !== EMPTY_VALUE;
+}
+
 /** Words that must not appear in a user-facing string any more. */
 export const BANNED_TERMS = [
   'الماستر',
