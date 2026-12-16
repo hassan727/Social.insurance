@@ -34,8 +34,6 @@ const PROFILE_FIELDS: [string, string][] = [['current_job_title', 'المهنة 
   ['insurance_start_date', 'بداية الاشتراك'], ['hire_date', 'تاريخ التعيين'], ['resignation_date', 'تاريخ الاستقالة'], ['last_working_day', 'آخر يوم عمل'],
   ['phone_number', 'التليفون'], ['address', 'العنوان']];
 
-const STATUS_AR: Record<string, string> = { active: 'Active', 'not active': 'Not active', not_active: 'Not active', inactive: 'غير نشط', resigned: 'استقالة', new: 'جديد' };
-const statusAr = (v: unknown) => { const s = String(v ?? '').trim(); return s ? STATUS_AR[s.toLowerCase()] ?? s : EMPTY_VALUE; };
 
 export function EmployeeCoreEditor({ id, employee, onSaved }: { id: string; employee: Record<string, unknown>; onSaved?: () => void }) {
   const init = () => Object.fromEntries([...CORE_FIELDS, ...PROFILE_FIELDS].map(([k]) => [k, employee[k] === null || employee[k] === undefined ? '' : String(employee[k])]));
@@ -65,7 +63,6 @@ export function EmployeeCoreEditor({ id, employee, onSaved }: { id: string; empl
     <details style={{ ...box, marginBottom: 16 }} dir="rtl">
       <summary style={{ cursor: 'pointer', fontWeight: 800, fontSize: 13, color: 'var(--ink-2)' }}>سجل السجل الأساسي للموظف المخزن — للمراجعة فقط، ليس مصدر الحقيقة</summary>
       <div style={{ fontSize: 12, color: 'var(--ink-3)', margin: '8px 0' }}>
-        حالة العمل المخزنة: {statusAr(employee.current_status)} · القيم هنا كما هي في السجل الأساسي للموظف، والحالة المعتمدة هي الظاهرة في البطاقات أدناه.
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
         <label style={{ fontSize: 12 }}>الرقم الموحد (ثابت)<input style={{ ...inp, opacity: 0.7 }} value={String(employee.operating_no || employee.person_uid || '')} readOnly /></label>
