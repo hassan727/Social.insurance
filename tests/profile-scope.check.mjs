@@ -12,7 +12,7 @@
 import { register } from 'node:module';
 register('./_route-loader-data.mjs', import.meta.url);
 
-const { seed, reset } = await import('./_stub-supabase-data.mjs');
+const { seed, reset, markMissing } = await import('./_stub-supabase-data.mjs');
 const { getEmployeeFullDetails } = await import('../lib/lookupService.ts');
 const { EMPTY_VALUE, emptyOr } = await import('../lib/uiText.ts');
 const { resignationIsRecorded, rowsOfAccount, resignationRowsOf } = await import('../lib/profileScope.ts');
@@ -192,6 +192,65 @@ check(
 // employee's never borrows Modern's: the account is the boundary in both directions.
 check(modernDetails.warad_row?.company_account === 'M.G', 'Modern card: the warad company is its own');
 check(gasDetails.warad_row?.company_account === 'E.G', 'Gas card: the warad company is its own');
+
+
+// ── the same card on a database that does not have the current-row view ──────
+// Production has not applied migration 20261215000009, so v_incoming_current does
+// not exist there. The nineteen columns must still show (Hassan, 2026-12-16).
+reset();
+seed('company_accounts', [
+  { id: 1, account_code: 'EG', account_name: 'غاز مصر', aliases: ['E.G', 'غاز مصر'], is_active: true },
+  { id: 2, account_code: 'MG', account_name: 'مودرن جاس', aliases: ['M.G', 'مودرن جاس'], is_active: true },
+]);
+seed('employees_master', [
+  { id: 'm-gas', national_id: GAS_NID, employee_code: '51020', employee_name: person.employee_name, company_account: 'E.G', account_id: 1, current_status: 'Active', consolidated_data: null, person_uid: null },
+]);
+seed('monthly_payroll_records', [
+  { id: 'p-gas', account_id: 1, national_id: GAS_NID, employee_code: '51020', employee_name: person.employee_name, period_year: 2026, period_month: 11, attendance_days: '30', import_id: 'imp-gas' },
+]);
+seed('monthly_insurance_records', [
+  { id: 'i-gas', account_id: 1, national_id: GAS_NID, employee_code: '51020', employee_name: person.employee_name, period_year: 2026, period_month: 11, insurance_number: '1234567', import_id: 'imp-gas' },
+]);
+// the base table only: no derived columns, no view
+seed('incoming_insurance_records', [
+  {
+    id: 'raw-1', national_id: GAS_NID, employee_code: '51020', employee_name: person.employee_name,
+    company_account: 'E.G', job_title: 'فني', status: 'Active', insurance_number: '1234567',
+    insurance_status: 'تم التوريد', form_type: 'س1', insurance_job_title: 'فني',
+    subscription_start_date: '12/3/2026', subscription_end_date: null, supply_method: 'عجوزه',
+    crm_number: '16824503', record_date: '2026-03-15', note: null, termination_reason: null,
+    import_id: 'imp-gas', created_at: '2026-03-15T00:00:00Z', raw_data: { 'المصدر': 'وارد التامين' },
+  },
+  // an older duplicate of the same operation: the newest one is the current row
+  {
+    id: 'raw-0', national_id: GAS_NID, employee_code: '51020', employee_name: person.employee_name,
+    company_account: 'E.G', job_title: 'فني', status: 'Active', insurance_number: '1234567',
+    insurance_status: 'جارى التامين', form_type: 'س1', insurance_job_title: 'فني',
+    subscription_start_date: '12/3/2026', subscription_end_date: null, supply_method: 'عجوزه',
+    crm_number: '16824503', record_date: '2026-03-15', note: null, termination_reason: null,
+    import_id: 'imp-gas', created_at: '2026-02-01T00:00:00Z', raw_data: null,
+  },
+]);
+seed('resignation_records', []);
+seed('import_logs', [{ id: 'imp-gas', account_id: 1, source_type: 'incoming_insurance', file_name: 'gas.xlsx', created_at: '2026-03-15T00:00:00Z' }]);
+markMissing('v_incoming_current');
+
+const noViewDetails = await getEmployeeFullDetails({ national_id: GAS_NID, company_account: 'EG' });
+check(noViewDetails.warad_row?.id === 'raw-1', 'no view: the warad row still shows, from the base table', String(noViewDetails.warad_row?.id));
+check(
+  waradValueOf(noViewDetails.warad_row, 'form_type') === 'س1',
+  'no view: the columns keep their values',
+  String(waradValueOf(noViewDetails.warad_row, 'form_type'))
+);
+check(
+  waradValueOf(noViewDetails.warad_row, 'subscription_start_date') === '12/3/2026',
+  'no view: the date is still the sheet text'
+);
+check(
+  emptyOr(waradValueOf(noViewDetails.warad_row, 'termination_reason')) === EMPTY_VALUE,
+  'no view: an empty column still prints --'
+);
+check(noViewDetails.warad_row?.insurance_status === 'تم التوريد', 'no view: the newest row of the operation wins', String(noViewDetails.warad_row?.insurance_status));
 
 console.log(`RESULT pass=${pass} fail=${fail}`);
 for (const f of failures) console.log('FAIL', f);
