@@ -4,7 +4,7 @@
  */
 
 import { dateOnly } from '@/lib/dateOnly';
-import { dateCellTextByHeader } from './sheetCellText';
+import { dateCellOrderByHeader, dateCellTextByHeader } from './sheetCellText';
 import { supabaseService } from './supabaseServer';
 import { accountIdOfText } from './accountIdResolver';
 import { storeExactTab } from './exactSheetStore';
@@ -1190,6 +1190,17 @@ export async function importSheet(
           (rawTextData[headerRowIndex + 1 + i] as unknown[]) || [],
           rawHeaders
         );
+        // The cell's own number format, so a screen can say which number comes first
+        // («12/3/2026» is the third of December under m/d/yyyy). Saved beside the
+        // text; a cell whose format says nothing gets no entry (Hassan, 2026-12-16).
+        const sheetDateOrder = dateCellOrderByHeader(
+          row,
+          rawHeaders.map((_, c) => {
+            const cell = worksheet[XLSX.utils.encode_cell({ r: headerRowIndex + 1 + i, c })];
+            return (cell && (cell as { z?: string }).z) || null;
+          }),
+          rawHeaders
+        );
 
         // Auto-Shift Detection & Correction Heuristic:
         if (
@@ -1376,7 +1387,7 @@ export async function importSheet(
             crm_number: (rowData.crm_number as string) || (rowData['رقم ال CRM'] as string) || null,
             record_date: (rowData.record_date as string) || (rowData['التاريخ'] as string) || null,
             note: (rowData.note as string) || (rowData['NOTE'] as string) || null,
-            raw_data: toJson({ ...rowData, ...sheetDateText }),
+            raw_data: toJson({ ...rowData, ...sheetDateText, ...(Object.keys(sheetDateOrder).length ? { __date_order: sheetDateOrder } : {}) }),
           });
         } else if (isResignationSheet) {
           resignationBatch.push({
@@ -1389,7 +1400,7 @@ export async function importSheet(
             resignation_type: (rowData.resignation_type as string) || (rowData['نوع الاستقاله'] as string) || (rowData['نوع الاستقالة'] as string) || null,
             insurance_supply_type: (rowData.insurance_supply_type as string) || (rowData['نوع توريد تامينات'] as string) || null,
             supply_date: (rowData.supply_date as string) || (rowData['تاريخ التوريد'] as string) || null,
-            raw_data: toJson({ ...rowData, ...sheetDateText }),
+            raw_data: toJson({ ...rowData, ...sheetDateText, ...(Object.keys(sheetDateOrder).length ? { __date_order: sheetDateOrder } : {}) }),
           });
         } else if (isMonthlyWorkSheet) {
           const totalWage = rowData['الاجر الشامل'] ?? rowData['الاجر الشامل '] ?? rowData['الراتب'] ?? rowData['اجمالي المستحق'];
@@ -1420,7 +1431,7 @@ export async function importSheet(
               // the sheet itself (Hassan, 2026-12-13).
               source_row: rowNumber,
               job_title: (rowData.job_title as string) || (rowData['الوظيفه'] as string) || (rowData['الوظيفة'] as string) || null,
-              raw_data: toJson({ ...rowData, ...sheetDateText, wage: item.wage || totalWage, month: item.m }),
+              raw_data: toJson({ ...rowData, ...sheetDateText, ...(Object.keys(sheetDateOrder).length ? { __date_order: sheetDateOrder } : {}), wage: item.wage || totalWage, month: item.m }),
             });
             if (insNum || insWage) {
               insuranceBatch.push({
@@ -1432,7 +1443,7 @@ export async function importSheet(
                 national_id: rawNatId,
                 insurance_number: insNum ? String(insNum).trim() : null,
                 job_title: (rowData.insurance_job_title as string) || (rowData['الوظيفه في التامينات'] as string) || null,
-                raw_data: toJson({ ...rowData, ...sheetDateText, ins_wage: insWage, month: item.m }),
+                raw_data: toJson({ ...rowData, ...sheetDateText, ...(Object.keys(sheetDateOrder).length ? { __date_order: sheetDateOrder } : {}), ins_wage: insWage, month: item.m }),
               });
             }
           }
@@ -2132,4 +2143,4 @@ export async function importMultiSheetExcel(
     });
 
     return results;
-  }
+            }
