@@ -3,6 +3,7 @@
 import React from 'react';
 import type { PhoneValue } from '@/lib/employeeContacts';
 import { displayPhone } from '@/lib/sheetFields';
+import { EMPTY_VALUE } from '@/lib/uiText';
 
 /**
  * Every phone a person has, one per line, each with the sheet that carried it
@@ -12,7 +13,7 @@ import { displayPhone } from '@/lib/sheetFields';
 export default function PhoneLines({
   phones,
   fallback,
-  emptyText = 'لا توجد قيمة مسجلة',
+  emptyText = EMPTY_VALUE,
   fontSize = 13,
 }: {
   phones?: PhoneValue[] | null;
