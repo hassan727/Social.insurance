@@ -2527,4 +2527,4 @@ export async function getEmployeeFullDetails(params: {
       return out;
     })(),
   };
-    }
+}
