@@ -2367,6 +2367,29 @@ export async function getEmployeeFullDetails(params: {
     return best?.cells ?? {};
   })();
 
+  // The saved row of the tab (sheet_data) carries the sheet's own cells too, and it
+  // is there for rows imported long before raw_data kept the text. It is the second
+  // display source, after the exact copy and before the stored column (Hassan,
+  // 2026-12-16: the accordion finds «12/3/2026» there, so the block must too).
+  const waradSheetCells: Record<string, string> = (() => {
+    const nid = hasValidNid ? cleanNid : '';
+    for (const sr of scopedSheetRecords) {
+      const name = String(sr.dynamic_sheets?.sheet_name || '');
+      if (!/وارد/.test(name)) continue;
+      const rowNid = String(sr.row_national_id || '').replace(/\D/g, '');
+      if (nid && rowNid !== nid) continue;
+      const raw = (sr.row_data || {}) as Record<string, unknown>;
+      const out: Record<string, string> = {};
+      for (const [k, v] of Object.entries(raw)) {
+        if (v === null || v === undefined) continue;
+        const t = String(v).trim();
+        if (t) out[k.trim()] = t;
+      }
+      if (Object.keys(out).length) return out;
+    }
+    return {};
+  })();
+
   const resolvedActivity = await resolvedActivityP;
   const resignationRow = resignationRecords[0] as { resignation_date?: string | null; supply_date?: string | null } | undefined;
   // The state is decided over facts this request already holds: the warad rows,
@@ -2499,7 +2522,7 @@ export async function getEmployeeFullDetails(params: {
     exact_rows: exactRows,
     master_id: (masterEmp?.id as string | undefined) ?? null,
     warad_row: incomingRecord,
-    warad_cells: waradCells,
+    warad_cells: { ...waradSheetCells, ...waradCells },
     account_scope: {
       resignation: { kept: resScope.recorded.length, otherAccount: resScope.otherAccount, unknownAccount: resScope.unknownAccount },
       warad: { kept: waradScope.kept.length, otherAccount: waradScope.otherAccount, unknownAccount: waradScope.unknownAccount },
@@ -2601,4 +2624,4 @@ export async function getEmployeeFullDetails(params: {
       return out;
     })(),
   };
-}
+    }
