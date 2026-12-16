@@ -41,6 +41,9 @@ export function parseAnyDate(v: unknown): string | null {
     return realIso(Number(m[3]), b, a);
   }
   const n = Number(s);
+  // An Excel day number is PARSED here, not displayed: this is the internal reading
+  // that lets a rule compare dates. What a screen prints comes from the sheet's own
+  // text (raw_data), never from this value (Hassan, 2026-12-16).
   if (Number.isFinite(n) && n > 20000 && n < 60000) {
     return new Date(Date.UTC(1899, 11, 30) + n * 86400000).toISOString().slice(0, 10);
   }
