@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { EMPTY_VALUE } from '@/lib/uiText';
 
 interface TimelineEvent {
   at: string; kind: string; fields: string[] | null; old_values: Record<string, unknown> | null;
@@ -25,7 +26,7 @@ const KIND: Record<string, string> = {
 const LATEST: Record<string, string> = { payroll: 'آخر مرتبات', monthly_insurance: 'آخر تأمين شهري', incoming: 'آخر وارد', resignation: 'آخر استقالة' };
 const box: React.CSSProperties = { background: 'var(--ink-wash-2)', border: '1px solid var(--ink-wash-6)', borderRadius: 12, padding: 14 };
 const inp: React.CSSProperties = { width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--ink-wash-8)', background: 'var(--surface-2)', color: 'var(--ink-1)', fontSize: 13 };
-const show = (v: unknown) => (v === null || v === undefined || v === '' ? 'لا توجد قيمة مسجلة' : typeof v === 'object' ? JSON.stringify(v) : String(v));
+const show = (v: unknown) => (v === null || v === undefined || v === '' ? EMPTY_VALUE : typeof v === 'object' ? JSON.stringify(v) : String(v));
 
 const CORE_FIELDS: [string, string][] = [['employee_name', 'الاسم'], ['national_id', 'الرقم القومي'], ['employee_code', 'الكود في الشركة'], ['insurance_job_title', 'الوظيفة في التأمينات (ثابتة، تتغير بتعديلك فقط)']];
 const PROFILE_FIELDS: [string, string][] = [['current_job_title', 'المهنة (المرتبات)'], ['current_region', 'المنطقة'],
@@ -34,7 +35,7 @@ const PROFILE_FIELDS: [string, string][] = [['current_job_title', 'المهنة 
   ['phone_number', 'التليفون'], ['address', 'العنوان']];
 
 const STATUS_AR: Record<string, string> = { active: 'Active', 'not active': 'Not active', not_active: 'Not active', inactive: 'غير نشط', resigned: 'استقالة', new: 'جديد' };
-const statusAr = (v: unknown) => { const s = String(v ?? '').trim(); return s ? STATUS_AR[s.toLowerCase()] ?? s : 'لا توجد قيمة مسجلة'; };
+const statusAr = (v: unknown) => { const s = String(v ?? '').trim(); return s ? STATUS_AR[s.toLowerCase()] ?? s : EMPTY_VALUE; };
 
 export function EmployeeCoreEditor({ id, employee, onSaved }: { id: string; employee: Record<string, unknown>; onSaved?: () => void }) {
   const init = () => Object.fromEntries([...CORE_FIELDS, ...PROFILE_FIELDS].map(([k]) => [k, employee[k] === null || employee[k] === undefined ? '' : String(employee[k])]));
