@@ -71,3 +71,26 @@ export function waradDisplayValue(
   }
   return waradValueOf(row, col.key);
 }
+
+/**
+ * س١ as the card prints it, and where that value came from.
+ *
+ * A hand edit wins (it is the user's own correction). After it the sheet's own
+ * text wins over the value-source layer, because that layer can hold the same date
+ * as a stored calendar day (2026-12-03) while the row in the tab writes 12/3/2026
+ * (Hassan, 2026-12-16: a date from a sheet is shown as the sheet writes it).
+ */
+export function recordedS1Value(parts: {
+  manual?: unknown;
+  waradText?: unknown;
+  stored?: unknown;
+}): { value: string; source: 'manual' | 'warad' | 'stored' | 'none' } {
+  const text = (v: unknown) => (v === null || v === undefined ? '' : String(v).trim());
+  const manual = text(parts.manual);
+  if (manual) return { value: manual, source: 'manual' };
+  const warad = text(parts.waradText);
+  if (warad) return { value: warad, source: 'warad' };
+  const stored = text(parts.stored);
+  if (stored) return { value: stored, source: 'stored' };
+  return { value: '', source: 'none' };
+}
