@@ -1030,4 +1030,4 @@ export default function EmployeeChecklistPanel({ details }: Props) {
       )}
     </div>
   );
-    }
+}
