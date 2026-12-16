@@ -9,8 +9,7 @@ import {
 import { resignationChipLabel, resignationDateOf } from '@/lib/sheetDates';
 import { EMPTY_VALUE, emptyOr } from '@/lib/uiText';
 import { sheetDateTextOf } from '@/lib/sheetCellText';
-import { WARAD_COLUMNS, waradDisplayValue, waradDateOrder, recordedS1Value } from '@/lib/waradColumns';
-import { dateOrderLabel, sheetDateOrderOf } from '@/lib/sheetCellText';
+import { WARAD_COLUMNS, waradDisplayValue, recordedS1Value } from '@/lib/waradColumns';
 import { formatEgp } from '@/lib/money';
 import { dmy, dmyOrEmpty } from '@/lib/dates';
 import PhoneLines from '@/components/PhoneLines';
@@ -86,6 +85,67 @@ function CopyableBadge({ label, value, mono = false, accent, source, hint }: { l
   );
 }
 
+/**
+ * A stored calendar day, said in words: «٣ ديسمبر ٢٠٢٦».
+ *
+ * Hassan, 2026-12-16: under a real date cell the card prints a small line with the
+ * day written out, so a reader who cannot tell «12/3/2026» from the third of
+ * December does not have to guess. The value above it is never changed — the line
+ * restates the day the database holds, it does not reformat the sheet's text.
+ *
+ * It is printed only when the sheet's own text and the stored day are the same day
+ * under one of the two orders the sheets use. When they disagree (a cell carrying a
+ * time of day can land on a different day), nothing is printed: a line that
+ * contradicts the value above it would be worse than no line.
+ */
+const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+const AR_MONTHS = [
+  'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+  'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+] as const;
+const ISO_DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+const toArabicDigits = (s: string): string => s.replace(/[0-9]/g, (d) => AR_DIGITS[Number(d)]);
+
+/** A strict calendar day (yyyy-mm-dd), or null. Nothing else counts as a stored date. */
+function isoDayOf(value: unknown): string | null {
+  const m = ISO_DAY_RE.exec(String(value ?? '').trim());
+  if (!m) return null;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+  const probe = new Date(Date.UTC(y, mo - 1, d));
+  if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== mo - 1 || probe.getUTCDate() !== d) return null;
+  return `${m[1]}-${m[2]}-${m[3]}`;
+}
+
+/** «٣ ديسمبر ٢٠٢٦» from a stored day. Empty when the value is not a day. */
+function dateInWords(value: unknown): string {
+  const iso = isoDayOf(value);
+  if (!iso) return '';
+  const [y, m, d] = iso.split('-');
+  return `${toArabicDigits(String(Number(d)))} ${AR_MONTHS[Number(m) - 1]} ${toArabicDigits(y)}`;
+}
+
+/**
+ * Whether the sheet's own text spells this stored day, under either order the
+ * sheets use. True only when the text and the day are the same day, so the words
+ * line can never contradict the value printed above it.
+ */
+function textSpellsDay(isoDay: unknown, sheetText: unknown): boolean {
+  const iso = isoDayOf(isoDay);
+  if (!iso) return false;
+  const [, m, d] = iso.split('-').map(Number);
+  const parts = String(sheetText ?? '').trim().split(/[/.-]/).map((p) => Number(p));
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return false;
+  // yyyy-mm-dd written as text: the year is first, so the order is already settled
+  if (parts[0] === Number(iso.slice(0, 4))) return parts[1] === m && parts[2] === d;
+  const [a, b, c] = parts;
+  if (c !== Number(iso.slice(0, 4))) return false;
+  return (a === m && b === d) || (a === d && b === m);
+}
+
 export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Props) {
   const u = details.unifiedProfile;
   const arch = u?.archives;
@@ -106,6 +166,16 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
    * the stored column. Nothing is converted on the way out.
    */
   const waradCell = (col: (typeof WARAD_COLUMNS)[number]) => waradDisplayValue(waradRow, waradCells, col);
+  /**
+   * The line under a date cell: the stored day in words, and only when the sheet's
+   * own text spells that same day. A text cell, or a cell whose text and stored day
+   * disagree, prints nothing (Hassan, 2026-12-16).
+   */
+  const dayWords = (col: (typeof WARAD_COLUMNS)[number]): string | null => {
+    const stored = (waradRow as Record<string, unknown> | null)?.[col.key];
+    const shown = waradCell(col);
+    return textSpellsDay(stored, shown) ? dateInWords(stored) : null;
+  };
   const soc = u?.socialInsuranceSheet;
 
   // The source line under a value: the sheet/tab it came from, or «تعديل يدوي».
@@ -833,7 +903,11 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             value={recordedS1}
             mono
             source={s1Source}
-            hint={dateOrderLabel(sheetDateOrderOf(waradRow, ['تاريخ بدايه الاشتراك', 'تاريخ بداية الاشتراك']))}
+            hint={
+              textSpellsDay((waradRow as Record<string, unknown> | null)?.subscription_start_date, recordedS1)
+                ? dateInWords((waradRow as Record<string, unknown> | null)?.subscription_start_date)
+                : null
+            }
           />
           <CopyableBadge label="حالة التوريد" value={eff('supply_status')} source={src('supply_status')} />
           <CopyableBadge label="طريقة التوريد ومكتب التأمين" value={eff('supply_method', soc?.supplyMethod || details.incomingInsurance.record?.supply_method)} source={src('supply_method')} />
@@ -891,7 +965,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                 key={col.key}
                 label={col.label}
                 value={waradCell(col)}
-                hint={dateOrderLabel(waradDateOrder(waradRow, col))}
+                hint={dayWords(col)}
                 mono={col.key !== 'employee_name' && !col.key.startsWith('raw:') && !['job_title', 'status', 'insurance_status', 'termination_reason', 'form_type', 'insurance_job_title', 'supply_method', 'note'].includes(col.key)}
                 source={TAB_SOURCE.warad}
               />
