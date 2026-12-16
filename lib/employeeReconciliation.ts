@@ -1,4 +1,5 @@
 import { supabaseService } from '@/lib/supabaseServer';
+import { accountFromText } from '@/lib/accountResolutionRules';
 import { getOfficialPrintDate } from '@/lib/officialPrintRecord';
 import type { Activity } from '@/lib/employeeState';
 import { parseAnyDate } from '@/lib/dates';
@@ -159,18 +160,29 @@ const normForm = (f: string | null) =>
     .replace(/\s+/g, '')
     .replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
 
-export async function loadWaradRows(nid: string | null): Promise<WaradRow[]> {
+/**
+ * His rows in أرقام وارد التأمين.
+ *
+ * `accountId` confines them to his account (Hassan, 2026-12-16): the insurance
+ * state, س١ and س٦ are read from these rows, so a row of the other company that
+ * happens to carry the same national id must not decide them. The row's own
+ * company cell is the account evidence here; when the caller has the upload
+ * account it passes that instead and the cell is not consulted.
+ */
+export async function loadWaradRows(nid: string | null, accountId: number | null = null): Promise<WaradRow[]> {
   if (!nid) return [];
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const sb: any = supabaseService;
     const { data, error } = await sb
       .from('v_incoming_current')
-      .select('form_type, insurance_status, insurance_state, procedure_status, supply_status, activity_state, has_contradiction, contradiction_reason, record_date, subscription_start_date, subscription_end_date, crm_number, supply_method, job_title, termination_reason')
+      .select('form_type, insurance_status, insurance_state, procedure_status, supply_status, activity_state, has_contradiction, contradiction_reason, record_date, subscription_start_date, subscription_end_date, crm_number, supply_method, job_title, termination_reason, company_account, import_id')
       .eq('national_id', nid)
       .limit(50);
     if (error || !data) return [];
-    return data as WaradRow[];
+    const rows = data as (WaradRow & { company_account?: string | null })[];
+    if (accountId === null) return rows;
+    return rows.filter((r) => accountFromText(r.company_account) === accountId);
   } catch {
     return [];
   }
