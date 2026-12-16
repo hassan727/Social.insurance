@@ -16,7 +16,7 @@ const { seed, reset, markMissing, setRpc } = await import('./_stub-supabase-data
 const { getEmployeeFullDetails } = await import('../lib/lookupService.ts');
 const { EMPTY_VALUE, emptyOr } = await import('../lib/uiText.ts');
 const { resignationIsRecorded, rowsOfAccount, resignationRowsOf } = await import('../lib/profileScope.ts');
-const { WARAD_COLUMNS, waradValueOf, waradDisplayValue } = await import('../lib/waradColumns.ts');
+const { WARAD_COLUMNS, waradValueOf, waradDisplayValue, recordedS1Value } = await import('../lib/waradColumns.ts');
 const { dateCellTextByHeader } = await import('../lib/sheetCellText.ts');
 const { parsePrintSheet } = await import('../lib/printParser.ts');
 const { sheetDateTextOf } = await import('../lib/sheetCellText.ts');
@@ -440,6 +440,16 @@ check(
   'an old row prints 12/3/2026 from the saved sheet row',
   String(waradDisplayValue(oldRow.warad_row, oldRow.warad_cells, startCol))
 );
+
+
+// ── the س١ line in the insurance section ────────────────────────────────────
+const s1Old = recordedS1Value({ waradText: '12/3/2026', stored: '2026-12-03' });
+check(s1Old.value === '12/3/2026' && s1Old.source === 'warad', 'the insurance section prints the sheet text, not the stored day', JSON.stringify(s1Old));
+const s1Manual = recordedS1Value({ manual: '1/4/2019', waradText: '12/3/2026', stored: '2026-12-03' });
+check(s1Manual.value === '1/4/2019' && s1Manual.source === 'manual', 'a hand edit still wins');
+const s1Stored = recordedS1Value({ stored: '2026-12-03' });
+check(s1Stored.value === '2026-12-03' && s1Stored.source === 'stored', 'with no sheet text the stored value shows as it is');
+check(recordedS1Value({}).value === '' && recordedS1Value({}).source === 'none', 'and nothing recorded is empty, not invented');
 
 console.log(`RESULT pass=${pass} fail=${fail}`);
 for (const f of failures) console.log('FAIL', f);
