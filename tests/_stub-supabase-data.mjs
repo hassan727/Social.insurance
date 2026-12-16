@@ -8,12 +8,19 @@
 // already degrades when a table has no rows.
 export const tables = new Map();
 export const calls = [];
+/** Tables/views this database does not have (a migration not applied yet). */
+export const missing = new Set();
+
+export function markMissing(table) {
+  missing.add(table);
+}
 
 export function seed(table, rows) {
   tables.set(table, rows.map((r) => ({ ...r })));
 }
 export function reset() {
   tables.clear();
+  missing.clear();
   calls.length = 0;
 }
 
@@ -105,6 +112,9 @@ function builder(table) {
     return rows;
   };
   const settle = () => {
+    if (missing.has(table)) {
+      return { data: null, error: { message: `relation "${table}" does not exist` }, count: null };
+    }
     const rows = rowsNow();
     if (head) return { data: null, error: null, count: countMode ? rows.length : null };
     return { data: rows, error: null, count: countMode ? rows.length : null };
