@@ -22,6 +22,7 @@ import { getOfficialPrintDate } from '@/lib/officialPrintRecord';
 import { getEffectiveFields, getUnregisteredFieldSources, toFieldSourceView, type FieldSourceView } from './effectiveFields';
 import { parseAnyDate } from '@/lib/dates';
 import { rowsOfAccount, resignationIsRecorded, resignationRowsOf, rowAccountId } from './profileScope';
+import { readIncomingRows } from './incomingRows';
 import { EMPTY_VALUE } from './uiText';
 
 /** A date cell from any source as yyyy-mm-dd; other values keep their text. */
@@ -371,13 +372,9 @@ async function enrichPersonDrafts(
         const orClause = orConds.join(',');
 
         const [personRows, actx] = await Promise.all([Promise.all([
-          // Fetch from incoming_insurance (ordered latest first)
-          incomingCurrent()
-            
-            .select('company_account, status, insurance_status, insurance_state, procedure_status, supply_status, activity_state, employee_name, employee_code, insurance_number, job_title, insurance_job_title, subscription_start_date, subscription_end_date, termination_reason')
-            .or(orClause)
-            .order('created_at', { ascending: false })
-            .limit(5),
+          // Fetch from incoming_insurance (ordered latest first): the current-row
+          // view when the database has it, the base table otherwise (2026-12-16).
+          readIncomingRows(supabaseService as unknown as { from: (t: string) => unknown }, { nid: cleanDraftNid || p.national_id, limit: 5 }),
 
           // Fetch all payroll records ordered ascending
           supabaseService
@@ -416,7 +413,7 @@ async function enrichPersonDrafts(
         // v_incoming_current already gives one row per operation with its current status,
         // so this is a plain choice between that person's operations, not a row count.
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const incomingRows = (incomingRes.data || []) as any[];
+        const incomingRows = ((incomingRes as { rows?: unknown[] }).rows || []) as any[];
         const incomingData = {
           data: incomingRows.find((r) => r.insurance_number && String(r.insurance_number).trim() !== '0' && r.insurance_state) ||
                 incomingRows.find((r) => r.insurance_number && String(r.insurance_number).trim() !== '0') ||
@@ -1308,11 +1305,23 @@ export async function getEmployeeFullDetails(params: {
     return q.limit(1).maybeSingle();
   };
 
-  const buildIncomingQuery = () => {
-    let q = incomingCurrent().select('*');
+  // The incoming rows: the current-row view when the database has it, the base
+  // table otherwise (Hassan, 2026-12-16 — the card has to work on the production
+  // database as it is, with no migration). One function reads both, and the
+  // account rule below applies to whatever it returns.
+  const buildIncomingQuery = (): PromiseLike<{ data: Record<string, unknown>[] | null }> => {
     if (hasValidNid) {
       // STRICT ISOLATION: with a 14-digit national ID, ONLY that exact id matches.
       // Never combined with employee_code using OR: codes overlap between companies.
+      return readIncomingRows(supabaseService as unknown as { from: (t: string) => unknown }, { nid: cleanNid, limit: 10 })
+        .then((r) => ({ data: r.rows }));
+    }
+    return buildIncomingQueryByCode();
+  };
+
+  const buildIncomingQueryByCode = () => {
+    let q = incomingCurrent().select('*');
+    if (hasValidNid) {
       q = q.eq('national_id', cleanNid).order('created_at', { ascending: false });
     } else {
       const ors: string[] = [];
@@ -1535,7 +1544,11 @@ export async function getEmployeeFullDetails(params: {
   const accountOfRow = (r: { import_id?: string | number | null; company_account?: string | null }) =>
     rowAccountId(r, (id) => accountByImport.get(String(id ?? '')) ?? null, resolveAccountText);
 
-  const waradScope = rowsOfAccount(waradRowsAll, resolvedAccountId, accountOfRow);
+  // A warad row whose account nothing proves (no upload record, blank company
+  // cell) is kept and counted: it is his row by national id, and hiding his only
+  // insurance row would be a different mistake from showing another account's.
+  // A row PROVEN to be another account's is always dropped.
+  const waradScope = rowsOfAccount(waradRowsAll, resolvedAccountId, accountOfRow, { keepUnknown: true });
   if (waradScope.kept.length > 0) incomingRecord = pickWaradRow(waradScope.kept);
   else if (resolvedAccountId !== null) incomingRecord = null;
 
@@ -2527,4 +2540,4 @@ export async function getEmployeeFullDetails(params: {
       return out;
     })(),
   };
-}
+                                                                                          }
