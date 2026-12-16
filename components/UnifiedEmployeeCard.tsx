@@ -858,7 +858,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                   أرقام وارد التأمين — صف الموظف كما هو
                 </h3>
                 <p style={{ fontSize: 11, color: 'var(--ink-4)', margin: '2px 0 0' }}>
-                  {WARAD_COLUMNS.length} عموداً كما في الورقة، والقيمة الفارغة «{EMPTY_VALUE}»
+                  {WARAD_COLUMNS.length} عموداً بأسماء الورقة، والقيمة الفارغة «{EMPTY_VALUE}»
                 </p>
               </div>
             </div>
