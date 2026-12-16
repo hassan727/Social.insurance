@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { EmployeeDetailsResult } from '@/lib/lookupService';
+import { EMPTY_VALUE } from '@/lib/uiText';
 
 // ══════════════════════════════════════════════════════════════════
 // TYPES
@@ -226,7 +227,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
       skillTest: isDocPresent(archDocs?.skillTest),
       scan: isDocPresent(archDocs?.scan),
     },
-    archives_supply_status: String(archDocs?.raw?.['حاله التوريد'] || 'لا توجد قيمة مسجلة'),
+    archives_supply_status: String(archDocs?.raw?.['حاله التوريد'] || EMPTY_VALUE),
     archives_supply_date: String(archDocs?.raw?.['تاريخ التوريد'] || today()),
     res_ready_for_s6: false,
     res_supplied_s6: false,
@@ -585,7 +586,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
         <SectionHeader
           icon={FileCheck}
           title="ورقة الاستقالات — س٦ والتوريد"
-          badge={hasResignation ? 'مسجل في RES' : state.res_ready_for_s6 ? 'جاهز للتوريد' : 'لا توجد استقالة مسجلة'}
+          badge={hasResignation ? 'مسجل في RES' : state.res_ready_for_s6 ? 'جاهز للتوريد' : EMPTY_VALUE}
           badgeColor={hasResignation || state.res_ready_for_s6 ? 'var(--danger)' : 'var(--success)'}
           expanded={openSections.res}
           onToggle={() => toggleSection('res')}
@@ -598,17 +599,17 @@ export default function EmployeeChecklistPanel({ details }: Props) {
               <div style={{ padding: '10px 14px', borderRadius: 10, background: 'var(--pink-a08-3)', border: '1px solid var(--pink-a3-2)', fontSize: 12, color: 'var(--danger)' }}>
                 {details.resignation.records?.[0] && (
                   <div style={{ marginTop: 4, fontSize: 11, color: 'var(--ink-4)' }}>
-                    تاريخ الاستقالة: {String(details.resignation.records[0].resignation_date ?? 'لا توجد قيمة مسجلة')} |
-                    آخر يوم: {String(details.resignation.records[0].last_working_day ?? 'لا توجد قيمة مسجلة')} |
-                    النوع: {String(details.resignation.records[0].resignation_type ?? 'لا توجد قيمة مسجلة')}
+                    تاريخ الاستقالة: {String(details.resignation.records[0].resignation_date ?? EMPTY_VALUE)} |
+                    آخر يوم: {String(details.resignation.records[0].last_working_day ?? EMPTY_VALUE)} |
+                    النوع: {String(details.resignation.records[0].resignation_type ?? EMPTY_VALUE)}
                   </div>
                 )}
               </div>
             )}
 
             {!details.resignation?.found && (
-              <div style={{ padding: '10px 14px', borderRadius: 10, background: 'var(--success-a06-2)', border: '1px solid var(--success-a2)', fontSize: 12, color: 'var(--success)' }}>
-                لا توجد استقالة مسجلة
+              <div style={{ padding: '10px 14px', borderRadius: 10, background: 'var(--shadow-wash-2)', border: '1px solid var(--ink-wash-5)', fontSize: 12, color: 'var(--ink-3)' }}>
+                {EMPTY_VALUE}
               </div>
             )}
 
@@ -617,7 +618,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
               <div style={{ padding: '10px 14px', borderRadius: 10, background: 'var(--shadow-wash-2)', border: '1px solid var(--ink-wash-5)', fontSize: 12 }}>
                 <div style={{ color: 'var(--ink-4)', marginBottom: 4, fontWeight: 700 }}>نهاية الاشتراك (س٦):</div>
                 <div style={{ color: (details.resolved?.s6?.date || details.s6_calculation.calculatedDate) ? 'var(--danger)' : 'var(--ink-3)', fontFamily: 'monospace', fontWeight: 800 }}>
-                  {details.resolved?.s6?.date ? dmy(details.resolved.s6.date) : (details.s6_calculation.calculatedDate ? dmy(details.s6_calculation.calculatedDate) : (details.s6_calculation.message || 'لا توجد قيمة مسجلة'))}
+                  {details.resolved?.s6?.date ? dmy(details.resolved.s6.date) : (details.s6_calculation.calculatedDate ? dmy(details.s6_calculation.calculatedDate) : (details.s6_calculation.message || EMPTY_VALUE))}
                 </div>
               </div>
             )}
@@ -1029,4 +1030,4 @@ export default function EmployeeChecklistPanel({ details }: Props) {
       )}
     </div>
   );
-}
+    }
