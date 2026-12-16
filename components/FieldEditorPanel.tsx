@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { PencilLine, Undo2, ShieldAlert, CheckCircle2, Loader2 } from 'lucide-react';
 import FieldSourceLine from '@/components/FieldSourceLine';
+import { EMPTY_VALUE, emptyOr } from '@/lib/uiText';
 
 /**
  * The card's editing surface (Hassan, 2026-12-15).
@@ -176,7 +177,7 @@ export default function FieldEditorPanel({ employeeId, displayedNationalId }: { 
             <div key={f.field_name} style={{ padding: '10px 12px', borderRadius: 12, background: 'var(--ink-wash-2)', border: '1px solid var(--ink-wash-5)' }}>
               <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-4)', marginBottom: 3 }}>{f.label_ar}</div>
               <div style={{ fontSize: 13, fontWeight: 800, color: value ? 'var(--ink-0)' : 'var(--ink-3)', wordBreak: 'break-word' }}>
-                {value || 'لا توجد قيمة مسجلة'}
+                {emptyOr(value)}
               </div>
               <FieldSourceLine source={f} />
               {!isEditing ? (
@@ -224,7 +225,7 @@ export default function FieldEditorPanel({ employeeId, displayedNationalId }: { 
           <div className="font-mono-pro" style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-0)' }}>
             {/* One number for this employee everywhere on the card: the id the
                 resolver adopted, not the raw stored value (ChatGPT/Hassan, 2026-12-15). */}
-            {String(displayedNationalId ?? rows.find((f) => f.field_name === 'national_id')?.effective_value ?? '').trim() || 'لا توجد قيمة مسجلة'}
+            {String(displayedNationalId ?? rows.find((f) => f.field_name === 'national_id')?.effective_value ?? '').trim() || EMPTY_VALUE}
           </div>
           <FieldSourceLine source={rows.find((f) => f.field_name === 'national_id')} />
           {!nidOpen ? (
