@@ -2729,4 +2729,4 @@ export default function LookupPage() {
       </main>
     </div>
   );
-  }
+    }
