@@ -4,6 +4,7 @@
  */
 
 import { dateOnly } from '@/lib/dateOnly';
+import { dateCellTextByHeader } from './sheetCellText';
 import { supabaseService } from './supabaseServer';
 import { accountIdOfText } from './accountIdResolver';
 import { storeExactTab } from './exactSheetStore';
@@ -865,6 +866,17 @@ export async function importSheet(
       defval: '',
       blankrows: false,
     });
+    // The same grid with the file's own text (raw:false): a date cell comes back as
+    // «12/3/2026» instead of the calendar day the raw read converts it to. It is
+    // kept only as provenance in raw_data, so a screen can print the sheet's text
+    // while the stored column stays a real day (Hassan, 2026-12-16: no reformatting
+    // of a date that comes from a sheet, and no guessing later).
+    const rawTextData = XLSX.utils.sheet_to_json<unknown[]>(worksheet, {
+      header: 1,
+      defval: '',
+      blankrows: false,
+      raw: false,
+    });
 
     if (rawData.length === 0) {
       return {
@@ -1169,6 +1181,16 @@ export async function importSheet(
           }
         }
 
+        // The sheet's own text for every cell that was a real date: «12/3/2026»,
+        // never the calendar day and never a reformatted value. It goes into
+        // raw_data only — the stored column keeps the day, so every rule that
+        // compares dates keeps working exactly as before.
+        const sheetDateText = dateCellTextByHeader(
+          row,
+          (rawTextData[headerRowIndex + 1 + i] as unknown[]) || [],
+          rawHeaders
+        );
+
         // Auto-Shift Detection & Correction Heuristic:
         if (
           rowData.national_id &&
@@ -1354,7 +1376,7 @@ export async function importSheet(
             crm_number: (rowData.crm_number as string) || (rowData['رقم ال CRM'] as string) || null,
             record_date: (rowData.record_date as string) || (rowData['التاريخ'] as string) || null,
             note: (rowData.note as string) || (rowData['NOTE'] as string) || null,
-            raw_data: toJson(rowData),
+            raw_data: toJson({ ...rowData, ...sheetDateText }),
           });
         } else if (isResignationSheet) {
           resignationBatch.push({
@@ -1367,7 +1389,7 @@ export async function importSheet(
             resignation_type: (rowData.resignation_type as string) || (rowData['نوع الاستقاله'] as string) || (rowData['نوع الاستقالة'] as string) || null,
             insurance_supply_type: (rowData.insurance_supply_type as string) || (rowData['نوع توريد تامينات'] as string) || null,
             supply_date: (rowData.supply_date as string) || (rowData['تاريخ التوريد'] as string) || null,
-            raw_data: toJson(rowData),
+            raw_data: toJson({ ...rowData, ...sheetDateText }),
           });
         } else if (isMonthlyWorkSheet) {
           const totalWage = rowData['الاجر الشامل'] ?? rowData['الاجر الشامل '] ?? rowData['الراتب'] ?? rowData['اجمالي المستحق'];
@@ -1398,7 +1420,7 @@ export async function importSheet(
               // the sheet itself (Hassan, 2026-12-13).
               source_row: rowNumber,
               job_title: (rowData.job_title as string) || (rowData['الوظيفه'] as string) || (rowData['الوظيفة'] as string) || null,
-              raw_data: toJson({ ...rowData, wage: item.wage || totalWage, month: item.m }),
+              raw_data: toJson({ ...rowData, ...sheetDateText, wage: item.wage || totalWage, month: item.m }),
             });
             if (insNum || insWage) {
               insuranceBatch.push({
@@ -1410,7 +1432,7 @@ export async function importSheet(
                 national_id: rawNatId,
                 insurance_number: insNum ? String(insNum).trim() : null,
                 job_title: (rowData.insurance_job_title as string) || (rowData['الوظيفه في التامينات'] as string) || null,
-                raw_data: toJson({ ...rowData, ins_wage: insWage, month: item.m }),
+                raw_data: toJson({ ...rowData, ...sheetDateText, ins_wage: insWage, month: item.m }),
               });
             }
           }
@@ -2110,4 +2132,4 @@ export async function importMultiSheetExcel(
     });
 
     return results;
-  }
+            }
