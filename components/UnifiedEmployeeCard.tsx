@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { resignationChipLabel, resignationDateOf } from '@/lib/sheetDates';
 import { EMPTY_VALUE, emptyOr } from '@/lib/uiText';
+import { statusWordOf } from '@/lib/employeeState';
 import { sheetDateTextOf } from '@/lib/sheetCellText';
 import { WARAD_COLUMNS, waradDisplayValue, recordedS1Value } from '@/lib/waradColumns';
 import { formatEgp } from '@/lib/money';
@@ -321,7 +322,10 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
     : insRec?.sheetStatus
       ? { source_sheet: insRec.source === 'print' ? 'بيان التأمينات الاجتماعية' : 'ارقام وارد التامين' }
       : src('insurance_status');
-  const payrollActivity = eff('payroll_activity');
+  // The computed state, not a field-source value: this badge was reading a registry
+  // field that does not exist and printed «--» while the card itself listed his last
+  // two payroll months (Hassan, 2026-12-16).
+  const payrollActivity = statusWordOf(details.activity?.state);
   const completeness = arch?.completenessScore ?? 0;
   const scoreColor = completeness >= 80 ? 'var(--success)' : completeness >= 50 ? 'var(--warn)' : 'var(--danger)';
 
@@ -631,7 +635,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             <PhoneLines phones={details.phones} fallback={eff('phone_number', u?.phoneNumber) as string} />
           </div>
           <CopyableBadge label="العنوان" value={eff('address', u?.address)} source={src('address')} />
-          <CopyableBadge label="الحالة الوظيفية (حسب المرتبات)" value={payrollActivity} source={src('payroll_activity')} />
+          <CopyableBadge label="الحالة الوظيفية (حسب المرتبات)" value={payrollActivity} source={payrollActivity ? { source_sheet: 'شهور المرتبات' } : undefined} />
           <CopyableBadge label="الملاحظات الإدارية" value={u?.notes} source={TAB_SOURCE.database} />
         </div>
       </div>
@@ -1102,4 +1106,4 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
 
     </div>
   );
-          }
+}
