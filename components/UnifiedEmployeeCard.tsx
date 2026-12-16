@@ -954,4 +954,4 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
 
     </div>
   );
-            }
+}
