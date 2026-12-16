@@ -9,7 +9,7 @@ import {
 import { resignationChipLabel, resignationDateOf } from '@/lib/sheetDates';
 import { EMPTY_VALUE, emptyOr } from '@/lib/uiText';
 import { sheetDateTextOf } from '@/lib/sheetCellText';
-import { WARAD_COLUMNS, waradDisplayValue } from '@/lib/waradColumns';
+import { WARAD_COLUMNS, waradDisplayValue, recordedS1Value } from '@/lib/waradColumns';
 import { formatEgp } from '@/lib/money';
 import { dmy, dmyOrEmpty } from '@/lib/dates';
 import PhoneLines from '@/components/PhoneLines';
@@ -149,10 +149,22 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
     const raw = (details.warad_row as Record<string, unknown> | null | undefined)?.subscription_start_date;
     return raw === null || raw === undefined ? '' : String(raw).trim();
   })();
-  const recordedS1 = dmyOrEmpty(eff('insurance_start_date')) || waradS1Text;
-  const s1Source = eff('insurance_start_date')
-    ? src('insurance_start_date')
-    : (waradS1Text ? { source_sheet: 'ارقام وارد التامين' } : null);
+  // A hand edit is the user's own correction and wins. After it, the sheet's text
+  // comes BEFORE the value-source layer: that layer can carry the same date as a
+  // stored calendar day (2026-12-03) while his row in the tab writes 12/3/2026, and
+  // Hassan wants the sheet's spelling on screen (2026-12-16).
+  const s1Manual = src('insurance_start_date')?.is_manual ? src('insurance_start_date') : null;
+  const s1Shown = recordedS1Value({
+    manual: s1Manual?.effective_value,
+    waradText: waradS1Text,
+    stored: dmyOrEmpty(eff('insurance_start_date')),
+  });
+  const recordedS1 = s1Shown.value;
+  const s1Source = s1Shown.source === 'manual'
+    ? s1Manual
+    : s1Shown.source === 'warad'
+      ? { source_sheet: 'ارقام وارد التامين' }
+      : src('insurance_start_date');
   /**
    * The insurance movement (Hassan, 2026-12-15): which form was actually supplied —
    * س١ (registration) or س٦ (exit) — and when. The decision is employeeReconciliation's;
@@ -942,4 +954,4 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
 
     </div>
   );
-}
+            }
