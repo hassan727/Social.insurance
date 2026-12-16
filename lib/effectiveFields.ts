@@ -108,6 +108,11 @@ export async function getEffectiveFields(
     }
     const map: FieldSourcesMap = {};
     for (const row of (data ?? []) as EffectiveField[]) {
+      // The RPC returns every registered field, computed ones included, with the
+      // stored word the merge layer holds (the Database cell, the master column).
+      // They are dropped here — before any route, panel or card can read them —
+      // because the state is computed, never stored (Hassan, 2026-12-16).
+      if (COMPUTED_ONLY_FIELDS.has(row.field_name)) continue;
       map[row.field_name] = row;
     }
     return map;
@@ -126,6 +131,7 @@ export async function getUnregisteredFieldSources(nationalId: string, accountId:
   if (error) return {};
   const out: Record<string, FieldSourceView> = {};
   for (const r of (data ?? [])) {
+    if (COMPUTED_ONLY_FIELDS.has(r.field_name)) continue; // computed, never stored
     out[r.field_name] = { source_sheet: r.source_sheet, is_manual: false, imported_value: r.value,
       effective_value: r.value, has_disagreement: r.has_disagreement };
   }
