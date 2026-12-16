@@ -1,5 +1,6 @@
 import { supabaseService } from '@/lib/supabaseServer';
 import { accountFromText } from '@/lib/accountResolutionRules';
+import { readIncomingRows } from '@/lib/incomingRows';
 import { getOfficialPrintDate } from '@/lib/officialPrintRecord';
 import type { Activity } from '@/lib/employeeState';
 import { parseAnyDate } from '@/lib/dates';
@@ -174,13 +175,10 @@ export async function loadWaradRows(nid: string | null, accountId: number | null
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const sb: any = supabaseService;
-    const { data, error } = await sb
-      .from('v_incoming_current')
-      .select('form_type, insurance_status, insurance_state, procedure_status, supply_status, activity_state, has_contradiction, contradiction_reason, record_date, subscription_start_date, subscription_end_date, crm_number, supply_method, job_title, termination_reason, company_account, import_id')
-      .eq('national_id', nid)
-      .limit(50);
-    if (error || !data) return [];
-    const rows = data as (WaradRow & { company_account?: string | null })[];
+    // The view when the database has it, the base table otherwise — the same read
+    // the card uses, so a database without the view still answers (2026-12-16).
+    const { rows: data } = await readIncomingRows(sb, { nid, limit: 50 });
+    const rows = data as unknown as (WaradRow & { company_account?: string | null })[];
     if (accountId === null) return rows;
     return rows.filter((r) => accountFromText(r.company_account) === accountId);
   } catch {
@@ -238,13 +236,8 @@ export async function loadWaradRowsFor(nids: string[]): Promise<Map<string, Wara
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const sb: any = supabaseService;
-    const { data, error } = await sb
-      .from('v_incoming_current')
-      .select('national_id, form_type, insurance_status, insurance_state, procedure_status, supply_status, activity_state, has_contradiction, contradiction_reason, record_date, subscription_start_date, subscription_end_date, crm_number, supply_method, job_title, termination_reason')
-      .in('national_id', clean)
-      .limit(5000);
-    if (error || !data) return out;
-    for (const r of data as Array<WaradRow & { national_id: string | null }>) {
+    const { rows: data } = await readIncomingRows(sb, { nids: clean, limit: 5000 });
+    for (const r of data as unknown as Array<WaradRow & { national_id: string | null }>) {
       const nid = String(r.national_id ?? '').trim();
       if (!nid) continue;
       const list = out.get(nid) ?? [];
