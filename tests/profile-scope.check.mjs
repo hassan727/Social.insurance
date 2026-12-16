@@ -17,6 +17,7 @@ const { getEmployeeFullDetails } = await import('../lib/lookupService.ts');
 const { EMPTY_VALUE, emptyOr } = await import('../lib/uiText.ts');
 const { resignationIsRecorded, resignationsFromLatestImport, rowsOfAccount, resignationRowsOf } = await import('../lib/profileScope.ts');
 const { statusWordOf } = await import('../lib/employeeState.ts');
+const { toFieldSourceView } = await import('../lib/effectiveFields.ts');
 const { WARAD_COLUMNS, waradValueOf, waradDisplayValue, recordedS1Value } = await import('../lib/waradColumns.ts');
 const { dateCellTextByHeader, dateOrderOfFormat, dateOrderLabel, dateCellOrderByHeader, sheetDateOrderOf } = await import('../lib/sheetCellText.ts');
 const { waradDateOrder } = await import('../lib/waradColumns.ts');
@@ -494,6 +495,15 @@ check(statusWordOf('not_active') === 'Not active', 'absent from them is Not acti
 check(statusWordOf('resigned') === 'استقالة', 'a recorded resignation is استقالة');
 check(statusWordOf('unknown') === null, 'no payroll data has no word, and the card prints «--»');
 check(statusWordOf(null) === null, 'nothing computed, nothing claimed');
+
+
+// ── no stored status can reach a screen through the field-source map ────────
+const view = toFieldSourceView({
+  current_status: { field_name: 'current_status', label_ar: 'حالة العمل', effective_value: 'استقالة', source_sheet: 'Database', is_manual: false, is_overridable: true, imported_value: 'استقالة', has_disagreement: false },
+  job_title: { field_name: 'job_title', label_ar: 'الوظيفة', effective_value: 'اداري', source_sheet: 'Database', is_manual: false, is_overridable: true, imported_value: 'اداري', has_disagreement: false },
+});
+check(!('current_status' in view), 'a stored status is dropped from the field-source map');
+check(view.job_title?.effective_value === 'اداري', 'other fields keep their value');
 
 console.log(`RESULT pass=${pass} fail=${fail}`);
 for (const f of failures) console.log('FAIL', f);
