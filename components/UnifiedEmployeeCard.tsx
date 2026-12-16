@@ -9,7 +9,8 @@ import {
 import { resignationChipLabel, resignationDateOf } from '@/lib/sheetDates';
 import { EMPTY_VALUE, emptyOr } from '@/lib/uiText';
 import { sheetDateTextOf } from '@/lib/sheetCellText';
-import { WARAD_COLUMNS, waradDisplayValue, recordedS1Value } from '@/lib/waradColumns';
+import { WARAD_COLUMNS, waradDisplayValue, waradDateOrder, recordedS1Value } from '@/lib/waradColumns';
+import { dateOrderLabel, sheetDateOrderOf } from '@/lib/sheetCellText';
 import { formatEgp } from '@/lib/money';
 import { dmy, dmyOrEmpty } from '@/lib/dates';
 import PhoneLines from '@/components/PhoneLines';
@@ -22,7 +23,7 @@ interface Props {
   onSwitchToTimeline?: () => void;
 }
 
-function CopyableBadge({ label, value, mono = false, accent, source }: { label: string; value?: unknown; mono?: boolean; accent?: string; source?: { source_sheet?: string | null; is_manual?: boolean; has_disagreement?: boolean } | null }) {
+function CopyableBadge({ label, value, mono = false, accent, source, hint }: { label: string; value?: unknown; mono?: boolean; accent?: string; source?: { source_sheet?: string | null; is_manual?: boolean; has_disagreement?: boolean } | null; hint?: string | null }) {
   const text = value != null ? String(value).trim() : '';
   const str = text === '—' ? '' : text;
   // One placeholder for a field the sheets record nothing for (Hassan, 2026-12-16).
@@ -75,6 +76,9 @@ function CopyableBadge({ label, value, mono = false, accent, source }: { label: 
       </div>
       {/* An empty value has no source to name: the empty state is the message. */}
       <FieldSourceLine source={str ? source : null} />
+      {/* Which number comes first in a date cell, in the sheet's own format. Only
+          when the sheet says; a cell whose format is unknown prints nothing. */}
+      {str && hint ? <div style={{ fontSize: 9.5, color: 'var(--ink-4)', marginTop: 2, letterSpacing: 0.2 }}>{hint}</div> : null}
       {source?.has_disagreement && label === 'رقم الهاتف' && (
         <div style={{ color: 'var(--warn)', marginTop: 3, fontSize: 11 }}>أرقام الهاتف مختلفة بين Database وNew</div>
       )}
@@ -824,7 +828,13 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
           <CopyableBadge label="حركة الاستمارة (س١/س٦)" value={insAction} accent={insRec?.movement ? 'var(--success)' : 'var(--warn)'} source={insSource} />
           <CopyableBadge label="الأجر التأميني" value={money(eff('insurance_salary', soc?.insuranceSalary))} mono accent="var(--info)" source={src('insurance_salary')} />
           <CopyableBadge label="الوظيفة في التأمينات" value={eff('insurance_job_title', soc?.insuranceJobTitle || details.incomingInsurance.record?.insurance_job_title)} source={src('insurance_job_title')} />
-          <CopyableBadge label="تاريخ بداية الاشتراك" value={recordedS1} mono source={s1Source} />
+          <CopyableBadge
+            label="تاريخ بداية الاشتراك"
+            value={recordedS1}
+            mono
+            source={s1Source}
+            hint={dateOrderLabel(sheetDateOrderOf(waradRow, ['تاريخ بدايه الاشتراك', 'تاريخ بداية الاشتراك']))}
+          />
           <CopyableBadge label="حالة التوريد" value={eff('supply_status')} source={src('supply_status')} />
           <CopyableBadge label="طريقة التوريد ومكتب التأمين" value={eff('supply_method', soc?.supplyMethod || details.incomingInsurance.record?.supply_method)} source={src('supply_method')} />
           {/* The three columns of his row in شغل تامينات, each one named for the
@@ -881,6 +891,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                 key={col.key}
                 label={col.label}
                 value={waradCell(col)}
+                hint={dateOrderLabel(waradDateOrder(waradRow, col))}
                 mono={col.key !== 'employee_name' && !col.key.startsWith('raw:') && !['job_title', 'status', 'insurance_status', 'termination_reason', 'form_type', 'insurance_job_title', 'supply_method', 'note'].includes(col.key)}
                 source={TAB_SOURCE.warad}
               />
