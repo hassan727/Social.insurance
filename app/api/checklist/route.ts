@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
 
     let masterQuery = supabaseService
       .from('employees_master')
-      .select('id, insurance_status, current_status, insurance_number, national_id, employee_code, account_id');
+      .select('id, insurance_status, insurance_number, national_id, employee_code, account_id');
     masterQuery = national_id
       ? masterQuery.eq('national_id', national_id)
       : masterQuery.eq('employee_code', employee_code).eq('account_id', accountId as number);
