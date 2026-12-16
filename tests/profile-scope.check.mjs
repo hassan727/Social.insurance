@@ -17,7 +17,8 @@ const { getEmployeeFullDetails } = await import('../lib/lookupService.ts');
 const { EMPTY_VALUE, emptyOr } = await import('../lib/uiText.ts');
 const { resignationIsRecorded, rowsOfAccount, resignationRowsOf } = await import('../lib/profileScope.ts');
 const { WARAD_COLUMNS, waradValueOf, waradDisplayValue, recordedS1Value } = await import('../lib/waradColumns.ts');
-const { dateCellTextByHeader } = await import('../lib/sheetCellText.ts');
+const { dateCellTextByHeader, dateOrderOfFormat, dateOrderLabel, dateCellOrderByHeader, sheetDateOrderOf } = await import('../lib/sheetCellText.ts');
+const { waradDateOrder } = await import('../lib/waradColumns.ts');
 const { parsePrintSheet } = await import('../lib/printParser.ts');
 const { sheetDateTextOf } = await import('../lib/sheetCellText.ts');
 const { resignationChipLabel } = await import('../lib/sheetDates.ts');
@@ -450,6 +451,24 @@ check(s1Manual.value === '1/4/2019' && s1Manual.source === 'manual', 'a hand edi
 const s1Stored = recordedS1Value({ stored: '2026-12-03' });
 check(s1Stored.value === '2026-12-03' && s1Stored.source === 'stored', 'with no sheet text the stored value shows as it is');
 check(recordedS1Value({}).value === '' && recordedS1Value({}).source === 'none', 'and nothing recorded is empty, not invented');
+
+
+// ── which number comes first, from the cell's own format ─────────────────────
+check(dateOrderOfFormat('m/d/yyyy') === 'mdy', 'm/d/yyyy is month first');
+check(dateOrderOfFormat('d/m/yyyy') === 'dmy', 'd/m/yyyy is day first');
+check(dateOrderOfFormat('dd/mm/yyyy') === 'dmy', 'dd/mm/yyyy is day first');
+check(dateOrderOfFormat('yyyy-mm-dd') === null, 'a year-first format says nothing to disambiguate');
+check(dateOrderOfFormat('General') === null && dateOrderOfFormat(null) === null, 'a cell with no date format gets no label');
+check(dateOrderOfFormat('mmm') === null, 'a format with no day says nothing');
+check(dateOrderLabel('mdy') === 'شهر / يوم / سنة' && dateOrderLabel('dmy') === 'يوم / شهر / سنة', 'the two labels');
+check(dateOrderLabel(null) === null, 'no order, no label');
+const orderMap = dateCellOrderByHeader(['51020', new Date(2026, 11, 3), 'نص'], [null, 'm/d/yyyy', 'd/m/yyyy'], ['الكود', 'تاريخ بدايه الاشتراك', 'ملاحظة']);
+check(orderMap['تاريخ بدايه الاشتراك'] === 'mdy', 'the order is kept for the date cell only', JSON.stringify(orderMap));
+check(!('ملاحظة' in orderMap), 'a text cell gets no order');
+const withOrder = { raw_data: { 'تاريخ بدايه الاشتراك': '12/3/2026', __date_order: { 'تاريخ بدايه الاشتراك': 'mdy' } } };
+check(sheetDateOrderOf(withOrder, ['تاريخ بدايه الاشتراك']) === 'mdy', 'the saved order is read back');
+check(dateOrderLabel(waradDateOrder(withOrder, startCol)) === 'شهر / يوم / سنة', 'and becomes the label under the value');
+check(waradDateOrder({ raw_data: {} }, startCol) === null, 'an old row with no saved format prints no label');
 
 console.log(`RESULT pass=${pass} fail=${fail}`);
 for (const f of failures) console.log('FAIL', f);
