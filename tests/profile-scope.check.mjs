@@ -15,7 +15,8 @@ register('./_route-loader-data.mjs', import.meta.url);
 const { seed, reset, markMissing, setRpc } = await import('./_stub-supabase-data.mjs');
 const { getEmployeeFullDetails } = await import('../lib/lookupService.ts');
 const { EMPTY_VALUE, emptyOr } = await import('../lib/uiText.ts');
-const { resignationIsRecorded, rowsOfAccount, resignationRowsOf } = await import('../lib/profileScope.ts');
+const { resignationIsRecorded, resignationsFromLatestImport, rowsOfAccount, resignationRowsOf } = await import('../lib/profileScope.ts');
+const { statusWordOf } = await import('../lib/employeeState.ts');
 const { WARAD_COLUMNS, waradValueOf, waradDisplayValue, recordedS1Value } = await import('../lib/waradColumns.ts');
 const { dateCellTextByHeader, dateOrderOfFormat, dateOrderLabel, dateCellOrderByHeader, sheetDateOrderOf } = await import('../lib/sheetCellText.ts');
 const { waradDateOrder } = await import('../lib/waradColumns.ts');
@@ -469,6 +470,30 @@ const withOrder = { raw_data: { 'تاريخ بدايه الاشتراك': '12/3/
 check(sheetDateOrderOf(withOrder, ['تاريخ بدايه الاشتراك']) === 'mdy', 'the saved order is read back');
 check(dateOrderLabel(waradDateOrder(withOrder, startCol)) === 'شهر / يوم / سنة', 'and becomes the label under the value');
 check(waradDateOrder({ raw_data: {} }, startCol) === null, 'an old row with no saved format prints no label');
+
+
+// ── a resignation counts only in the newest resignation sheet of its account ──
+const resOldRow = { national_id: '29412031701771', resignation_date: '2026-01-01', import_id: 'imp-old' };
+const resNewRow = { national_id: '29902060101038', resignation_date: '2026-05-05', import_id: 'imp-new' };
+const resOtherRow = { national_id: '29412031701771', resignation_date: '2026-02-02', import_id: 'imp-modern' };
+const accountOf = (id) => (String(id).startsWith('imp-modern') ? 2 : 1);
+const latest = new Map([[1, 'imp-new'], [2, 'imp-modern']]);
+const resKept = resignationsFromLatestImport([resOldRow, resNewRow, resOtherRow], accountOf, latest);
+check(resKept.length === 2, 'a row the newest resignation sheet no longer has is cancelled', JSON.stringify(resKept.map((r) => r.import_id)));
+check(!resKept.some((r) => r.import_id === 'imp-old'), 'the dropped row does not mark him resigned');
+check(resKept.some((r) => r.import_id === 'imp-modern'), 'another account keeps its own row');
+const resNoUpload = resignationsFromLatestImport([resOldRow], accountOf, new Map());
+check(resNoUpload.length === 1, 'with no upload record nothing is cancelled on a guess');
+const resUnknown = resignationsFromLatestImport([{ ...resOldRow, import_id: 'imp-unknown' }], () => null, latest);
+check(resUnknown.length === 0, 'a row whose account nothing proves marks nobody');
+
+
+// ── the status word is computed, never read from a stored cell ───────────────
+check(statusWordOf('active') === 'Active', 'in the last payroll month(s) is Active');
+check(statusWordOf('not_active') === 'Not active', 'absent from them is Not active');
+check(statusWordOf('resigned') === 'استقالة', 'a recorded resignation is استقالة');
+check(statusWordOf('unknown') === null, 'no payroll data has no word, and the card prints «--»');
+check(statusWordOf(null) === null, 'nothing computed, nothing claimed');
 
 console.log(`RESULT pass=${pass} fail=${fail}`);
 for (const f of failures) console.log('FAIL', f);
