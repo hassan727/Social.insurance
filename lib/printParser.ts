@@ -178,7 +178,13 @@ function normalizeStatus(value: unknown): string | null {
  * assumed: the first ten rows are scored by how many known columns they name,
  * and the best one wins, so a title row above the header is harmless.
  */
-export function parsePrintSheet(matrix: unknown[][]): ParsedPrint {
+/**
+ * `matrixText` is the same grid read with `raw: false` — the file's own text. When
+ * it is given, a date cell keeps the sheet's spelling («12/3/2026») in `raw` under
+ * its own header, next to the calendar day the parsed fields carry. Hassan,
+ * 2026-12-16: a date that comes from a sheet is shown as the sheet writes it.
+ */
+export function parsePrintSheet(matrix: unknown[][], matrixText?: unknown[][]): ParsedPrint {
   let headerRowIndex = 0;
   let best: Partial<Record<PrintField, number>> = {};
   let bestScore = -1;
@@ -218,6 +224,16 @@ export function parsePrintSheet(matrix: unknown[][]): ParsedPrint {
       const key = cellText(h);
       if (key) raw[key] = row[index] ?? null;
     });
+    if (matrixText) {
+      const textRow = matrixText[i] ?? [];
+      for (const field of ['subscription_start_date', 'wage_start_date', 'birth_date'] as const) {
+        const index = columns[field];
+        if (index === undefined) continue;
+        const shown = cellText(textRow[index]);
+        const header = cellText(headerRow[index]);
+        if (shown && header) raw[header] = shown;
+      }
+    }
 
     const nationalId = normalizeNationalId(pick(row, 'national_id'));
     const subscriptionStart = toISODate(pick(row, 'subscription_start_date'));
