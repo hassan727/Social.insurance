@@ -183,7 +183,7 @@ export async function GET(request: Request) {
     // The salary column is not the same in every month (Hassan, 2026-12-15):
     // «الراتب» in July, «اجمالي المستحق» in August and September. Each month is read
     // by trying the names it can carry, so the quarter works across the change.
-    const SALARY_KEYS = ['صافي المرتب', 'صافى المرتب', 'الصافي', 'اجمالي المستحق', 'إجمالي المستحق', 'الراتب'];
+    const SALARY_KEYS = ['صافي المرتب', 'صافى المرتب', 'الصافي', 'اجمالي المستحق', 'إجمالي المستحق', 'مرتب', 'الراتب'];
     const DAYS_KEYS = ['ايام الحضور', 'أيام الحضور', 'عدد ايام الحضور', 'عدد أيام الحضور', 'ايام العمل'];
     const detailByMonth: Record<number, { salary: number; transferNet: number; days: number | null; present: boolean }> = {};
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

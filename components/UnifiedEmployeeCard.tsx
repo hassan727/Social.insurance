@@ -48,7 +48,7 @@ const WARAD_COLUMNS: { label: string; field?: string; raw?: string }[] = [
   { label: 'تاريخ بدايه الاشتراك', field: 'subscription_start_date' },
   { label: 'تاريخ نهاية الاشتراك', field: 'subscription_end_date' },
   { label: 'طريقه التوريد', field: 'supply_method' },
-  { label: 'رقم ال CRM', field: 'crm_number' },
+  { label: 'الرقم المرجعي', field: 'crm_number' },
   { label: 'التاريخ', field: 'record_date' },
   { label: 'note', field: 'note' },
   { label: 'المصدر', raw: 'المصدر' },
