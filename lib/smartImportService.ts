@@ -14,6 +14,7 @@ import { checkNationalId } from '@/lib/nationalId';
 import { resolveNationalIdForRow, type NationalIdResolution } from '@/lib/nationalIdResolution';
 import { invalidateReportsCache } from './reportsEngine';
 import { decideIdentity, buildIdentityIndexes, codeKey as identityCodeKey, nidKey } from './identityMatching';
+import { flushEmployeeUpdates } from './employeeUpdateBatch';
 import type { Json, Database } from '@/types/supabase';
 
 // Type aliases for clarity
@@ -1761,21 +1762,55 @@ export async function importSheet(
         }
       }
 
-      // B) Batch Update Existing Employees (parallel chunks of 20)
-      for (let i = 0; i < employeesToUpdate.length; i += 20) {
-        const chunk = employeesToUpdate.slice(i, i + 20);
-        await Promise.all(
-          chunk.map(async (item) => {
-            const { error: upErr } = await db.from('employees_master').update(item.data).eq('id', item.id);
-            if (!upErr) { updatedEmployees++; return; }
-            const rn = empRowNumberById.get(item.id);
-            errors.push(`صف ${rn ?? '?'}: تعذّر تحديث الموظف (${upErr.message}) — لم يُحدَّث؛ يحتاج مراجعة`);
-            processingFailures++;
-            skippedRows++;
-            failedEmpIds.add(item.id);
-          })
-        );
-      }
+      // B) Batch Update Existing Employees
+      // One request per row was the import's whole cost. The same rows and the
+      // same values now go out in batches of 200, keyed on the primary key and
+      // checked against the ids that exist first, so a batch can only touch a
+      // row that is already there — never insert one. A failed batch falls back
+      // to the original one-row write for its own rows only.
+      let batchFallbackReported = false;
+      await flushEmployeeUpdates(employeesToUpdate, {
+        fetchExistingRows: async (ids) => {
+          // Only the columns the batch's INSERT side must not leave empty
+          // (NOT NULL, no default); they go back with their own current values.
+          const { data: existing, error: existErr } = await db
+            .from('employees_master')
+            .select('id, company_account, employee_name')
+            .in('id', ids);
+          if (existErr) return { rows: null, error: existErr.message };
+          const rows = new Map<string, Record<string, unknown>>();
+          for (const r of existing || []) {
+            rows.set(r.id as string, { company_account: r.company_account, employee_name: r.employee_name });
+          }
+          return { rows };
+        },
+        upsertBatch: async (rows) => {
+          const { error: upErr } = await db
+            .from('employees_master')
+            .upsert(rows as EmployeeMasterInsert[], { onConflict: 'id' });
+          return { error: upErr ?? undefined };
+        },
+        updateOne: async (item) => {
+          const { error: upErr } = await db
+            .from('employees_master')
+            .update(item.data as Partial<EmployeeMasterInsert>)
+            .eq('id', item.id);
+          return { error: upErr ?? undefined };
+        },
+        onUpdated: (count) => { updatedEmployees += count; },
+        onRowFailed: (id, message) => {
+          const rn = empRowNumberById.get(id);
+          errors.push(`صف ${rn ?? '?'}: تعذّر تحديث الموظف (${message}) — لم يُحدَّث؛ يحتاج مراجعة`);
+          processingFailures++;
+          skippedRows++;
+          failedEmpIds.add(id);
+        },
+        onBatchFallback: (count, message) => {
+          if (batchFallbackReported) return;
+          batchFallbackReported = true;
+          warnings.push(`تحديث دفعة من ${count} موظف لم ينجح (${message}) — تم تحديثهم صفًا صفًا بدلًا من ذلك.`);
+        },
+      });
 
       // C) Batch Insert Sheet Data (chunks of 250)
       // One-latest-per-(sheet, employee): re-filed rows supersede the same

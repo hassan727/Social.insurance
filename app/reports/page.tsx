@@ -701,7 +701,7 @@ export default function ReportsPage() {
                   color: activeReportsView === 'official_print_audit' ? 'var(--white)' : 'var(--danger-tone-5)',
                   border: '1px solid var(--white-a2)',
                 }}>
-                  {activeReportsView === 'official_print_audit' ? 'نشط الآن ' : 'بيان التأمينات الاجتماعية رسمي'}
+                  {activeReportsView === 'official_print_audit' ? 'نشط الآن ' : 'بيان التأمينات الاجتماعية'}
                 </span>
               </div>
               <p style={{ margin: 0, fontSize: 12, color: activeReportsView === 'official_print_audit' ? 'var(--danger)' : 'var(--ink-3)' }}>
