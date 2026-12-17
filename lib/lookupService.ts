@@ -2244,7 +2244,18 @@ export async function getEmployeeFullDetails(params: {
     s1SocialDate: socialS1FromRows(activityNid, allSheetRecords),
     jobTitleSheet: jobTitleFromRows(activityNid, allSheetRecords),
   };
-  const resolvedState = buildResolvedState(stateInput, await waradRowsP, await printDateP);
+  // His own account's rows only (Hassan, 2026-12-17): the insurance status word and
+  // the س١/س٦ movement must come from the account he belongs to. The row's company
+  // cell is a label, so it is resolved to an account first; a person whose rows name
+  // no account keeps them all rather than losing a real fact to a spelling.
+  const waradRowsAll = await waradRowsP;
+  const waradRowsScoped = resolvedAccountId === null
+    ? waradRowsAll
+    : (() => {
+        const mine = waradRowsAll.filter((r) => resolveAccountText(r.company_account) === resolvedAccountId);
+        return mine.length ? mine : waradRowsAll;
+      })();
+  const resolvedState = buildResolvedState(stateInput, waradRowsScoped, await printDateP);
   lap('resolvedState');
   // Every number he has, from every sheet that carries one (Hassan, 2026-12-16).
   const phones = await loadPhonesForPerson(activityNid, (masterEmp?.phone_number as string | null | undefined) ?? null);

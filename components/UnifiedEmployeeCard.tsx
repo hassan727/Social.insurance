@@ -524,7 +524,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             </div>
           ) : (
             <span className="badge-slate" style={{ fontSize: 12, padding: '4px 10px', borderRadius: 8 }}>
-              بانتظار استيراد ورقة الأرشيف
+              --
             </span>
           )}
         </div>
@@ -570,7 +570,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                   <div>
                     <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-2)' }}>{doc.label}</div>
                     <div style={{ fontSize: 12, fontWeight: 800, color: isPositive ? 'var(--success)' : 'var(--danger)', marginTop: 2 }}>
-                      {doc.val || 'غير متوفر'}
+                      {doc.val || '--'}
                     </div>
                   </div>
                   <span style={{ fontSize: 16 }}>{isPositive ? '' : ''}</span>
@@ -710,7 +710,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
               background: deds.length > 0 ? 'var(--pink-a2-2)' : 'var(--success-wash)',
               color: deds.length > 0 ? 'var(--danger)' : 'var(--success)',
             }}>
-              {deds.length > 0 ? `${deds.length} استقطاع مسجل` : 'لا توجد نفقات'}
+              {deds.length > 0 ? `${deds.length} استقطاع مسجل` : '--'}
             </span>
           </div>
 
@@ -721,7 +721,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                   <div>
                     <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--danger)' }}>{d.type || 'نفقة شرعية'}</div>
                     <div style={{ fontSize: 11, color: 'var(--ink-1)', marginTop: 2 }}>
-                      المستفيد: <strong style={{ color: 'var(--ink-0)' }}>{d.beneficiary || 'غير محدد'}</strong>
+                      المستفيد: <strong style={{ color: 'var(--ink-0)' }}>{d.beneficiary || '--'}</strong>
                     </div>
                     {d.department && <div style={{ fontSize: 10, color: 'var(--ink-4)' }}>الإدارة: {d.department}</div>}
                   </div>
@@ -761,7 +761,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             background: discs.length > 0 ? 'var(--warn-a2)' : 'var(--success-wash)',
             color: discs.length > 0 ? 'var(--warn)' : 'var(--success)',
           }}>
-            {discs.length > 0 ? `${discs.length} تنبيه مسجل` : 'لا توجد تنبيهات'}
+            {discs.length > 0 ? `${discs.length} تنبيه مسجل` : '--'}
           </span>
         </div>
 
@@ -914,7 +914,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                     </thead>
                     <tbody>
                       {sh.rows.map((r, ri) => (
-                        <tr key={ri}>{sh.headers.map((h) => (<td key={h} style={{ padding: '4px 8px', borderBottom: '1px solid var(--ink-wash-4)', whiteSpace: 'nowrap' }}>{r[h] === null || r[h] === undefined || String(r[h]).trim() === '' ? 'لا توجد قيمة مسجلة' : String(r[h])}</td>))}</tr>
+                        <tr key={ri}>{sh.headers.map((h) => (<td key={h} style={{ padding: '4px 8px', borderBottom: '1px solid var(--ink-wash-4)', whiteSpace: 'nowrap' }}>{cellText(r[h]) || '--'}</td>))}</tr>
                       ))}
                     </tbody>
                   </table>

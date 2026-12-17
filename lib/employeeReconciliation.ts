@@ -127,6 +127,8 @@ export interface WaradRow {
   supply_method?: string | null;
   job_title?: string | null;
   termination_reason?: string | null;
+  /** the row's company cell — a label, resolved to an account before it is used */
+  company_account?: string | null;
 }
 
 /** The row's own columns, shown on the search result as one card each. */
@@ -166,7 +168,7 @@ export async function loadWaradRows(nid: string | null): Promise<WaradRow[]> {
     const sb: any = supabaseService;
     const { data, error } = await sb
       .from('v_incoming_current')
-      .select('form_type, insurance_status, insurance_state, procedure_status, supply_status, activity_state, has_contradiction, contradiction_reason, record_date, subscription_start_date, subscription_end_date, crm_number, supply_method, job_title, termination_reason')
+      .select('form_type, insurance_status, insurance_state, procedure_status, supply_status, activity_state, has_contradiction, contradiction_reason, record_date, subscription_start_date, subscription_end_date, crm_number, supply_method, job_title, termination_reason, company_account')
       .eq('national_id', nid)
       .limit(50);
     if (error || !data) return [];
