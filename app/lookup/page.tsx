@@ -681,19 +681,19 @@ export default function LookupPage() {
         'الرقم القومي': c.national_id || 'لا توجد قيمة مسجلة',
         'الرقم التأميني': c.insurance_number || 'لا توجد قيمة مسجلة',
         'الوظيفة الحالية': c.job_title || 'لا توجد قيمة مسجلة',
-        'الوظيفة في التأمينات': c.insurance_job_title || 'لا توجد قيمة مسجلة',
+        'الوظيفة في التأمينات': c.insurance_job_title || '--',
         'الشركة': c.account_display?.status === 'conflict'
-          ? `غير محسوم (الدليل: ${c.account_display.masterCode || 'لا توجد قيمة مسجلة'} / الوارد: ${c.account_display.waradCode || 'لا توجد قيمة مسجلة'})`
-          : (c.company_account && c.company_account !== '—' ? c.company_account : 'لا توجد قيمة مسجلة'),
-        'أول ظهور مشترك': c.first_both_month || 'غير متوفر',
-        'أيام الحضور': c.attendance_days || 'لا توجد قيمة مسجلة',
+          ? `غير محسوم (الدليل: ${c.account_display.masterCode || '--'} / الوارد: ${c.account_display.waradCode || '--'})`
+          : (c.company_account && c.company_account !== '—' ? c.company_account : '--'),
+        'أول ظهور مشترك': c.first_both_month || '--',
+        'أيام الحضور': c.attendance_days || '--',
         'تاريخ بداية الاشتراك (س١)': s1Date,
         'تاريخ نهاية الاشتراك (س٦)': s6Date,
-        'رقم الهاتف': c.phone_number || 'لا توجد قيمة مسجلة',
-        'جاهزية س١': (s1OverrideFor(c) || c.s1_info?.status === 'calculated' || Boolean(c.s1_info?.recordedDate)) ? `جاهز (${s1OverrideFor(c)?.date || c.s1_info?.calculatedDate || c.s1_info?.recordedDate || ''})` : 'غير جاهز',
-        'جاهزية س٦': c.s6_info?.status === 'calculated' ? `جاهز س٦ (${c.s6_info?.calculatedDate || ''})` : (c.s6_info?.message || 'لا توجد قيمة مسجلة'),
-        'حالة التأمين': resolveChips({ resigned: c.has_resignation, resignationDate: c.resignation_date, insuranceStatus: c.insurance_status, insurance: c.insurance_state ? { state: c.insurance_state } : null }).insurance?.label || 'لا توجد قيمة مسجلة',
-        'حالة العمل': resolveChips({ resigned: c.has_resignation, resignationDate: c.resignation_date, activityText: c.status, activity: (c.activity_state === 'active' || c.activity_state === 'not_active' || c.activity_state === 'resigned') ? c.activity_state : activityFromText(c.status) }).activity?.label || 'لا توجد قيمة مسجلة',
+        'رقم الهاتف': c.phone_number || '--',
+        'جاهزية س١': (s1OverrideFor(c) || c.s1_info?.status === 'calculated' || Boolean(c.s1_info?.recordedDate)) ? `جاهز (${s1OverrideFor(c)?.date || c.s1_info?.calculatedDate || c.s1_info?.recordedDate || ''})` : '--',
+        'جاهزية س٦': c.s6_info?.status === 'calculated' ? `جاهز س٦ (${c.s6_info?.calculatedDate || ''})` : '--',
+        'حالة التأمين': resolveChips({ resigned: c.has_resignation, resignationDate: c.resignation_date, insuranceStatus: c.insurance_status, insurance: c.insurance_state ? { state: c.insurance_state } : null }).insurance?.label || '--',
+        'حالة العمل': resolveChips({ resigned: c.has_resignation, resignationDate: c.resignation_date, activityText: c.status, activity: (c.activity_state === 'active' || c.activity_state === 'not_active' || c.activity_state === 'resigned') ? c.activity_state : activityFromText(c.status) }).activity?.label || '--',
       };
     });
 
@@ -1535,7 +1535,7 @@ export default function LookupPage() {
                       const s1Supplied = !s1Ov && s1Info?.basis === 'supplied';
                       // No resignation record means no س6 date. The slot says that as a fact,
                       // never «مستمر».
-                      const s6Date = c.s6_info?.calculatedDate ? dmy(c.s6_info.calculatedDate) : (c.s6_info?.message || 'لا توجد قيمة مسجلة');
+                      const s6Date = c.s6_info?.calculatedDate ? dmy(c.s6_info.calculatedDate) : '--';
                       const isRowSelected = selectedCandidate && (
                         selectedCandidate.id === c.id ||
                         ((selectedCandidate.account_id ?? null) === (c.account_id ?? null) && (
@@ -1602,11 +1602,11 @@ export default function LookupPage() {
                             </div>
                             {c.account_display?.status === 'conflict' ? (
                               <span style={{ fontSize: 10, padding: '3px 8px', borderRadius: 6, fontWeight: 800, background: 'var(--warn-wash)', border: '1px solid var(--warn-a5)', color: 'var(--warn)' }}>
-                                غير محسوم: {c.account_display.masterCode || 'لا توجد قيمة مسجلة'} / {c.account_display.waradCode || 'لا توجد قيمة مسجلة'}
+                                غير محسوم: {c.account_display.masterCode || '--'} / {c.account_display.waradCode || '--'}
                               </span>
                             ) : c.company_account && c.company_account !== '—' ? (
                               <span className="badge-emerald" style={{ fontSize: 12, padding: '3px 8px', borderRadius: 6, fontWeight: 800, whiteSpace: 'nowrap' }}>
-                                Account: {c.account_name || c.company_account}
+                                الشركة: {c.account_name || c.company_account}
                               </span>
                             ) : null}
                             {c.record_kind === 'unlinked_payroll' && (
@@ -1732,7 +1732,7 @@ export default function LookupPage() {
                             <FieldCard label="الشركة">
                               {c.account_display?.status === 'conflict' ? (
                                 <span style={{ display: 'inline-block', fontSize: 11, padding: '3px 8px', borderRadius: 8, fontWeight: 800, lineHeight: 1.5, whiteSpace: 'normal', wordBreak: 'break-word', textAlign: 'center', background: 'var(--warn-wash)', border: '1px solid var(--warn-a5)', color: 'var(--warn)' }}>
-                                  غير محسوم: {c.account_display.masterCode || 'لا توجد قيمة مسجلة'}/{c.account_display.waradCode || 'لا توجد قيمة مسجلة'}
+                                  غير محسوم: {c.account_display.masterCode || '--'}/{c.account_display.waradCode || '--'}
                                 </span>
                               ) : c.company_account && c.company_account !== '—' ? (
                                 <span className="badge-emerald font-mono-pro" style={{ fontSize: 12, padding: '3px 10px', borderRadius: 8, fontWeight: 800, color: 'var(--ink-0)' }}>
@@ -1831,8 +1831,8 @@ export default function LookupPage() {
                               items={(() => {
                                 const f = c.warad_fields;
                                 const items: Array<{ label: string; value: string }> = [
-                                  { label: 'س١', value: c.warad_s1_date ? `${dmy(c.warad_s1_date)}` : 'غير موردة في أرقام وارد التأمين' },
-                                  { label: 'س٦', value: c.warad_s6_date ? `${dmy(c.warad_s6_date)}` : 'غير موردة في أرقام وارد التأمين' },
+                                  { label: 'س١', value: c.warad_s1_date ? `${dmy(c.warad_s1_date)}` : '--' },
+                                  { label: 'س٦', value: c.warad_s6_date ? `${dmy(c.warad_s6_date)}` : '--' },
                                 ];
                                 const push = (label: string, raw?: string | null) => {
                                   const v = String(raw ?? '').trim();
@@ -1988,7 +1988,7 @@ export default function LookupPage() {
                               )}
                               {details.accountDisplay?.status === 'conflict' ? (
                                 <span style={{ fontSize: 11, padding: '2px 9px', borderRadius: 7, fontWeight: 800, background: 'var(--warn-wash)', border: '1px solid var(--warn-a5)', color: 'var(--warn)' }}>
-                                  الشركة: غير محسوم — دليل: {details.accountDisplay.masterCode || 'لا توجد قيمة مسجلة'} / وارد: {details.accountDisplay.waradCode || 'لا توجد قيمة مسجلة'}
+                                  الشركة: غير محسوم — دليل: {details.accountDisplay.masterCode || '--'} / وارد: {details.accountDisplay.waradCode || '--'}
                                 </span>
                               ) : details.accountDisplay?.status === 'resolved' && details.accountDisplay.code ? (
                                 <span className="badge-emerald font-mono-pro" style={{ fontSize: 11, padding: '2px 9px', borderRadius: 7, fontWeight: 800 }}>
