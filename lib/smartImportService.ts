@@ -1052,7 +1052,9 @@ export async function importSheet(
           .order('id')
           .limit(limit);
         return (after ? q.gt('id', after) : q) as unknown as PromiseLike<{ data: EmployeeLookup[] | null; error: { message: string } | null }>;
-      });
+      // 250 rows a page: a page of 1,000 fat consolidated_data rows is itself
+      // heavy enough to hit the API's statement timeout on a 10k-row master.
+      }, 250);
     } catch (e) {
       return {
         success: false,
