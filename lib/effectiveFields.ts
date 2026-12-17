@@ -41,10 +41,9 @@ export type FieldSourcesMap = Record<string, EffectiveField>;
  * What the card needs to print one line under a value — and the value itself.
  *
  * effective_value is what the card MUST show: the manual edit when there is one,
- * otherwise the master value, otherwise the sheet's. Without it the card fell back
- * to whatever column it happened to read (the unified profile, the incoming row) and
- * printed the imported value under a «تعديل يدوي» line while the manual value was
- * different (found in the 2026-12-15 visual check).
+ * otherwise the sheet's value. **The master is not a display source** (Hassan,
+ * 2026-12-17): «الداتا كلها هتتسحب من المنقح» — a field whose only value sits in
+ * employees_master shows «--» with no source line, exactly like an empty cell.
  */
 export type FieldSourceView = {
   source_sheet: string | null;
@@ -54,15 +53,30 @@ export type FieldSourceView = {
   has_disagreement?: boolean;
 };
 
+/**
+ * An Excel default tab name is not a source a person can read. A payroll value
+ * imported from a workbook whose tab was called «Sheet1» is named «المرتبات»
+ * (Hassan, 2026-12-17: «مصدر الوظيفة بيطلع Sheet1»).
+ */
+function readableSheet(name: string | null | undefined): string | null {
+  const t = String(name ?? '').trim();
+  if (!t) return null;
+  if (/^(sheet\s*\d+|ورقة\s*\d+)$/i.test(t)) return 'المرتبات';
+  return t;
+}
+
 /** Compact form for the details payload: only what a card prints. */
 export function toFieldSourceView(fields: FieldSourcesMap): Record<string, FieldSourceView> {
   const out: Record<string, FieldSourceView> = {};
   for (const [name, f] of Object.entries(fields)) {
+    // The master is never a display source: the value a card shows comes from a
+    // sheet, and when no sheet carries one the field is empty.
+    const fromMaster = f.value_origin === 'master';
     out[name] = {
-      source_sheet: f.source_sheet,
+      source_sheet: readableSheet(fromMaster ? f.imported_sheet : f.source_sheet),
       is_manual: f.is_manual,
       imported_value: f.imported_value,
-      effective_value: f.effective_value,
+      effective_value: fromMaster ? f.imported_value : f.effective_value,
       has_disagreement: f.has_disagreement,
     };
   }

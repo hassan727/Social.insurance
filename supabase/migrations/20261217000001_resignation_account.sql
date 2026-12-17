@@ -37,8 +37,12 @@ update public.resignation_records r
 
 -- The uniqueness key now includes the account: one person, one resignation event,
 -- per account. A partial index leaves unattributed rows under the old rule.
+-- The uniqueness key on this table is a unique INDEX named
+-- uq_resignation_one_per_event (not a table constraint), so it is dropped as an
+-- index in both directions.
 alter table public.resignation_records
   drop constraint if exists uq_resignation_one_per_event;
+drop index if exists public.uq_resignation_one_per_event;
 
 create unique index if not exists uq_resignation_one_per_event_per_account
   on public.resignation_records (account_id, row_key)

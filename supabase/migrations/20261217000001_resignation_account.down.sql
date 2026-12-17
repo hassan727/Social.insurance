@@ -18,6 +18,9 @@ drop index if exists public.uq_resignation_one_per_event_unattributed;
 drop index if exists public.idx_resignation_account_nid;
 
 alter table public.resignation_records
+  drop constraint if exists uq_resignation_one_per_event;
+drop index if exists public.uq_resignation_one_per_event;
+alter table public.resignation_records
   add constraint uq_resignation_one_per_event unique (row_key);
 
 alter table public.resignation_records

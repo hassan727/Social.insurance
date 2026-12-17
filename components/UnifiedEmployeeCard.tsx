@@ -141,8 +141,10 @@ function CopyableBadge({ label, value, mono = false, accent, source }: { label: 
           </button>
         )}
       </div>
-      {/* An empty value has no source to name: the empty state is the message. */}
-      <FieldSourceLine source={str ? source : null} />
+      {/* The source is named even when the value is empty (Hassan, 2026-12-17):
+          a «--» with the sheet under it says «this sheet has nothing», which is a
+          fact about that sheet; a «--» alone says nothing at all. */}
+      <FieldSourceLine source={source} />
       {source?.has_disagreement && label === 'رقم الهاتف' && (
         <div style={{ color: 'var(--warn)', marginTop: 3, fontSize: 11 }}>أرقام الهاتف مختلفة بين Database وNew</div>
       )}
@@ -196,7 +198,14 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
   const insAction = insRec?.movement ? `تم توريد ${insRec.movement}` : '--';
   const insSource = insRec?.sourceLabel ? { source_sheet: insRec.sourceLabel } : null;
   const companySource = u?.companySource ? { source_sheet: u.companySource } : null;
-  const payrollActivity = eff('payroll_activity');
+  // The activity word: the payroll sheet's own status cell when it has one, else
+  // the state the rule computed from his own account's payroll months — a sheet
+  // fact either way, never the stored master status (Hassan, 2026-12-17).
+  const activityState = details.activity?.state;
+  const activityWord = activityState === 'active' ? 'Active'
+    : activityState === 'not_active' ? 'Not active'
+    : activityState === 'resigned' ? 'استقالة' : '';
+  const payrollActivity = eff('payroll_activity', activityWord);
   const completeness = arch?.completenessScore ?? 0;
   const scoreColor = completeness >= 80 ? 'var(--success)' : completeness >= 50 ? 'var(--warn)' : 'var(--danger)';
 
@@ -488,7 +497,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             <PhoneLines phones={details.phones} fallback={eff('phone_number', u?.phoneNumber) as string} />
           </div>
           <CopyableBadge label="العنوان" value={eff('address', u?.address)} source={src('address')} />
-          <CopyableBadge label="الحالة الوظيفية (حسب المرتبات)" value={payrollActivity} source={src('payroll_activity')} />
+          <CopyableBadge label="الحالة الوظيفية (حسب المرتبات)" value={payrollActivity} source={src('payroll_activity') || { source_sheet: 'المرتبات' }} />
           <CopyableBadge label="الملاحظات الإدارية" value={u?.notes} source={TAB_SOURCE.database} />
         </div>
       </div>
@@ -832,6 +841,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                   <div className="font-mono-pro" style={{ fontSize: 12, fontWeight: 800, color: 'var(--ink-0)', overflowWrap: 'anywhere' }}>
                     {cellText(raw ? (details.incomingInsurance.record?.raw_data as Record<string, unknown> | undefined)?.[raw] : details.incomingInsurance.record?.[field as string]) || '--'}
                   </div>
+                  <div style={{ fontSize: 9, color: 'var(--ink-4)', marginTop: 2 }}>ارقام وارد التامين</div>
                 </div>
               ))}
             </div>
@@ -853,6 +863,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                   <div className="font-mono-pro" style={{ fontSize: 12, fontWeight: 800, color: 'var(--ink-0)', overflowWrap: 'anywhere' }}>
                     {workInsuranceCell(workIns, key) || '--'}
                   </div>
+                  <div style={{ fontSize: 9, color: 'var(--ink-4)', marginTop: 2 }}>شغل تامينات</div>
                 </div>
               ))}
             </div>

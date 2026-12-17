@@ -2019,10 +2019,11 @@ export async function getEmployeeFullDetails(params: {
   const unifiedProfile: UnifiedEmployeeProfile = {
     found: Boolean(masterEmp || allSheetRecords.length > 0 || incomingRecord),
     masterId: masterEmp?.id as string || null,
-    // The master is the settled account; the warad company cell is a label from its tab.
-    companyAccount: (masterEmp?.company_account as string) || (incomingRecord?.company_account as string) || (requestedAccount && requestedAccount !== '—' ? requestedAccount : null), // no default: unknown stays unknown
-    companySource: masterEmp?.company_account ? 'السجل الأساسي للموظف'
-      : incomingRecord?.company_account ? 'أرقام وارد التأمينات' : null,
+    // The company comes from the sheets, never from the master (Hassan, 2026-12-17):
+    // the warad row's own company cell first, then the account the monthly rows
+    // resolved. No master value, and no «السجل الأساسي للموظف» line under it.
+    companyAccount: (incomingRecord?.company_account as string) || (requestedAccount && requestedAccount !== '—' ? requestedAccount : null), // no default: unknown stays unknown
+    companySource: incomingRecord?.company_account ? 'ارقام وارد التامين' : null,
     employeeCode: cleanDbCode || targetCode,
     employeeName: cleanDbName || (masterEmp?.employee_name as string) || targetName,
     nationalId: cleanDbNid || targetNid,
@@ -2403,10 +2404,14 @@ export async function getEmployeeFullDetails(params: {
       },
       company_account: companyAccount || (masterEmp?.company_account as string) || null,
     },
+    // The stored master status is not a display source (Hassan, 2026-12-17): the
+    // card's activity and insurance words come from the sheets. It stays in the
+    // payload as null so a screen that still reads it shows «--», not «استقالة»
+    // written months ago.
     masterStatus: {
-      value: (masterEmp?.current_status as string) || null,
-      insuranceValue: (masterEmp?.insurance_status as string) || null,
-      source: 'employees_master',
+      value: null,
+      insuranceValue: null,
+      source: 'employees_master (لا يُعرض)',
     },
     national_id_check: checkNationalId(hasValidNid ? cleanNid : (national_id || null)),
     // Where the displayed number came from, and what was left out of it. The card
