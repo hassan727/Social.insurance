@@ -61,3 +61,26 @@ export async function fetchAllRowsParallel<T>(
   await Promise.all(Array.from({ length: Math.min(concurrency, starts.length) }, worker));
   return head.concat(pages.flat());
 }
+
+// Keyset paging: the next page starts AFTER the last id read, never at an offset.
+// Offset paging re-scans everything before the page, so a table whose rows carry
+// big jsonb columns times the API out as it grows; keyset paging reads an index
+// range and stays flat. Same contract: it fails loudly instead of returning part.
+export async function fetchAllRowsByKey<T extends { id: string }>(
+  buildPage: (after: string | null, limit: number) => PromiseLike<PageResult<T>>,
+  pageSize = 1000
+): Promise<T[]> {
+  const all: T[] = [];
+  let after: string | null = null;
+  for (;;) {
+    const { data, error } = await buildPage(after, pageSize);
+    if (error) throw new Error(`paged read failed after ${after ?? 'the start'}: ${error.message}`);
+    const rows = data || [];
+    all.push(...rows);
+    if (rows.length < pageSize) break;
+    const last = rows[rows.length - 1].id;
+    if (!last) throw new Error('paged read: a full page carried no id to continue from');
+    after = last;
+  }
+  return all;
+}

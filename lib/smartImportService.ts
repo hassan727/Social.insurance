@@ -8,7 +8,7 @@ import { supabaseService } from './supabaseServer';
 import { accountIdOfText } from './accountIdResolver';
 import { storeExactTab } from './exactSheetStore';
 import type { WriteTally } from './dryRunClient';
-import { fetchAllRows } from './pagedSelect';
+import { fetchAllRows, fetchAllRowsByKey } from './pagedSelect';
 import * as XLSX from 'xlsx';
 import { checkNationalId } from '@/lib/nationalId';
 import { resolveNationalIdForRow, type NationalIdResolution } from '@/lib/nationalIdResolution';
@@ -1045,13 +1045,14 @@ export async function importSheet(
     // duplicates, so we never continue on a partial view.
     let existingEmps: EmployeeLookup[];
     try {
-      existingEmps = await fetchAllRows<EmployeeLookup>((from, to) =>
-        db
+      existingEmps = await fetchAllRowsByKey<EmployeeLookup>((after, limit) => {
+        const q = db
           .from('employees_master')
           .select('id, company_account, account_id, employee_code, national_id, employee_name, insurance_number, consolidated_data, account_employee_uid, person_uid, operating_no')
           .order('id')
-          .range(from, to) as unknown as PromiseLike<{ data: EmployeeLookup[] | null; error: { message: string } | null }>
-      );
+          .limit(limit);
+        return (after ? q.gt('id', after) : q) as unknown as PromiseLike<{ data: EmployeeLookup[] | null; error: { message: string } | null }>;
+      });
     } catch (e) {
       return {
         success: false,
