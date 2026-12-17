@@ -1196,10 +1196,12 @@ async function scopeResignationRows(
   if (!rows.length) return rows;
   if (accountId === null) return [];
   const importIds = [...new Set(rows.map((r) => String(r.import_id ?? '')).filter(Boolean))];
-  const files = new Map<string, string | null>();
+  const files = new Map<string, { fileName: string | null; accountId: number | null }>();
   if (importIds.length) {
-    const { data } = await supabaseService.from('import_logs').select('id, file_name').in('id', importIds);
-    for (const l of (data || []) as Array<{ id: string; file_name: string | null }>) files.set(String(l.id), l.file_name ?? null);
+    const { data } = await supabaseService.from('import_logs').select('id, file_name, account_id').in('id', importIds);
+    for (const l of (data || []) as Array<{ id: string; file_name: string | null; account_id: number | null }>) {
+      files.set(String(l.id), { fileName: l.file_name ?? null, accountId: l.account_id ?? null });
+    }
   }
   return rowsForAccount(rows, accountId, files);
 }

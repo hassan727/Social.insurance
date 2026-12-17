@@ -42,11 +42,13 @@ export type Activity = {
  * A row whose import is missing here stays unattributed and decides nothing.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function loadResignationImportFiles(sb: any): Promise<Map<string, string | null>> {
-  const out = new Map<string, string | null>();
+async function loadResignationImportFiles(sb: any): Promise<Map<string, { fileName: string | null; accountId: number | null }>> {
+  const out = new Map<string, { fileName: string | null; accountId: number | null }>();
   try {
-    const { data } = await sb.from('import_logs').select('id, file_name').eq('source_type', 'res');
-    for (const l of (data || []) as Array<{ id: string; file_name: string | null }>) out.set(String(l.id), l.file_name ?? null);
+    const { data } = await sb.from('import_logs').select('id, file_name, account_id').eq('source_type', 'res');
+    for (const l of (data || []) as Array<{ id: string; file_name: string | null; account_id: number | null }>) {
+      out.set(String(l.id), { fileName: l.file_name ?? null, accountId: l.account_id ?? null });
+    }
   } catch {
     /* nothing readable: every resignation row is unattributed and marks nobody resigned */
   }

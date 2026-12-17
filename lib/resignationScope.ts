@@ -33,9 +33,24 @@ export function normNid(value: unknown): string {
 export function resignationAccountOfFile(fileName: unknown): number | null {
   const t = String(fileName ?? '').toUpperCase();
   if (!t) return null;
-  if (t.includes('MODERN')) return MODERN_ACCOUNT_ID;
-  if (t.includes('EGYPT') || t.includes('GAS')) return GAS_ACCOUNT_ID;
+  if (t.includes('MODERN') || t.includes('مودرن')) return MODERN_ACCOUNT_ID;
+  if (t.includes('EGYPT') || t.includes('GAS') || t.includes('غاز')) return GAS_ACCOUNT_ID;
   return null;
+}
+
+/** What one RES. import is known by: its file name and, when the import recorded it, its account. */
+export type ResignationImport = { fileName?: string | null; accountId?: number | null } | string | null;
+
+/**
+ * The account a RES. import speaks for: the account recorded on the import when
+ * there is one, else the account its file names. Null = it speaks for nobody.
+ */
+export function resignationAccountOfImport(entry: ResignationImport | undefined): number | null {
+  if (entry === undefined || entry === null) return null;
+  if (typeof entry === 'string') return resignationAccountOfFile(entry);
+  const recorded = entry.accountId;
+  if (typeof recorded === 'number' && Number.isInteger(recorded) && recorded > 0) return recorded;
+  return resignationAccountOfFile(entry.fileName);
 }
 
 export type ResignationRow = {
@@ -63,7 +78,7 @@ export type ResignationsByAccount = {
  */
 export function groupResignationsByAccount(
   rows: ResignationRow[],
-  fileOfImport: Map<string, string | null>
+  fileOfImport: Map<string, ResignationImport>
 ): ResignationsByAccount {
   const byAccount = new Map<number, Set<string>>();
   const rawByAccount = new Map<number, Array<{ national_id: string; resignation_date: string | null }>>();
@@ -74,7 +89,7 @@ export function groupResignationsByAccount(
     const nid = normNid(r?.national_id);
     if (!nid) continue;
     allNids.add(nid);
-    const account = resignationAccountOfFile(fileOfImport.get(String(r?.import_id ?? '')));
+    const account = resignationAccountOfImport(fileOfImport.get(String(r?.import_id ?? '')));
     if (account === null) {
       unattributed++;
       continue;
@@ -129,8 +144,8 @@ function isoOf(raw: unknown): string | null {
 export function rowsForAccount<T extends ResignationRow>(
   rows: T[],
   accountId: number | null,
-  fileOfImport: Map<string, string | null>
+  fileOfImport: Map<string, ResignationImport>
 ): T[] {
   if (accountId === null) return [];
-  return rows.filter((r) => resignationAccountOfFile(fileOfImport.get(String(r?.import_id ?? ''))) === accountId);
+  return rows.filter((r) => resignationAccountOfImport(fileOfImport.get(String(r?.import_id ?? ''))) === accountId);
 }
