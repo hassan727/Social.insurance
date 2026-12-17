@@ -63,8 +63,9 @@ export function resignationDateByNid(
   return out;
 }
 
-/** The red resignation badge: «استقالة», with the sheet's date when it records one. */
-export function resignationChipLabel(dateIso?: string | null): string {
-  const dmy = sheetDateDmy(dateIso);
-  return dmy ? `استقالة ${dmy}` : 'استقالة';
+/** The red resignation badge: one word, «استقالة», and nothing after it.
+ *  Hassan, 2026-12-17: «كلمه واحده فقط تكفي استقاله». The sheet's date never rides
+ *  along in the label; the date has its own field wherever it is needed. */
+export function resignationChipLabel(_dateIso?: string | null): string {
+  return 'استقالة';
 }

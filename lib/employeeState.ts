@@ -75,3 +75,13 @@ export const chipColors: Record<Tone, { fg: string; bg: string; border: string }
   success: { fg: 'var(--success)', bg: 'var(--success-a13)', border: 'var(--success-a4)' },
   neutral: { fg: 'var(--ink-3)', bg: 'var(--ink-wash-4)', border: 'var(--ink-wash-6)' },
 };
+
+/** Whole-card status colour (Hassan, 2026-12-17): a resigned employee's card and a
+ *  Not active employee's card are red end to end — background, border and text —
+ *  not a strip or a chip inside a normal card, so the eye catches them at once.
+ *  The words stay the approved ones: «استقالة» and «Not active». */
+export const DANGER_CARD_CLASS = 'card-status-danger';
+
+export function isDangerCard(input: { resigned?: boolean | null; activity?: Activity | null }): boolean {
+  return !!input.resigned || input.activity === 'resigned' || input.activity === 'not_active';
+}
