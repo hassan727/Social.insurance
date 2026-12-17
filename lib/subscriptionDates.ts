@@ -307,18 +307,19 @@ export function computeS6Date(
     return {
       ...base,
       calculatedDate: null,
-      formula: 'لا توجد قيمة مسجلة',
+      formula: '--',
       status: isActive ? 'active' : 'no_resignation',
-      // No resignation record means no س6 date, and the slot says only that. It never
-      // claims «مستمر»: absence from the resignation sheet is not proof of continuity.
-      message: 'لا توجد استقالة مسجلة',
+      // No resignation record means no س6 date, and the slot stays empty: «--», not a
+      // sentence (Hassan, 2026-12-17). It never claims «مستمر»: absence from the
+      // resignation sheet is not proof of continuity.
+      message: '--',
     };
   }
   if (!month || !attended || !daysInMonth) {
     return {
       ...base,
       calculatedDate: null,
-      formula: 'لا توجد قيمة مسجلة',
+      formula: '--',
       status: 'insufficient_data',
       message: 'لا توجد أيام حضور في آخر شهر فيه مرتبات وتأمينات',
     };

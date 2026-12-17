@@ -63,8 +63,14 @@ export function resignationDateByNid(
   return out;
 }
 
-/** The red resignation badge: «استقالة», with the sheet's date when it records one. */
-export function resignationChipLabel(dateIso?: string | null): string {
-  const dmy = sheetDateDmy(dateIso);
-  return dmy ? `استقالة ${dmy}` : 'استقالة';
+/**
+ * The resignation badge: the word «استقالة» and nothing else.
+ *
+ * Hassan, 2026-12-17: the card says «استقالة» in one word — no date, no type, no
+ * last working day appended to it. The date is still kept in the record and read
+ * by the س٦ calculation; it is just not part of the label. A row carrying only a
+ * national id is a resignation on its own, so the label never depends on a date.
+ */
+export function resignationChipLabel(_dateIso?: string | null): string {
+  return 'استقالة';
 }

@@ -2,7 +2,9 @@
  * The approved UI dictionary — one place for the words the screens use.
  *
  * Hassan approved it on 2026-12-15 with three limits:
- *   1. «الكود» stays as it is: there is no «الرقم الوظيفي».
+ *   1. The employee's code is named «الرقم الوظيفي» (2026-12-17, replacing the
+ *      2026-12-15 wording «الكود»). The system's own unique number stays
+ *      «الرقم الموحد»: the two never mix.
  *   2. The source line under a value is the sheet name only, in English exactly
  *      as the sheet spells it (Database, Social.insurance, Medical …): no column
  *      name, no translation.
@@ -13,8 +15,8 @@
  */
 
 export const TERMS = {
-  /** the employee's performance code — always «الكود» */
-  code: 'الكود',
+  /** the employee's performance code — «الرقم الوظيفي» (Hassan, 2026-12-17) */
+  code: 'الرقم الوظيفي',
   /** employees_master, as the user sees it */
   master: 'السجل الأساسي للموظف',
   /** the insurance print */
@@ -47,12 +49,13 @@ export function sourceLine(sheetName: string | null | undefined): string {
  */
 export const LATIN_WORDS_ARE_FINE = true;
 
-/** Words that must not appear in a user-facing string any more. */
+/** Words that must not appear in a user-facing string any more.
+ * «الكود» is not on this list: it is the tab's own column header in «ارقام وارد
+ * التأمين», and the card shows that tab's columns verbatim (Hassan, 2026-12-17). */
 export const BANNED_TERMS = [
   'الماستر',
   'كود الأداء',
   'كود الموظف',
-  'الرقم الوظيفي',
   'برنت',
   'مهنة التأمينات',
   'شيت',

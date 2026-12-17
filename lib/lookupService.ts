@@ -6,6 +6,7 @@ import { canonicalizeRow, baseSheetName, buildEmployeeSheetViews, displayPhone, 
 import { loadPhonesForPerson, type PhoneValue } from './employeeContacts';
 import { resolveAccountRecord } from '@/lib/accountResolver';
 import { addAccountToPersonContext, computeActivity, loadActivityContext, loadActivityContextForPeople, type ActivityInput } from '@/lib/activityStatus';
+import { rowsForAccount } from '@/lib/resignationScope';
 import { resignationDateOf } from '@/lib/sheetDates';
 import { checkNationalId } from '@/lib/nationalId';
 import { resolveNationalIdForRow, type NationalIdResolution, type NationalIdCandidate } from '@/lib/nationalIdResolution';
@@ -379,10 +380,9 @@ async function enrichPersonDrafts(
           // Fetch resignation records
           supabaseService
             .from('resignation_records')
-            .select('resignation_date, resignation_type, last_working_day')
+            .select('resignation_date, resignation_type, last_working_day, import_id')
             .or(orClause)
-            .limit(1)
-            .maybeSingle(),
+            .limit(10),
 
           // Fetch from employees_master
           supabaseService
@@ -479,7 +479,13 @@ async function enrichPersonDrafts(
 
         const payrolls = payData.data || [];
         const insurances = miData.data || [];
-        const resRec = resData.data;
+        // A resignation row speaks only for the account whose RES. sheet it came
+        // from (Hassan, 2026-12-17): a Gas person with a row in Modern's sheet is
+        // not resigned. The row carries no account of its own; its import does.
+        const resRec = (await scopeResignationRows(
+          ((resData.data || []) as Record<string, unknown>[]),
+          decidedAcc?.id ?? null
+        ))[0] ?? null;
 
         // Check resignation
         if (resRec) {
@@ -1177,6 +1183,28 @@ async function hasDataOfNid(nid: string): Promise<boolean> {
 
 
 /**
+ * Keep only the resignation rows that may speak about this person's account.
+ *
+ * A row carries no account of its own; the import it came from does (the file the
+ * account's RES. sheet was uploaded from). With no resolved account nothing is
+ * kept: another account's row must never reach the card.
+ */
+async function scopeResignationRows(
+  rows: Record<string, unknown>[],
+  accountId: number | null
+): Promise<Record<string, unknown>[]> {
+  if (!rows.length) return rows;
+  if (accountId === null) return [];
+  const importIds = [...new Set(rows.map((r) => String(r.import_id ?? '')).filter(Boolean))];
+  const files = new Map<string, string | null>();
+  if (importIds.length) {
+    const { data } = await supabaseService.from('import_logs').select('id, file_name').in('id', importIds);
+    for (const l of (data || []) as Array<{ id: string; file_name: string | null }>) files.set(String(l.id), l.file_name ?? null);
+  }
+  return rowsForAccount(rows, accountId, files);
+}
+
+/**
  * Every id the same performance code carries, from the sources that hold both,
  * resolved into one answer (Hassan, 2026-12-15). Read-only: nothing is written.
  */
@@ -1427,6 +1455,12 @@ export async function getEmployeeFullDetails(params: {
   else if (masterAccountId !== null) resolvedAccountId = masterAccountId;
   else if (waradAccountId !== null) resolvedAccountId = waradAccountId;
   else if (requestedAccountId !== null) resolvedAccountId = requestedAccountId;
+
+  // A resignation row speaks only for the account whose RES. sheet it came from
+  // (Hassan, 2026-12-17). The row carries no account of its own; the import it came
+  // from does. Before this, a Gas person with a row in Modern's sheet showed
+  // «سبب انتهاء الخدمة = استقالة» although his own sheet has no row for him.
+  resignationRecords = await scopeResignationRows(resignationRecords, resolvedAccountId);
 
   if (resolvedAccountId !== null) {
     const others: string[] = [];
