@@ -1143,7 +1143,11 @@ export async function importSheet(
     const isOfficialPrintSheet = normSheet.includes('بيان التأمينات الاجتماعية');
     const isIncomingSheet = isOfficialPrintSheet || normSheet.includes('وارد') || normSheet.includes('ارقاموارد') || normSheet === 'socialinsurance';
     const isResignationSheet = normSheet.includes('res') || normSheet.includes('استقال');
-    const isMonthlyWorkSheet = normSheet.includes('شغلتامينات') || normSheet.includes('مرتبات') || normSheet.includes('رواتب') || normSheet.includes('payroll') || normSheet.includes('اجور');
+    // «شغل تامينات» is NOT a payroll source (Hassan, 2026-12-17): its «شهر 1..12»
+    // columns describe insurance work, and reading them as payroll months
+    // fabricated monthly_payroll/monthly_insurance rows for that tab. Only the
+    // payroll tabs feed the monthly bridge.
+    const isMonthlyWorkSheet = normSheet.includes('مرتبات') || normSheet.includes('رواتب') || normSheet.includes('payroll') || normSheet.includes('اجور');
 
     const incomingBatch: IncomingInsertRow[] = [];
     const resignationBatch: ResignationInsertRow[] = [];
