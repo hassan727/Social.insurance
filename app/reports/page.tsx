@@ -1591,7 +1591,7 @@ export default function ReportsPage() {
                         padding: '10px 14px', fontWeight: 700,
                         color: data.monthComparison.diffEmployees >= 0 ? 'var(--success)' : 'var(--danger)'
                       }}>
-                        {data.monthComparison.hasPreviousData ? (data.monthComparison.diffEmployees >= 0 ? `+${data.monthComparison.diffEmployees}` : data.monthComparison.diffEmployees) : 'لا توجد قيمة مسجلة'}
+                        {data.monthComparison.hasPreviousData ? (data.monthComparison.diffEmployees >= 0 ? `+${data.monthComparison.diffEmployees}` : data.monthComparison.diffEmployees) : '--'}
                       </td>
                       <td style={{ padding: '10px 14px', color: 'var(--ink-4)' }}>
                         {data.monthComparison.hasPreviousData
@@ -1603,7 +1603,7 @@ export default function ReportsPage() {
                     <tr style={{ borderBottom: '1px solid var(--slate-a08)' }}>
                       <td style={{ padding: '10px 14px', color: 'var(--ink-0)', fontWeight: 600 }}>إجمالي الأجر التأميني (ج.م)</td>
                       <td style={{ padding: '10px 14px', color: 'var(--ink-3)' }}>
-                        {data.monthComparison.hasPreviousData ? `${data.monthComparison.previousInsWage.toLocaleString('en-US')} ج.م` : 'لا توجد قيمة مسجلة'}
+                        {data.monthComparison.hasPreviousData ? `${data.monthComparison.previousInsWage.toLocaleString('en-US')} ج.م` : '--'}
                       </td>
                       <td style={{ padding: '10px 14px', color: 'var(--primary)', fontWeight: 700 }}>
                         {data.monthComparison.currentInsWage.toLocaleString('en-US')} ج.م
@@ -1612,19 +1612,19 @@ export default function ReportsPage() {
                         padding: '10px 14px', fontWeight: 700,
                         color: data.monthComparison.diffInsWage >= 0 ? 'var(--success)' : 'var(--danger)'
                       }}>
-                        {data.monthComparison.hasPreviousData ? (data.monthComparison.diffInsWage >= 0 ? `+${data.monthComparison.diffInsWage.toLocaleString('en-US')}` : data.monthComparison.diffInsWage.toLocaleString('en-US')) : 'لا توجد قيمة مسجلة'}
+                        {data.monthComparison.hasPreviousData ? (data.monthComparison.diffInsWage >= 0 ? `+${data.monthComparison.diffInsWage.toLocaleString('en-US')}` : data.monthComparison.diffInsWage.toLocaleString('en-US')) : '--'}
                       </td>
                       <td style={{ padding: '10px 14px', color: 'var(--ink-4)' }}>
                         {data.monthComparison.hasPreviousData
                           ? (data.monthComparison.diffInsWage >= 0 ? `زيادة في كتلة الأجور التأمينية` : `انخفاض في كتلة الأجور`)
-                          : 'لا توجد قيمة مسجلة'}
+                          : '--'}
                       </td>
                     </tr>
 
                     <tr style={{ borderBottom: '1px solid var(--slate-a08)' }}>
                       <td style={{ padding: '10px 14px', color: 'var(--ink-0)', fontWeight: 600 }}>حصة صاحب العمل{pctLabel(rules?.employerShare)}</td>
                       <td style={{ padding: '10px 14px', color: 'var(--ink-3)' }}>
-                        {data.monthComparison.hasPreviousData ? `${data.monthComparison.previousEmployer1875.toLocaleString('en-US')} ج.م` : 'لا توجد قيمة مسجلة'}
+                        {data.monthComparison.hasPreviousData ? `${data.monthComparison.previousEmployer1875.toLocaleString('en-US')} ج.م` : '--'}
                       </td>
                       <td style={{ padding: '10px 14px', color: 'var(--info)', fontWeight: 700 }}>
                         {data.monthComparison.currentEmployer1875.toLocaleString('en-US')} ج.م
@@ -1633,19 +1633,19 @@ export default function ReportsPage() {
                         padding: '10px 14px', fontWeight: 700,
                         color: data.monthComparison.diffEmployer1875 >= 0 ? 'var(--success)' : 'var(--danger)'
                       }}>
-                        {data.monthComparison.hasPreviousData ? (data.monthComparison.diffEmployer1875 >= 0 ? `+${data.monthComparison.diffEmployer1875.toLocaleString('en-US')}` : data.monthComparison.diffEmployer1875.toLocaleString('en-US')) : 'لا توجد قيمة مسجلة'}
+                        {data.monthComparison.hasPreviousData ? (data.monthComparison.diffEmployer1875 >= 0 ? `+${data.monthComparison.diffEmployer1875.toLocaleString('en-US')}` : data.monthComparison.diffEmployer1875.toLocaleString('en-US')) : '--'}
                       </td>
                       <td style={{ padding: '10px 14px', color: 'var(--ink-4)' }}>
                         {data.monthComparison.hasPreviousData
                           ? (data.monthComparison.diffEmployer1875 >= 0 ? `زيادة في التزام الشركة الشهري` : `انخفاض في التزام الشركة`)
-                          : 'لا توجد قيمة مسجلة'}
+                          : '--'}
                       </td>
                     </tr>
 
                     <tr style={{ borderBottom: '1px solid var(--slate-a08)' }}>
                       <td style={{ padding: '10px 14px', color: 'var(--ink-0)', fontWeight: 600 }}>حصة العامل المستقطعة (11%)</td>
                       <td style={{ padding: '10px 14px', color: 'var(--ink-3)' }}>
-                        {data.monthComparison.hasPreviousData ? `${data.monthComparison.previousWorker11.toLocaleString('en-US')} ج.م` : 'لا توجد قيمة مسجلة'}
+                        {data.monthComparison.hasPreviousData ? `${data.monthComparison.previousWorker11.toLocaleString('en-US')} ج.م` : '--'}
                       </td>
                       <td style={{ padding: '10px 14px', color: 'var(--ink-2)', fontWeight: 700 }}>
                         {data.monthComparison.currentWorker11.toLocaleString('en-US')} ج.م
@@ -1654,19 +1654,19 @@ export default function ReportsPage() {
                         padding: '10px 14px', fontWeight: 700,
                         color: data.monthComparison.diffWorker11 >= 0 ? 'var(--success)' : 'var(--danger)'
                       }}>
-                        {data.monthComparison.hasPreviousData ? (data.monthComparison.diffWorker11 >= 0 ? `+${data.monthComparison.diffWorker11.toLocaleString('en-US')}` : data.monthComparison.diffWorker11.toLocaleString('en-US')) : 'لا توجد قيمة مسجلة'}
+                        {data.monthComparison.hasPreviousData ? (data.monthComparison.diffWorker11 >= 0 ? `+${data.monthComparison.diffWorker11.toLocaleString('en-US')}` : data.monthComparison.diffWorker11.toLocaleString('en-US')) : '--'}
                       </td>
                       <td style={{ padding: '10px 14px', color: 'var(--ink-4)' }}>
                         {data.monthComparison.hasPreviousData
                           ? (data.monthComparison.diffWorker11 >= 0 ? `زيادة استقطاعات العاملين` : `انخفاض استقطاعات العاملين`)
-                          : 'لا توجد قيمة مسجلة'}
+                          : '--'}
                       </td>
                     </tr>
 
                     <tr style={{ borderBottom: '1px solid var(--slate-a08)', background: 'var(--sky-a05)' }}>
                       <td style={{ padding: '10px 14px', color: 'var(--info)', fontWeight: 800 }}>إجمالي المطالبة التأمينية (29.75%)</td>
                       <td style={{ padding: '10px 14px', color: 'var(--ink-3)', fontWeight: 700 }}>
-                        {data.monthComparison.hasPreviousData ? `${data.monthComparison.previousTotal2975.toLocaleString('en-US')} ج.م` : 'لا توجد قيمة مسجلة'}
+                        {data.monthComparison.hasPreviousData ? `${data.monthComparison.previousTotal2975.toLocaleString('en-US')} ج.م` : '--'}
                       </td>
                       <td style={{ padding: '10px 14px', color: 'var(--warn)', fontWeight: 800 }}>
                         {data.monthComparison.currentTotal2975.toLocaleString('en-US')} ج.م
@@ -1675,18 +1675,18 @@ export default function ReportsPage() {
                         padding: '10px 14px', fontWeight: 800,
                         color: data.monthComparison.diffTotal2975 >= 0 ? 'var(--info)' : 'var(--warn)'
                       }}>
-                        {data.monthComparison.hasPreviousData ? (data.monthComparison.diffTotal2975 >= 0 ? `+${data.monthComparison.diffTotal2975.toLocaleString('en-US')}` : data.monthComparison.diffTotal2975.toLocaleString('en-US')) : 'لا توجد قيمة مسجلة'}
+                        {data.monthComparison.hasPreviousData ? (data.monthComparison.diffTotal2975 >= 0 ? `+${data.monthComparison.diffTotal2975.toLocaleString('en-US')}` : data.monthComparison.diffTotal2975.toLocaleString('en-US')) : '--'}
                       </td>
                       <td style={{ padding: '10px 14px', color: 'var(--info)', fontWeight: 600 }}>
                         {data.monthComparison.hasPreviousData
                           ? (data.monthComparison.diffTotal2975 >= 0 ? `صافي الفارق بالزيادة في إجمالي الشيك/المطالبة` : `صافي الفارق بالنقص في إجمالي الشيك/المطالبة`)
-                          : 'لا توجد قيمة مسجلة'}
+                          : '--'}
                       </td>
                     </tr>
 
                     <tr style={{ borderBottom: '1px solid var(--slate-a08)' }}>
                       <td style={{ padding: '10px 14px', color: 'var(--success)', fontWeight: 600 }}>حركة المعينين الجدد المضافين للتأمينات</td>
-                      <td style={{ padding: '10px 14px', color: 'var(--ink-4)' }}>لا توجد قيمة مسجلة</td>
+                      <td style={{ padding: '10px 14px', color: 'var(--ink-4)' }}>--</td>
                       <td style={{ padding: '10px 14px', color: 'var(--success)', fontWeight: 700 }}>{data.monthComparison.newHiresCount} موظف جديد</td>
                       <td style={{ padding: '10px 14px', color: 'var(--success)', fontWeight: 700 }}>+{data.monthComparison.newHiresCount}</td>
                       <td style={{ padding: '10px 14px', color: 'var(--ink-4)' }}>موظفون دخلوا كشف التأمينات هذا الشهر لأول مرة أو بعد انقطاع</td>
@@ -1694,7 +1694,7 @@ export default function ReportsPage() {
 
                     <tr>
                       <td style={{ padding: '10px 14px', color: 'var(--danger)', fontWeight: 600 }}>حركة الاستبعادات (المنتهية خدمتهم)</td>
-                      <td style={{ padding: '10px 14px', color: 'var(--ink-4)' }}>لا توجد قيمة مسجلة</td>
+                      <td style={{ padding: '10px 14px', color: 'var(--ink-4)' }}>--</td>
                       <td style={{ padding: '10px 14px', color: 'var(--danger)', fontWeight: 700 }}>{data.monthComparison.terminatedCount} موظف مستبعد</td>
                       <td style={{ padding: '10px 14px', color: 'var(--danger)', fontWeight: 700 }}>-{data.monthComparison.terminatedCount}</td>
                       <td style={{ padding: '10px 14px', color: 'var(--ink-4)' }}>موظفون تواجدوا في الشهر السابق وخرجوا من كشف التأمينات هذا الشهر</td>

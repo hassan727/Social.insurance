@@ -179,14 +179,14 @@ export default function DataCheckPage() {
                 {shown.map((r, i) => (
                   <tr key={`${r.table}-${r.national_id}-${r.year}-${r.month}-${r.column}-${i}`} style={{ borderTop: '1px solid var(--line-1)' }}>
                     <td style={td}>{r.account_label}</td>
-                    <td style={{ ...td, whiteSpace: 'nowrap' }} className="font-mono-pro">{r.year ? `${r.month}/${r.year}` : 'لا توجد قيمة مسجلة'}</td>
-                    <td style={{ ...td, fontWeight: 800 }}>{r.employee_name || 'لا توجد قيمة مسجلة'}</td>
-                    <td style={td} className="font-mono-pro">{r.employee_code || 'لا توجد قيمة مسجلة'}</td>
-                    <td style={td} className="font-mono-pro">{r.national_id || 'لا توجد قيمة مسجلة'}</td>
+                    <td style={{ ...td, whiteSpace: 'nowrap' }} className="font-mono-pro">{r.year ? `${r.month}/${r.year}` : '--'}</td>
+                    <td style={{ ...td, fontWeight: 800 }}>{r.employee_name || '--'}</td>
+                    <td style={td} className="font-mono-pro">{r.employee_code || '--'}</td>
+                    <td style={td} className="font-mono-pro">{r.national_id || '--'}</td>
                     <td style={td}>{r.column}</td>
                     <td style={{ ...td, fontWeight: 900, color: r.kind === 'attendance' ? 'var(--danger)' : 'var(--warn)' }} className="font-mono-pro">{r.value}</td>
                     <td style={td}>{r.reason}</td>
-                    <td style={{ ...td, color: 'var(--ink-3)' }} className="font-mono-pro">{r.source_row ?? 'لا توجد قيمة مسجلة'}</td>
+                    <td style={{ ...td, color: 'var(--ink-3)' }} className="font-mono-pro">{r.source_row ?? '--'}</td>
                   </tr>
                 ))}
                 {!shown.length && (

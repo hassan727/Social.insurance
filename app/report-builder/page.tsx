@@ -24,7 +24,7 @@ interface SavedReport {
 }
 
 const AVAILABLE_FIELDS = [
-  { key: 'employee_code', label: 'الكود', group: 'المعلومات الأساسية' },
+  { key: 'employee_code', label: 'كود الموظف', group: 'المعلومات الأساسية' },
   { key: 'national_id', label: 'الرقم القومي', group: 'المعلومات الأساسية' },
   { key: 'employee_name', label: 'اسم الموظف', group: 'المعلومات الأساسية' },
   { key: 'company_account', label: 'الشركة', group: 'المعلومات الأساسية' },
@@ -632,7 +632,7 @@ export default function ReportBuilderPage() {
                       </td>
                       {selectedFields.map((fieldKey) => {
                         const val = row[fieldKey];
-                        const displayVal = val != null ? String(val) : 'لا توجد قيمة مسجلة';
+                        const displayVal = val != null ? String(val) : '--';
                         return (
                           <td key={fieldKey} style={{ padding: '10px 14px', color: val ? 'var(--ink-0)' : 'var(--ink-4)', whiteSpace: 'nowrap' }}>
                             {displayVal}

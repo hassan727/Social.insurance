@@ -59,7 +59,7 @@ const TEMPLATE_ICONS: Record<string, React.ReactNode> = {
 };
 
 const COLUMN_LABELS: Record<string, string> = {
-  employee_code: 'الكود',
+  employee_code: 'كود الموظف',
   employee_name: 'اسم الموظف',
   national_id: 'الرقم القومي',
   company_account: 'الشركة',
@@ -587,7 +587,7 @@ export default function CrossSheetReportsView() {
 
                       {reportResult?.columns.map((col) => {
                         const val = row[col];
-                        let cellContent = val !== null && val !== undefined ? String(val) : 'لا توجد قيمة مسجلة';
+                        let cellContent = val !== null && val !== undefined ? String(val) : '--';
 
                         // Badge styling for status
                         if (col === 'current_status') {

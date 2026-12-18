@@ -152,7 +152,7 @@ const attendanceOf = (v: unknown): number | null => {
 const emptyS1 = (message: string, blocked: S1Blocked = null): S1CalculationInfo => ({
   calculatedDate: null,
   recordedDate: null,
-  formula: 'لا توجد قيمة مسجلة',
+  formula: '--',
   sourceMonth: null,
   sourceYear: null,
   daysInMonth: null,

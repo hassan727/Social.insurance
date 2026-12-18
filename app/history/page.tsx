@@ -325,13 +325,13 @@ export default function HistoryPage() {
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span style={{ color: 'var(--ink-3)' }}>سجلات بأرقام تأمينية صالحة:</span>
                       <strong style={{ color: 'var(--success)', fontFamily: 'monospace' }}>
-                        {stats ? stats.incoming_insurance.valid_insurance_number.toLocaleString('en-GB') : 'لا توجد قيمة مسجلة'}
+                        {stats ? stats.incoming_insurance.valid_insurance_number.toLocaleString('en-GB') : '--'}
                       </strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span style={{ color: 'var(--ink-3)' }}>سجلات بدون أرقام تأمينية:</span>
                       <strong style={{ color: 'var(--danger)', fontFamily: 'monospace' }}>
-                        {stats ? stats.incoming_insurance.null_insurance_number.toLocaleString('en-GB') : 'لا توجد قيمة مسجلة'}
+                        {stats ? stats.incoming_insurance.null_insurance_number.toLocaleString('en-GB') : '--'}
                       </strong>
                     </div>
                   </div>
@@ -379,13 +379,13 @@ export default function HistoryPage() {
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span style={{ color: 'var(--ink-3)' }}>استقالات مسجل بها تاريخ فعلي:</span>
                       <strong style={{ color: 'var(--warn)', fontFamily: 'monospace' }}>
-                        {stats ? stats.resignation.with_date.toLocaleString('en-GB') : 'لا توجد قيمة مسجلة'}
+                        {stats ? stats.resignation.with_date.toLocaleString('en-GB') : '--'}
                       </strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span style={{ color: 'var(--ink-3)' }}>موظفون مسجلون كمستقيلين في السجل الأساسي للموظف:</span>
                       <strong style={{ color: 'var(--pink-tone-3)', fontFamily: 'monospace' }}>
-                        {stats ? stats.employees_master.resigned_count.toLocaleString('en-GB') : 'لا توجد قيمة مسجلة'}
+                        {stats ? stats.employees_master.resigned_count.toLocaleString('en-GB') : '--'}
                       </strong>
                     </div>
                   </div>
@@ -433,13 +433,13 @@ export default function HistoryPage() {
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span style={{ color: 'var(--ink-3)' }}>الصفوف النشطة المفعلة (أحدث رفع):</span>
                       <strong style={{ color: 'var(--info)', fontFamily: 'monospace' }}>
-                        {stats ? stats.sheet_data.active_latest.toLocaleString('en-GB') : 'لا توجد قيمة مسجلة'}
+                        {stats ? stats.sheet_data.active_latest.toLocaleString('en-GB') : '--'}
                       </strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span style={{ color: 'var(--ink-3)' }}>الصفوف المكررة السابقة (غير نشطة):</span>
                       <strong style={{ color: stats && stats.sheet_data.duplicates_inactive > 0 ? 'var(--danger)' : 'var(--success)', fontFamily: 'monospace' }}>
-                        {stats ? stats.sheet_data.duplicates_inactive.toLocaleString('en-GB') : 'لا توجد قيمة مسجلة'}
+                        {stats ? stats.sheet_data.duplicates_inactive.toLocaleString('en-GB') : '--'}
                       </strong>
                     </div>
                   </div>
@@ -487,13 +487,13 @@ export default function HistoryPage() {
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span style={{ color: 'var(--ink-3)' }}>موظفون برقم تأميني مكتمل:</span>
                       <strong style={{ color: 'var(--success)', fontFamily: 'monospace' }}>
-                        {stats ? stats.employees_master.with_insurance_number.toLocaleString('en-GB') : 'لا توجد قيمة مسجلة'}
+                        {stats ? stats.employees_master.with_insurance_number.toLocaleString('en-GB') : '--'}
                       </strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span style={{ color: 'var(--ink-3)' }}>موظفون بدون رقم تأميني:</span>
                       <strong style={{ color: stats && stats.employees_master.null_insurance_number > 0 ? 'var(--danger)' : 'var(--success)', fontFamily: 'monospace' }}>
-                        {stats ? stats.employees_master.null_insurance_number.toLocaleString('en-GB') : 'لا توجد قيمة مسجلة'}
+                        {stats ? stats.employees_master.null_insurance_number.toLocaleString('en-GB') : '--'}
                       </strong>
                     </div>
                   </div>
@@ -548,7 +548,7 @@ export default function HistoryPage() {
                         {(log.rows_accepted || 0).toLocaleString('en-GB')}
                       </td>
                       <td style={{ padding: '16px 20px', color: 'var(--ink-4)', fontSize: 12, maxWidth: 300 }}>
-                        {log.notes || 'لا توجد قيمة مسجلة'}
+                        {log.notes || '--'}
                       </td>
                       <td style={{ padding: '16px 20px', textAlign: 'center' }}>
                         <button

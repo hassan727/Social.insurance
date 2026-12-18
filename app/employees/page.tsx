@@ -508,7 +508,7 @@ export default function EmployeesListPage() {
               render: (emp) => (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
                   <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {emp.job_title_resolved ?? emp.current_job_title ?? 'لا توجد قيمة مسجلة'}
+                    {emp.job_title_resolved ?? emp.current_job_title ?? '--'}
                   </span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--ink-4)', minWidth: 0 }}>
                     {emp.current_department && (
@@ -697,7 +697,7 @@ export default function EmployeesListPage() {
                     {emp.insurance_number ? (
                       <CopyPill text={emp.insurance_number} label="الرقم التأميني" />
                     ) : (
-                      <span style={{ fontSize: 10, color: 'var(--ink-4)' }}>لا توجد قيمة مسجلة</span>
+                      <span style={{ fontSize: 10, color: 'var(--ink-4)' }}>--</span>
                     )}
                   </div>
                 </div>

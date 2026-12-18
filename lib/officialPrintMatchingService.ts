@@ -800,7 +800,7 @@ export async function runOfficialPrintForensicAudit(
     const rawHire = hireWithheld ? '' : (masterRec?.hire_date || payRec?.hireDate || (incomingRec?.raw_data as Record<string, string>)?.['تاريخ استلام العمل'] || (masterRec?.consolidated_data as Record<string, string>)?.['تاريخ التعيين'] || '');
     const parsedHire = parseEgyptianDate(rawHire);
     let isHiredAfterCutoff = false;
-    let formattedHireDate = rawHire ? String(rawHire).trim() : 'لا توجد قيمة مسجلة';
+    let formattedHireDate = rawHire ? String(rawHire).trim() : '--';
     if (parsedHire) {
       formattedHireDate = `${parsedHire.getFullYear()}-${String(parsedHire.getMonth() + 1).padStart(2, '0')}-${String(parsedHire.getDate()).padStart(2, '0')}`;
       isHiredAfterCutoff = isAfterPrintDate(formattedHireDate);
@@ -890,7 +890,7 @@ export async function runOfficialPrintForensicAudit(
         hiredAfterPrintDateCount++;
       } else if (hasIncomingS1) {
         finalStatus = 'تم توريد س١ بوارد التأمين وجارٍ الاعتماد';
-        actionRequired = `تم التوريد لمكتب (${incDetails?.supplyMethod || 'التأمينات'}) بالرقم المرجعي (${incDetails?.crmNumber || 'لا توجد قيمة مسجلة'}) - متابعة قيد الرقم التأميني`;
+        actionRequired = `تم التوريد لمكتب (${incDetails?.supplyMethod || 'التأمينات'}) بالرقم المرجعي (${incDetails?.crmNumber || '--'}) - متابعة قيد الرقم التأميني`;
         suppliedS1Count++;
       } else {
         finalStatus = 'مخالفة تأمينية مؤكدة (غير مؤمن عليه ولم يُرصد له توريد س١)';
@@ -908,11 +908,11 @@ export async function runOfficialPrintForensicAudit(
         // it, so it is reported as a movement after the print, not as the
         // print's own record.
         finalStatus = 'تم توريد س١ بعد تاريخ بيان التأمينات الاجتماعية';
-        actionRequired = `توريد س١ بتاريخ ${incDetails.movementDate || incDetails.recordDate || 'لا توجد قيمة مسجلة'} — بعد تاريخ بيان التأمينات الاجتماعية (${printReferenceISO}) — متابعة ظهوره في بيان التأمينات الاجتماعية الجاي`;
+        actionRequired = `توريد س١ بتاريخ ${incDetails.movementDate || incDetails.recordDate || '--'} — بعد تاريخ بيان التأمينات الاجتماعية (${printReferenceISO}) — متابعة ظهوره في بيان التأمينات الاجتماعية الجاي`;
         suppliedS1AfterPrintCount++;
       } else {
         finalStatus = 'تم توريد س١ بوارد التأمين وجارٍ الاعتماد';
-        actionRequired = `س١ موردة بوارد التأمين (الرقم المرجعي: ${incDetails?.crmNumber || 'لا توجد قيمة مسجلة'}) في انتظار صدور الرقم`;
+        actionRequired = `س١ موردة بوارد التأمين (الرقم المرجعي: ${incDetails?.crmNumber || '--'}) في انتظار صدور الرقم`;
       }
     } else if (!inPrint && !inPay && !hasIncomingS1) {
       // مفيش برنت، مفيش مرتبات، مفيش وارد تأمين: إما مسجل في New ولسه ما بدأش،
@@ -920,7 +920,7 @@ export async function runOfficialPrintForensicAudit(
       if (newRec) {
         const rawNew = (newRec.row_data || {}) as Record<string, string>;
         finalStatus = 'تعيين جديد لم يبدأ العمل بعد (ورقة New)';
-        actionRequired = `مسجل في ورقة New (${rawNew['الحاله'] || rawNew['الحاله التامينيه'] || 'بدون حالة'}) — تاريخ الإمضاء ${rawNew['تاريخ الامضاء'] || 'لا توجد قيمة مسجلة'} — يلزم توريد س١ عند بدء العمل`;
+        actionRequired = `مسجل في ورقة New (${rawNew['الحاله'] || rawNew['الحاله التامينيه'] || 'بدون حالة'}) — تاريخ الإمضاء ${rawNew['تاريخ الامضاء'] || '--'} — يلزم توريد س١ عند بدء العمل`;
         newSheetCount++;
       } else {
         finalStatus = 'لا يوجد سجل في أي مصدر';
@@ -949,29 +949,29 @@ export async function runOfficialPrintForensicAudit(
       compositeKey,
       companyAccount: compAccount,
       employeeName: empName,
-      insuredNameInPrint: printRec?.employee_name || 'لا توجد قيمة مسجلة',
+      insuredNameInPrint: printRec?.employee_name || '--',
       nameMatchConfidence: nameConfidence,
-      actualJobTitle: actualJob || 'لا توجد قيمة مسجلة',
-      insuranceJobTitle: insJob || 'لا توجد قيمة مسجلة',
+      actualJobTitle: actualJob || '--',
+      insuranceJobTitle: insJob || '--',
       jobConflictStatus,
       jobConflictDetails,
-      insuranceNumberInPrint: insNumPrint || 'لا توجد قيمة مسجلة',
-      insuranceNumberInMaster: insNumMaster || 'لا توجد قيمة مسجلة',
+      insuranceNumberInPrint: insNumPrint || '--',
+      insuranceNumberInMaster: insNumMaster || '--',
       insNumberMatch,
       insuranceSalaryInPrint: printRec?.insurance_salary || 0,
       actualPayrollSalary: payRec?.latestSalary || 0,
       salaryNotes: printRec?.insurance_salary && payRec?.latestSalary
         ? `أجر التأمين: ${printRec.insurance_salary} ج.م | المرتب الفعلي: ${payRec.latestSalary} ج.م`
-        : 'لا توجد قيمة مسجلة',
+        : '--',
       hireDate: hireWithheld ? 'متعارض — يحتاج مراجعة' : formattedHireDate,
-      insuranceStartDate: printRec?.subscription_start_date || masterRec?.insurance_start_date || 'لا توجد قيمة مسجلة',
+      insuranceStartDate: printRec?.subscription_start_date || masterRec?.insurance_start_date || '--',
       dateNotes: hireWithheld
         ? 'تاريخ الاستلام متعارض بين المصادر — يحتاج مراجعة'
         : isHiredAfterCutoff
           ? 'تعيين بعد تاريخ بيان التأمينات الاجتماعية'
           : incDetails?.afterPrint
             ? 'حركة س١ بعد تاريخ بيان التأمينات الاجتماعية'
-            : 'لا توجد قيمة مسجلة',
+            : '--',
       foundInPrint: inPrint,
       foundInPayroll: inPay,
       foundInIncomingInsurance: !!incomingRec,
@@ -1141,10 +1141,10 @@ export async function generateOfficialPrintForensicWorkbook(
       'تاريخ استلام العمل': r.hireDate,
       'التصنيف الرقابي': r.finalForensicStatus,
       'هل تم توريد س1 بوارد التأمين؟': r.incomingDetails?.formType || (r.incomingDetails?.crmNumber ? 'نعم (س١)' : 'لا'),
-      'الرقم المرجعي': r.incomingDetails?.crmNumber || 'لا توجد قيمة مسجلة',
-      'مكتب التوريد': r.incomingDetails?.supplyMethod || 'لا توجد قيمة مسجلة',
-      'تاريخ التوريد': r.incomingDetails?.recordDate || 'لا توجد قيمة مسجلة',
-      'حالة التوريد بوارد التأمين': r.incomingDetails?.insuranceStatus || 'لا توجد قيمة مسجلة',
+      'الرقم المرجعي': r.incomingDetails?.crmNumber || '--',
+      'مكتب التوريد': r.incomingDetails?.supplyMethod || '--',
+      'تاريخ التوريد': r.incomingDetails?.recordDate || '--',
+      'حالة التوريد بوارد التأمين': r.incomingDetails?.insuranceStatus || '--',
       'الإجراء التنفيذي المطلوب': r.actionRequired,
     }));
   const ws4 = XLSX.utils.json_to_sheet(missingInPrintRows.length > 0 ? missingInPrintRows : [{ 'ملاحظة': 'جميع الموظفين بالمرتبات مسجلون بالتأمينات' }]);
@@ -1163,9 +1163,9 @@ export async function generateOfficialPrintForensicWorkbook(
       'المهنة المسجلة بالتأمينات': r.insuranceJobTitle,
       'الأجر التأميني': r.insuranceSalaryInPrint,
       'تاريخ بداية الاشتراك': r.insuranceStartDate,
-      'هل مسجل بورقة الاستقالات (RES)؟': r.resignationDetails ? `مستقيل (${r.resignationDetails.resignationDate || 'لا توجد قيمة مسجلة'})` : 'لا توجد استقالة مسجلة',
-      'نوع الاستقالة': r.resignationDetails?.resignationType || 'لا توجد قيمة مسجلة',
-      'آخر يوم عمل': r.resignationDetails?.lastWorkingDay || 'لا توجد قيمة مسجلة',
+      'هل مسجل بورقة الاستقالات (RES)؟': r.resignationDetails ? `مستقيل (${r.resignationDetails.resignationDate || '--'})` : 'لا توجد استقالة مسجلة',
+      'نوع الاستقالة': r.resignationDetails?.resignationType || '--',
+      'آخر يوم عمل': r.resignationDetails?.lastWorkingDay || '--',
       'التصنيف الرقابي': r.finalForensicStatus,
       'الإجراء المطلوب': r.actionRequired,
     }));

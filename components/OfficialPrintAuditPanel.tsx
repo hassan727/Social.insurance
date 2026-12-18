@@ -399,8 +399,8 @@ export default function OfficialPrintAuditPanel() {
                 <>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem 1.25rem', alignItems: 'baseline' }}>
                     <Fact label="الملف" value={printSource.fileName} />
-                    <Fact label="تاريخ بيان التأمينات الاجتماعية" value={printSource.printReferenceDate || printSource.printDateUsed || 'لا توجد قيمة مسجلة'} />
-                    <Fact label="تاريخ التشغيل" value={summary?.auditDate || 'لا توجد قيمة مسجلة'} />
+                    <Fact label="تاريخ بيان التأمينات الاجتماعية" value={printSource.printReferenceDate || printSource.printDateUsed || '--'} />
+                    <Fact label="تاريخ التشغيل" value={summary?.auditDate || '--'} />
                     <Fact label="صفوف بيان التأمينات الاجتماعية" value={String(printSource.rows)} />
                   </div>
                   <button
@@ -415,7 +415,7 @@ export default function OfficialPrintAuditPanel() {
                   </button>
                   {showRunDetails && (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem 1.25rem', borderTop: '1px solid var(--border)', paddingTop: 8 }}>
-                      <Fact label="أحدث بداية مدة في الملف" value={printSource.latestPeriodStart || 'لا توجد قيمة مسجلة'} />
+                      <Fact label="أحدث بداية مدة في الملف" value={printSource.latestPeriodStart || '--'} />
                       <Fact label="أرقام قومية" value={String(printSource.rowsWithNationalId)} />
                       <Fact label="مكررة" value={String(printSource.duplicateNationalIds)} />
                       <Fact label="مرتبات" value={String(inputCounts?.monthly_payroll_records ?? 0)} />
@@ -709,7 +709,7 @@ export default function OfficialPrintAuditPanel() {
           }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <FileText size={14} />
-              ملف بيان التأمينات الاجتماعية: <strong style={{ color: 'var(--line)' }}>{printSource?.fileName || printRecord?.file_name || 'لا توجد قيمة مسجلة'}</strong>
+              ملف بيان التأمينات الاجتماعية: <strong style={{ color: 'var(--line)' }}>{printSource?.fileName || printRecord?.file_name || '--'}</strong>
               {printSource?.fileName && printRecord?.file_name && printSource.fileName !== printRecord.file_name && (
                 <span style={{ fontSize: '0.72rem', color: 'var(--ink-4)' }}>
                   (تاريخ بيان التأمينات الاجتماعية مسجل على ملف: {printRecord.file_name})
@@ -873,7 +873,7 @@ export default function OfficialPrintAuditPanel() {
                               fontSize: '0.73rem', color: 'var(--primary)',
                               fontVariantNumeric: 'tabular-nums slashed-zero',
                             }}>
-                              {rec.compositeKey || 'لا توجد قيمة مسجلة'}
+                              {rec.compositeKey || '--'}
                             </span>
                           </td>
 
@@ -885,7 +885,7 @@ export default function OfficialPrintAuditPanel() {
                               color: rec.companyAccount === 'E.G' ? 'var(--primary)' : 'var(--warn)',
                               fontSize: '0.72rem', fontWeight: 700,
                             }}>
-                              {rec.companyAccount || 'لا توجد قيمة مسجلة'}
+                              {rec.companyAccount || '--'}
                             </span>
                           </td>
 
@@ -897,14 +897,14 @@ export default function OfficialPrintAuditPanel() {
                               fontVariantNumeric: 'tabular-nums slashed-zero',
                               letterSpacing: '0.03em',
                             }}>
-                              {rec.nationalId || 'لا توجد قيمة مسجلة'}
+                              {rec.nationalId || '--'}
                             </span>
                           </td>
 
                           {/* الاسم بالشركة */}
                           <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--slate-wash-3)', maxWidth: 160 }}>
                             <span style={{ color: 'var(--ink-0)', fontWeight: 600, fontSize: '0.78rem' }}>
-                              {rec.employeeName || 'لا توجد قيمة مسجلة'}
+                              {rec.employeeName || '--'}
                             </span>
                           </td>
 
@@ -924,7 +924,7 @@ export default function OfficialPrintAuditPanel() {
                           {/* الوظيفة الفعلية */}
                           <td style={{ padding: '8px 12px', borderBottom: '1px solid var(--slate-wash-3)' }}>
                             <span style={{ color: 'var(--ink-3)', fontSize: '0.78rem' }}>
-                              {rec.actualJobTitle || 'لا توجد قيمة مسجلة'}
+                              {rec.actualJobTitle || '--'}
                             </span>
                           </td>
 
@@ -934,7 +934,7 @@ export default function OfficialPrintAuditPanel() {
                               color: rec.jobConflictStatus === 'تعارض مسميات' ? 'var(--warn)' : 'var(--ink-3)',
                               fontSize: '0.78rem', fontWeight: rec.jobConflictStatus === 'تعارض مسميات' ? 700 : 400,
                             }}>
-                              {rec.insuranceJobTitle || 'لا توجد قيمة مسجلة'}
+                              {rec.insuranceJobTitle || '--'}
                             </span>
                           </td>
 
@@ -1114,18 +1114,18 @@ export default function OfficialPrintAuditPanel() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <span style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--ink-0)' }}>تعديل المسمى الوظيفي</span>
               <span style={{ fontSize: '0.8rem', color: 'var(--ink-3)' }}>
-                {editing.employeeName} · كود {editing.employeeCode || 'لا توجد قيمة مسجلة'} · {editing.companyAccount || 'لا توجد قيمة مسجلة'}
+                {editing.employeeName} · كود {editing.employeeCode || '--'} · {editing.companyAccount || '--'}
               </span>
             </div>
 
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
               <div style={{ flex: 1, minWidth: 150, background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 10, padding: '0.6rem 0.8rem' }}>
                 <div style={{ fontSize: '0.72rem', color: 'var(--ink-4)' }}>المسمى الحالي (المرتبات / السجل الأساسي للموظف)</div>
-                <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--ink-0)' }}>{editing.actualJobTitle || 'لا توجد قيمة مسجلة'}</div>
+                <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--ink-0)' }}>{editing.actualJobTitle || '--'}</div>
               </div>
               <div style={{ flex: 1, minWidth: 150, background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 10, padding: '0.6rem 0.8rem' }}>
                 <div style={{ fontSize: '0.72rem', color: 'var(--ink-4)' }}>المسمى في بيان التأمينات الاجتماعية</div>
-                <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--ink-0)' }}>{editing.insuranceJobTitle || 'لا توجد قيمة مسجلة'}</div>
+                <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--ink-0)' }}>{editing.insuranceJobTitle || '--'}</div>
               </div>
             </div>
 

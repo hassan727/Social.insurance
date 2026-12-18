@@ -226,7 +226,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
       skillTest: isDocPresent(archDocs?.skillTest),
       scan: isDocPresent(archDocs?.scan),
     },
-    archives_supply_status: String(archDocs?.raw?.['حاله التوريد'] || 'لا توجد قيمة مسجلة'),
+    archives_supply_status: String(archDocs?.raw?.['حاله التوريد'] || '--'),
     archives_supply_date: String(archDocs?.raw?.['تاريخ التوريد'] || today()),
     res_ready_for_s6: false,
     res_supplied_s6: false,
@@ -598,9 +598,9 @@ export default function EmployeeChecklistPanel({ details }: Props) {
               <div style={{ padding: '10px 14px', borderRadius: 10, background: 'var(--pink-a08-3)', border: '1px solid var(--pink-a3-2)', fontSize: 12, color: 'var(--danger)' }}>
                 {details.resignation.records?.[0] && (
                   <div style={{ marginTop: 4, fontSize: 11, color: 'var(--ink-4)' }}>
-                    تاريخ الاستقالة: {String(details.resignation.records[0].resignation_date ?? 'لا توجد قيمة مسجلة')} |
-                    آخر يوم: {String(details.resignation.records[0].last_working_day ?? 'لا توجد قيمة مسجلة')} |
-                    النوع: {String(details.resignation.records[0].resignation_type ?? 'لا توجد قيمة مسجلة')}
+                    تاريخ الاستقالة: {String(details.resignation.records[0].resignation_date ?? '--')} |
+                    آخر يوم: {String(details.resignation.records[0].last_working_day ?? '--')} |
+                    النوع: {String(details.resignation.records[0].resignation_type ?? '--')}
                   </div>
                 )}
               </div>
@@ -617,7 +617,7 @@ export default function EmployeeChecklistPanel({ details }: Props) {
               <div style={{ padding: '10px 14px', borderRadius: 10, background: 'var(--shadow-wash-2)', border: '1px solid var(--ink-wash-5)', fontSize: 12 }}>
                 <div style={{ color: 'var(--ink-4)', marginBottom: 4, fontWeight: 700 }}>نهاية الاشتراك (س٦):</div>
                 <div style={{ color: (details.resolved?.s6?.date || details.s6_calculation.calculatedDate) ? 'var(--danger)' : 'var(--ink-3)', fontFamily: 'monospace', fontWeight: 800 }}>
-                  {details.resolved?.s6?.date ? dmy(details.resolved.s6.date) : (details.s6_calculation.calculatedDate ? dmy(details.s6_calculation.calculatedDate) : (details.s6_calculation.message || 'لا توجد قيمة مسجلة'))}
+                  {details.resolved?.s6?.date ? dmy(details.resolved.s6.date) : (details.s6_calculation.calculatedDate ? dmy(details.s6_calculation.calculatedDate) : (details.s6_calculation.message || '--'))}
                 </div>
               </div>
             )}

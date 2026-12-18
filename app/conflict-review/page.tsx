@@ -45,9 +45,9 @@ interface InsuranceConflict {
 const ACCOUNTS = ['ALL', 'EG', 'MG'];
 
 const dmy = (v?: string | null) => {
-  if (!v) return 'لا توجد قيمة مسجلة';
+  if (!v) return '--';
   const d = new Date(v);
-  if (Number.isNaN(d.getTime())) return 'لا توجد قيمة مسجلة';
+  if (Number.isNaN(d.getTime())) return '--';
   const p = (n: number) => String(n).padStart(2, '0');
   return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`;
 };

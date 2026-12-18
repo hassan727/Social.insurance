@@ -64,7 +64,7 @@ function CopyableNumber({ value, label }: { value?: string | null; label?: strin
   const [copied, setCopied] = useState(false);
   const str = value && value !== '—' ? String(value).trim() : '';
 
-  if (!str) return <span style={{ color: 'var(--ink-0)', opacity: 0.5 }}>لا توجد قيمة مسجلة</span>;
+  if (!str) return <span style={{ color: 'var(--ink-0)', opacity: 0.5 }}>--</span>;
 
   return (
     <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -1054,7 +1054,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
 
                     {/* Code (Copyable) */}
                     <td style={{ padding: '10px 12px' }}>
-                      <CopyableNumber value={r.employee_code} label="الكود" />
+                      <CopyableNumber value={r.employee_code} label="كود الموظف" />
                     </td>
 
                     {/* National ID (Copyable) */}
@@ -1071,10 +1071,10 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                     {activeTab === 's1' ? (
                       <>
                         <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>
-                          {r.job_title || 'لا توجد قيمة مسجلة'}
+                          {r.job_title || '--'}
                         </td>
                         <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }} className="font-mono-pro">
-                          {r.s1_readiness.includes('(') ? r.s1_readiness.split('(')[1].replace(')', '') : 'لا توجد قيمة مسجلة'}
+                          {r.s1_readiness.includes('(') ? r.s1_readiness.split('(')[1].replace(')', '') : '--'}
                         </td>
                         <td style={{ padding: '10px 14px', color: 'var(--success)', fontWeight: 800 }}>
                           {r.s1_readiness}
@@ -1084,8 +1084,8 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                             {statusOpt.label}
                           </span>
                         </td>
-                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{r.company_account || 'لا توجد قيمة مسجلة'}</td>
-                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 800 }} className="font-mono-pro">{r.attendance_days ? `${r.attendance_days} يوم` : 'لا توجد قيمة مسجلة'}</td>
+                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{r.company_account || '--'}</td>
+                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 800 }} className="font-mono-pro">{r.attendance_days ? `${r.attendance_days} يوم` : '--'}</td>
                       </>
                     ) : activeTab === 's6' ? (
                       <>
@@ -1093,12 +1093,12 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                           {r.s6_readiness}
                         </td>
                         <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }} className="font-mono-pro">
-                          {r.has_resignation ? 'مسجل' : 'لا توجد قيمة مسجلة'}
+                          {r.has_resignation ? 'مسجل' : '--'}
                         </td>
-                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }} className="font-mono-pro">لا توجد قيمة مسجلة</td>
-                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }} className="font-mono-pro">لا توجد قيمة مسجلة</td>
+                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }} className="font-mono-pro">--</td>
+                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }} className="font-mono-pro">--</td>
                         <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>يدوي</td>
-                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{r.company_account || 'لا توجد قيمة مسجلة'}</td>
+                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{r.company_account || '--'}</td>
                       </>
                     ) : activeTab === 'discrepancy' ? (
                       <>
@@ -1113,7 +1113,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                             مناقضة
                           </span>
                         </td>
-                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{r.company_account || 'لا توجد قيمة مسجلة'}</td>
+                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{r.company_account || '--'}</td>
                         <td style={{ padding: '10px 12px' }}>
                           <CopyableNumber value={displayPhone(r.phone_number)} label="رقم الهاتف" />
                         </td>
@@ -1128,13 +1128,13 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                           {r.archives_supply_date || formattedDate}
                         </td>
                         <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>يدوي / وارد التأمينات</td>
-                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{r.company_account || 'لا توجد قيمة مسجلة'}</td>
-                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{r.job_title || 'لا توجد قيمة مسجلة'}</td>
+                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{r.company_account || '--'}</td>
+                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{r.job_title || '--'}</td>
                       </>
                     ) : activeTab === 'archives' ? (
                       <>
                         <td style={{ padding: '10px 14px', color: 'var(--info)', fontWeight: 800 }}>
-                          {r.archives_status || 'لا توجد قيمة مسجلة'}
+                          {r.archives_status || '--'}
                         </td>
                         <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }} className="font-mono-pro">
                           {r.archives_supply_date || formattedDate}
@@ -1143,26 +1143,26 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                           مستوفى
                         </td>
                         <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>
-                          {r.checklist_note || 'لا توجد قيمة مسجلة'}
+                          {r.checklist_note || '--'}
                         </td>
                       </>
                     ) : activeTab === 'general' ? (
                       <>
-                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{r.job_title || 'لا توجد قيمة مسجلة'}</td>
-                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{r.company_account || 'لا توجد قيمة مسجلة'}</td>
+                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{r.job_title || '--'}</td>
+                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{r.company_account || '--'}</td>
                         <td style={{ padding: '10px 14px' }}>
                           <span style={{ display: 'inline-block', fontSize: 11, fontWeight: 800, padding: '3px 10px', borderRadius: 8, background: statusOpt.bg, color: 'var(--ink-0)', border: `1px solid ${statusOpt.color}` }}>
                             {statusOpt.label}
                           </span>
                         </td>
-                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 800 }} className="font-mono-pro">{r.attendance_days ? `${r.attendance_days} يوم` : 'لا توجد قيمة مسجلة'}</td>
+                        <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 800 }} className="font-mono-pro">{r.attendance_days ? `${r.attendance_days} يوم` : '--'}</td>
                         <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 800 }}>{r.has_resignation ? 'نعم' : 'لا'}</td>
                         <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>{formattedDate}</td>
                       </>
                     ) : (
                       <>
                         <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontWeight: 700 }}>
-                          {r.company_account || 'لا توجد قيمة مسجلة'}
+                          {r.company_account || '--'}
                         </td>
                         <td style={{ padding: '10px 12px' }}>
                           <span style={{ fontSize: 11, fontWeight: 800, padding: '3px 8px', borderRadius: 6, background: 'var(--ink-wash-5)', border: '1px solid var(--ink-wash-9)', color: 'var(--ink-0)' }}>
@@ -1189,7 +1189,7 @@ export default function SearchOperationsLogPanel({ onSelectEmployee, onRefreshCo
                           ) : r.checklist_note ? (
                             <span style={{ color: 'var(--ink-0)', fontSize: 12, fontWeight: 700 }}>{r.checklist_note}</span>
                           ) : (
-                            <span style={{ color: 'var(--ink-0)', opacity: 0.5 }}>لا توجد قيمة مسجلة</span>
+                            <span style={{ color: 'var(--ink-0)', opacity: 0.5 }}>--</span>
                           )}
                         </td>
                         <td style={{ padding: '10px 12px', color: 'var(--ink-0)', fontSize: 11, whiteSpace: 'nowrap', fontWeight: 700 }}>

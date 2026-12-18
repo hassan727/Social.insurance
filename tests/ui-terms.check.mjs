@@ -1,8 +1,10 @@
-// The approved dictionary must hold everywhere (Hassan, 2026-12-17):
-//   the employee's code is «الرقم الوظيفي», and these words must not come back into
-//   a user-facing string: الماستر · كود الأداء · كود الموظف · برنت · مهنة التأمينات · شيت
-// «الكود» is not banned: it is the tab's own column header in «ارقام وارد التأمين»
-// and the card shows that tab's columns verbatim.
+// The approved dictionary must hold everywhere (Hassan, 2026-12-18):
+//   the employee's code is «كود الموظف», and these words must not come back into
+//   a user-facing string: الماستر · كود الأداء · الرقم الوظيفي · برنت · مهنة
+//   التأمينات · شيت · and the old long empty placeholder «لا توجد قيمة مسجلة»
+//   (every empty value shows «--»).
+// «الكود» alone is not banned: it is the tab's own column header in «ارقام وارد
+// التأمين» and the card shows that tab's columns verbatim.
 //
 // It reads every .ts/.tsx in app/, components/ and lib/, and looks only inside
 // string literals and JSX text — a code comment or a data regex is not UI copy.
@@ -13,7 +15,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 const ROOT = process.cwd();
-const BANNED = ['الماستر', 'كود الأداء', 'كود الموظف', 'برنت', 'مهنة التأمينات', 'شيت'];
+const BANNED = ['الماستر', 'كود الأداء', 'الرقم الوظيفي', 'برنت', 'مهنة التأمينات', 'شيت', 'لا توجد قيمة مسجلة'];
 // Colloquial words the approved wording replaced (ChatGPT/Hassan, 2026-12-15).
 // Word boundaries matter: «جدول» is not «دول», and «طيبة» is not «طيب».
 // Every word is matched as a whole word: «الحاجة» and «التأمينات» are not
@@ -86,7 +88,8 @@ const check = (name, cond, extra = '') => {
   if (!cond) failures++;
 };
 
-check('the employee code is «الرقم الوظيفي»', dict.TERMS.code === 'الرقم الوظيفي', dict.TERMS.code);
+check('the employee code is «كود الموظف»', dict.TERMS.code === 'كود الموظف', dict.TERMS.code);
+check('the banned list matches the dictionary', dict.BANNED_TERMS.join('|') === 'الماستر|كود الأداء|الرقم الوظيفي|برنت|مهنة التأمينات|شيت|لا توجد قيمة مسجلة', dict.BANNED_TERMS.join('|'));
 check('the master is «السجل الأساسي للموظف»', dict.TERMS.master === 'السجل الأساسي للموظف');
 check('the print is «بيان التأمينات الاجتماعية»', dict.TERMS.print === 'بيان التأمينات الاجتماعية');
 check('the insurance job is «الوظيفة في التأمينات»', dict.TERMS.insuranceJob === 'الوظيفة في التأمينات');

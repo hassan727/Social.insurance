@@ -59,7 +59,7 @@ export default function ImportRowsPanel({ title, categoryKey, fetchRows, renderA
 
   const cols = ['الورقة', 'رقم الصف', 'الكود', 'الاسم', 'الرقم القومي كما في الملف', 'السبب', ...(extraColumns || []).map((c) => c.header), 'إجراء'];
   const action = (r: DetailRow) => renderAction(r) ?? <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>{emptyActionText}</span>;
-  const nidCell = (v: string, who = '') => v ? <CopyValue value={v} label={`الرقم القومي${who ? ' لـ ' + who : ''}`} /> : <span>لا توجد قيمة مسجلة</span>;
+  const nidCell = (v: string, who = '') => v ? <CopyValue value={v} label={`الرقم القومي${who ? ' لـ ' + who : ''}`} /> : <span>--</span>;
   const codeCell = (v: string, who = '') => v ? <CopyValue value={v} label={`الكود${who ? ' لـ ' + who : ''}`} /> : <span>-</span>;
 
   return (

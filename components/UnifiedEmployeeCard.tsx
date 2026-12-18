@@ -34,7 +34,7 @@ function cellText(v: unknown): string {
  * carries only in the row's own raw data.
  */
 const WARAD_COLUMNS: { label: string; field?: string; raw?: string }[] = [
-  { label: 'الكود', field: 'employee_code' },
+  { label: 'كود الموظف', field: 'employee_code' },
   { label: 'الاسم', field: 'employee_name' },
   { label: 'الرقم القومى', field: 'national_id' },
   { label: 'الوظيفه', field: 'job_title' },
@@ -414,7 +414,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
               title="صالح تعني أن شكل الرقم سليم فقط، وليست تأكيدًا أن الرقم يخص هذا الموظف">
               <span>{nidState.text}</span>
             </div>
-            <CopyableBadge label="الرقم الوظيفي" value={eff('employee_code', details.identifiers.employee_code)} mono accent="var(--primary)" source={src('employee_code')} />
+            <CopyableBadge label="كود الموظف" value={eff('employee_code', details.identifiers.employee_code)} mono accent="var(--primary)" source={src('employee_code')} />
             <CopyableBadge label="الرقم التأميني" value={eff('insurance_number', soc?.insuranceNumber || (details.incomingInsurance.record?.insurance_number as string))} mono accent="var(--success)" source={src('insurance_number')} />
             <CopyableBadge label="الوظيفة" value={eff('current_job_title', u?.jobTitle || (details.incomingInsurance.record?.job_title as string))} source={src('current_job_title')} />
             <CopyableBadge label="الوظيفة في التأمينات" value={eff('insurance_job_title', soc?.insuranceJobTitle || (details.incomingInsurance.record?.insurance_job_title as string))} accent="var(--violet)" source={src('insurance_job_title')} />
@@ -485,7 +485,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 12 }}>
           <CopyableBadge label="الاسم" value={eff('employee_name', u?.employeeName)} source={src('employee_name')} />
-          <CopyableBadge label="الرقم الوظيفي" value={eff('employee_code', details.identifiers.employee_code)} mono accent="var(--primary)" source={src('employee_code')} />
+          <CopyableBadge label="كود الموظف" value={eff('employee_code', details.identifiers.employee_code)} mono accent="var(--primary)" source={src('employee_code')} />
           <CopyableBadge label="الرقم القومي" value={nidValue} mono accent="var(--info)" source={src('national_id')} />
           <CopyableBadge label="الوظيفة" value={eff('current_job_title', u?.jobTitle)} accent="var(--ink-0)" source={src('current_job_title')} />
           <CopyableBadge label="الشركة" value={u?.companyAccount || details.incomingInsurance.company_account} mono accent="var(--success)" source={companySource} />

@@ -219,7 +219,7 @@ export default function MonthlyStatementPage() {
                   <tr key={row.key}>
                     {STATEMENT_COLUMNS.map((c) => {
                       const v = row[c.key];
-                      const text = c.key === 'issues' ? (Array.isArray(v) ? v.join('، ') : '') : v === null || v === undefined ? 'لا توجد قيمة مسجلة' : String(v);
+                      const text = c.key === 'issues' ? (Array.isArray(v) ? v.join('، ') : '') : v === null || v === undefined ? '--' : String(v);
                       return (
                         <td key={c.key} style={{ padding: '7px 10px', borderBottom: '1px solid var(--white-a06)', whiteSpace: c.key === 'issues' ? 'normal' : 'nowrap' }}>
                           {text}

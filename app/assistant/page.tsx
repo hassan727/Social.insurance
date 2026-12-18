@@ -39,7 +39,7 @@ function columnsOf(rows: AssistantRow[]): string[] {
 const COLUMN_LABELS: Record<string, string> = {
   account: 'Account',
   employees: 'عدد الموظفين',
-  employee_code: 'الكود',
+  employee_code: 'كود الموظف',
   employee_name: 'الاسم',
   company_account: 'Account',
   current_status: 'حالة العمل',
@@ -68,7 +68,7 @@ const COLUMN_LABELS: Record<string, string> = {
 };
 
 function cell(value: unknown): string {
-  if (value === null || value === undefined) return 'لا توجد قيمة مسجلة';
+  if (value === null || value === undefined) return '--';
   if (typeof value === 'boolean') return value ? 'نعم' : 'لا';
   if (typeof value === 'object') return JSON.stringify(value);
   return String(value);

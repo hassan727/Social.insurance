@@ -2,7 +2,7 @@ import { chipColors, type EmployeeChips } from '@/lib/employeeState';
 
 export default function StatusChips({ chips, size = 12 }: { chips: EmployeeChips; size?: number }) {
   const list = [chips.insurance, chips.activity].filter(Boolean) as { label: string; tone: 'danger' | 'success' | 'neutral' }[];
-  if (list.length === 0) return <span style={{ fontSize: size, color: 'var(--ink-3)' }}>لا توجد قيمة مسجلة</span>;
+  if (list.length === 0) return <span style={{ fontSize: size, color: 'var(--ink-3)' }}>--</span>;
   return (
     <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 6 }}>
       {list.map((c) => {

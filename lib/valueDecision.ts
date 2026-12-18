@@ -232,7 +232,7 @@ export function decideValue(
       conflicts: [],
       rejected,
       unknownSources,
-      reason: hasAny ? 'لا توجد قيمة صالحة في أي مصدر' : 'لا توجد قيمة مسجلة في المصادر المتاحة',
+      reason: hasAny ? 'لا توجد قيمة صالحة في أي مصدر' : '-- في المصادر المتاحة',
     };
   }
 

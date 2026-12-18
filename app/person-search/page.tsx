@@ -12,7 +12,7 @@ const SRC: Record<string, string> = {
 };
 
 const FLD: Record<string, string> = {
-  code: 'الكود', account: 'الشركة', jobTitle: 'الوظيفة', insuranceJobTitle: 'الوظيفة في التأمينات',
+  code: 'كود الموظف', account: 'الشركة', jobTitle: 'الوظيفة', insuranceJobTitle: 'الوظيفة في التأمينات',
   insuranceNumber: 'الرقم التأميني', hireDate: 'تاريخ التعيين', storedStatus: 'حالة العمل المخزنة',
   insuranceSalary: 'أجر التأمين', subscriptionStart: 'بداية الاشتراك', status: 'الحالة',
   printFile: 'ملف بيان التأمينات الاجتماعية', printDate: 'تاريخ بيان التأمينات الاجتماعية', months: 'الشهور', monthsCount: 'عدد الشهور',
@@ -22,7 +22,7 @@ const FLD: Record<string, string> = {
   signedDate: 'تاريخ الإمضاء', phone: 'الهاتف', present: 'موجود',
 };
 
-const show = (v: unknown): string => (v === null || v === undefined || v === '' ? 'لا توجد قيمة مسجلة' : Array.isArray(v) ? v.join('، ') : String(v));
+const show = (v: unknown): string => (v === null || v === undefined || v === '' ? '--' : Array.isArray(v) ? v.join('، ') : String(v));
 
 export default function PersonSearchPage() {
   const [q, setQ] = useState('');
@@ -125,7 +125,7 @@ export default function PersonSearchPage() {
                 >
                   <span style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
                     <strong style={{ color: 'var(--ink-0)', fontSize: 14, fontWeight: 800 }}>{p.name || 'بدون اسم'}</strong>
-                    <span className="font-mono-pro" style={{ fontSize: 12, color: 'var(--ink-4)' }}>{p.nationalId || 'لا توجد قيمة مسجلة'}</span>
+                    <span className="font-mono-pro" style={{ fontSize: 12, color: 'var(--ink-4)' }}>{p.nationalId || '--'}</span>
                     {p.companyAccount && <span style={{ fontSize: 12, color: 'var(--ink-4)' }}>{p.companyAccount}</span>}
                     {p.employeeCode && <span style={{ fontSize: 12, color: 'var(--ink-4)' }}>كود {p.employeeCode}</span>}
                   </span>

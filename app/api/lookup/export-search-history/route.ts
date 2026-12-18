@@ -18,7 +18,7 @@ const nested = (obj: AnyRecord, key: string): AnyRecord => {
   return (v && typeof v === 'object' && !Array.isArray(v)) ? (v as AnyRecord) : {};
 };
 
-const str = (v: unknown): string => (v != null && v !== '' ? String(v).trim() : 'لا توجد قيمة مسجلة');
+const str = (v: unknown): string => (v != null && v !== '' ? String(v).trim() : '--');
 
 // ══════════════════════════════════════════════════════════════════
 // PURPOSE_LABELS: المسميات الرسمية لأغراض العمليات
@@ -613,12 +613,12 @@ async function handleExport(request: NextRequest, body: AnyRecord) {
         'رقم الهاتف': phonesAsText((result as { phones?: { value: string; sources: string[] }[] }).phones, str(result.phone_number)),
         'الحالة التأمينية': str(cl.insurance_status || rec.insurance_status || 'تم التجهيز'),
         'تاريخ بداية الاشتراك (س١)': s1StartDate,
-        'جاهزية س١': str(s1Info.status === 'calculated' ? `جاهز (${s1StartDate})` : s1Info.recordedDate ? `مسجل (${s1StartDate})` : 'لا توجد قيمة مسجلة'),
+        'جاهزية س١': str(s1Info.status === 'calculated' ? `جاهز (${s1StartDate})` : s1Info.recordedDate ? `مسجل (${s1StartDate})` : '--'),
         'تاريخ نهاية الاشتراك (س٦)': s6EndDate,
         'جاهزية س٦': str(s6Info.status === 'calculated' ? `جاهز (${s6EndDate})` : rec.has_resignation ? 'مستقيل' : 'لا توجد استقالة مسجلة'),
         'آخر يوم عمل (س٦)': fullDate(s6Info.lastWorkingDay || s6EndDate),
         'التفاصيل والملاحظات': details,
-        'استيفاء الأرشيف': str(cl.archives_supply_status || 'لا توجد قيمة مسجلة'),
+        'استيفاء الأرشيف': str(cl.archives_supply_status || '--'),
         'أيام الحضور': str(rec.attendance_days),
         'ملاحظات': str(cl.checklist_note || cl.discrepancy_note),
         'تاريخ ووقت الاستدعاء': formatTimestamp(rec.search_timestamp),

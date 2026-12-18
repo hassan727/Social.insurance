@@ -142,7 +142,7 @@ function LetterPreview({ letter, assets }: { letter: Preview['letter']; assets: 
         <div style={{ position: 'absolute', bottom: 40, right: 40, left: 40 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)' }}>
             {labels.map((l) => <div key={l} style={{ ...faint, fontWeight: 700 }}>{l}</div>)}
-            {values.map((v, i) => <div key={i} style={faint}>{v || 'لا توجد قيمة مسجلة'}</div>)}
+            {values.map((v, i) => <div key={i} style={faint}>{v || '--'}</div>)}
           </div>
         </div>
       </div>
@@ -368,12 +368,12 @@ export default function HrLetterPage() {
               </span>
             )}
             <br />
-            الوظيفة (المرتبات): <b style={{ color: 'var(--ink-0)' }}>{preview.employee.job || 'لا توجد قيمة مسجلة'}</b>
+            الوظيفة (المرتبات): <b style={{ color: 'var(--ink-0)' }}>{preview.employee.job || '--'}</b>
             {preview.employee.insJob && <> &nbsp;|&nbsp; الوظيفة في التأمينات: <b style={{ color: 'var(--ink-0)' }}>{preview.employee.insJob}</b></>}
             <br />
-            <span style={{ color: 'var(--ink-3)' }}>تاريخ التعيين:</span> {preview.employee.hireDate || 'لا توجد قيمة مسجلة'}
-            <span style={{ color: 'var(--ink-3)' }}> &nbsp;|&nbsp; المنطقة:</span> {preview.employee.region || 'لا توجد قيمة مسجلة'}
-            <span style={{ color: 'var(--ink-3)' }}> &nbsp;|&nbsp; الإدارة:</span> {preview.employee.department || 'لا توجد قيمة مسجلة'}
+            <span style={{ color: 'var(--ink-3)' }}>تاريخ التعيين:</span> {preview.employee.hireDate || '--'}
+            <span style={{ color: 'var(--ink-3)' }}> &nbsp;|&nbsp; المنطقة:</span> {preview.employee.region || '--'}
+            <span style={{ color: 'var(--ink-3)' }}> &nbsp;|&nbsp; الإدارة:</span> {preview.employee.department || '--'}
           </div>
         )}
       </div>
@@ -452,9 +452,9 @@ export default function HrLetterPage() {
                     <td style={{ ...qTd, fontWeight: 800 }}>{m.name}</td>
                     {m.present ? (
                       <>
-                        <td style={qTd}>{m.salary ? m.salary.toLocaleString('en-US') : 'لا توجد قيمة مسجلة'}</td>
-                        <td style={qTd}>{m.transferNet ? m.transferNet.toLocaleString('en-US') : 'لا توجد قيمة مسجلة'}</td>
-                        <td style={qTd}>{m.days === null ? 'لا توجد قيمة مسجلة' : m.days}</td>
+                        <td style={qTd}>{m.salary ? m.salary.toLocaleString('en-US') : '--'}</td>
+                        <td style={qTd}>{m.transferNet ? m.transferNet.toLocaleString('en-US') : '--'}</td>
+                        <td style={qTd}>{m.days === null ? '--' : m.days}</td>
                       </>
                     ) : (
                       <td style={{ ...qTd, color: 'var(--warn)' }} colSpan={3}>

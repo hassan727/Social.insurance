@@ -12,7 +12,7 @@ import { displayPhone } from '@/lib/sheetFields';
 export default function PhoneLines({
   phones,
   fallback,
-  emptyText = 'لا توجد قيمة مسجلة',
+  emptyText = '--',
   fontSize = 13,
 }: {
   phones?: PhoneValue[] | null;

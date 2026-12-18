@@ -1508,7 +1508,7 @@ export async function importSheet(
             }
             if (!matchedEmp) {
               matchedEmp = byNo; // linked by the permanent number; the master national ID is NOT changed by an upload
-              warnings.push(`صف ${rowNumber}: الرقم القومي في الورقة (${rawNatId || 'لا توجد قيمة مسجلة'}) مختلف عن السجل الأساسي للموظف (${byNo.national_id || 'لا توجد قيمة مسجلة'}) للرقم الموحد ${rowPersonNo} (${byNo.employee_name}). اتربط الصف بالرقم الموحد، والسجل الأساسي للموظف ما اتغيرش. تغيير الرقم القومي يتم من السجل الأساسي للموظف فقط.`);
+              warnings.push(`صف ${rowNumber}: الرقم القومي في الورقة (${rawNatId || '--'}) مختلف عن السجل الأساسي للموظف (${byNo.national_id || '--'}) للرقم الموحد ${rowPersonNo} (${byNo.employee_name}). اتربط الصف بالرقم الموحد، والسجل الأساسي للموظف ما اتغيرش. تغيير الرقم القومي يتم من السجل الأساسي للموظف فقط.`);
             }
           }
         }
@@ -1663,7 +1663,7 @@ export async function importSheet(
                 row_number: rowNumber,
                 action_required: 'نفس الكود برقم قومي مختلف في نفس الحساب — لم يُستورد ويحتاج مراجعة',
               });
-              errors.push(`صف ${rowNumber}: الكود ${rawCode || 'لا توجد قيمة مسجلة'} مستخدم بالفعل${holder ? ` للموظف ${holder.employee_name} (${holder.person_uid || 'لا توجد قيمة مسجلة'}، رقم قومي ${holder.national_id || 'لا توجد قيمة مسجلة'})` : ' لموظف آخر'} برقم قومي مختلف في نفس الشركة — لم يُستورد. إذا كان هذا تصحيحًا لرقمه القومي: أضف عمود "الرقم الموحد" بقيمة ${holder?.person_uid || 'رقمه'} أو اعتمد التصحيح صراحةً؛ لا توجد مطابقة بالكود ولا نقل تلقائي`);
+              errors.push(`صف ${rowNumber}: الكود ${rawCode || '--'} مستخدم بالفعل${holder ? ` للموظف ${holder.employee_name} (${holder.person_uid || '--'}، رقم قومي ${holder.national_id || '--'})` : ' لموظف آخر'} برقم قومي مختلف في نفس الشركة — لم يُستورد. إذا كان هذا تصحيحًا لرقمه القومي: أضف عمود "الرقم الموحد" بقيمة ${holder?.person_uid || 'رقمه'} أو اعتمد التصحيح صراحةً؛ لا توجد مطابقة بالكود ولا نقل تلقائي`);
               processingFailures++;
               skippedRows++;
               continue;

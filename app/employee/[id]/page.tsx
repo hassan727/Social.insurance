@@ -238,9 +238,9 @@ function InfoRow({ label, value, mono = false, accent, icon, source }: {
   source?: string | null;
 }) {
   const str = value != null ? String(value) : '';
-  // A missing employee code is stated, never shown as a dash: a placeholder is
-  // not a code (Hassan, 2026-12-08).
-  const empty = label.includes('الوظيفي') ? 'لا يوجد رقم وظيفي' : 'لا توجد قيمة مسجلة';
+  // Every empty value is «--» (Hassan, 2026-12-18). The employee code is the one
+  // exception: a missing code is stated, never shown as a dash (Hassan, 2026-12-08).
+  const empty = label.includes('كود') ? 'لا يوجد كود' : '--';
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '10px 14px', borderRadius: 10, background: 'var(--ink-wash-1)', border: '1px solid var(--ink-a07)' }}>
       <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--ink-4)', display: 'flex', alignItems: 'center', gap: 4, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
@@ -287,7 +287,7 @@ function SectionCard({ title, icon, children, color = 'var(--primary)', badge }:
  * words is read here any more.
  */
 function StatusBadge({ status, state }: { status: string | null | undefined; state?: string | null }) {
-  if (!status) return <span style={{ color: 'var(--ink-3)', fontSize: 12 }}>لا توجد قيمة مسجلة</span>;
+  if (!status) return <span style={{ color: 'var(--ink-3)', fontSize: 12 }}>--</span>;
   const color = state === 'active' ? 'var(--success)' : state === 'not_active' || state === 'resigned' ? 'var(--danger)' : 'var(--ink-3)';
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 12px', borderRadius: 999, background: `${color}18`, border: `1px solid ${color}40`, fontSize: 12, fontWeight: 700, color }}>
@@ -552,7 +552,7 @@ export default function EmployeeProfilePage({
     return true;
   }));
   const FIELD_LABELS: Record<string, string> = {
-    employee_code: 'الكود', national_id: 'الرقم القومي',
+    employee_code: 'كود الموظف', national_id: 'الرقم القومي',
     current_job_title: 'الوظيفة', current_region: 'المنطقة',
     current_department: 'الإدارة', current_status: 'حالة العمل',
     insurance_number: 'الرقم التأميني', insurance_status: 'الحالة التأمينية',
@@ -651,8 +651,8 @@ export default function EmployeeProfilePage({
               <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'var(--ink-3)' }}>
                   <Hash style={{ width: 12, height: 12 }} />
-                  <span style={{ fontFamily: "'JetBrains Mono', monospace", fontWeight: 700, color: 'var(--primary)' }}>{emp.employee_code ?? 'لا توجد قيمة مسجلة'}</span>
-                  <CopyBtn value={emp.employee_code} label="الكود" />
+                  <span style={{ fontFamily: "'JetBrains Mono', monospace", fontWeight: 700, color: 'var(--primary)' }}>{emp.employee_code ?? 'لا يوجد كود'}</span>
+                  <CopyBtn value={emp.employee_code} label="كود الموظف" />
                 </span>
                 <span style={{ fontSize: 12, color: 'var(--ink-3)', fontWeight: 700 }}>
                   {emp.company_account === 'E.G' ? '🏢 E.G' : emp.company_account === 'm.g' ? '🏗️ m.g' : emp.company_account}
@@ -748,9 +748,9 @@ export default function EmployeeProfilePage({
             <SectionCard title="بيانات الهوية" icon={<User style={{ width: 14, height: 14 }} />} color="var(--primary)">
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 <InfoRow label="الرقم القومي" value={cv('national_id', emp.national_id)} mono icon={<Hash style={{ width: 9, height: 9 }} />} accent={ca('national_id', 'var(--primary)')} />
-                <InfoRow label="الكود" value={cv('employee_code', emp.employee_code)} mono accent={ca('employee_code', 'var(--primary)')} />
+                <InfoRow label="كود الموظف" value={cv('employee_code', emp.employee_code)} mono accent={ca('employee_code', 'var(--primary)')} />
                 <InfoRow label="Account" value={emp.company_account} />
-                <InfoRow label="حالة العمل" value={emp.resolved?.activityLabel ?? 'لا توجد قيمة مسجلة'} accent={ca('current_status')} />
+                <InfoRow label="حالة العمل" value={emp.resolved?.activityLabel ?? '--'} accent={ca('current_status')} />
               </div>
             </SectionCard>
 
@@ -789,7 +789,7 @@ export default function EmployeeProfilePage({
                 />
                 <InfoRow label="الأجر التأميني" value={cv('insurance_salary', emp.insurance_salary != null ? formatEgp(emp.insurance_salary) : null)} accent={ca('insurance_salary', 'var(--warn-tone-5)')} />
                 <InfoRow label="الوظيفة في التأمينات" value={cv('insurance_job_title', emp.insurance_job_title)} accent={ca('insurance_job_title')} />
-                <InfoRow label="تاريخ بداية الاشتراك" value={emp.resolved?.s1?.date ? dmy(emp.resolved.s1.date) : 'لا توجد قيمة مسجلة'} icon={<Calendar style={{ width: 9, height: 9 }} />} accent={ca('insurance_start_date')} />
+                <InfoRow label="تاريخ بداية الاشتراك" value={emp.resolved?.s1?.date ? dmy(emp.resolved.s1.date) : '--'} icon={<Calendar style={{ width: 9, height: 9 }} />} accent={ca('insurance_start_date')} />
               </div>
             </SectionCard>
 

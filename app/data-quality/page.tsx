@@ -287,9 +287,9 @@ export default function DataQualityPage() {
             const color = SEVERITY_COLORS[d.severity] ?? 'var(--ink-3)';
             const isExpanded = expanded === d.id;
             const emp = d.employees_master;
-            const empName = emp?.employee_name ?? d.raw_employee_name ?? 'لا توجد قيمة مسجلة';
-            const empCode = emp?.employee_code ?? d.raw_employee_code ?? 'لا توجد قيمة مسجلة';
-            const empAccount = emp?.company_account ?? 'لا توجد قيمة مسجلة';
+            const empName = emp?.employee_name ?? d.raw_employee_name ?? '--';
+            const empCode = emp?.employee_code ?? d.raw_employee_code ?? '--';
+            const empAccount = emp?.company_account ?? '--';
 
             return (
               <div key={d.id} style={{ background: `${color}06`, border: `1px solid ${color}25`, borderRadius: 12, overflow: 'hidden' }}>

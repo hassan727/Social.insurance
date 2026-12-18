@@ -69,7 +69,7 @@ export function checkNationalId(raw: string | null | undefined): NationalIdCheck
   const done = (issue: NationalIdIssue | null, reason: string | null, digits = written): NationalIdCheck =>
     ({ ok: issue === null, issue, reason, digits });
 
-  if (!written) return done('empty', 'لا توجد قيمة مسجلة');
+  if (!written) return done('empty', '--');
   // A letter or a symbol is not a digit. Stripping it first would accept
   // «2890820-1401353» and «2890820X1401353» and then store the id with the mark
   // still in it, so the value is refused as it stands instead of being cleaned.
