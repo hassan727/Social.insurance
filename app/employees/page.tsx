@@ -687,7 +687,7 @@ export default function EmployeesListPage() {
                     {emp.national_id ? (
                       <CopyPill text={emp.national_id} label="الرقم القومي" />
                     ) : (
-                      <span style={{ fontSize: 10, color: 'var(--danger)' }}>غير مسجل</span>
+                      <span style={{ fontSize: 10, color: 'var(--danger)' }}>--</span>
                     )}
                   </div>
 

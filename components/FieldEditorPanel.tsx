@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { PencilLine, Undo2, ShieldAlert, CheckCircle2, Loader2 } from 'lucide-react';
 import FieldSourceLine from '@/components/FieldSourceLine';
+import { labelOf } from '@/lib/uiText';
 
 /**
  * The card's editing surface (Hassan, 2026-12-15).
@@ -174,7 +175,7 @@ export default function FieldEditorPanel({ employeeId, displayedNationalId }: { 
           const isEditing = editing?.field === f.field_name;
           return (
             <div key={f.field_name} style={{ padding: '10px 12px', borderRadius: 12, background: 'var(--ink-wash-2)', border: '1px solid var(--ink-wash-5)' }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-4)', marginBottom: 3 }}>{f.label_ar}</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-4)', marginBottom: 3 }}>{labelOf(f.label_ar)}</div>
               <div style={{ fontSize: 13, fontWeight: 800, color: value ? 'var(--ink-0)' : 'var(--ink-3)', wordBreak: 'break-word' }}>
                 {value || '--'}
               </div>

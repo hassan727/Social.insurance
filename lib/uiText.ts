@@ -49,6 +49,14 @@ export function sourceLine(sheetName: string | null | undefined): string {
  */
 export const LATIN_WORDS_ARE_FINE = true;
 
+/**
+ * Labels that still arrive from the database and must read as the approved word.
+ * employee_field_map seeds the code's label as «الرقم الوظيفي»; the screen shows
+ * «كود الموظف» (Hassan, 2026-12-18) without rewriting the database.
+ */
+export const LABEL_ALIASES: Record<string, string> = { 'الرقم الوظيفي': 'كود الموظف' };
+export const labelOf = (label: string): string => LABEL_ALIASES[String(label ?? '')] ?? label;
+
 /** Words that must not appear in a user-facing string any more.
  * «الرقم الوظيفي» joined the list on 2026-12-18, when Hassan fixed the code's
  * name as «كود الموظف». «الكود» alone is not on the list: it is the tab's own

@@ -420,7 +420,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             <CopyableBadge label="الوظيفة في التأمينات" value={eff('insurance_job_title', soc?.insuranceJobTitle || (details.incomingInsurance.record?.insurance_job_title as string))} accent="var(--violet)" source={src('insurance_job_title')} />
             <CopyableBadge label="الأجر التأميني" value={eff('insurance_salary', soc?.insuranceSalary ?? workIns?.insuranceSalary) == null ? '' : formatEgp(eff('insurance_salary', soc?.insuranceSalary ?? workIns?.insuranceSalary))} mono accent="var(--warn)" source={src('insurance_salary')} />
             <CopyableBadge label="الشركة" value={u?.companyAccount || details.incomingInsurance.company_account} mono accent="var(--success)" source={companySource} />
-            <CopyableBadge label="تاريخ استلام العمل" value={dmy(String(eff('hire_date', u?.hireDate || (details.incomingInsurance.record?.hire_date as string) || '')))} mono source={src('hire_date')} />
+            <CopyableBadge label="تاريخ استلام العمل" value={dmy(eff('hire_date', u?.hireDate || (details.incomingInsurance.record?.hire_date as string) || ''))} mono source={src('hire_date')} />
             <CopyableBadge label="المنطقة / الفرع" value={eff('current_region', u?.region || (details.incomingInsurance.record?.region as string))} source={src('current_region')} />
             <CopyableBadge label="الإدارة التابع لها" value={eff('current_department', u?.department || (details.incomingInsurance.record?.department as string))} source={src('current_department')} />
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>

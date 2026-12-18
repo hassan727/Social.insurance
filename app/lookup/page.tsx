@@ -73,7 +73,7 @@ function DataRow({ label, value, mono = false, accent }: {
           className={mono ? 'font-mono-pro' : ''}
           style={{ fontSize: 14, fontWeight: 700, color: strVal ? (accent || 'var(--ink-0)') : 'var(--ink-4)', fontStyle: strVal ? 'normal' : 'italic', wordBreak: 'break-all' }}
         >
-          {strVal || 'غير متوفر'}
+          {strVal || '--'}
         </span>
         {strVal && (
           <button
@@ -1769,7 +1769,7 @@ export default function LookupPage() {
                                 </span>
                               ) : (
                                 <span className="badge-slate" style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, opacity: 0.7, color: 'var(--ink-0)' }}>
-                                  {c.first_both_month || 'غير متوفر'}
+                                  {c.first_both_month && !c.first_both_month.includes('غير متوفر') && !c.first_both_month.includes('لم يظهر') ? c.first_both_month : '--'}
                                 </span>
                               )}
                             </FieldCard>
@@ -2093,7 +2093,7 @@ export default function LookupPage() {
                             mono: true,
                             colorFn: (_v?: string) => details.latest_evidence?.withheld ? 'var(--warn)' : 'var(--ink-1)',
                           },
-                        ].filter(f => f.value).map((f, i) => (
+                        ].map((f, i) => (
                           <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 7, padding: '6px 10px', borderRadius: 10, background: 'var(--ink-wash-2)', border: '1px solid var(--ink-wash-4)' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
                               <span style={{ fontSize: 13 }}>{f.icon}</span>
