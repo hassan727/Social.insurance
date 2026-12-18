@@ -54,7 +54,8 @@ check('an old employee is not refused for age', old.ok === true, `${old.issue ??
 
 // 7. Administrative wording, and only that, in every reason.
 const wording = [
-  [checkNationalId(''), 'لا توجد قيمة مسجلة'],
+  // An empty id shows the dash, not a sentence (Hassan, 2026-12-18).
+  [checkNationalId(''), '--'],
   [checkNationalId('2900101120123'), 'عدد أرقام الرقم القومي غير صحيح (13 بدلًا من 14)'],
   [checkNationalId('49001011201234'), 'بادئة الرقم القومي غير صحيحة'],
   [checkNationalId('29004310112345'), 'تاريخ الميلاد المسجل داخل الرقم غير صحيح'],

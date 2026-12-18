@@ -2449,7 +2449,7 @@ export default function LookupPage() {
                                 { label: 'الاسم الكامل', value: details.incomingInsurance.record?.employee_name || details.identifiers.employee_name },
                                 { label: 'كود الموظف', value: details.incomingInsurance.record?.employee_code || details.identifiers.employee_code || '--', mono: true },
                                 { label: 'الرقم القومي', value: details.incomingInsurance.record?.national_id || details.identifiers.national_id, mono: true },
-                                { label: 'الشركة (الشركة)', value: details.incomingInsurance.company_account, accent: 'var(--success)' },
+                                { label: 'الشركة', value: details.incomingInsurance.company_account, accent: 'var(--success)' },
                                 { label: 'الوظيفة', value: details.incomingInsurance.record?.job_title },
                                 { label: 'الرقم التأميني', value: details.incomingInsurance.record?.insurance_number, mono: true, accent: 'var(--primary)' },
                                 { label: 'التأمين في الدليل', value: details.masterStatus?.insuranceValue },
