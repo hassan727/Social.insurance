@@ -2,7 +2,7 @@
 //   the employee's code is «كود الموظف», and these words must not come back into
 //   a user-facing string: الماستر · كود الأداء · الرقم الوظيفي · برنت · مهنة
 //   التأمينات · شيت · and the old long empty placeholder «لا توجد قيمة مسجلة»
-//   (every empty value shows «--»).
+//   (every empty value shows «--»; the insurance letter keeps its own wording).
 // «الكود» alone is not banned: it is the tab's own column header in «ارقام وارد
 // التأمين» and the card shows that tab's columns verbatim.
 //
@@ -52,6 +52,9 @@ for (const dir of ['app', 'components', 'lib']) {
     // purpose: it is not UI copy and no person reads it on a screen.
     if (file.endsWith('lib/assistant/prompt.ts')) continue;
     const src = readFileSync(file, 'utf8');
+    // The insurance letter keeps its own wording (Hassan, 2026-12-18): a letter body
+    // is a sentence, and a bare «--» inside it reads as a hole.
+    const letterFile = file.endsWith('app/insurance-letter/page.tsx');
     const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
     const visit = (node) => {
       const isText = ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isJsxText(node);
@@ -59,6 +62,7 @@ for (const dir of ['app', 'components', 'lib']) {
         const text = node.getText(sf);
         if (!/[\u0600-\u06FF]/.test(text)) return; // UI copy is Arabic; icons and data are not
         for (const term of BANNED) {
+          if (letterFile && term === 'لا توجد قيمة مسجلة') continue;
           if (text.includes(term)) {
             const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
             hits.push(`${relative(ROOT, file)}:${line}  ${term}`);

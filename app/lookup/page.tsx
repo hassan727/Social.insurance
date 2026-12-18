@@ -1632,7 +1632,7 @@ export default function LookupPage() {
                                   ) : null}
                                 </>
                               ) : (
-                                <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--warn)' }}>لا يوجد رقم وظيفي</span>
+                                <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--warn)' }}>--</span>
                               )}
                             </FieldCard>
                             <FieldCard label="الرقم القومي" span={2} nowrap>
@@ -1968,7 +1968,7 @@ export default function LookupPage() {
                             </div>
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                               <span className="badge-brand font-mono-pro" style={{ fontSize: 11, padding: '2px 9px', borderRadius: 7, fontWeight: 800 }}>
-                                كود: {details.identifiers.employee_code || 'لا يوجد رقم وظيفي'}
+                                كود: {details.identifiers.employee_code || '--'}
                                 {details.identifiers.employee_code_source ? ` · ${details.identifiers.employee_code_source}` : ''}
                               </span>
                               <span className="badge-slate font-mono-pro" style={{ fontSize: 11, padding: '2px 9px', borderRadius: 7, fontWeight: 800, whiteSpace: 'nowrap' }}>
@@ -2417,7 +2417,7 @@ export default function LookupPage() {
                                 </h3>
                                 <div style={{ display: 'flex', gap: 8 }}>
                                   <span className="badge-brand font-mono-pro" style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700 }}>
-                                    كود: {details.identifiers.employee_code || 'لا يوجد رقم وظيفي'}
+                                    كود: {details.identifiers.employee_code || '--'}
                                   </span>
                                   <span className="badge-slate font-mono-pro" style={{ fontSize: 11, padding: '3px 10px', borderRadius: 8, fontWeight: 700 }}>
                                     ق.ق: {details.identifiers.national_id || '--'}
@@ -2447,7 +2447,7 @@ export default function LookupPage() {
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10 }}>
                               {[
                                 { label: 'الاسم الكامل', value: details.incomingInsurance.record?.employee_name || details.identifiers.employee_name },
-                                { label: 'كود الموظف', value: details.incomingInsurance.record?.employee_code || details.identifiers.employee_code || 'لا يوجد رقم وظيفي', mono: true },
+                                { label: 'كود الموظف', value: details.incomingInsurance.record?.employee_code || details.identifiers.employee_code || '--', mono: true },
                                 { label: 'الرقم القومي', value: details.incomingInsurance.record?.national_id || details.identifiers.national_id, mono: true },
                                 { label: 'الشركة (الشركة)', value: details.incomingInsurance.company_account, accent: 'var(--success)' },
                                 { label: 'الوظيفة', value: details.incomingInsurance.record?.job_title },

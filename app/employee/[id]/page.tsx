@@ -238,9 +238,9 @@ function InfoRow({ label, value, mono = false, accent, icon, source }: {
   source?: string | null;
 }) {
   const str = value != null ? String(value) : '';
-  // Every empty value is «--» (Hassan, 2026-12-18). The employee code is the one
-  // exception: a missing code is stated, never shown as a dash (Hassan, 2026-12-08).
-  const empty = label.includes('كود') ? 'لا يوجد كود' : '--';
+  // Every empty value is «--» (Hassan, 2026-12-18): one dash state, no sentence.
+  // The employee code follows the same rule as the card.
+  const empty = '--';
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '10px 14px', borderRadius: 10, background: 'var(--ink-wash-1)', border: '1px solid var(--ink-a07)' }}>
       <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--ink-4)', display: 'flex', alignItems: 'center', gap: 4, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
@@ -651,7 +651,7 @@ export default function EmployeeProfilePage({
               <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'var(--ink-3)' }}>
                   <Hash style={{ width: 12, height: 12 }} />
-                  <span style={{ fontFamily: "'JetBrains Mono', monospace", fontWeight: 700, color: 'var(--primary)' }}>{emp.employee_code ?? 'لا يوجد كود'}</span>
+                  <span style={{ fontFamily: "'JetBrains Mono', monospace", fontWeight: 700, color: 'var(--primary)' }}>{emp.employee_code ?? '--'}</span>
                   <CopyBtn value={emp.employee_code} label="كود الموظف" />
                 </span>
                 <span style={{ fontSize: 12, color: 'var(--ink-3)', fontWeight: 700 }}>
