@@ -3,6 +3,18 @@ import { dateOnly } from './dateOnly';
 
 export type SourceType = 'incoming_insurance' | 'res' | 'monthly_payroll' | 'monthly_insurance' | 'official_insurance_print';
 
+export const SOURCE_LABELS: Record<SourceType, string> = {
+  official_insurance_print: 'برنت التأمينات الاجتماعية',
+  incoming_insurance: 'أرقام وارد التأمين',
+  res: 'ملف الاستقالات',
+  monthly_payroll: 'مرتبات شهرية',
+  monthly_insurance: 'تأمينات شهرية',
+};
+
+export function isSourceType(value: unknown): value is SourceType {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(SOURCE_COLUMNS, value);
+}
+
 export interface ExpectedColumn {
   key: string;
   label: string;
