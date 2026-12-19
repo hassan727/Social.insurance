@@ -764,6 +764,19 @@ body:has(.theme-pro) {
   border: 1px solid var(--border-2) !important;
 }
 
+/* The small field boxes inside a card (FieldCard): one neutral edge that is
+   actually visible. Their inline rgba(15,23,42,0.05) border read as no border at
+   all, which is what made the values inside a card run together (Hassan,
+   2026-12-19). One class, so every screen that draws a field box gets the same
+   edge, in the light theme, the dark theme and on mobile. */
+.field-box {
+  border: 1px solid #94a3b8;
+}
+/* On the red card the edge turns white, so it stays visible on red. */
+.card-status-danger .field-box {
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
 /* ── Whole-card status colour (Hassan, 2026-12-17) ───────────────────────────
    A resigned employee's card and a Not active employee's card are red end to
    end: the card background, its border and its text — not a chip or a strip.

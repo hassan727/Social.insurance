@@ -140,9 +140,8 @@ function CopyableCellNumber({ value, label }: { value?: string | number | null; 
 
 function FieldCard({ label, children, accent, span, nowrap }: { label: string; children: React.ReactNode; accent?: string; span?: number; nowrap?: boolean }) {
   return (
-    <div style={{
+    <div className="field-box" style={{
       background: 'var(--ink-wash-1)',
-      border: '1px solid var(--ink-wash-4)',
       borderRadius: 12,
       padding: '8px 12px',
       minWidth: 0,
