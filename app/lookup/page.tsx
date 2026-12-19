@@ -1579,7 +1579,7 @@ export default function LookupPage() {
                           title="اضغط لفتح الملف الكامل لهذا الموظف"
                         >
                           {/* Card Header: # + Name + Company */}
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
+                          <div className={dangerCard ? 'danger-header' : undefined} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
                               <button
                                 type="button"
@@ -1962,7 +1962,7 @@ export default function LookupPage() {
                       }}
                     >
                       {/* Top row: name + RES badge */}
-                      <div style={{
+                      <div className={detailsDanger ? 'danger-header' : undefined} style={{
                         padding: '12px 18px',
                         display: 'flex',
                         alignItems: 'center',
@@ -2107,7 +2107,7 @@ export default function LookupPage() {
                             colorFn: (_v?: string) => details.latest_evidence?.withheld ? 'var(--warn)' : 'var(--ink-1)',
                           },
                         ].map((f, i) => (
-                          <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 7, padding: '6px 10px', borderRadius: 10, background: 'var(--ink-wash-2)', border: '1px solid var(--ink-wash-4)' }}>
+                          <div className="field-box" key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 7, padding: '6px 10px', borderRadius: 10, background: 'var(--ink-wash-2)' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
                               <span style={{ fontSize: 13 }}>{f.icon}</span>
                               <div style={{ minWidth: 0 }}>
@@ -2391,7 +2391,7 @@ export default function LookupPage() {
                               {(details.selectedMonthStatus.payrollRecord || details.selectedMonthStatus.insuranceRecord) && (
                                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12, paddingTop: 16, borderTop: '1px solid var(--ink-wash-4)' }}>
                                   {details.selectedMonthStatus.payrollRecord && (
-                                    <div style={{ padding: '1rem', borderRadius: 14, background: 'var(--black-a25)', border: '1px solid var(--ink-wash-4)' }}>
+                                    <div className="field-box" style={{ padding: '1rem', borderRadius: 14, background: 'var(--black-a25)' }}>
                                       <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--primary)', marginBottom: 10 }}>بيانات المرتبات</p>
                                       <div className="font-mono-pro" style={{ fontSize: 12, color: 'var(--ink-4)', display: 'flex', flexDirection: 'column', gap: 6 }}>
                                         <span>أيام الحضور: <strong style={{ color: 'var(--ink-0)' }}>{String(details.selectedMonthStatus.payrollRecord.attendance_days || '--')}</strong></span>
@@ -2401,7 +2401,7 @@ export default function LookupPage() {
                                     </div>
                                   )}
                                   {details.selectedMonthStatus.insuranceRecord && (
-                                    <div style={{ padding: '1rem', borderRadius: 14, background: 'var(--black-a25)', border: '1px solid var(--ink-wash-4)' }}>
+                                    <div className="field-box" style={{ padding: '1rem', borderRadius: 14, background: 'var(--black-a25)' }}>
                                       <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--success)', marginBottom: 10 }}>بيانات التأمينات</p>
                                       <div className="font-mono-pro" style={{ fontSize: 12, color: 'var(--ink-4)', display: 'flex', flexDirection: 'column', gap: 6 }}>
                                         <span>الرقم التأميني: <strong style={{ color: 'var(--ink-0)' }}>{String(details.selectedMonthStatus.insuranceRecord.insurance_number || '--')}</strong></span>
@@ -2422,7 +2422,7 @@ export default function LookupPage() {
                           style={{ borderRadius: 24, overflow: 'hidden' }}
                         >
                           {/* Header */}
-                          <div style={{ padding: '1.5rem 2rem', background: 'var(--bg)', borderBottom: '1px solid var(--brand-wash-2)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+                          <div className={detailsDanger ? 'danger-header' : undefined} style={{ padding: '1.5rem 2rem', background: 'var(--bg)', borderBottom: '1px solid var(--brand-wash-2)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
                               <div style={{ width: 56, height: 56, borderRadius: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--brand-wash-3)', border: '1px solid var(--brand-wash-5)' }}>
                                 <User style={{ width: 28, height: 28, color: 'var(--primary)' }} />

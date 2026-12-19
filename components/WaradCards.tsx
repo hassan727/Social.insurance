@@ -16,9 +16,9 @@ export default function WaradCards({ items }: { items: WaradCardItem[] }) {
         {items.map((item, i) => (
           <div
             key={`${item.label}_${i}`}
+            className="field-box"
             style={{
               background: 'var(--ink-wash-1)',
-              border: '1px solid var(--ink-wash-4)',
               borderRadius: 12,
               padding: '8px 10px',
               minWidth: 0,

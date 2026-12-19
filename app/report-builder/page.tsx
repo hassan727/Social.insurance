@@ -437,7 +437,7 @@ export default function ReportBuilderPage() {
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   {filters.map((f, idx) => (
-                    <div
+                    <div className="field-box"
                       key={idx}
                       style={{
                         display: 'grid',
@@ -447,7 +447,6 @@ export default function ReportBuilderPage() {
                         background: 'var(--surface-2)',
                         padding: '8px 10px',
                         borderRadius: 10,
-                        border: '1px solid var(--ink-wash-4)',
                       }}
                     >
                       <select

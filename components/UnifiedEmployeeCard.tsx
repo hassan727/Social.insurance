@@ -672,19 +672,19 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
-                <div style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--ink-wash-2)', border: '1px solid var(--ink-wash-4)' }}>
+                <div className="field-box" style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--ink-wash-2)' }}>
                   <span style={{ fontSize: 10, color: 'var(--ink-4)' }}>SAIB: </span>
                   <strong className="font-mono-pro" style={{ fontSize: 12, color: bank.saib && bank.saib !== '0' ? 'var(--ink-0)' : 'var(--ink-3)' }}>{bank.saib || '0'}</strong>
                 </div>
-                <div style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--ink-wash-2)', border: '1px solid var(--ink-wash-4)' }}>
+                <div className="field-box" style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--ink-wash-2)' }}>
                   <span style={{ fontSize: 10, color: 'var(--ink-4)' }}>CIB: </span>
                   <strong className="font-mono-pro" style={{ fontSize: 12, color: bank.cib && bank.cib !== '0' ? 'var(--ink-0)' : 'var(--ink-3)' }}>{bank.cib || '0'}</strong>
                 </div>
-                <div style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--ink-wash-2)', border: '1px solid var(--ink-wash-4)' }}>
+                <div className="field-box" style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--ink-wash-2)' }}>
                   <span style={{ fontSize: 10, color: 'var(--ink-4)' }}>ADIB: </span>
                   <strong className="font-mono-pro" style={{ fontSize: 12, color: bank.adib && bank.adib !== '0' ? 'var(--ink-0)' : 'var(--ink-3)' }}>{bank.adib || '0'}</strong>
                 </div>
-                <div style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--ink-wash-2)', border: '1px solid var(--ink-wash-4)' }}>
+                <div className="field-box" style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--ink-wash-2)' }}>
                   <span style={{ fontSize: 10, color: 'var(--ink-4)' }}>DOPAY: </span>
                   <strong className="font-mono-pro" style={{ fontSize: 12, color: bank.dopay && bank.dopay !== '0' ? 'var(--ink-0)' : 'var(--ink-3)' }}>{bank.dopay || '0'}</strong>
                 </div>
@@ -836,7 +836,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--ink-3)', marginBottom: 6 }}>أرقام وارد التأمين</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8 }}>
               {WARAD_COLUMNS.map(({ label, field, raw }) => (
-                <div key={label} style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--ink-wash-2)', border: '1px solid var(--ink-wash-4)', minWidth: 0 }}>
+                <div className="field-box" key={label} style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--ink-wash-2)', minWidth: 0 }}>
                   <div style={{ fontSize: 10, color: 'var(--ink-4)', marginBottom: 3 }}>{label}</div>
                   <div className="font-mono-pro" style={{ fontSize: 12, fontWeight: 800, color: 'var(--ink-0)', overflowWrap: 'anywhere' }}>
                     {cellText(raw ? (details.incomingInsurance.record?.raw_data as Record<string, unknown> | undefined)?.[raw] : details.incomingInsurance.record?.[field as string]) || '--'}
@@ -858,7 +858,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--ink-3)', marginBottom: 6 }}>شغل تامينات</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8 }}>
               {WORK_INS_COLUMNS.map(({ label, key }) => (
-                <div key={label} style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--ink-wash-2)', border: '1px solid var(--ink-wash-4)', minWidth: 0 }}>
+                <div className="field-box" key={label} style={{ padding: '8px 10px', borderRadius: 10, background: 'var(--ink-wash-2)', minWidth: 0 }}>
                   <div style={{ fontSize: 10, color: 'var(--ink-4)', marginBottom: 3 }}>{label}</div>
                   <div className="font-mono-pro" style={{ fontSize: 12, fontWeight: 800, color: 'var(--ink-0)', overflowWrap: 'anywhere' }}>
                     {workInsuranceCell(workIns, key) || '--'}
@@ -883,7 +883,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {reqs.map((rq, idx) => (
-              <div key={idx} style={{ padding: '10px 14px', borderRadius: 10, background: 'var(--ink-wash-2)', border: '1px solid var(--ink-wash-4)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div className="field-box" key={idx} style={{ padding: '10px 14px', borderRadius: 10, background: 'var(--ink-wash-2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
                   <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink-0)' }}>{rq.requestType}</div>
                   <div style={{ fontSize: 11, color: 'var(--ink-4)', marginTop: 2 }}>المستلم: {rq.recipient || '--'}</div>
@@ -914,7 +914,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {(u?.allSheets || []).map((sh, i) => (
-              <details key={i} style={{ borderRadius: 12, background: 'var(--ink-wash-2)', border: '1px solid var(--ink-wash-4)', padding: '8px 12px' }}>
+              <details key={i} className="field-box" style={{ borderRadius: 12, background: 'var(--ink-wash-2)', padding: '8px 12px' }}>
                 <summary style={{ cursor: 'pointer', fontSize: 13, fontWeight: 800, color: 'var(--ink-1)' }}>
                   {sh.display_name || sh.sheet_name} <span style={{ color: 'var(--ink-3)', fontWeight: 600, fontSize: 11 }}>· {sh.rows.length} صف · {sh.headers.length} عمود</span>
                 </summary>
