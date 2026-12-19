@@ -1937,7 +1937,7 @@ export async function getEmployeeFullDetails(params: {
       adib,
       dopay,
       bankTransfer: transfer,
-      primaryBank: primaryBank || 'غير محدد',
+      primaryBank: primaryBank || '--',
       // No literal placeholder here: the card says «--» itself,
       // and a placeholder value would give the empty field a copy button.
       accountNumber: accountNumber || '',

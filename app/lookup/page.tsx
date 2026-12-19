@@ -2521,7 +2521,7 @@ export default function LookupPage() {
                                     ].map(({ k, v }) => (
                                       <div key={k} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12 }}>
                                         <span style={{ color: 'var(--ink-4)' }}>{k}:</span>
-                                        <strong className="font-mono-pro" style={{ color: 'var(--ink-0)' }}>{String(v || 'غير محدد')}</strong>
+                                        <strong className="font-mono-pro" style={{ color: 'var(--ink-0)' }}>{String(v || '--')}</strong>
                                       </div>
                                     ))}
                                   </div>
