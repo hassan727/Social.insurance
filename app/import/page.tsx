@@ -1,6 +1,6 @@
 'use client';
 
-import { StatCards, NoteList, SheetTable } from '@/components/ImportReport';
+import { StatCards, NoteList, SheetTable, IssueGroups } from '@/components/ImportReport';
 import { useEffect, useRef, useState } from 'react';
 import { createClient as createBrowserClient } from '@supabase/supabase-js';
 import { UploadCloud, FileCheck, RefreshCw, CheckCircle2, Sparkles, Check } from 'lucide-react';
@@ -19,6 +19,7 @@ type TabReport = {
   tab: string; rows_read: number; skipped_rows: number; conflicts_written: number;
   new_employees: number; updated_employees: number;
   imported_rows?: number; partial?: boolean; success?: boolean;
+  issues?: { kind: string; label: string; severity: 'blocking' | 'review' | 'cosmetic'; count: number; firstRow: number | null; lastRow: number | null; samples: string[] }[];
   would_write: Record<string, WriteCount> | null;
   errors: string[]; warnings?: string[] | null;
 };
@@ -74,8 +75,9 @@ export default function ImportPage() {
   const dryOk = dry && dry.key === key ? dry.data : null;
   const activeSrc = SOURCE_TYPES.find((s) => s.id === sourceType) || null;
 
-  const ensureUploaded = async (): Promise<string> => {
-    const f = file as File;
+  const ensureUploaded = async (fArg?: File): Promise<string> => {
+    const f = fArg ?? (file as File);
+    if (!f) throw new Error('اختر ملف Excel أولاً');
     const k = `${f.name}|${f.size}|${f.lastModified}`;
     if (uploaded.current?.key === k) return uploaded.current.path;
     const r = await fetch('/api/import/upload-url', { method: 'POST' });
@@ -93,7 +95,7 @@ export default function ImportPage() {
     setReading(true); setSheets([]); setSheet(''); setExistingImport(null);
     try {
       const fd = new FormData();
-      fd.append('storage_path', await ensureUploaded());
+      fd.append('storage_path', await ensureUploaded(f));
       fd.append('file_name', f.name);
       fd.append('company_account', account);
       fd.append('source_type', type);
@@ -130,7 +132,7 @@ export default function ImportPage() {
     setStage(mode === 'dry' ? 'رفع الملف وقراءة الورقة...' : 'جارٍ الاستيراد...');
     try {
       const fd = new FormData();
-      fd.append('storage_path', await ensureUploaded());
+      fd.append('storage_path', await ensureUploaded(file));
       fd.append('file_name', file.name);
       fd.append('company_account', account);
       fd.append('source_type', String(sourceType));
@@ -176,8 +178,23 @@ export default function ImportPage() {
   const report = dryOk || done;
   const tabs = report?.tabs ?? [];
   const s = report?.summary;
-  const reasons = tabs.flatMap((t) => t.errors.map((e) => `${t.tab}: ${e}`)).slice(0, 40);
-  const warnings = tabs.flatMap((t) => (t.warnings || []).map((e) => `${t.tab}: ${e}`)).slice(0, 20);
+  // One line per kind of problem, summed across the tabs of this file.
+  const mergedIssues = (() => {
+    const byKind = new Map<string, { kind: string; label: string; severity: 'blocking' | 'review' | 'cosmetic'; count: number; firstRow: number | null; lastRow: number | null; samples: string[] }>();
+    for (const t of tabs) {
+      for (const g of t.issues ?? []) {
+        const at = byKind.get(g.kind + '|' + g.label);
+        if (!at) { byKind.set(g.kind + '|' + g.label, { ...g, samples: [...g.samples] }); continue; }
+        at.count += g.count;
+        if (g.firstRow !== null) at.firstRow = at.firstRow === null ? g.firstRow : Math.min(at.firstRow, g.firstRow);
+        if (g.lastRow !== null) at.lastRow = at.lastRow === null ? g.lastRow : Math.max(at.lastRow, g.lastRow);
+        for (const smp of g.samples) if (at.samples.length < 5 && !at.samples.includes(smp)) at.samples.push(smp);
+      }
+    }
+    return [...byKind.values()];
+  })();
+  const realIssues = mergedIssues.filter((g) => g.severity !== 'cosmetic');
+  const cosmeticIssues = mergedIssues.filter((g) => g.severity === 'cosmetic');
 
   return (
     <main style={{ width: '94%', maxWidth: 1400, margin: '0 auto', padding: '2rem 1rem' }}>
@@ -298,11 +315,11 @@ export default function ImportPage() {
             <h2 style={{ fontSize: 15, fontWeight: 800, color: 'var(--ink-0)', margin: 0 }}>{report.message}</h2>
           </div>
           <StatCards label={dryOk ? 'نتيجة الفحص (لم يُكتب شيء)' : 'نتيجة الاستيراد'} items={[
-            { label: 'صفوف مقروءة', value: s.total_rows_read, tone: 'muted' },
-            { label: 'تطابقت بالرقم القومي', value: s.total_updated_employees, tone: 'success' },
-            { label: 'موظفون جدد', value: s.total_new_employees, tone: 'primary' },
-            { label: 'صفوف للمراجعة', value: s.total_skipped_rows, tone: 'warn' },
-            { label: 'حالات للمراجعة', value: s.total_conflicts_written, tone: 'danger' },
+            { label: 'صفوف مقروءة', value: s.total_rows_read, tone: 'muted', hint: 'كل صف في الورقة، بما فيه المرفوض' },
+            { label: 'تطابقت بالرقم القومي', value: s.total_updated_employees, tone: 'success', hint: 'صفوف موظفين موجودين — تُحدَّث بياناتهم' },
+            { label: 'موظفون جدد', value: s.total_new_employees, tone: 'primary', hint: 'صفوف لموظفين غير موجودين في السجل — تُنشأ سجلاتهم' },
+            { label: 'صفوف للمراجعة', value: s.total_skipped_rows, tone: 'warn', hint: 'صفوف رُفضت — كل صف يُحسب مرة واحدة' },
+            { label: 'حالات للمراجعة', value: s.total_conflicts_written, tone: 'danger', hint: 'حالات مفتوحة في قائمة المراجعة، مجموعة بالسبب — وليست صفوفًا' },
           ]} />
           {!!s.sheets_failed && (
             <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink-3)', margin: '0 0 12px' }}>
@@ -318,7 +335,7 @@ export default function ImportPage() {
           )}
           <SheetTable
             title="الورقة المقروءة"
-            caption="ما قرأته الورقة وما سيُحفظ منها"
+            caption="ما قرأته الورقة وما سيُحفظ منها — «صفوف مقروءة» كل الصفوف، و«صفوف كُتبت» التي طوبقت أو أُضيفت، و«تُحفظ في الورقة» صفوف البيانات المحفوظة في sheet_data، وتشمل الصفوف التي حلّت محل صف سابق لنفس الموظف في الورقة نفسها"
             nameHeader="الورقة"
             columns={[
               { key: 'read', label: 'صفوف مقروءة' },
@@ -340,8 +357,18 @@ export default function ImportPage() {
               },
             }))}
           />
-          <NoteList title="صفوف لم تُستورد وتحتاج مراجعة" tone="warn" items={reasons.map((r, i) => <span key={i}>{r}</span>)} />
-          {warnings.length > 0 && <NoteList title="ملاحظات" tone="muted" items={warnings.map((r, i) => <span key={i}>{r}</span>)} />}
+          <IssueGroups
+            title="المشاكل — مجموعة بنوعها"
+            tone="warn"
+            hint="كل سطر نوع واحد من المشاكل، بعدد الصفوف ومداها. افتح السطر تشوف أمثلة منه؛ كل الصفوف محفوظة في قائمة المراجعة."
+            groups={realIssues}
+          />
+          <IssueGroups
+            title="ملاحظات غير مؤثرة"
+            tone="muted"
+            hint="ليست مشاكل ولا تحتاج قرارًا: فروق كتابة في الاسم أو كود قديم في الورقة — الصف طوبق وحُفظ."
+            groups={cosmeticIssues}
+          />
         </div>
       )}
     </main>

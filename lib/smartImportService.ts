@@ -679,11 +679,44 @@ export async function importSheet(
     conflictsWritten++;
     return true;
   };
+  // A phone cell that only holds a zero (an empty Excel cell read as 0) is NOT a
+  // phone number: it is stored empty, never as «0» (Hassan, 2026-12-19).
+  const cleanPhone = (v: unknown): string | null => {
+    const t = String(v ?? '').trim();
+    if (!t) return null;
+    const digits = t.replace(/[^0-9]/g, '');
+    if (!digits || /^0+$/.test(digits)) return null;
+    return t;
+  };
+  // EVERY REJECTED ROW LEAVES A STATE BEHIND (Hassan, 2026-12-19): a refused row
+  // is never just a number in «صفوف للمراجعة». It is queued in matching_conflicts
+  // with its own row number and reason, so «حالات للمراجعة» equals the rejected
+  // rows one for one and no row disappears between the sheet and the queue.
+  // A rejected row must not leave half its writes behind: the monthly bridge rows
+  // already queued for the current row are dropped together with the rejection, so
+  // «صفوف للمراجعة» and the payroll rows written are the same story.
+  let rowWriteMark = { payroll: 0, insurance: 0 };
+  let dropQueuedWrites: (() => void) | null = null;
+  const rejectRow = async (rowNumber: number, message: string, extra: Record<string, unknown> = {}) => {
+    if (dropQueuedWrites) dropQueuedWrites();
+    errors.push(message);
+    processingFailures++;
+    skippedRows++;
+    await recordConflict('import_unmatched_person', {
+      row_number: rowNumber,
+      reason: message,
+      ...extra,
+      action_required: 'الصف لم يُستورد — راجع السبب في الملف أو في السجل الأساسي ثم أعد رفع الصف',
+    });
+  };
   // A failing national id is a search signal, not a wall (Hassan, 2026-12-15):
   // look the same performance code up in every source that carries a national id
   // for this account and use the id that passes and repeats most. One lookup per
   // code per run, never one per row.
   const nidByCodeCache = new Map<string, NationalIdResolution>();
+  // national id -> the account its master row belongs to, so a code search never
+  // borrows an id from another company (account is the boundary, 2026-12-19).
+  const nidAccountId = new Map<string, number | null>();
   const resolveNationalIdByCode = async (code: string, readValue: string | null): Promise<NationalIdResolution> => {
     const key = code.trim();
     const cached = nidByCodeCache.get(key);
@@ -714,7 +747,13 @@ export async function importSheet(
     for (const r of (incRows ?? []) as Array<{ national_id: string | null }>) {
       candidates.push({ nationalId: r.national_id, source: 'وارد التأمينات' });
     }
-    const resolution = resolveNationalIdForRow(readValue, candidates);
+    const inScope = accountId === null ? candidates : candidates.filter((c) => {
+      const nid = c.nationalId ? String(c.nationalId).trim() : '';
+      if (!nid) return false;
+      const acc = nidAccountId.get(nid);
+      return acc === undefined || acc === null || acc === accountId;
+    });
+    const resolution = resolveNationalIdForRow(readValue, inScope);
     nidByCodeCache.set(key, resolution);
     return resolution;
   };
@@ -1101,6 +1140,10 @@ export async function importSheet(
 
     // Identity matching is by 14-digit national ID ONLY (user rule): no
     // insurance-number / employee-code / name fallback maps.
+    for (const emp of existingEmps) {
+      const n = emp.national_id ? String(emp.national_id).trim() : '';
+      if (n) nidAccountId.set(n, (emp.account_id ?? null) as number | null);
+    }
     const byNatIdMap = new Map<string, EmployeeLookup>();
 
     // Permanent identity lookups (person number P-xxxxxxx or this account's
@@ -1131,8 +1174,14 @@ export async function importSheet(
     // The identity rules in one place (lib/identityMatching.ts): the national ID decides,
     // the code is a value that may repeat, the name is a warning. Kept next to the uid set
     // so a row inserted earlier in the same file is matched by the same rules.
+    // When one national id exists under more than one account, the row of the
+    // SELECTED account is the one a row of this file matches; the index keeps the
+    // last entry per id, so in-account rows are sorted last.
+    const orderedForIndex = accountId === null
+      ? (existingEmps || [])
+      : [...(existingEmps || [])].sort((a, b) => Number(a.account_id === accountId) - Number(b.account_id === accountId));
     const identityIndex = buildIdentityIndexes(
-      (existingEmps || []).map((e) => ({
+      orderedForIndex.map((e) => ({
         id: e.id,
         person_uid: e.person_uid ?? null,
         operating_no: e.operating_no ?? null,
@@ -1180,6 +1229,10 @@ export async function importSheet(
     const resignationBatch: ResignationInsertRow[] = [];
     const payrollBatch: PayrollInsertRow[] = [];
     const insuranceBatch: InsuranceInsertRow[] = [];
+    dropQueuedWrites = () => {
+      payrollBatch.length = rowWriteMark.payroll;
+      insuranceBatch.length = rowWriteMark.insurance;
+    };
 
     const employeesToInsert: EmployeeMasterInsert[] = [];
     const employeesToUpdate: { id: string; data: Partial<EmployeeMasterInsert> }[] = [];
@@ -1307,7 +1360,10 @@ export async function importSheet(
               continue;
             }
           }
-          if (!rawNatId) { skippedRows++; continue; }
+          if (!rawNatId) {
+            await rejectRow(rowNumber, `صف ${rowNumber}: الصف فيه بيانات وبدون رقم قومي — لم يُستورد؛ يحتاج مراجعة`);
+            continue;
+          }
         }
         // ROW ACCOUNT (confirmed mixed-source model): an explicit
         // الشركه/الشركة cell wins over the operator-selected account. On a
@@ -1331,16 +1387,12 @@ export async function importSheet(
         if (rowAccCell) {
           rowAccountId = resolveRowAccount(rowAccCell);
           if (rowAccountId === null && !applyApproved()) {
-            errors.push(`صف ${rowNumber}: شركة الصف غير معروفة (${rowAccCell}) — لم يُستورد؛ يحتاج مراجعة`);
-            processingFailures++;
-            skippedRows++;
+            await rejectRow(rowNumber, `صف ${rowNumber}: شركة الصف غير معروفة (${rowAccCell}) — لم يُستورد؛ يحتاج مراجعة`, { company_cell: rowAccCell });
             continue;
           }
         } else if (sheetHasCompanyColumn) {
           if (!applyApproved()) {
-            errors.push(`صف ${rowNumber}: شركة الصف فارغة في ورقة مختلطة — لم يُستورد؛ يحتاج مراجعة ولا يُنسب تلقائيًا`);
-            processingFailures++;
-            skippedRows++;
+            await rejectRow(rowNumber, `صف ${rowNumber}: شركة الصف فارغة في ورقة مختلطة — لم يُستورد؛ يحتاج مراجعة ولا يُنسب تلقائيًا`);
             continue;
           }
         }
@@ -1353,11 +1405,11 @@ export async function importSheet(
           // The file decides the account, and a row that names another account is
           // NOT believed and NOT stored: it goes to review with both values, so a
           // man whose row sits in the wrong file is never re-labelled by it.
-          errors.push(
-            `صف ${rowNumber}: الشركه في الصف تقول «${rowAccCell}» بينما الملف يخص حساب «${accountCodeById.get(accountId) ?? accountId}» — لم يُستورد؛ يحتاج مراجعة`
+          await rejectRow(
+            rowNumber,
+            `صف ${rowNumber}: الشركه في الصف تقول «${rowAccCell}» بينما الملف يخص حساب «${accountCodeById.get(accountId) ?? accountId}» — لم يُستورد؛ يحتاج مراجعة`,
+            { company_cell: rowAccCell }
           );
-          processingFailures++;
-          skippedRows++;
           continue;
         }
         const effectiveAccountId: number | null = accountId ?? rowAccountId;
@@ -1434,11 +1486,12 @@ export async function importSheet(
           if (declaredMonth !== null) {
             const days = daysForMonth(declaredMonth);
             const specificWage = rowData[`مرتب شهر ${declaredMonth}`] ?? rowData[`راتب_${declaredMonth}`];
-            // An insurance month is a contribution record, not an attendance sheet:
-            // it is stored for the declared month even when it carries no day count.
-            if (declaredMonthlyKind === 'insurance' || hasDays(days)) {
-              monthEntries.push({ m: declaredMonth, days, wage: specificWage || totalWage });
-            }
+            // NO DAY COUNT IS A ZERO, NEVER A REJECTION (Hassan, 2026-12-19):
+            // «لو مفيش أيام حضور حط زيرو». The month is recorded for the man with
+            // 0 days — an insurance month is a contribution record anyway — so the
+            // question «اشتغل وأخد مرتب ولا لأ» is answered from the record instead
+            // of the row disappearing into a review queue.
+            monthEntries.push({ m: declaredMonth, days: hasDays(days) ? days : 0, wage: specificWage || totalWage });
           } else {
             // No declared month (legacy screen): the sheet's own month columns decide.
             for (let m = 1; m <= 12; m++) {
@@ -1450,16 +1503,17 @@ export async function importSheet(
             }
           }
           if (monthEntries.length === 0) {
-            errors.push(
-              declaredMonth !== null
-                ? `صف ${rowNumber}: لا توجد أيام حضور لشهر ${declaredMonth} ولا عمود «عدد أيام الحضور» — لم يُستورد الصف؛ يحتاج مراجعة.`
-                : `صف ${rowNumber}: لا يوجد أي عمود شهر (شهر 1 … شهر 12) ولا عمود «عدد أيام الحضور» في هذه الورقة — لم يُستورد الصف؛ يحتاج مراجعة.`
+            // Only reachable without a declared month: the sheet carries no month
+            // column at all, so which month the row belongs to is unknown — that is
+            // a month question, not an attendance one.
+            await rejectRow(
+              rowNumber,
+              `صف ${rowNumber}: لا يوجد عمود شهر (شهر 1 … شهر 12) ولا «عدد أيام الحضور»، ولم يُحدَّد شهر في الملف — الشهر المطلوب غير معروف؛ لم يُستورد الصف.`
             );
-            processingFailures++;
-            skippedRows++;
             continue;
           }
 
+          rowWriteMark = { payroll: payrollBatch.length, insurance: insuranceBatch.length };
           for (const item of monthEntries) {
             if (declaredMonthlyKind !== 'insurance') {
               payrollBatch.push({
@@ -1517,11 +1571,19 @@ export async function importSheet(
           if (decision.kind === 'match') {
             matchedEmp = decision.employee as unknown as EmployeeLookup;
             promotion = decision.promotion;
+            const shownMasterName = (() => {
+              const t = String(matchedEmp.employee_name ?? '').trim();
+              return !t || /^[-\u2013\u2014]+$/.test(t) ? 'غير مسجل' : t;
+            })();
+            const shownMasterCode = (() => {
+              const t = String(matchedEmp.employee_code ?? '').trim();
+              return !t || /^[-\u2013\u2014]+$/.test(t) ? 'غير مسجل' : t;
+            })();
             if (decision.codeDiffers) {
-              warnings.push(`صف ${rowNumber}: الكود في الورقة (${rawCode}) مختلف عن السجل الأساسي للموظف (${matchedEmp.employee_code}) لنفس الرقم القومي — الكود قيمة والسجل الأساسي ما بيتغيرش من الرفع؛ لو الرقم الجديد هو الصح عدّله من السجل الأساسي للموظف`);
+              warnings.push(`صف ${rowNumber}: الكود في الورقة (${rawCode}) مختلف عن السجل الأساسي للموظف (${shownMasterCode}) لنفس الرقم القومي — الكود قيمة والسجل الأساسي لا يتغير من الرفع؛ إذا كان الرقم الجديد هو الصحيح فعدّله من السجل الأساسي للموظف`);
             }
             if (decision.nameDiffers) {
-              warnings.push(`الصف ${rowNumber}: الاسم في الورقة (${rawName}) يختلف عن الاسم في السجل الأساسي (${matchedEmp.employee_name}) للرقم القومي نفسه. اختلاف الاسم تنبيه للمراجعة وليس شرطًا لرفض المطابقة.`);
+              warnings.push(`الصف ${rowNumber}: الاسم في الورقة (${rawName}) يختلف عن الاسم في السجل الأساسي (${shownMasterName}) للرقم القومي نفسه. اختلاف الاسم تنبيه للمراجعة وليس شرطًا لرفض المطابقة.`);
             }
           } else if (decision.kind === 'review') {
             const holders = decision.holders
@@ -1542,12 +1604,16 @@ export async function importSheet(
                   ? 'الكود مسجل لموظف آخر يحمل رقمًا قوميًا مختلفًا. الرقم القومي هو أساس المطابقة؛ يجب مراجعة السجل دون دمج الموظفين أو إنشاء سجل جديد.'
                   : 'لا يحتوي الصف على رقم قومي صالح. لا يُستخدم الكود أ',
             });
+            const nidCheck = rawNatId ? checkNationalId(rawNatId) : null;
+            const nidNote = nidCheck && !nidCheck.ok ? ` (الرقم المقروء لا يجتاز الفحص: ${nidCheck.reason ?? 'غير صالح'})` : '';
             errors.push(
               decision.basis === 'code_belongs_to_another_national_id'
-                ? `صف ${rowNumber}: الرقم القومي ${rawNatId} غير موجود في السجل الأساسي للموظف، والكود ${rawCode || '—'} مسجّل لـ ${holders || 'شخص آخر'} — لم يُستورد؛ يحتاج مراجعة`
+                ? `صف ${rowNumber}: الرقم القومي ${rawNatId}${nidNote} غير موجود في السجل الأساسي للموظف، والكود ${rawCode || '—'} مسجّل في نفس الحساب لـ ${holders || 'شخص آخر'} — لم يُستورد؛ يحتاج مراجعة`
                 : `صف ${rowNumber}: مفيش رقم قومي صحيح${rawCode ? ` والكود ${rawCode} مسجّل لـ ${holders || 'شخص آخر'}` : ''} — لم يُستورد؛ يحتاج مراجعة`
             );
             threeKeyHolds++;
+            // The row is refused: its queued month rows go with it.
+            if (dropQueuedWrites) dropQueuedWrites();
             skippedRows++;
             continue;
           }
@@ -1564,15 +1630,15 @@ export async function importSheet(
           if (rowPersonNo) {
             const byNo = byPersonNoMap.get(rowPersonNo);
             if (!byNo) {
-              errors.push(`صف ${rowNumber}: الرقم الموحد ${rowPersonNo} غير موجود في النظام — لم يُستورد؛ يحتاج مراجعة`);
-              processingFailures++;
-              skippedRows++;
+              await rejectRow(rowNumber, `صف ${rowNumber}: الرقم الموحد ${rowPersonNo} غير موجود في النظام — لم يُستورد؛ يحتاج مراجعة`, { person_no: rowPersonNo });
               continue;
             }
             if (matchedEmp && matchedEmp.id !== byNo.id) {
-              errors.push(`صف ${rowNumber}: الرقم القومي يخص موظفًا (${matchedEmp.person_uid || matchedEmp.employee_name}) والرقم الموحد ${rowPersonNo} يخص موظفًا آخر — لم يُستورد؛ يحتاج مراجعة`);
-              processingFailures++;
-              skippedRows++;
+              await rejectRow(
+                rowNumber,
+                `صف ${rowNumber}: الرقم القومي يخص موظفًا (${matchedEmp.person_uid || matchedEmp.employee_name}) والرقم الموحد ${rowPersonNo} يخص موظفًا آخر — لم يُستورد؛ يحتاج مراجعة`,
+                { person_no: rowPersonNo, matched_employee: matchedEmp.person_uid || null }
+              );
               continue;
             }
             if (!matchedEmp) {
@@ -1582,47 +1648,14 @@ export async function importSheet(
           }
         }
 
-        // CROSS-ACCOUNT GUARD (fail closed). The match maps above are global
-        // by identity; an import for account X must never silently re-attribute
-        // a master row that already belongs to a DIFFERENT resolved account.
-        // Operator account selection is not proof of current employment — a
-        // wrong pick would otherwise flip the person and hide them from their
-        // real company. Cross-account moves happen only through an explicit,
-        // approved correction batch. Same-account matches update normally, and
-        // masters with NO resolved attribution (blank text + NULL account_id)
-        // may still be claimed by a grounded import.
-        if (matchedEmp) {
-          const empAccId =
-            typeof matchedEmp.account_id === 'number' ? matchedEmp.account_id : null;
-          const empAccText = String(matchedEmp.company_account || '').trim().toLowerCase();
-          const impAccText = effectiveAccText;
-          const sameAccount =
-            (empAccId !== null && effectiveAccountId !== null && empAccId === effectiveAccountId) ||
-            (empAccText !== '' && empAccText === impAccText);
-          const empAccountKnown = empAccId !== null || empAccText !== '';
-          if (empAccountKnown && !sameAccount) {
-            crossAccountConflicts.push({
-              row_number: rowNumber,
-              national_id: rawNatId || null,
-              employee_name: rawName || null,
-              existing_account: matchedEmp.company_account,
-              // Resolved ROW account (explicit cell wins over the operator
-              // selection), not the workbook/operator account.
-              import_account: effectiveAccText,
-              employee_id: matchedEmp.id,
-            });
-            await recordConflict('cross_account_national_id', {
-              employee_name: rawName || null,
-              national_id: rawNatId || null,
-              existing_account: matchedEmp.company_account,
-              import_account: effectiveAccText,
-              row_number: rowNumber,
-              employee_id: matchedEmp.id,
-              action_required: 'الرقم القومي يخص موظفًا مسجلًا بحساب آخر — لم تتغير بياناته؛ نقل الموظف بين الحسابات بقرار مراجعة صريح',
-            });
-            continue;
-          }
-        }
+        // ACCOUNT IS THE BOUNDARY (Hassan, 2026-12-19): «انا مختار الأكونت …
+        // يبقى الناس دي موجودة في غاز مصر». A row whose national ID matches a
+        // master row is imported; the account it is filed under comes from the
+        // file. It no longer blocks the row and no longer files a review case when
+        // the master row's company text differs — the update below never touches
+        // identity, code, company or account (MASTER PROTECTION), so nothing is
+        // re-attributed either. Code conflicts stay same-account only
+        // (byCodeInAccount), which is the rule the owner asked for.
 
         if (matchedEmp) {
           // Existing employee — counted only when its update COMMITS (flush
@@ -1649,7 +1682,7 @@ export async function importSheet(
           const rawRegion = (rowData.region as string) || (rowData['\u0627\u0644\u0645\u0646\u0637\u0642\u0647'] as string) || null;
           const rawDept = (rowData.department as string) || (rowData['\u0627\u0644\u0627\u062f\u0627\u0631\u0647'] as string) || null;
           const rawHireDate = (rowData.hire_date as string) || (rowData['\u062a\u0627\u0631\u064a\u062e \u0627\u0633\u062a\u0644\u0627\u0645 \u0627\u0644\u0639\u0645\u0644'] as string) || null;
-          const rawPhone = (rowData.phone_number as string) || (rowData['\u0631\u0642\u0645 \u0627\u0644\u0647\u0627\u062a\u0641'] as string) || null;
+          const rawPhone = cleanPhone(rowData.phone_number ?? rowData['\u0631\u0642\u0645 \u0627\u0644\u0647\u0627\u062a\u0641']);
           const rawAddress = (rowData.address as string) || (rowData['\u0627\u0644\u0639\u0646\u0648\u0627\u0646'] as string) || null;
           const rawEmpStatus = (rowData.status as string) || (rowData['\u0627\u0644\u062d\u0627\u0644\u0647'] as string) || null;
 
@@ -1758,7 +1791,7 @@ export async function importSheet(
               insurance_salary: (rowData.insurance_salary as number) || (rowData['الاجر التامينى'] ? parseFloat(String(rowData['الاجر التامينى']).replace(/[^0-9.]/g, '')) : null),
               insurance_start_date: (rowData.subscription_start_date as string) || (rowData['تاريخ بدايه الاشتراك'] as string) || null,
               hire_date: (rowData.hire_date as string) || (rowData['تاريخ استلام العمل'] as string) || null,
-              phone_number: (rowData.phone_number as string) || (rowData['رقم الهاتف'] as string) || null,
+              phone_number: cleanPhone(rowData.phone_number ?? rowData['رقم الهاتف']),
               address: (rowData.address as string) || (rowData['العنوان'] as string) || null,
               consolidated_data: toJson(rowData),
               last_import_id: importLogId,
