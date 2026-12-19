@@ -30,7 +30,7 @@ type RunPayload = {
 };
 
 const SOURCE_TYPES: { id: SourceType; title: string; desc: string; color: string; bg: string }[] = [
-  { id: 'official_insurance_print', title: 'برنت التأمينات الاجتماعية', desc: 'برنت سيستم التأمينات المعتمد', color: '#0891b2', bg: 'rgba(6,182,212,0.12)' },
+  { id: 'official_insurance_print', title: 'بيان التأمينات الاجتماعية', desc: 'بيان التأمينات الاجتماعية المعتمد', color: '#0891b2', bg: 'rgba(6,182,212,0.12)' },
   { id: 'incoming_insurance', title: 'أرقام وارد التأمين', desc: 'ملف وارد التأمين والشركات', color: 'var(--primary-2)', bg: 'rgba(79,70,229,0.10)' },
   { id: 'res', title: 'ملف الاستقالات', desc: 'سجل الاستقالات وآخر يوم عمل', color: 'var(--danger)', bg: 'rgba(244,63,94,0.10)' },
   { id: 'monthly_payroll', title: 'مرتبات شهرية', desc: 'حضور ومرتبات شهر محدد', color: 'var(--violet)', bg: 'rgba(139,92,246,0.10)' },

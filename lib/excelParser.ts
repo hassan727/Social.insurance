@@ -4,7 +4,7 @@ import { dateOnly } from './dateOnly';
 export type SourceType = 'incoming_insurance' | 'res' | 'monthly_payroll' | 'monthly_insurance' | 'official_insurance_print';
 
 export const SOURCE_LABELS: Record<SourceType, string> = {
-  official_insurance_print: 'برنت التأمينات الاجتماعية',
+  official_insurance_print: 'بيان التأمينات الاجتماعية',
   incoming_insurance: 'أرقام وارد التأمين',
   res: 'ملف الاستقالات',
   monthly_payroll: 'مرتبات شهرية',
