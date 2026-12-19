@@ -138,12 +138,14 @@ export async function refreshJobDictionary(): Promise<{ titles: number; families
   for (let from = 0; ; from += 1000) {
     const { data, error } = await db
       .from('monthly_payroll_records')
-      .select('id, raw_data')
+      .select('id, job_title, raw_data')
       .order('id', { ascending: true })
       .range(from, from + 999);
     if (error) throw new Error(`قراءة المرتبات فشلت: ${error.message}`);
-    const rows = (data ?? []) as Array<{ raw_data: Record<string, string> | null }>;
+    const rows = (data ?? []) as Array<{ job_title: string | null; raw_data: Record<string, string> | null }>;
     for (const r of rows) {
+      // The stored column first (2026-12-20); raw_data is the fallback for older rows.
+      add(r.job_title);
       add(r.raw_data?.['الوظيفة نهائي']);
       add(r.raw_data?.['الوظيفة']);
     }

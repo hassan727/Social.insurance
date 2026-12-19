@@ -102,7 +102,7 @@ export async function POST(request: Request) {
       while (true) {
         const { data: pageRecs, error: hErr } = await supabaseService
           .from('monthly_insurance_records')
-          .select('account_id, employee_code, national_id, insurance_number, raw_data')
+          .select('account_id, employee_code, national_id, insurance_number, insurance_wage, raw_data')
           .eq('period_year', period_year)
           .eq('period_month', m)
           .range(histPage * 1000, (histPage + 1) * 1000 - 1);

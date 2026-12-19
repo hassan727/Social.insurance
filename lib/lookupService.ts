@@ -1128,9 +1128,13 @@ export function lastSalaryOf(rows: Record<string, unknown>[]): { amount: number;
   };
   let best: { amount: number; month: number; year: number } | null = null;
   for (const r of rows) {
+    // The stored column first (2026-12-20): net_salary is filled from the sheet's
+    // «صافى التحويل». raw_data stays as the fallback for a row imported before the
+    // column existed, so an old row still reports its salary.
+    const fromColumn = toNum(r.net_salary);
     const raw = (r.raw_data || {}) as Record<string, unknown>;
     const key = Object.keys(raw).find((k) => /صافى\s*التحويل|صافي\s*التحويل/.test(k));
-    const n = key ? toNum(raw[key]) : null;
+    const n = fromColumn ?? (key ? toNum(raw[key]) : null);
     if (n === null) continue;
     const y = Number(r.period_year), m = Number(r.period_month);
     if (!best || y > best.year || (y === best.year && m > best.month)) best = { amount: n, month: m, year: y };

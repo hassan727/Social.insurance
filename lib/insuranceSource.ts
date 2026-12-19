@@ -28,6 +28,8 @@ export interface MonthlyInsuranceRow {
   national_id?: unknown;
   employee_code?: unknown;
   insurance_number?: unknown;
+  /** the stored wage column (2026-12-20); raw_data remains the fallback */
+  insurance_wage?: unknown;
   raw_data?: Record<string, unknown> | null;
 }
 
@@ -74,6 +76,12 @@ export interface ResolvedInsuranceSource {
 
 const text = (v: unknown): string => (v === null || v === undefined ? '' : String(v).trim());
 
+/** A stored numeric column as a positive number, 0 when it is empty or not a number. */
+const positiveNumber = (v: unknown): number => {
+  const n = typeof v === 'number' ? v : parseFloat(text(v));
+  return Number.isFinite(n) && n > 0 ? n : 0;
+};
+
 /** The insurance wage as the sheets spell it, both spellings. */
 export function insuranceWageOf(raw: Record<string, unknown> | null | undefined): number {
   if (!raw) return 0;
@@ -113,8 +121,10 @@ export function buildInsuranceSourceIndex(
       index.historyWithoutAccount++;
       continue;
     }
-    const wage = insuranceWageOf(row.raw_data);
-    const insNum = insuranceNumberOf(row.raw_data) || (text(row.insurance_number) || null);
+    // The stored columns first (2026-12-20). raw_data stays as the fallback for a
+    // row imported before those columns existed, so an older row keeps its wage.
+    const wage = positiveNumber(row.insurance_wage) || insuranceWageOf(row.raw_data);
+    const insNum = text(row.insurance_number) || insuranceNumberOf(row.raw_data) || null;
     const source: InsuranceSource = { wage, insNum, insJob: null };
     const nid = normNid(row.national_id);
     const nidScoped = nid ? `${aid}:${nid}` : null;
