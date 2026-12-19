@@ -753,6 +753,17 @@ body:has(.theme-pro) {
   box-shadow: 0 4px 16px rgba(15,23,42,0.1) !important;
 }
 
+/* Every card keeps a visible neutral edge (Hassan, 2026-12-19): #e2e8f0 on white,
+   and the rgba(15,23,42,0.06) edges the components set inline, read as no border at
+   all, so the values inside a card ran together. One neutral line for every card,
+   in both the light and the mobile layout - the dark theme is untouched. */
+.theme-pro .glass-card {
+  border-color: var(--border-2) !important;
+}
+.theme-pro .glass-card-hover {
+  border: 1px solid var(--border-2) !important;
+}
+
 /* ── Whole-card status colour (Hassan, 2026-12-17) ───────────────────────────
    A resigned employee's card and a Not active employee's card are red end to
    end: the card background, its border and its text — not a chip or a strip.
@@ -817,6 +828,22 @@ body:has(.theme-pro) {
 .card-status-danger .glass-card-hover,
 .card-status-danger .glass-card::before {
   background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* The pro light theme paints .glass-card with its own background and border at a
+   higher specificity than .card-status-danger, so the red card stayed white on the
+   search page. The red wins there too, and the boxes inside it keep a white edge
+   instead of a neutral one (Hassan, 2026-12-19). */
+.theme-pro .card-status-danger {
+  background: #b91c1c !important;
+  border-color: #7f1d1d !important;
+  color: #ffffff;
+}
+.theme-pro .card-status-danger .glass-card,
+.theme-pro .card-status-danger .glass-card-hover {
+  background: transparent !important;
+  border-color: rgba(255, 255, 255, 0.35) !important;
   box-shadow: none !important;
 }
 
