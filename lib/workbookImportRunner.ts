@@ -2,6 +2,7 @@ import 'server-only';
 import * as XLSX from 'xlsx';
 import { importMultiSheetExcel, type ImportResult } from '@/lib/smartImportService';
 import { isSourceType, SOURCE_LABELS, type SourceType } from '@/lib/excelParser';
+import { groupImportIssues } from '@/lib/importIssues';
 import { supabaseService } from '@/lib/supabaseServer';
 import { resolveAccountId } from '@/lib/accountResolver';
 import { readUploadedFile } from '@/lib/uploadedFile';
@@ -40,6 +41,10 @@ function tabReport(sheetName: string, result: ImportResult) {
     blank_rows: result.blank_rows ?? 0,
     errors: result.errors,
     warnings: result.warnings ?? null,
+    // The same facts, grouped by kind with their row span (Hassan, 2026-12-19):
+    // twelve identical lines become one, and a name-spelling difference is kept
+    // apart from a real problem.
+    issues: groupImportIssues([...result.errors, ...(result.warnings ?? [])]),
     success: result.success,
   };
 }

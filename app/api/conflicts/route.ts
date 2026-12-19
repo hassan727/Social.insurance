@@ -120,13 +120,15 @@ const SPEC: Record<string, Spec> = {
       'الصف محفوظ بالكود والاسم فقط، وبدون رقم قومي لا يمكن ربطه بشخص في السجل الأساسي للموظف. الرقم يُضاف في ملف المرتبات نفسه ثم يُرفع الملف من جديد.',
   },
   import_unmatched_person: {
-    label: 'رقم قومي غير موجود في السجل الأساسي للموظف',
-    column: 'الرقم القومي',
+    // One entry per REJECTED row (2026-12-19): the reason travels in the case, so
+    // «حالات للمراجعة» equals the rejected rows instead of a mystery smaller number.
+    label: 'صف لم يُستورد — يحتاج مراجعة',
+    column: 'السبب',
     field: null,
     current: () => '--',
-    proposed: (d) => str(d.national_id),
+    proposed: (d) => str(d.reason) || str(d.national_id) || str(d.employee_code),
     reviewNote:
-      'الصف محفوظ، لكن رقمه القومي غير موجود في السجل الأساسي للموظف. يحتاج تسجيل الشخص في السجل الأساسي للموظف من الورقة، وليس من هذه الصفحة.',
+      'الصف اترفض وقت الاستيراد والسبب مكتوب في الحالة نفسها. يُصحَّح في الملف أو في السجل الأساسي ثم يُرفع الصف تاني.',
   },
   register_code_taken: {
     label: 'كود مستخدم بالفعل',

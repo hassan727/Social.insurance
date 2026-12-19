@@ -46,6 +46,14 @@ export const IMPORT_REPORT_CSS = `
 .ir-sheet-card dd{margin:0;font-weight:800;font-size:14px;color:var(--ink-0);text-align:end}
 .ir-notes{margin-top:24px;border-radius:14px;padding:14px 18px;background:var(--surface);border:1px solid var(--border);border-inline-start-width:5px}
 .ir-notes ul{margin:8px 0 0;padding:0 18px;line-height:1.9;font-size:13px;color:var(--ink-1)}
+.ir-issue-list{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.ir-issue{border:1px solid var(--border);border-radius:12px;background:var(--surface);padding:0}
+.ir-issue>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;cursor:pointer;list-style:none;font-size:14px;font-weight:800;color:var(--ink-0)}
+.ir-issue>summary::-webkit-details-marker{display:none}
+.ir-issue>summary:focus-visible{outline:3px solid var(--primary);outline-offset:2px;border-radius:12px}
+.ir-issue-count{font-size:13px;font-weight:900;color:var(--ink-2);white-space:nowrap;background:var(--bg);border-radius:999px;padding:3px 12px}
+.ir-issue-samples{margin:0;padding:0 34px 12px 18px;font-size:12px;color:var(--ink-2);line-height:1.9}
+.ir-issue-more{margin:0;padding:0 18px 12px;font-size:12px;color:var(--ink-3)}
 @media (max-width:760px){
   .ir-table-wrap{display:none}
   .ir-sheet-cards{display:grid}
@@ -55,6 +63,46 @@ export const IMPORT_REPORT_CSS = `
 `;
 
 export interface CardItem { label: string; value: number | string; tone: Tone; hint?: string; key?: string }
+
+export interface IssueGroupView {
+  kind: string; label: string; severity: 'blocking' | 'review' | 'cosmetic';
+  count: number; firstRow: number | null; lastRow: number | null; samples: string[];
+}
+
+/** One line per kind of problem, with how many rows and which rows; the detail
+ *  opens on demand. The same fact repeated is noise (Hassan, 2026-12-19). */
+export function IssueGroups({ groups, title, tone = 'warn', hint }: { groups: IssueGroupView[]; title: string; tone?: Tone; hint?: string }) {
+  if (!groups.length) return null;
+  const span = (g: IssueGroupView) => {
+    if (g.firstRow !== null && g.lastRow !== null && g.firstRow !== g.lastRow) return `${g.count} صف (${g.firstRow}–${g.lastRow})`;
+    if (g.firstRow !== null) return `${g.count} صف (${g.firstRow})`;
+    return `${g.count} ${g.count === 1 ? 'حالة' : 'حالة'}`;
+  };
+  return (
+    <section className="ir-notes" style={{ borderInlineStartColor: TONE_COLOR[tone] }}>
+      <h3 className="ir-h">{title}</h3>
+      {hint && <p style={{ margin: '0 0 6px', fontSize: 12, color: 'var(--ink-3)' }}>{hint}</p>}
+      <ul className="ir-issue-list">
+        {groups.map((g) => (
+          <li key={`${g.kind}_${g.label}`} className="ir-issue">
+            <details>
+              <summary>
+                <span>{g.label}</span>
+                <span className="ir-issue-count">{span(g)}</span>
+              </summary>
+              <ul className="ir-issue-samples">
+                {g.samples.map((s, i) => <li key={i}>{s}</li>)}
+              </ul>
+              {g.count > g.samples.length && (
+                <p className="ir-issue-more">… و{g.count - g.samples.length} حالة أخرى بنفس السبب — كلها في قائمة المراجعة</p>
+              )}
+            </details>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 export function StatCards({ label, items, onSelect, selectedKey }: { label: string; items: CardItem[]; onSelect?: (key: string) => void; selectedKey?: string | null }) {
   return (
