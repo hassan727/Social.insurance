@@ -842,6 +842,13 @@ export default function LookupPage() {
     return false;
   };
 
+  // One verdict for the whole open file: a resigned employee's banner and profile
+  // card are red end to end, and a Not active one too (Hassan, 2026-12-17/19). Same
+  // rule the search result card uses, computed once here.
+  const detailsDanger = details
+    ? isDangerCard({ resigned: details.resignation?.found, activity: details.activity?.state })
+    : false;
+
   return (
     <div className="theme-pro" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', position: 'relative', overflowX: 'clip' }}>
       <div className="orb orb-tl" style={{ opacity: 0.12 }} />
@@ -1944,14 +1951,17 @@ export default function LookupPage() {
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
 
                     {/* ═══ STICKY QUICK-ID BANNER ═══ */}
-                    <div className="quick-id-banner" style={{
-                      position: 'static',
-                      borderRadius: 18,
-                      overflow: 'hidden',
-                      border: '2px solid var(--primary-a3)',
-                      background: 'var(--surface)',
-                      boxShadow: 'none',
-                    }}>
+                    <div
+                      className={`quick-id-banner${detailsDanger ? ` ${DANGER_CARD_CLASS}` : ''}`}
+                      style={{
+                        position: 'static',
+                        borderRadius: 18,
+                        overflow: 'hidden',
+                        border: detailsDanger ? '2px solid #7f1d1d' : '2px solid var(--primary-a3)',
+                        background: detailsDanger ? '#b91c1c' : 'var(--surface)',
+                        boxShadow: 'none',
+                      }}
+                    >
                       {/* Top row: name + RES badge */}
                       <div style={{
                         padding: '12px 18px',
@@ -2409,7 +2419,7 @@ export default function LookupPage() {
 
                         {/* Employee Profile */}
                         <div
-                          className={`glass-card${isDangerCard({ resigned: details.resignation?.found, activity: details.activity?.state }) ? ` ${DANGER_CARD_CLASS}` : ''}`}
+                          className={`glass-card${detailsDanger ? ` ${DANGER_CARD_CLASS}` : ''}`}
                           style={{ borderRadius: 24, overflow: 'hidden' }}
                         >
                           {/* Header */}
