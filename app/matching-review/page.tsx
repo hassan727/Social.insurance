@@ -246,7 +246,7 @@ export default function MatchingReviewPage() {
                   {/* Comparison Grid */}
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', gap: 16, alignItems: 'center', marginBottom: 20 }}>
                     {/* Incoming Row Data */}
-                    <div style={{ background: 'var(--surface-2)', border: '1px solid var(--ink-wash-4)', borderRadius: 14, padding: 16 }}>
+                    <div className="field-box" style={{ background: 'var(--surface-2)', borderRadius: 14, padding: 16 }}>
                       <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--info)', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
                         <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--info)' }} />
                         البيانات الواردة في الورقة
@@ -319,7 +319,7 @@ export default function MatchingReviewPage() {
 
                   {/* Actions Bar */}
                   {c.notes && (
-                    <div style={{ fontSize: 11, color: 'var(--ink-4)', marginBottom: 10, padding: '6px 10px', background: 'var(--ink-wash-2)', borderRadius: 7, border: '1px solid var(--ink-wash-4)' }}>
+                    <div className="field-box" style={{ fontSize: 11, color: 'var(--ink-4)', marginBottom: 10, padding: '6px 10px', background: 'var(--ink-wash-2)', borderRadius: 7 }}>
                       🔎 سبب الترشيح: {c.notes}
                     </div>
                   )}
