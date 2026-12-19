@@ -753,6 +753,73 @@ body:has(.theme-pro) {
   box-shadow: 0 4px 16px rgba(15,23,42,0.1) !important;
 }
 
+/* ── Whole-card status colour (Hassan, 2026-12-17) ───────────────────────────
+   A resigned employee's card and a Not active employee's card are red end to
+   end: the card background, its border and its text — not a chip or a strip.
+   Every child of the card reads the same design tokens, so rebinding them on
+   the card recolours its labels, values, field boxes and dividers from one
+   place, and moves the text to white so it stays readable on red. */
+.card-status-danger {
+  --bg: #b91c1c;
+  --surface: #b91c1c;
+  --surface-2: rgba(255, 255, 255, 0.10);
+  --border: rgba(255, 255, 255, 0.30);
+  --border-2: rgba(255, 255, 255, 0.50);
+  --line: rgba(255, 255, 255, 0.30);
+  --ink-0: #ffffff;
+  --ink-1: #ffffff;
+  --ink-2: #ffe9e9;
+  --ink-3: #ffdede;
+  --ink-4: #ffd2d2;
+  --text-3: #ffdede;
+  --text-muted: #ffdede;
+  --text-faint: #ffd2d2;
+  --ink-wash-1: rgba(255, 255, 255, 0.06);
+  --ink-wash-2: rgba(255, 255, 255, 0.08);
+  --ink-wash-3: rgba(255, 255, 255, 0.10);
+  --ink-wash-4: rgba(255, 255, 255, 0.12);
+  --ink-wash-5: rgba(255, 255, 255, 0.16);
+  --ink-wash-6: rgba(255, 255, 255, 0.20);
+  --ink-wash-7: rgba(255, 255, 255, 0.24);
+  --ink-wash-8: rgba(255, 255, 255, 0.28);
+  --ink-wash-9: rgba(255, 255, 255, 0.32);
+  --brand-wash-1: rgba(255, 255, 255, 0.10);
+  --brand-wash-2: rgba(255, 255, 255, 0.12);
+  --brand-wash-3: rgba(255, 255, 255, 0.16);
+  --brand-wash-4: rgba(255, 255, 255, 0.24);
+  --brand-wash-5: rgba(255, 255, 255, 0.28);
+  --white-a03: rgba(255, 255, 255, 0.10);
+  --white-a12: rgba(255, 255, 255, 0.30);
+  --primary: #ffffff;
+  --primary-2: #ffffff;
+  --success: #ffffff;
+  --warn: #ffffff;
+  --danger: #ffffff;
+  --info: #ffffff;
+  --violet: #ffffff;
+  --pink: #ffffff;
+  --field-bg: rgba(255, 255, 255, 0.10);
+  --field-border: rgba(255, 255, 255, 0.30);
+  --row-hover: rgba(255, 255, 255, 0.14);
+  /* The status chips inside the card keep their words but lose their own
+     colours: on a red card they read as one white outline, so nothing competes
+     with the red. */
+  --pink-a15: rgba(255, 255, 255, 0.16);
+  --pink-a5-3: rgba(255, 255, 255, 0.40);
+  --success-a13: rgba(255, 255, 255, 0.16);
+  --success-a4: rgba(255, 255, 255, 0.40);
+  background: #b91c1c !important;
+  border-color: #7f1d1d !important;
+  color: #ffffff;
+  box-shadow: 0 10px 30px rgba(185, 28, 28, 0.28) !important;
+}
+.card-status-danger .glass-card,
+.card-status-danger .glass-card-hover,
+.card-status-danger .glass-card::before {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
 .theme-pro .input-dark {
   background: var(--surface) !important;
   border: 1.5px solid var(--border-2) !important;

@@ -16,7 +16,7 @@ import type { SearchCandidate, EmployeeDetailsResult, MonthAvailability } from '
 import { monthSourceLabel, monthStatusPhrase, type MonthSource } from '@/lib/monthLighting';
 import { computeS1Date } from '@/lib/subscriptionDates';
 import { searchIsReady } from '@/lib/searchInput';
-import { resolveChips, activityFromText } from '@/lib/employeeState';
+import { resolveChips, activityFromText, isDangerCard, DANGER_CARD_CLASS } from '@/lib/employeeState';
 import StatusChips from '@/components/StatusChips';
 import UnifiedEmployeeCard from '@/components/UnifiedEmployeeCard';
 import WaradCards from '@/components/WaradCards';
@@ -1544,6 +1544,10 @@ export default function LookupPage() {
                         ))
                       );
                       const isEmpPicked = s1EmpSel === c.id || (!s1EmpSel && candidates.length === 1);
+                      // One verdict for the whole card: «استقالة» or «Not active»
+                      // paints it red end to end (Hassan, 2026-12-17).
+                      const cardActivity = (c.activity_state === 'active' || c.activity_state === 'not_active' || c.activity_state === 'resigned') ? c.activity_state : activityFromText(c.status);
+                      const dangerCard = isDangerCard({ resigned: c.has_resignation, activity: cardActivity });
 
                       return (
                         <div
@@ -1553,18 +1557,18 @@ export default function LookupPage() {
                           tabIndex={0}
                           aria-label={`فتح الملف الكامل للموظف ${c.employee_name || 'بدون اسم'}، الشركة: ${c.account_name || c.company_account || 'غير محدد'}`}
                           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); logPickedToHistory(c); loadEmployeeDetails(c); } }}
-                          className="glass-card-hover"
+                          className={`glass-card-hover${dangerCard ? ` ${DANGER_CARD_CLASS}` : ''}`}
                           style={{
-                            background: isRowSelected ? 'var(--brand-wash-1)' : 'var(--white-a03)',
-                            border: isEmpPicked ? '1.5px solid var(--primary-soft-a7)' : '1px solid var(--white-a12)',
-                            borderRadius: 16,
-                            padding: '14px 16px',
+                            background: dangerCard ? undefined : (isRowSelected ? 'var(--brand-wash-1)' : 'var(--white-a03)'),
+                            border: dangerCard ? undefined : (isEmpPicked ? '1.5px solid var(--primary-soft-a7)' : '1px solid var(--white-a12)'),
                             display: 'flex',
                             flexDirection: 'column',
                             gap: 10,
                             cursor: 'pointer',
                             transition: 'all 0.2s ease',
-                            boxShadow: isRowSelected ? 'inset 3px 0 0 var(--primary)' : undefined,
+                            borderRadius: 16,
+                            padding: '14px 16px',
+                            boxShadow: dangerCard ? undefined : (isRowSelected ? 'inset 3px 0 0 var(--primary)' : undefined),
                           }}
                           title="اضغط لفتح الملف الكامل لهذا الموظف"
                         >
@@ -2404,7 +2408,10 @@ export default function LookupPage() {
                         })()}
 
                         {/* Employee Profile */}
-                        <div className="glass-card" style={{ borderRadius: 24, overflow: 'hidden' }}>
+                        <div
+                          className={`glass-card${isDangerCard({ resigned: details.resignation?.found, activity: details.activity?.state }) ? ` ${DANGER_CARD_CLASS}` : ''}`}
+                          style={{ borderRadius: 24, overflow: 'hidden' }}
+                        >
                           {/* Header */}
                           <div style={{ padding: '1.5rem 2rem', background: 'var(--bg)', borderBottom: '1px solid var(--brand-wash-2)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
