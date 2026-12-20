@@ -171,7 +171,7 @@ export function matchMasterPerson(rows: MasterCandidate[], want: IdentityWant): 
     }
   }
 
-  // No usable national id: the code and the name, inside the account that was chosen.
+  // No usable national id: the code AND the name, inside the account that was chosen.
   const code = normCode(want.code);
   const name = foldedName(want.name);
   if (!code && !name) {
@@ -189,7 +189,16 @@ export function matchMasterPerson(rows: MasterCandidate[], want: IdentityWant): 
   const inAccount = list.filter((r) => asAccountId(r.account_id) === accountId);
   if (code) {
     const byCode = inAccount.filter((r) => normCode(r.employee_code) === code);
-    if (byCode.length === 1) return { ok: true, by: 'code', person: byCode[0] };
+    if (byCode.length === 1) {
+      // the pair, never the code alone
+      if (name && foldedName(byCode[0].employee_name) === name) return { ok: true, by: 'code', person: byCode[0] };
+      return {
+        ok: false,
+        reason: 'ambiguous',
+        message: `${REVIEW_PREFIX}الكود ${code} مسجل لموظف واحد في الحساب، والاسم في الصف ليس اسمه — الكود والاسم لازم يتفقوا.`,
+        candidates: byCode,
+      };
+    }
     if (byCode.length > 1) {
       const sameName = name ? byCode.filter((r) => foldedName(r.employee_name) === name) : [];
       if (sameName.length === 1) return { ok: true, by: 'code+name', person: sameName[0] };
@@ -200,8 +209,20 @@ export function matchMasterPerson(rows: MasterCandidate[], want: IdentityWant): 
         candidates: byCode,
       };
     }
-  }
-  if (name) {
+    // the code is on nobody: the name does not fill in for it
+    if (name) {
+      const named = inAccount.filter((r) => foldedName(r.employee_name) === name);
+      if (named.length > 0) {
+        return {
+          ok: false,
+          reason: 'ambiguous',
+          message: `${REVIEW_PREFIX}الكود ${code} غير مسجل لأي موظف في الحساب، والاسم مطابق لموظف مسجل — الكود غير مؤكد.`,
+          candidates: named,
+        };
+      }
+    }
+  } else if (name) {
+    // no code at all: the name alone, and only when it names exactly one person
     const byName = inAccount.filter((r) => foldedName(r.employee_name) === name);
     if (byName.length === 1) return { ok: true, by: 'name', person: byName[0] };
     if (byName.length > 1) {
@@ -217,8 +238,8 @@ export function matchMasterPerson(rows: MasterCandidate[], want: IdentityWant): 
     ok: false,
     reason: 'not_found',
     message: code
-      ? `${REVIEW_PREFIX}الكود ${code} غير موجود في الحساب المحدد، ومفيش موظف بنفس الاسم.`
-      : `${REVIEW_PREFIX}مفيش موظف بالاسم ده في الحساب المحدد.`,
+      ? `${REVIEW_PREFIX}الكود ${code} غير موجود في الحساب المحدد، ولا موظف بنفس الاسم.`
+      : `${REVIEW_PREFIX}لا يوجد موظف بهذا الاسم في الحساب المحدد.`,
     candidates: [],
   };
 }

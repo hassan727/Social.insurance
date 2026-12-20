@@ -49,11 +49,11 @@ const master = [
 ];
 
 // 1. The same code in the two companies never crosses.
-const egHit = matchMasterPerson(master, { accountId: EG, code: '50061' });
+const egHit = matchMasterPerson(master, { accountId: EG, code: '50061', name: 'موظف غاز' });
 check(egHit.ok && egHit.person.id === 'm-eg-50061', 'code 50061 in EG picks the EG person', JSON.stringify(egHit));
-const mgHit = matchMasterPerson(master, { accountId: MG, code: '50061' });
+const mgHit = matchMasterPerson(master, { accountId: MG, code: '50061', name: 'موظف مودرن' });
 check(mgHit.ok && mgHit.person.id === 'm-mg-50061', 'code 50061 in MG picks the MG person', JSON.stringify(mgHit));
-const mgAsText = matchMasterPerson(master, { accountId: '2', code: ' 50061 ' });
+const mgAsText = matchMasterPerson(master, { accountId: '2', code: ' 50061 ', name: 'موظف مودرن' });
 check(mgAsText.ok && mgAsText.person.id === 'm-mg-50061', 'a text account id and a padded code still scope to MG');
 
 // 2. No account: a code decides nothing, and the row is marked for review.
@@ -94,7 +94,7 @@ check(matchMasterPerson(master, {}).reason === 'no_identity', 'no id and no code
 // (Hassan, 2026-12-20). A payroll file may carry no national-ID column at all.
 const noNid = matchMasterPerson(master, { accountId: MG, code: '50061', name: 'موظف مودرن' });
 check(noNid.ok && noNid.by === 'code' && noNid.person.id === 'm-mg-50061', 'no national id: the code inside the account is the person');
-const badNid = matchMasterPerson(master, { accountId: MG, nationalId: '2.95020E+13', code: '50061' });
+const badNid = matchMasterPerson(master, { accountId: MG, nationalId: '2.95020E+13', code: '50061', name: 'موظف مودرن' });
 check(badNid.ok && badNid.person.id === 'm-mg-50061', 'a national id that is not 14 digits does not block the code');
 const byNameOnly = matchMasterPerson(master, { accountId: MG, name: 'موظف مودرن' });
 check(byNameOnly.ok && byNameOnly.by === 'name' && byNameOnly.person.id === 'm-mg-50061', 'no code at all: the name inside the account finds him');
@@ -102,7 +102,11 @@ const spacedName = matchMasterPerson(master, { accountId: EG, name: 'موظف  �
 check(spacedName.ok && spacedName.person.id === 'm-eg-50061', 'spaces inside a name do not make a second person');
 const sharedCodeNamed = matchMasterPerson([...master, { id: 'm-eg-50061-c', account_id: EG, national_id: '29001019999998', employee_code: '50061', employee_name: 'شخص آخر' }], { accountId: EG, code: '50061', name: 'شخص آخر' });
 check(sharedCodeNamed.ok && sharedCodeNamed.by === 'code+name' && sharedCodeNamed.person.id === 'm-eg-50061-c', 'a shared code is broken by the name');
-const nobody = matchMasterPerson(master, { accountId: EG, code: '12345', name: 'مش موجود' });
+const wrongName = matchMasterPerson(master, { accountId: MG, code: '50061', name: 'اسم مختلف' });
+check(!wrongName.ok && wrongName.reason === 'ambiguous', 'a code whose holder has another name is not a link');
+const unknownCodeKnownName = matchMasterPerson(master, { accountId: MG, code: '99999', name: 'موظف مودرن' });
+check(!unknownCodeKnownName.ok && unknownCodeKnownName.reason === 'ambiguous', 'an unknown code is not filled in by a known name');
+const nobody = matchMasterPerson(master, { accountId: EG, code: '12345', name: 'غير موجود' });
 check(!nobody.ok && nobody.reason === 'not_found', 'an unknown code and an unknown name find nobody');
 
 // 8. Key builders refuse to build a global code key.

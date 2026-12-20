@@ -57,16 +57,22 @@ check('review names every holder of that code', d.kind === 'review' && d.holders
 d = decideIdentity({ national_id: '29607077890123', employee_code: '3003', employee_name: 'حد جديد' }, EG, idx);
 check('a code that lives in another account is a new person', d.kind === 'new' && d.basis === 'unknown_national_id');
 
-// ── 7. NO national ID: the code inside the chosen account identifies him ────
+// ── 7. NO national ID: the code AND the name, inside the chosen account ─────
 // (the May 2026 payroll file: code + name, no national-ID column at all)
 d = decideIdentity({ national_id: '', employee_code: '2002', employee_name: 'محمد حسن سيد' }, EG, idx);
-check('no NID + a code unique in the account matches by the code', d.kind === 'match' && d.employee.id === 'b' && d.basis === 'code');
+check('no NID + a code unique in the account + his name matches', d.kind === 'match' && d.employee.id === 'b' && d.basis === 'code');
 d = decideIdentity({ national_id: null, employee_code: '3003', employee_name: 'سيد إبراهيم فؤاد' }, MG, idx);
 check('the same code matches only inside its own account', d.kind === 'match' && d.employee.id === 'd');
 d = decideIdentity({ national_id: null, employee_code: '3003', employee_name: 'سيد إبراهيم فؤاد' }, EG, idx);
 check('and the same row in the other account is not him', d.kind !== 'match' || d.employee.id !== 'd');
 
-// a code two people share in the account: the name breaks the tie
+// the code alone is not an identity: one holder, a different name -> review, never a link
+d = decideIdentity({ national_id: '', employee_code: '2002', employee_name: 'اسم مختلف تمامًا' }, EG, idx);
+check('one holder of the code but another name goes to review', d.kind === 'review' && d.basis === 'code_holder_name_differs');
+d = decideIdentity({ national_id: '', employee_code: '2002', employee_name: '' }, EG, idx);
+check('no name at all leaves the pair unconfirmed -> review', d.kind === 'review' && d.basis === 'code_holder_name_differs');
+
+// a code two people share in the account: the name picks the one it belongs to
 d = decideIdentity({ national_id: '', employee_code: '7101', employee_name: 'سامي فؤاد محمود' }, MG, idx);
 check('a shared code with a matching name picks that person', d.kind === 'match' && d.employee.id === 'j' && d.basis === 'code+name');
 d = decideIdentity({ national_id: '', employee_code: '1001', employee_name: 'حد تالت' }, EG, idx);
@@ -74,21 +80,17 @@ check('a shared code with no matching name goes to review', d.kind === 'review' 
 d = decideIdentity({ national_id: '', employee_code: '7001', employee_name: 'محمد احمد ابراهيم' }, MG, idx);
 check('a shared code held by two people with that same name goes to review', d.kind === 'review' && d.basis === 'ambiguous_code');
 
-// ── 8. No national ID and no code known: the name inside the account decides ─
+// ── 8. The name never fills in for a code the master does not know ──────────
 d = decideIdentity({ national_id: '', employee_code: '52742', employee_name: 'باسم احمد مصطفى احمد' }, MG, idx);
-check('a name that matches one person without a code is that person', d.kind === 'match' && d.employee.id === 'f' && d.basis === 'name');
-check('and his code is written onto his own record (promotion)', d.kind === 'match' && d.promotion === true);
+check('an unknown code with a name the master knows goes to review', d.kind === 'review' && d.basis === 'code_unknown_but_name_known');
+check('and nothing is written onto that person', d.kind === 'review' && d.holders[0].id === 'f');
 
-d = decideIdentity({ national_id: '', employee_code: '8001', employee_name: 'محمد احمد ابراهيم' }, MG, idx);
-check('a name that matches two people goes to review', d.kind === 'review' && d.basis === 'ambiguous_name');
-
-// the three-part / four-part rule (Hassan, 2026-12-04)
-d = decideIdentity({ national_id: '', employee_code: '50089', employee_name: 'محمود حميده الصافي' }, MG, idx);
-check('a three-part name that starts a four-part one is the same person', d.kind === 'match' && d.employee.id === 'i' && d.basis === 'name_prefix');
-
-// ── 9. A name that belongs to someone who already has another code ──────────
-d = decideIdentity({ national_id: '', employee_code: '9001', employee_name: 'كريم عادل منصور' }, EG, idx);
-check('name matches a person who carries a different code -> review', d.kind === 'review' && d.basis === 'name_holds_another_code');
+// ── 9. No code at all: the name alone, only when it names exactly one person ─
+d = decideIdentity({ national_id: '', employee_code: '', employee_name: 'باسم احمد مصطفى احمد' }, MG, idx);
+check('no code and one person with that name is that person', d.kind === 'match' && d.employee.id === 'f' && d.basis === 'name');
+check('no code to write onto him', d.kind === 'match' && d.promotion === false);
+d = decideIdentity({ national_id: '', employee_code: '', employee_name: 'محمد احمد ابراهيم' }, MG, idx);
+check('no code and a name two people carry goes to review', d.kind === 'review' && d.basis === 'ambiguous_name');
 
 // ── 10. A row with no identity at all is never a new person ─────────────────
 d = decideIdentity({ national_id: null, employee_code: null, employee_name: null }, EG, idx);
@@ -98,13 +100,13 @@ check('a totals line is not a person', d.kind === 'review' && d.basis === 'no_id
 
 // ── 11. An unknown code with no name match is a person the master does not know ─
 d = decideIdentity({ national_id: '', employee_code: '9090', employee_name: 'موظف جديد تمامًا' }, MG, idx);
-check('an unknown code is a new person, not a refusal', d.kind === 'new' && d.basis === 'code_and_name_not_found');
+check('an unknown code and an unknown name is a new person, not a refusal', d.kind === 'new' && d.basis === 'code_and_name_not_found');
 d = decideIdentity({ national_id: '29708088901234', employee_code: '9091', employee_name: 'موظف جديد' }, EG, idx);
 check('an unknown national ID with a free code is a new person', d.kind === 'new');
 
 // ── 12. A national ID that does not hold together falls through to the code ──
-d = decideIdentity({ national_id: '2900101123456', employee_code: '1001', employee_name: 'كريم عادل منصور' }, EG, idx);
-check('a 13-digit national ID does not block the code match', d.kind === 'match' && d.employee.id === 'c');
+d = decideIdentity({ national_id: '2900101123456', employee_code: '2002', employee_name: 'محمد حسن سيد' }, EG, idx);
+check('a 13-digit national ID does not block the code+name match', d.kind === 'match' && d.employee.id === 'b');
 const badIdx = buildIdentityIndexes([{ id: 'z', national_id: '2900101123456', employee_code: '7001', employee_name: 'رقم ناقص', account_id: EG }]);
 d = decideIdentity({ national_id: '2900101123456', employee_code: '7001', employee_name: 'رقم ناقص' }, EG, badIdx);
 check('a 13-digit national ID is never indexed', badIdx.byNatId.size === 0);
@@ -114,7 +116,7 @@ check('and the row is still the person who holds that code', d.kind === 'match' 
 // October 2026 writes the national ID as 2.91033E+13: the cell is 14 digits after
 // normalization, but the number it spells is not a real id.
 d = decideIdentity({ national_id: '2.91033E+13', employee_code: '3003', employee_name: 'سيد إبراهيم فؤاد' }, MG, idx, false);
-check('an unsound national ID falls through to the code', d.kind === 'match' && d.employee.id === 'd');
+check('an unsound national ID falls through to the code+name', d.kind === 'match' && d.employee.id === 'd');
 d = decideIdentity({ national_id: '2.91033E+13', employee_code: '3003', employee_name: 'سيد إبراهيم فؤاد' }, MG, idx, true);
 check('the same row with a sound id goes to review — the flag is what decides', d.kind === 'review' && d.basis === 'code_belongs_to_another_national_id');
 d = decideIdentity({ national_id: '29511190101294', employee_code: '52742', employee_name: 'باسم احمد مصطفى احمد' }, MG, idx, false);

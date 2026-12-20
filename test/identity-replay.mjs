@@ -27,6 +27,9 @@ const arg = (name, fallback = null) => {
 };
 const file = arg('file');
 const masterPath = arg('master');
+// Files to run FIRST (comma-separated): they carry the national IDs, so they are what fills
+// the codes onto the master before a file without a national-ID column arrives.
+const prime = (arg('prime', '') || '').split(',').map((f) => f.trim()).filter(Boolean);
 const account = Number(arg('account', '2'));
 if (!file || !masterPath) {
   console.error('usage: node test/identity-replay.mjs --file <payroll.csv> --master <master.json> [--account 2]');
@@ -99,6 +102,33 @@ const cleanNid = (v) => {
 
 // ── replay ─────────────────────────────────────────────────────────────────
 const index = buildIdentityIndexes(master);
+
+// ── the files that come first: a row with a sound national ID and a code promotes the code
+//    onto the person's own record (the import's own rule) ────────────────────────────────
+if (prime.length) {
+  let promoted = 0;
+  for (const path of prime) {
+    const rows = parseCsv(path).slice(1).filter((r) => r.some((c) => String(c ?? '').trim() !== ''));
+    const head = (parseCsv(path)[0] || []).map((h) => String(h ?? '').trim());
+    for (const cells of rows) {
+      const identity = readRowIdentity({}, head, cells);
+      const code = cleanCode(identity.code);
+      const rawNid = cleanNid(identity.nationalId);
+      const name = identity.name ? String(identity.name).trim() : null;
+      const sound = !!rawNid && rawNid.length === 14 && checkNationalId(rawNid).ok;
+      const d = decideIdentity({ national_id: rawNid, employee_code: code, employee_name: name }, account, index, sound);
+      if (d.kind === 'match' && d.promotion && code && !d.employee.employee_code) {
+        d.employee.employee_code = code;
+        const k = `${account}:${code}`;
+        const list = index.byCodeInAccount.get(k);
+        if (list) list.push(d.employee); else index.byCodeInAccount.set(k, [d.employee]);
+        promoted++;
+      }
+    }
+    console.log(`primed from ${path.split('/').pop()}: ${rows.length} rows`);
+  }
+  console.log(`codes written onto the master by the first files: ${promoted}\n`);
+}
 const tally = { before: {}, after: {} };
 const bump = (side, key) => { tally[side][key] = (tally[side][key] ?? 0) + 1; };
 const examples = { before: {}, after: {} };

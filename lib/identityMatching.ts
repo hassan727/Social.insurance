@@ -9,23 +9,24 @@
 //                to review — never merged, never inserted as a second person.
 //   2026-12-20 — «بما إني اخترت الأكونت ورفعت الملف، يبقى كود الأداء والرقم القومي والاسم
 //                مرتبطين بالموظف في الأكونت تلقائي» — inside the account the operator chose,
-//                a missing or unusable national ID is NOT a reason to refuse a row: the
-//                performance code and the name identify the person there. A file is never
-//                rejected for having no national-ID column (the May 2026 payroll file).
+//                a missing or unusable national ID is NOT a reason to refuse a row. A file is
+//                never rejected for having no national-ID column (the May 2026 payroll file).
+//   2026-12-20 — the identity is a national ID, or a code WITH the same name. There is no
+//                third: the code alone is not an identity, the name alone is not an
+//                identity, and neither one silently fills in for the other.
 //
 // The decision order, and nothing else:
 //   1. a usable national ID  -> the person who holds it (code and name only warn);
-//   2. no usable national ID -> the code inside the account:
-//        one holder            -> that person;
-//        several holders       -> the name picks one, otherwise review;
-//        no holder             -> the name inside the account:
-//                                   one person without a code -> he is the person, the code
-//                                                                is written onto his record;
-//                                   one person who already has a different code -> review;
-//                                   several people            -> review;
-//                                   nobody                    -> a new person.
-// A row with neither a national ID nor a code has no identity at all: review, never a
-// new person (that is how a totals line becomes an employee).
+//   2. no usable national ID, and the row carries a code -> code + name inside the account:
+//        the code has one holder   -> he is the person ONLY when the name is his too;
+//                                     a different name is a review, never a link;
+//        the code has several      -> the one holder whose name matches, else review;
+//        the code has no holder    -> the name matches somebody: review (the pair is not
+//                                     confirmed); nobody: a new person;
+//   3. no usable national ID and no code -> the name alone, and only when it matches
+//        exactly one person of that account: he is the person. Several: review.
+// A row with neither a national ID nor a code that matches nobody is not a person: review,
+// never a new employee (that is how a totals line becomes an employee).
 
 export type IdentityEmployee = {
   id: string;
@@ -45,12 +46,6 @@ export type IdentityIndexes = {
   byCodeInAccount: Map<string, IdentityEmployee[]>;
   /** `${accountId}:${nameKey}` -> every master row in that account with that name */
   byNameInAccount: Map<string, IdentityEmployee[]>;
-  /**
-   * `${accountId}:${first three words of the name}` -> rows of that account. The
-   * three-part / four-part rule only ever compares names that start the same way, so this
-   * keeps that check to a handful of candidates instead of the whole account.
-   */
-  byNameHead: Map<string, IdentityEmployee[]>;
 };
 
 export type IdentityBasis =
@@ -58,14 +53,14 @@ export type IdentityBasis =
   | 'national_id+code'
   | 'code'
   | 'code+name'
-  | 'name'
-  | 'name_prefix';
+  | 'name';
 
 export type IdentityReviewBasis =
   | 'code_belongs_to_another_national_id'
+  | 'code_holder_name_differs'
+  | 'code_unknown_but_name_known'
   | 'ambiguous_code'
   | 'ambiguous_name'
-  | 'name_holds_another_code'
   | 'no_identity_key';
 
 export type IdentityDecision =
@@ -164,25 +159,10 @@ function sameName(a: unknown, b: unknown): boolean {
   return ka !== '' && ka === kb;
 }
 
-/**
- * Hassan's rule (approved 2026-12-04): «الاسم الثلاثي الذي يبدأ به الاسم الرباعي هو نفس
- * الاسم». The shorter name must carry at least three words, so a two-word name never
- * swallows a longer one.
- */
-function isNamePrefix(shortName: unknown, longName: unknown): boolean {
-  const a = nameTokens(shortName);
-  const b = nameTokens(longName);
-  if (a.length < 3 || b.length < 3) return false;
-  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
-  if (short.length === long.length) return false;
-  return short.every((t, i) => t === long[i]);
-}
-
 export function buildIdentityIndexes(employees: IdentityEmployee[]): IdentityIndexes {
   const byNatId = new Map<string, IdentityEmployee>();
   const byCodeInAccount = new Map<string, IdentityEmployee[]>();
   const byNameInAccount = new Map<string, IdentityEmployee[]>();
-  const byNameHead = new Map<string, IdentityEmployee[]>();
   const push = <K>(map: Map<K, IdentityEmployee[]>, key: K, value: IdentityEmployee) => {
     const list = map.get(key);
     if (list) list.push(value);
@@ -197,11 +177,9 @@ export function buildIdentityIndexes(employees: IdentityEmployee[]): IdentityInd
       if (code) push(byCodeInAccount, `${account}:${code}`, e);
       const name = nameKey(e.employee_name);
       if (name) push(byNameInAccount, `${account}:${name}`, e);
-      const head = nameTokens(e.employee_name).slice(0, 3).join(' ');
-      if (head) push(byNameHead, `${account}:${head}`, e);
     }
   }
-  return { byNatId, byCodeInAccount, byNameInAccount, byNameHead };
+  return { byNatId, byCodeInAccount, byNameInAccount };
 }
 
 export function decideIdentity(
@@ -252,19 +230,18 @@ export function decideIdentity(
     if (nationalIdSound) return { kind: 'new', basis: 'unknown_national_id' };
   }
 
-  // 2) No usable national ID: the code decides inside the account the file was uploaded to.
+  // 2) No usable national ID, and the row carries a code: the code AND the name, inside
+  //    the account the file was uploaded to. The pair, never one of the two.
   if (code && account !== null) {
     const holders = indexes.byCodeInAccount.get(`${account}:${code}`) ?? [];
     if (holders.length === 1) {
       const holder = holders[0];
-      return {
-        kind: 'match',
-        employee: holder,
-        basis: 'code',
-        promotion: false,
-        codeDiffers: false,
-        nameDiffers: rowName !== '' && String(holder.employee_name ?? '').trim() !== '' && !sameName(rowName, holder.employee_name),
-      };
+      if (sameName(holder.employee_name, rowName)) {
+        return { kind: 'match', employee: holder, basis: 'code', promotion: false, codeDiffers: false, nameDiffers: false };
+      }
+      // The code has one holder and the name is not his: the pair does not agree. Two
+      // people may share a code, and the name may be the only sign of it — a human decides.
+      return { kind: 'review', basis: 'code_holder_name_differs', holders };
     }
     if (holders.length > 1) {
       const sameNamed = holders.filter((h) => sameName(h.employee_name, rowName));
@@ -273,35 +250,23 @@ export function decideIdentity(
       }
       return { kind: 'review', basis: 'ambiguous_code', holders };
     }
+    // The code is not on anybody in this account. The name does not fill in for it: the
+    // pair is unconfirmed, so a name that belongs to somebody is a review.
+    if (rowName) {
+      const named = indexes.byNameInAccount.get(`${account}:${nameKey(rowName)}`) ?? [];
+      if (named.length > 0) return { kind: 'review', basis: 'code_unknown_but_name_known', holders: named };
+    }
+    return { kind: 'new', basis: 'code_and_name_not_found' };
   }
 
-  // 3) The code is unknown here: the name inside the same account decides — but only to give
-  //    a person his code, never to overwrite one person with another.
+  // 3) No usable national ID and no code: the name alone, and only when it names exactly
+  //    one person of that account. Nothing is written onto him — there is no code to write.
   if (rowName && account !== null) {
     const named = indexes.byNameInAccount.get(`${account}:${nameKey(rowName)}`) ?? [];
     if (named.length === 1) {
-      const person = named[0];
-      if (codeKey(person.employee_code)) {
-        // He already carries a different code: two people with one name, a human decides.
-        return { kind: 'review', basis: 'name_holds_another_code', holders: named };
-      }
-      return { kind: 'match', employee: person, basis: 'name', promotion: code !== '', codeDiffers: false, nameDiffers: false };
+      return { kind: 'match', employee: named[0], basis: 'name', promotion: false, codeDiffers: false, nameDiffers: false };
     }
-    if (named.length > 1) {
-      return { kind: 'review', basis: 'ambiguous_name', holders: named };
-    }
-    // The three-part / four-part rule, only when no name matched exactly and exactly one
-    // person in the account carries a name that is the start of this one (or the reverse).
-    const head = nameTokens(rowName).slice(0, 3).join(' ');
-    const candidates = (head ? indexes.byNameHead.get(`${account}:${head}`) ?? [] : []).filter(
-      (e) => isNamePrefix(rowName, e.employee_name) || isNamePrefix(e.employee_name, rowName)
-    );
-    if (candidates.length === 1 && !codeKey(candidates[0].employee_code)) {
-      return { kind: 'match', employee: candidates[0], basis: 'name_prefix', promotion: code !== '', codeDiffers: false, nameDiffers: true };
-    }
-    if (candidates.length > 1) {
-      return { kind: 'review', basis: 'ambiguous_name', holders: candidates };
-    }
+    if (named.length > 1) return { kind: 'review', basis: 'ambiguous_name', holders: named };
   }
 
   // 4) Nothing identified him. A row with a code is a person the master does not know yet;

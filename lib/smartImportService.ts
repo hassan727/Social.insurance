@@ -13,7 +13,7 @@ import * as XLSX from 'xlsx';
 import { checkNationalId } from '@/lib/nationalId';
 import { resolveNationalIdForRow, type NationalIdResolution } from '@/lib/nationalIdResolution';
 import { invalidateReportsCache } from './reportsEngine';
-import { decideIdentity, buildIdentityIndexes, codeKey as identityCodeKey, nidKey, nameKey as identityNameKey, nameTokens as identityNameTokens } from './identityMatching';
+import { decideIdentity, buildIdentityIndexes, codeKey as identityCodeKey, nidKey, nameKey as identityNameKey } from './identityMatching';
 import { readRowIdentity } from './rowIdentity';
 import { flushEmployeeUpdates } from './employeeUpdateBatch';
 import type { Json, Database } from '@/types/supabase';
@@ -1577,10 +1577,8 @@ export async function importSheet(
             // shows the count and the rows instead of hiding a rule that ran 2,700 times.
             if (decision.basis === 'code' || decision.basis === 'code+name') {
               warnings.push(`صف ${rowNumber}: لا يوجد رقم قومي صالح — ارتبط الموظف بالكود ${rawCode} داخل الحساب (${shownMasterName})${decision.basis === 'code+name' ? ' والاسم مطابق' : ''}`);
-            } else if (decision.basis === 'name' || decision.basis === 'name_prefix') {
-              warnings.push(
-                `صف ${rowNumber}: لا يوجد رقم قومي صالح ولا كود معروف في الحساب — ارتبط الموظف بالاسم (${shownMasterName})${decision.basis === 'name_prefix' ? ' (الاسم الثلاثي بداية الاسم الرباعي)' : ''}${decision.promotion ? `، وسُجِّل الكود ${rawCode} على سجله` : ''}`
-              );
+            } else if (decision.basis === 'name') {
+              warnings.push(`صف ${rowNumber}: لا يوجد رقم قومي صالح ولا كود في الصف — ارتبط الموظف بالاسم (${shownMasterName})، وهو الاسم الوحيد في الحساب`);
             }
           } else if (decision.kind === 'review') {
             const holders = decision.holders
@@ -1593,8 +1591,10 @@ export async function importSheet(
                 'الكود مسجل لأكثر من موظف في نفس الحساب، والاسم لا يفرز واحدًا منهم. الصف يحتاج مراجعة بشرية.',
               ambiguous_name:
                 'لا يوجد كود معروف، والاسم مسجل لأكثر من موظف في نفس الحساب. الصف يحتاج مراجعة بشرية.',
-              name_holds_another_code:
-                'لا يوجد رقم قومي صالح، والاسم مطابق لموظف مسجل بكود مختلف — قد يكونان شخصين بنفس الاسم. الصف يحتاج مراجعة.',
+              code_holder_name_differs:
+                'الكود مسجل لموظف واحد في الحساب، والاسم في الصف ليس اسمه. الكود والاسم لازم يتفقوا — الصف يحتاج مراجعة بشرية.',
+              code_unknown_but_name_known:
+                'الكود في الصف غير مسجل لأي موظف في الحساب، والاسم مطابق لموظف مسجل. المطابقة بكود واسم معًا، والكود غير مؤكد — الصف يحتاج مراجعة بشرية.',
               no_identity_key:
                 'الصف بلا رقم قومي صالح وبلا كود — لا شيء يحدد صاحبه، ولا يُنشأ موظف جديد بلا هوية (سطر إجمالي مثلًا).',
             };
@@ -1842,13 +1842,6 @@ export async function importSheet(
                   const list = identityIndex.byNameInAccount.get(key);
                   if (list) list.push(lookupRecord as never);
                   else identityIndex.byNameInAccount.set(key, [lookupRecord as never]);
-                }
-                const head = identityNameTokens(rawName).slice(0, 3).join(' ');
-                if (head) {
-                  const key = `${effectiveAccountId}:${head}`;
-                  const list = identityIndex.byNameHead.get(key);
-                  if (list) list.push(lookupRecord as never);
-                  else identityIndex.byNameHead.set(key, [lookupRecord as never]);
                 }
               }
             }
