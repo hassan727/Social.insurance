@@ -30,6 +30,9 @@ const masterPath = arg('master');
 // Files to run FIRST (comma-separated): they carry the national IDs, so they are what fills
 // the codes onto the master before a file without a national-ID column arrives.
 const prime = (arg('prime', '') || '').split(',').map((f) => f.trim()).filter(Boolean);
+// The column dictionary, as the database seeds it: the registered sheets' own spellings plus
+// every header the stored rows actually carry. Built by the seed script from the database.
+const dictionaryPath = arg('dictionary');
 const account = Number(arg('account', '2'));
 if (!file || !masterPath) {
   console.error('usage: node test/identity-replay.mjs --file <payroll.csv> --master <master.json> [--account 2]');
@@ -41,10 +44,15 @@ const tsc = (files) => execFileSync(join(process.cwd(), 'node_modules/.bin/tsc')
   '--target', 'es2022', '--module', 'commonjs', '--moduleResolution', 'node', '--outDir', out,
   ...files,
 ], { stdio: 'inherit' });
-tsc(['lib/identityMatching.ts', 'lib/rowIdentity.ts', 'lib/importMapping.ts', 'lib/dateOnly.ts', 'lib/nationalId.ts']);
+tsc(['lib/identityMatching.ts', 'lib/rowIdentity.ts', 'lib/columnDictionary.ts', 'lib/nationalId.ts']);
 const require = createRequire(import.meta.url);
 const { decideIdentity, buildIdentityIndexes } = require(join(out, 'identityMatching.js'));
 const { readRowIdentity } = require(join(out, 'rowIdentity.js'));
+const { buildDictionary, bindHeaders } = require(join(out, 'columnDictionary.js'));
+const dictionary = dictionaryPath
+  ? buildDictionary(JSON.parse(readFileSync(dictionaryPath, 'utf8')))
+  : buildDictionary([]);
+const bindOf = (head, rows) => bindHeaders(head, dictionary, rows.slice(0, 200));
 const { checkNationalId } = require(join(out, 'nationalId.js'));
 
 // ── the file, as a sheet ────────────────────────────────────────────────────
@@ -72,6 +80,10 @@ function parseCsv(path) {
 const table = parseCsv(file);
 const headers = (table[0] || []).map((h) => String(h ?? '').trim());
 const dataRows = table.slice(1).filter((r) => r.some((c) => String(c ?? '').trim() !== ''));
+const bindings = bindOf(headers, dataRows);
+if (dictionaryPath) {
+  console.log('headers ->', bindings.map((b) => `${b.header || '(فاضي)'}=${b.field ?? '—'}/${b.method}`).join('  '));
+}
 
 // ── the master, as the importer loads it ────────────────────────────────────
 const master = JSON.parse(readFileSync(masterPath, 'utf8')).map((m) => ({
@@ -110,8 +122,9 @@ if (prime.length) {
   for (const path of prime) {
     const rows = parseCsv(path).slice(1).filter((r) => r.some((c) => String(c ?? '').trim() !== ''));
     const head = (parseCsv(path)[0] || []).map((h) => String(h ?? '').trim());
+    const primeBind = bindOf(head, rows);
     for (const cells of rows) {
-      const identity = readRowIdentity({}, head, cells);
+      const identity = readRowIdentity({}, primeBind, cells);
       const code = cleanCode(identity.code);
       const rawNid = cleanNid(identity.nationalId);
       const name = identity.name ? String(identity.name).trim() : null;
@@ -140,7 +153,7 @@ const note = (side, key, text) => {
 let rowNumber = 1;
 for (const cells of dataRows) {
   rowNumber++;
-  const identity = readRowIdentity({}, headers, cells);
+  const identity = readRowIdentity({}, bindings, cells);
   const code = cleanCode(identity.code);
   const rawNid = cleanNid(identity.nationalId);
   const name = identity.name ? String(identity.name).trim() : null;
@@ -176,7 +189,7 @@ for (const cells of dataRows) {
   let n = 1;
   for (const cells of dataRows) {
     n++;
-    const identity = readRowIdentity({}, headers, cells);
+    const identity = readRowIdentity({}, bindings, cells);
     const code = cleanCode(identity.code);
     const rawNid = cleanNid(identity.nationalId);
     const name = identity.name ? String(identity.name).trim() : null;

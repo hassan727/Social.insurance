@@ -15,6 +15,8 @@ import { resolveNationalIdForRow, type NationalIdResolution } from '@/lib/nation
 import { invalidateReportsCache } from './reportsEngine';
 import { decideIdentity, buildIdentityIndexes, codeKey as identityCodeKey, nidKey, nameKey as identityNameKey } from './identityMatching';
 import { readRowIdentity } from './rowIdentity';
+import { bindHeaders, unboundHeaders, foldHeader, type ColumnDictionary, type HeaderBinding } from './columnDictionary';
+import { loadColumnDictionary, learnAliases } from './columnAliasesStore';
 import { flushEmployeeUpdates } from './employeeUpdateBatch';
 import type { Json, Database } from '@/types/supabase';
 import type { SourceType } from './excelParser';
@@ -613,6 +615,8 @@ function diffTally(before: WriteTally, after: WriteTally): WriteTally {
  * writes nothing; `tally` collects those counts per table for the tab being read.
  */
 export interface ImportRunOptions {
+  /** the uploaded file's name, so an unbound header is reviewed with the file it came from */
+  fileName?: string;
   db?: typeof supabaseService;
   tally?: WriteTally;
   dryRun?: boolean;
@@ -965,6 +969,24 @@ export async function importSheet(
       exactReport = exact.report;
     }
     const dataRows = rawData.slice(headerRowIndex + 1);
+
+    // THE COLUMN DICTIONARY (Hassan, 2026-12-20): what the uploaded sheets themselves call
+    // each field. Loaded once per import; a header it does not know is matched after folding
+    // and written back for good, and a header nothing can place is reported, never guessed.
+    let columnDictionary: ColumnDictionary = { byFolded: new Map(), byField: new Map(), size: 0 };
+    let headerBindings: HeaderBinding[] = [];
+    try {
+      columnDictionary = await loadColumnDictionary(db as never);
+      headerBindings = bindHeaders(rawHeaders, columnDictionary, dataRows.slice(0, 200) as unknown[][]);
+    } catch (dictError) {
+      warnings.push(`تعذّرت قراءة قاموس أعمدة الشيتات (${dictError instanceof Error ? dictError.message : String(dictError)}) — الاستيراد شغال بالأسماء المعروفة فقط`);
+    }
+    const unbound = unboundHeaders(headerBindings, dataRows as unknown[][]);
+    if (unbound.length > 0) {
+      warnings.push(
+        `أعمدة غير مربوطة في قاموس الشيتات: ${unbound.map((b) => `«${b.header}»`).join('، ')} — لم تُستخدم في تحديد هوية الصف، وسُجّلت للمراجعة باسم الملف والفترة`
+      );
+    }
     // Confirmed mixed-source model: a sheet WITH a company column routes each
     // row by its explicit cell; blank/unknown cells are fail-closed review.
     const sheetHasCompanyColumn = rawHeaders.some((h) => h === 'الشركه' || h === 'الشركة');
@@ -1282,7 +1304,7 @@ export async function importSheet(
         // through the one synonym table (lib/importMapping.ts), so a payroll file whose
         // column is called «رقم الاداء الجديد» or «رقم اداء» is understood instead of
         // arriving with no code at all (Hassan, 2026-12-20).
-        const rowIdentity = readRowIdentity(rowData, rawHeaders, row as unknown[]);
+        const rowIdentity = readRowIdentity(rowData, headerBindings, row as unknown[]);
         const rawCode = cleanCode(rowIdentity.code);
 
         let rawNatId = cleanNationalId(rowIdentity.nationalId);
@@ -1878,6 +1900,21 @@ export async function importSheet(
         }
       }
 
+    // What this import taught the dictionary: every header it met (bound or not), written
+    // once per import with the file and the period it came from.
+    try {
+      const period = options.periodYear && options.periodMonth
+        ? `${options.periodYear}-${String(options.periodMonth).padStart(2, '0')}`
+        : null;
+      const learnedRows = headerBindings
+        .filter((b) => b.header)
+        .map((b) => ({ field: b.field, alias: b.header, folded: foldHeader(b.header) }));
+      const learnError = await learnAliases(db as never, learnedRows, { file: options.fileName ?? null, period });
+      if (learnError) warnings.push(`تعذّر تسجيل أعمدة الشيت في القاموس: ${learnError}`);
+    } catch (learnError) {
+      warnings.push(`تعذّر تسجيل أعمدة الشيت في القاموس (${learnError instanceof Error ? learnError.message : String(learnError)})`);
+    }
+
     // 6. Execute high-speed batch operations in parallel chunks
     // A) Batch Insert New Employees (chunks of 150)
     // Counters reflect COMMITTED writes only. A failed chunk falls back to
@@ -2250,6 +2287,7 @@ export async function importMultiSheetExcel(
       results[sheetName] = await importSheet(companyAccount, sheetName, workbook, importLog.id, accountId ?? null, accountOverrides, {
         ...options,
         db,
+        fileName,
       });
       if (options.dryRun && options.tally) {
         results[sheetName].write_tally = diffTally(before ?? {}, options.tally);

@@ -7,17 +7,13 @@
  * master never learned anybody's performance code, and the month whose file has no
  * national-ID column (May 2026) had nothing left to match on.
  *
- * The known spellings already live in one place — the synonym table in
- * lib/importMapping.ts, which the one-shot import uses for its preview. This module reads
- * the three identity fields through that same table, so a file's column is understood by
- * its name whatever the file calls it, and there is no second list to keep in step.
- *
- * It reads the row the way the sheet actually is: the raw header row and the raw cells
- * first (so a column the registered mapping never claimed is still visible), then the
- * values the importer already formatted, which win.
+ * The spelling is not decided here any more. lib/columnDictionary.ts binds the header row
+ * against the dictionary learned from the uploaded sheets, and this module only reads the
+ * three fields from the columns that binding named. A header the dictionary could not place
+ * is not guessed at: the row simply has no value for that field, and the import reports it.
  */
 
-import { readFieldValue } from './importMapping';
+import type { HeaderBinding } from './columnDictionary';
 
 export interface RowIdentity {
   /** the performance code as the file wrote it, or null */
@@ -37,33 +33,31 @@ const text = (v: unknown): string | null => {
 /**
  * One row of a sheet -> the three fields identity is decided on.
  *
- * @param rowData   the row as the importer built it (mapped field keys and/or header names)
- * @param headers   the sheet's header row, as read
+ * @param rowData   the row as the importer built it (its own field keys, when the sheet is registered)
+ * @param bindings  the header bindings from the column dictionary (index -> field)
  * @param cells     the row's own cells, in header order
  */
 export function readRowIdentity(
   rowData: Record<string, unknown> | null | undefined,
-  headers: unknown[] | null | undefined,
+  bindings: HeaderBinding[] | null | undefined,
   cells: unknown[] | null | undefined
 ): RowIdentity {
-  // Header-named cells first; the importer's own values are laid on top so a formatted
-  // value is what the decision sees.
-  const view: Record<string, unknown> = {};
-  const head = Array.isArray(headers) ? headers : [];
   const row = Array.isArray(cells) ? cells : [];
-  head.forEach((h, i) => {
-    const key = String(h ?? '').trim();
-    if (!key) return;
-    if (!(key in view)) view[key] = row[i];
-  });
-  for (const [k, v] of Object.entries(rowData ?? {})) view[k] = v;
+  const columnOf = new Map<string, number>();
+  for (const b of bindings ?? []) {
+    if (b.field && !columnOf.has(b.field)) columnOf.set(b.field, b.index);
+  }
+  // A registered sheet already carries the field under its own key: that value is the value.
+  const direct = (field: string): string | null => {
+    const v = text(rowData?.[field]);
+    if (v !== null) return v;
+    const index = columnOf.get(field);
+    return index === undefined ? null : text(row[index]);
+  };
 
-  // A value the importer already put under the field's own key is the value to use; the
-  // synonym read is what finds a column the mapping never claimed.
-  const direct = (field: 'employee_code' | 'national_id' | 'employee_name') => text(rowData?.[field]);
   return {
-    code: direct('employee_code') ?? text(readFieldValue(view, 'employee_code')),
-    nationalId: direct('national_id') ?? text(readFieldValue(view, 'national_id')),
-    name: direct('employee_name') ?? text(readFieldValue(view, 'employee_name')),
+    code: direct('employee_code'),
+    nationalId: direct('national_id'),
+    name: direct('employee_name'),
   };
 }
