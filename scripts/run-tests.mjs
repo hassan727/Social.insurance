@@ -52,6 +52,7 @@ const pgTests = [
   'test/generalized-overrides.test.mjs',
   'test/identity-code-not-identifier.test.mjs',
   'test/identity-matching.test.mjs',
+  'test/identity-trigger-code-fallback.test.mjs',
   'test/identity-trigger-protocol.test.mjs',
   'test/incoming-row-key-rollback.test.mjs',
   'test/migration-rollback.test.mjs',

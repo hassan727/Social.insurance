@@ -13,7 +13,8 @@ import * as XLSX from 'xlsx';
 import { checkNationalId } from '@/lib/nationalId';
 import { resolveNationalIdForRow, type NationalIdResolution } from '@/lib/nationalIdResolution';
 import { invalidateReportsCache } from './reportsEngine';
-import { decideIdentity, buildIdentityIndexes, codeKey as identityCodeKey, nidKey } from './identityMatching';
+import { decideIdentity, buildIdentityIndexes, codeKey as identityCodeKey, nidKey, nameKey as identityNameKey, nameTokens as identityNameTokens } from './identityMatching';
+import { readRowIdentity } from './rowIdentity';
 import { flushEmployeeUpdates } from './employeeUpdateBatch';
 import type { Json, Database } from '@/types/supabase';
 import type { SourceType } from './excelParser';
@@ -1277,40 +1278,23 @@ export async function importSheet(
           rowData.department = shiftedDepartment;
         }
 
-        const rawCode = cleanCode(
-          rowData.employee_code ||
-          rowData['الكود'] ||
-          rowData['كود'] ||
-          rowData['الكود'] ||
-          rowData['رقم الموظف']
-        );
+        // The row's identity as the FILE writes it: code, national ID and name are read
+        // through the one synonym table (lib/importMapping.ts), so a payroll file whose
+        // column is called «رقم الاداء الجديد» or «رقم اداء» is understood instead of
+        // arriving with no code at all (Hassan, 2026-12-20).
+        const rowIdentity = readRowIdentity(rowData, rawHeaders, row as unknown[]);
+        const rawCode = cleanCode(rowIdentity.code);
 
-        let rawNatId = cleanNationalId(
-          rowData.national_id ||
-          rowData['الرقم القومي'] ||
-          rowData['الرقم القومى'] ||
-          rowData['رقم قومي'] ||
-          rowData['رقم قومى'] ||
-          rowData['بطاقة']
-        );
+        let rawNatId = cleanNationalId(rowIdentity.nationalId);
 
-        const rawName = (
-          rowData.employee_name ||
-          rowData['الاسم'] ||
-          rowData['اسم الموظف'] ||
-          rowData['اسم']
-        ) ? String(
-          rowData.employee_name ||
-          rowData['الاسم'] ||
-          rowData['اسم الموظف'] ||
-          rowData['اسم']
-        ).trim() : null;
+        const rawName = rowIdentity.name ? String(rowIdentity.name).trim() : null;
 
-        // Skip rows without a valid 14-digit national ID. User-steered rule
-        // (2026-11-25 14:43): identity matching is by NATIONAL ID ONLY — no
-        // employee-code, insurance-number, or name fallback. A content row
-        // without a valid NID is an identity failure: fail closed to review
-        // and block the snapshot prune (never guess a person).
+        // A national ID is USABLE when it is 14 digits that hold together. When it is not,
+        // the row is not refused: the value stays exactly as the file wrote it, the row is
+        // marked for review, and the code and the name identify him inside the account the
+        // operator chose (Hassan, 2026-12-20: «بما إني اخترت الأكونت ورفعت الملف، يبقى كود
+        // الأداء والرقم القومي والاسم مرتبطين بالموظف في الأكونت تلقائي»). A file with no
+        // national-ID column is a normal file — May 2026 — never a rejected one.
         // 14 digits is the shape; whether they hold together is the check. A
         // failing id is a search signal (resolve by code), never a silent skip.
         const hasValidNid = !!rawNatId && rawNatId.length === 14 && checkNationalId(rawNatId).ok;
@@ -1344,27 +1328,27 @@ export async function importSheet(
               });
               warnings.push(`الصف ${rowNumber}: الرقم القومي المقروء (${check.digits}) غير صالح. تم استخدام الرقم ${resolution.chosen} للكود نفسه، وفقًا للمصدر: ${(resolution.passing[0]?.sources ?? []).join('، ') || 'مصادر الحساب'}.`);
             } else {
-              // Nothing sound anywhere: keep the value as read, mark it, keep importing.
+              // Nothing sound anywhere: the value stays exactly as read, the row is marked
+              // for review (the red card), and the import carries on — the code and the
+              // name inside the account decide who he is (Hassan, 2026-12-20).
               await recordConflict('import_no_national_id', {
                 employee_name: rawName || null,
                 employee_code: rawCode || null,
                 national_id_raw: check.digits || String(rowData.national_id ?? '') || null,
                 failing_reason: check.reason,
                 row_number: rowNumber,
-                action_required: 'الرقم القومي لا يجتاز الفحص، ولا يوجد رقم صحيح مرتبط بالكود نفسه. تم حفظ الحالة للمراجعة.',
+                action_required: 'الرقم القومي لا يجتاز الفحص. حُفظ كما هو في الصف، وتُحدَّد الهوية بالكود والاسم داخل الحساب. يحتاج مراجعة من المصدر.',
               });
-              warnings.push(`صف ${rowNumber}: الرقم القومي (${check.digits || 'فاضي'}) لا يجتاز الفحص (${check.reason ?? ''}) ومفيش رقم صحيح لنفس الكود — لم يُستورد ويحتاج مراجعة`);
-              // Never put an unsound national id into the master (Hassan,
-              // 2026-12-15): the row is queued for review and the import moves on.
-              skippedRows++;
-              continue;
+              warnings.push(`صف ${rowNumber}: الرقم القومي (${check.digits || '--'}) لا يجتاز الفحص (${check.reason ?? ''}) — حُفظ كما هو، وتُحدَّد الهوية بالكود والاسم داخل الحساب`);
             }
           }
-          if (!rawNatId) {
-            await rejectRow(rowNumber, `صف ${rowNumber}: الصف فيه بيانات وبدون رقم قومي — لم يُستورد؛ يحتاج مراجعة`);
-            continue;
-          }
         }
+        // Whether the national ID may be written to the master as an identity. An id that
+        // does not hold together never is (Hassan, 2026-12-15) — October's file writes them
+        // as 2.91033E+13, so a thousand different people collapse onto a few hundred values
+        // and the second one would collide with the first. The value stays on the row and in
+        // the review list; the master's identity field stays empty.
+        const nidSound = !!rawNatId && rawNatId.length === 14 && checkNationalId(rawNatId).ok;
         // ROW ACCOUNT (confirmed mixed-source model): an explicit
         // الشركه/الشركة cell wins over the operator-selected account. On a
         // sheet that HAS a company column, a blank or unknown cell is
@@ -1566,7 +1550,11 @@ export async function importSheet(
           const decision = decideIdentity(
             { national_id: rawNatId, employee_code: rawCode, employee_name: rawName },
             effectiveAccountId,
-            identityIndex
+            identityIndex,
+            // A national ID that does not hold together (October 2026 writes them as
+            // 2.91033E+13) still finds the person who already carries that exact value,
+            // but it never decides identity on its own.
+            nidSound
           );
           if (decision.kind === 'match') {
             matchedEmp = decision.employee as unknown as EmployeeLookup;
@@ -1585,31 +1573,53 @@ export async function importSheet(
             if (decision.nameDiffers) {
               warnings.push(`الصف ${rowNumber}: الاسم في الورقة (${rawName}) يختلف عن الاسم في السجل الأساسي (${shownMasterName}) للرقم القومي نفسه. اختلاف الاسم تنبيه للمراجعة وليس شرطًا لرفض المطابقة.`);
             }
+            // Identified without a usable national ID: say how, once per row, so the report
+            // shows the count and the rows instead of hiding a rule that ran 2,700 times.
+            if (decision.basis === 'code' || decision.basis === 'code+name') {
+              warnings.push(`صف ${rowNumber}: لا يوجد رقم قومي صالح — ارتبط الموظف بالكود ${rawCode} داخل الحساب (${shownMasterName})${decision.basis === 'code+name' ? ' والاسم مطابق' : ''}`);
+            } else if (decision.basis === 'name' || decision.basis === 'name_prefix') {
+              warnings.push(
+                `صف ${rowNumber}: لا يوجد رقم قومي صالح ولا كود معروف في الحساب — ارتبط الموظف بالاسم (${shownMasterName})${decision.basis === 'name_prefix' ? ' (الاسم الثلاثي بداية الاسم الرباعي)' : ''}${decision.promotion ? `، وسُجِّل الكود ${rawCode} على سجله` : ''}`
+              );
+            }
           } else if (decision.kind === 'review') {
             const holders = decision.holders
               .map((h) => `${h.employee_name} (${h.person_uid || '—'}، كود ${h.employee_code || '—'})`)
               .join(' / ');
+            const reviewText: Record<string, string> = {
+              code_belongs_to_another_national_id:
+                'الكود مسجل لموظف آخر يحمل رقمًا قوميًا مختلفًا. الرقم القومي هو أساس المطابقة؛ يجب مراجعة السجل دون دمج الموظفين أو إنشاء سجل جديد.',
+              ambiguous_code:
+                'الكود مسجل لأكثر من موظف في نفس الحساب، والاسم لا يفرز واحدًا منهم. الصف يحتاج مراجعة بشرية.',
+              ambiguous_name:
+                'لا يوجد كود معروف، والاسم مسجل لأكثر من موظف في نفس الحساب. الصف يحتاج مراجعة بشرية.',
+              name_holds_another_code:
+                'لا يوجد رقم قومي صالح، والاسم مطابق لموظف مسجل بكود مختلف — قد يكونان شخصين بنفس الاسم. الصف يحتاج مراجعة.',
+              no_identity_key:
+                'الصف بلا رقم قومي صالح وبلا كود — لا شيء يحدد صاحبه، ولا يُنشأ موظف جديد بلا هوية (سطر إجمالي مثلًا).',
+            };
             await recordConflict(decision.basis === 'code_belongs_to_another_national_id' ? 'code_nid_conflict' : 'identity_review', {
               employee_name: rawName || null,
               national_id: rawNatId || null,
               employee_code: rawCode || null,
               import_account: effectiveAccText,
               row_number: rowNumber,
+              review_basis: decision.basis,
               holders: decision.holders.map((h) => ({
                 employee_id: h.id, employee_name: h.employee_name,
                 person_uid: h.person_uid, employee_code: h.employee_code,
               })),
-              action_required:
-                decision.basis === 'code_belongs_to_another_national_id'
-                  ? 'الكود مسجل لموظف آخر يحمل رقمًا قوميًا مختلفًا. الرقم القومي هو أساس المطابقة؛ يجب مراجعة السجل دون دمج الموظفين أو إنشاء سجل جديد.'
-                  : 'لا يحتوي الصف على رقم قومي صالح. لا يُستخدم الكود أ',
+              action_required: reviewText[decision.basis] ?? reviewText.no_identity_key,
             });
             const nidCheck = rawNatId ? checkNationalId(rawNatId) : null;
             const nidNote = nidCheck && !nidCheck.ok ? ` (الرقم المقروء لا يجتاز الفحص: ${nidCheck.reason ?? 'غير صالح'})` : '';
+            const rowLabel = `صف ${rowNumber}: الرقم القومي ${rawNatId || '—'}${nidNote}، الكود ${rawCode || '—'}`;
             errors.push(
               decision.basis === 'code_belongs_to_another_national_id'
-                ? `صف ${rowNumber}: الرقم القومي ${rawNatId}${nidNote} غير موجود في السجل الأساسي للموظف، والكود ${rawCode || '—'} مسجّل في نفس الحساب لـ ${holders || 'شخص آخر'} — لم يُستورد؛ يحتاج مراجعة`
-                : `صف ${rowNumber}: مفيش رقم قومي صحيح${rawCode ? ` والكود ${rawCode} مسجّل لـ ${holders || 'شخص آخر'}` : ''} — لم يُستورد؛ يحتاج مراجعة`
+                ? `${rowLabel} غير موجود في السجل الأساسي للموظف، والكود مسجّل في نفس الحساب لـ ${holders || 'شخص آخر'} — لم يُستورد؛ يحتاج مراجعة`
+                : decision.basis === 'no_identity_key'
+                  ? `صف ${rowNumber}: لا يوجد رقم قومي صالح ولا كود — لم يُستورد؛ يحتاج مراجعة`
+                  : `${rowLabel} — ${reviewText[decision.basis] ?? ''} لم يُستورد؛ يحتاج مراجعة`
             );
             threeKeyHolds++;
             // The row is refused: its queued month rows go with it.
@@ -1704,6 +1714,14 @@ export async function importSheet(
           if (promotion && rawCode) {
             updateData.employee_code = rawCode;
             matchedEmp.employee_code = rawCode;
+            // The person now carries this code: the rest of the file matches him by it,
+            // not by his name, from the next row on.
+            if (effectiveAccountId !== null) {
+              const promotedKey = `${effectiveAccountId}:${identityCodeKey(rawCode)}`;
+              const list = identityIndex.byCodeInAccount.get(promotedKey);
+              if (list) list.push(matchedEmp as never);
+              else identityIndex.byCodeInAccount.set(promotedKey, [matchedEmp as never]);
+            }
             warnings.push(`صف ${rowNumber}: ترقية — الموظف ${matchedEmp.employee_name} (${matchedEmp.person_uid || matchedEmp.operating_no || '—'}) أخد الكود ${rawCode} على نفس السجل`);
           }
           employeesToUpdate.push({ id: matchedEmp.id, data: updateData });
@@ -1779,7 +1797,7 @@ export async function importSheet(
               company_account: effectiveAccText,
               account_id: effectiveAccountId,
               employee_code: rawCode,
-              national_id: rawNatId,
+              national_id: nidSound ? rawNatId : null,
               employee_name: rawName || 'بدون اسم',
               current_status: (rowData.status as string) || (rowData['الحاله'] as string) || null,
               current_job_title: (rowData.job_title as string) || (rowData['الوظيفه'] as string) || null,
@@ -1814,6 +1832,24 @@ export async function importSheet(
                 const list = identityIndex.byCodeInAccount.get(key);
                 if (list) list.push(lookupRecord as never);
                 else identityIndex.byCodeInAccount.set(key, [lookupRecord as never]);
+              }
+              // The name index too: a later row of the same file may carry no code and
+              // no national ID, and the person just inserted must still be found.
+              if (effectiveAccountId !== null) {
+                const nk = identityNameKey(rawName);
+                if (nk) {
+                  const key = `${effectiveAccountId}:${nk}`;
+                  const list = identityIndex.byNameInAccount.get(key);
+                  if (list) list.push(lookupRecord as never);
+                  else identityIndex.byNameInAccount.set(key, [lookupRecord as never]);
+                }
+                const head = identityNameTokens(rawName).slice(0, 3).join(' ');
+                if (head) {
+                  const key = `${effectiveAccountId}:${head}`;
+                  const list = identityIndex.byNameHead.get(key);
+                  if (list) list.push(lookupRecord as never);
+                  else identityIndex.byNameHead.set(key, [lookupRecord as never]);
+                }
               }
             }
 

@@ -802,8 +802,10 @@ async function syncEmployeeWithDatabase(params: {
     wants.push({ accountId, nationalId: targetNid });
     if (prev_national_id && prev_national_id !== targetNid) wants.push({ accountId, nationalId: prev_national_id });
   } else {
-    if (targetCode) wants.push({ accountId, code: targetCode });
-    if (prev_employee_code && prev_employee_code !== targetCode) wants.push({ accountId, code: prev_employee_code });
+    // No usable national id: the code and the name inside the account decide
+    // (Hassan, 2026-12-20).
+    if (targetCode) wants.push({ accountId, code: targetCode, name: employee_name });
+    if (prev_employee_code && prev_employee_code !== targetCode) wants.push({ accountId, code: prev_employee_code, name: employee_name });
   }
 
   let match: MasterMatch | null = null;

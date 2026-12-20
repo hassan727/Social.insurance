@@ -199,7 +199,7 @@ export async function POST(request: NextRequest) {
       while (hasMore) {
         const { data: chunk, error } = await supabaseService
           .from('incoming_insurance_records')
-          .select('import_id, national_id, employee_code, company_account, insurance_number, insurance_status, insurance_job_title, subscription_start_date')
+          .select('import_id, national_id, employee_code, employee_name, company_account, insurance_number, insurance_status, insurance_job_title, subscription_start_date')
           .not('insurance_number', 'is', null)
           .range(offset, offset + limit - 1);
 
@@ -212,6 +212,7 @@ export async function POST(request: NextRequest) {
           import_id: string | number | null;
           national_id: string | null;
           employee_code: string | null;
+          employee_name: string | null;
           insurance_number: string | null;
           insurance_status: string | null;
           insurance_job_title: string | null;
@@ -230,6 +231,7 @@ export async function POST(request: NextRequest) {
                 accountId,
                 nationalId: r.national_id,
                 code: r.employee_code,
+                name: r.employee_name,
               });
               if (!match.ok) {
                 reviewCount++;
@@ -276,7 +278,7 @@ export async function POST(request: NextRequest) {
     if (action === 'sync_resignation_to_master') {
       const { data: resList, error } = await supabaseService
         .from('resignation_records')
-        .select('import_id, national_id, employee_code, resignation_date, last_working_day, resignation_type')
+        .select('import_id, national_id, employee_code, employee_name, resignation_date, last_working_day, resignation_type')
         .not('resignation_date', 'is', null);
 
       if (error) throw error;
@@ -285,6 +287,7 @@ export async function POST(request: NextRequest) {
         import_id: string | number | null;
         national_id: string | null;
         employee_code: string | null;
+        employee_name: string | null;
         resignation_date: string | null;
         last_working_day: string | null;
       }[];
@@ -301,6 +304,7 @@ export async function POST(request: NextRequest) {
           accountId,
           nationalId: r.national_id,
           code: r.employee_code,
+          name: r.employee_name,
         });
         if (!match.ok) {
           reviewCount++;

@@ -90,6 +90,21 @@ check(!placeholder.ok && placeholder.reason === 'no_identity', "a '0' cell is no
 check(normCode('—') === '' && normCode(' 00123 ') === '00123', 'placeholders empty out, real codes keep their zeros');
 check(matchMasterPerson(master, {}).reason === 'no_identity', 'no id and no code identifies nobody');
 
+// 7b. No usable national id: the code and the name inside the account decide
+// (Hassan, 2026-12-20). A payroll file may carry no national-ID column at all.
+const noNid = matchMasterPerson(master, { accountId: MG, code: '50061', name: 'موظف مودرن' });
+check(noNid.ok && noNid.by === 'code' && noNid.person.id === 'm-mg-50061', 'no national id: the code inside the account is the person');
+const badNid = matchMasterPerson(master, { accountId: MG, nationalId: '2.95020E+13', code: '50061' });
+check(badNid.ok && badNid.person.id === 'm-mg-50061', 'a national id that is not 14 digits does not block the code');
+const byNameOnly = matchMasterPerson(master, { accountId: MG, name: 'موظف مودرن' });
+check(byNameOnly.ok && byNameOnly.by === 'name' && byNameOnly.person.id === 'm-mg-50061', 'no code at all: the name inside the account finds him');
+const spacedName = matchMasterPerson(master, { accountId: EG, name: 'موظف  غاز' });
+check(spacedName.ok && spacedName.person.id === 'm-eg-50061', 'spaces inside a name do not make a second person');
+const sharedCodeNamed = matchMasterPerson([...master, { id: 'm-eg-50061-c', account_id: EG, national_id: '29001019999998', employee_code: '50061', employee_name: 'شخص آخر' }], { accountId: EG, code: '50061', name: 'شخص آخر' });
+check(sharedCodeNamed.ok && sharedCodeNamed.by === 'code+name' && sharedCodeNamed.person.id === 'm-eg-50061-c', 'a shared code is broken by the name');
+const nobody = matchMasterPerson(master, { accountId: EG, code: '12345', name: 'مش موجود' });
+check(!nobody.ok && nobody.reason === 'not_found', 'an unknown code and an unknown name find nobody');
+
 // 8. Key builders refuse to build a global code key.
 check(codeKey(EG, '50061') === '1:50061' && codeKey(MG, '50061') === '2:50061', 'a code key always carries its account');
 check(codeKey(null, '50061') === null && codeKey(EG, '') === null, 'no account or no code means no key at all');

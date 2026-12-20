@@ -101,7 +101,7 @@ export function foldHeader(value: unknown): string {
 // «حصة الموظف 11%» still lands on employee_share.
 const SYNONYMS: Record<FieldKey, string[]> = {
   employee_code: [
-    'رقم الاداء', 'رقم الاداء الجديد', 'رقم الاداء الجدي', 'كود الاداء', 'الكود',
+    'رقم الاداء', 'رقم الاداء الجديد', 'رقم الاداء الجدي', 'رقم اداء', 'كود الاداء', 'الكود',
     'الكود', 'رقم الموظف', 'employee code', 'emp code', 'code', 'performance code', 'performance no', 'employee id',
   ],
   national_id: [
