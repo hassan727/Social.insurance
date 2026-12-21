@@ -19,7 +19,8 @@
  * node check.
  */
 
-import { nidDigits, nidKey as strictNidKey } from './identityMatching';
+import { readNationalId } from './identity/nidFormat';
+import { compareNames } from './identity/name';
 
 export type AccountId = number;
 
@@ -35,7 +36,7 @@ const PLACEHOLDER_CODES = ['', '0', '00', '000', '-', '--', '—', '–', 'n/a',
  * the same number the same way.
  */
 export function normNid(value: unknown): string {
-  return nidDigits(value) ?? '';
+  return readNationalId(value).digits ?? '';
 }
 
 /** A national id can carry identity only when it is the full 14 digits. */
@@ -79,7 +80,7 @@ export function codeKey(accountId: unknown, code: unknown): string | null {
  * other reader of an id, it is a key only at the full 14 digits.
  */
 export function nidKey(value: unknown): string | null {
-  return strictNidKey(value);
+  return readNationalId(value).digits;
 }
 
 /** The key a person's own row is recognised by when there is no national id. */
@@ -95,7 +96,7 @@ export interface MasterCandidate {
   employee_name?: string | null;
 }
 
-export type MatchFailure = 'no_identity' | 'no_account' | 'ambiguous' | 'not_found';
+export type MatchFailure = 'no_identity' | 'no_account' | 'ambiguous' | 'not_found' | 'name_required' | 'name_differs';
 
 export type MasterMatch =
   | { ok: true; by: 'nid' | 'code'; person: MasterCandidate }
@@ -106,6 +107,8 @@ export interface IdentityWant {
   accountId?: unknown;
   nationalId?: unknown;
   code?: unknown;
+  /** the row's own name — a code is only ever used together with it */
+  name?: unknown;
 }
 
 const REVIEW_PREFIX = 'مراجعة: ';
@@ -160,15 +163,38 @@ export function matchMasterPerson(rows: MasterCandidate[], want: IdentityWant): 
     };
   }
 
-  const hits = list.filter((r) => asAccountId(r.account_id) === accountId && normCode(r.employee_code) === code);
-  if (hits.length === 1) return { ok: true, by: 'code', person: hits[0] };
-  if (hits.length > 1) {
+  // A code is a value, not an identifier (Hassan, 2026-12-15). Without a sound
+  // national id it may only point at a person INSIDE this account AND only when
+  // the row's own name is the same person's name (lib/identity/name.ts decides
+  // what "same name" means). A code alone never attaches a row to a person.
+  const holders = list.filter((r) => asAccountId(r.account_id) === accountId && normCode(r.employee_code) === code);
+  const name = String(want.name ?? '').trim();
+  if (holders.length > 1) {
     return {
       ok: false,
       reason: 'ambiguous',
-      message: `${REVIEW_PREFIX}الكود ${code} متكرر ${hits.length} مرات في نفس الحساب — مينفعش نختار واحد منهم`,
-      candidates: hits,
+      message: `${REVIEW_PREFIX}الكود ${code} متكرر ${holders.length} مرات في نفس الحساب — مينفعش نختار واحد منهم`,
+      candidates: holders,
     };
+  }
+  if (holders.length === 1) {
+    if (!name) {
+      return {
+        ok: false,
+        reason: 'name_required',
+        message: `${REVIEW_PREFIX}الكود ${code} لوحده مش معرّف — لازم اسم الصف يطابق اسم صاحب الكود`,
+        candidates: holders,
+      };
+    }
+    if (!compareNames(name, holders[0].employee_name).same) {
+      return {
+        ok: false,
+        reason: 'name_differs',
+        message: `${REVIEW_PREFIX}الكود ${code} مسجل باسم مختلف — الصف مايتحولش لصاحبه قبل المراجعة`,
+        candidates: holders,
+      };
+    }
+    return { ok: true, by: 'code', person: holders[0] };
   }
   return {
     ok: false,
@@ -180,7 +206,8 @@ export function matchMasterPerson(rows: MasterCandidate[], want: IdentityWant): 
 
 /** True when a failure means "a person may exist, a human must look" rather than "nothing to do". */
 export function needsReview(failure: MatchFailure): boolean {
-  return failure === 'ambiguous' || failure === 'no_account' || failure === 'no_identity';
+  return failure === 'ambiguous' || failure === 'no_account' || failure === 'no_identity'
+    || failure === 'name_required' || failure === 'name_differs';
 }
 
 /**

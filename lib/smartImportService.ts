@@ -11,6 +11,8 @@ import type { WriteTally } from './dryRunClient';
 import { fetchAllRows, fetchAllRowsByKey } from './pagedSelect';
 import * as XLSX from 'xlsx';
 import { checkNationalId } from '@/lib/nationalId';
+import { readNationalId } from '@/lib/identity/nidFormat';
+import { normalizeName as normalizeNameText } from '@/lib/identity/name';
 import { resolveNationalIdForRow, type NationalIdResolution } from '@/lib/nationalIdResolution';
 import { invalidateReportsCache } from './reportsEngine';
 import { decideIdentity, buildIdentityIndexes, codeKey as identityCodeKey, nidKey } from './identityMatching';
@@ -133,33 +135,12 @@ export interface ImportResult {
  * Clean and normalize National ID, handling scientific notation (e.g. 2.9603E+13)
  */
 export function cleanNationalId(val: unknown): string | null {
-  if (val === null || val === undefined || val === '') return null;
-  let str = '';
-  if (typeof val === 'number') {
-    str = BigInt(Math.round(val)).toString();
-  } else {
-    str = String(val).trim();
-    // Conservative normalization only: Arabic-Indic digits map 1:1 to ASCII.
-    // No padding, no digit invention.
-    str = str.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
-    if (/^[+-]?\d+(\.\d+)?[eE][+-]?\d+$/.test(str)) {
-      try {
-        const num = Number(str);
-        if (!isNaN(num)) {
-          str = BigInt(Math.round(num)).toString();
-        }
-      } catch { /* noop */ }
-    }
-  }
-  // Trailing ".0" float artifact from Excel numeric cells (e.g. "301...055.0").
-  if (/^\d+\.0+$/.test(str)) str = str.slice(0, str.indexOf('.'));
-  // Conservative: permit only digits with spaces/hyphens as documented Excel
-  // grouping separators. Anything else (letters, punctuation) is INVALID —
-  // the row goes to review; we never blind-strip characters into a fake ID.
-  if (!/^\d[\d\s-]*$/.test(str)) return null;
-  const digits = str.replace(/[\s-]/g, '');
-  // Never invent digits: wrong length stays wrong; callers require exactly 14.
-  return digits.length >= 7 ? digits : null;
+  // One reader for the whole program (lib/identity/nidFormat.ts). It returns the
+  // digits only when the written value is complete: a scientific value with fewer
+  // than fourteen significant digits is refused (SCIENTIFIC_PRECISION_LOSS)
+  // instead of being turned into fourteen invented digits. Callers that need the
+  // reason and the original text call readNationalId directly.
+  return readNationalId(val).digits;
 }
 
 /**
@@ -224,13 +205,8 @@ function codeKey(value: unknown): string {
  * Normalize text for comparison (remove diacritics, extra spaces, etc.)
  */
 function normalizeText(text: string): string {
-  return text
-    .trim()
-    .replace(/[أإآ]/g, 'ا')
-    .replace(/ة/g, 'ه')
-    .replace(/ى/g, 'ي')
-    .replace(/\s+/g, ' ')
-    .toLowerCase();
+  // One name normalizer for the program (lib/identity/name.ts).
+  return normalizeNameText(text);
 }
 
 /**
