@@ -24,8 +24,8 @@ import { readNationalId, type NidFormatRead } from './nidFormat';
  * check; a file that is here but does not call the gate fails it too.
  */
 export const IDENTITY_WRITE_ROUTES: Record<string, string> = {
-  'app/api/import/execute': 'رفع الشيتات (المسار الوحيد المشترك مع smart-import)',
-  'app/api/smart-import/execute': 'رفع الشيتات من شاشة الاستيراد الذكي',
+  'app/api/import/execute': 'رفع الأوراق (المسار الوحيد المشترك مع الاستيراد الذكي)',
+  'app/api/smart-import/execute': 'رفع الأوراق من شاشة الاستيراد الذكي',
   'app/api/employee/[id]/master': 'تعديل بطاقة الموظف — national_id والاسم',
   'app/api/employee/[id]': 'تعديل بطاقة الموظف عبر edit_employee_profile',
   'app/api/lookup/update-ins-job': 'تعديل المسمى التأميني — الرقم القومي يمر على البوابة',
@@ -44,17 +44,17 @@ export const IDENTITY_WRITE_ROUTES: Record<string, string> = {
  * check refuses an exemption for any file that writes employees_master.
  */
 export const IDENTITY_WRITE_EXEMPT: Record<string, string> = {
-  'app/api/checklist': 'بيكتب صفوف المصادر وسجل الشيك ليست — مش بيكتب national_id أو الاسم في السجل الأساسي',
-  'app/api/smart-import/decisions': 'بيكتب جدول قرارات المراجعة فقط',
-  'app/api/insurance/generate': 'بيكتب صفوف التأمينات الشهرية المشتقة، مش هوية الموظف',
-  'app/api/lookup/search': 'بيكتب سجل البحث فقط',
-  'app/api/assistant': 'بيكتب سجل المحادثة فقط',
-  'app/api/database-control': 'بيزامن حقول التأمينات والاستقالة على صف الموظف بالـ id — مابيكتبش هوية',
+  'app/api/checklist': 'يكتب صفوف المصادر وسجل المراجعة — ولا يكتب رقم الهوية أو الاسم في السجل الأساسي',
+  'app/api/smart-import/decisions': 'يكتب جدول قرارات المراجعة فقط',
+  'app/api/insurance/generate': 'يكتب صفوف التأمينات الشهرية المشتقة، وليست هوية الموظف',
+  'app/api/lookup/search': 'يكتب سجل البحث فقط',
+  'app/api/assistant': 'يكتب سجل المحادثة فقط',
+  'app/api/database-control': 'يزامن حقول التأمينات والاستقالة على صف الموظف بالمعرّف — ولا يكتب هوية',
   'lib/dataQualityEngine': 'تقارير فروق فقط',
   'lib/officialPrintAuditRuns': 'سجل تشغيلات التدقيق',
   'lib/printStore': 'تخزين صفوف بيان التأمينات كمصدر',
   'app/api/official-print-audit/print': 'رفع بيان التأمينات — صفوف مصدر فقط',
-  'lib/exactSheetStore': 'النسخة الحرفية للشيتات — صفوف مصدر فقط',
+  'lib/exactSheetStore': 'النسخة الحرفية للأوراق — صفوف مصدر فقط',
 };
 
 export type IdentityWriteRefusal =
@@ -105,7 +105,7 @@ export function approveIdentityWrite(request: IdentityWriteRequest): IdentityWri
   }
   if (read.issue === 'empty') {
     if (request.requireNationalId) {
-      return { ok: false, code: 'NATIONAL_ID_UNSOUND', reason: 'الرقم القومي مطلوب ومش موجود في الصف', read };
+      return { ok: false, code: 'NATIONAL_ID_UNSOUND', reason: 'الرقم القومي مطلوب وغير موجود في الصف', read };
     }
     return { ok: true, route: request.route, nationalId: null, name: tidyName(request.name), read };
   }
@@ -155,8 +155,8 @@ export function checkIdentityWriteSource(path: string, source: string): SourceCh
   if (!registered && key in IDENTITY_WRITE_EXEMPT && !writesMasterIdentity(source)) {
     return { ok: true };
   }
-  if (!registered) return { ok: false, reason: `بيكتب رقم قومي/اسم ومش مسجل في بوابة الهوية: ${key}` };
-  return { ok: false, reason: `مسجل في بوابة الهوية لكنه مش بيمر عليها: ${key}` };
+  if (!registered) return { ok: false, reason: `يكتب رقم قومي أو اسم وغير مسجل في بوابة الهوية: ${key}` };
+  return { ok: false, reason: `مسجل في بوابة الهوية لكنه لا يمر عليها: ${key}` };
 }
 
 /**

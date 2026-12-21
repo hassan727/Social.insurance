@@ -171,7 +171,7 @@ export function decideIdentity(request: IdentityRequest, index: IdentityIndex): 
       return {
         kind: 'review',
         basis: 'code_nid_ambiguous',
-        reason: `${REVIEW_PREFIX}الكود ${code} مرتبط بأكثر من رقم قومي صحيح بالتساوي (${byRepetition.evidence.tally.map((t) => `${t.nationalId}×${t.count}`).join('، ')}) — مفيش تكرار يحسم`,
+        reason: `${REVIEW_PREFIX}الكود ${code} مرتبط بأكثر من رقم قومي صحيح بالتساوي (${byRepetition.evidence.tally.map((t) => `${t.nationalId}×${t.count}`).join('، ')}) — لا يوجد تكرار يحسم`,
         holders: [],
         nidRead: read,
         evidence,
@@ -244,7 +244,7 @@ export function decideIdentity(request: IdentityRequest, index: IdentityIndex): 
       return {
         kind: 'review',
         basis: 'code_ambiguous',
-        reason: `${REVIEW_PREFIX}الكود ${code} متكرر ${holders.length} مرات في نفس الحساب، وأكثر من شخص بنفس الاسم — مينفعش نختار واحد منهم`,
+        reason: `${REVIEW_PREFIX}الكود ${code} متكرر ${holders.length} مرات في نفس الحساب، وأكثر من شخص بنفس الاسم — لا يمكن اختيار واحد منهم`,
         holders: named,
         nidRead: read,
         evidence,
@@ -254,7 +254,7 @@ export function decideIdentity(request: IdentityRequest, index: IdentityIndex): 
       return {
         kind: 'review',
         basis: 'code_and_name_mismatch',
-        reason: `${REVIEW_PREFIX}الكود ${code} مسجل في نفس الحساب باسم مختلف، ومفيش رقم قومي صحيح يحسم الهوية`,
+        reason: `${REVIEW_PREFIX}الكود ${code} مسجل في نفس الحساب باسم مختلف، ولا يوجد رقم قومي صحيح يحسم الهوية`,
         holders,
         nidRead: read,
         evidence,
@@ -265,7 +265,7 @@ export function decideIdentity(request: IdentityRequest, index: IdentityIndex): 
   return {
     kind: 'review',
     basis: 'national_id_unsound',
-    reason: `${REVIEW_PREFIX}${read.reason || 'مفيش رقم قومي صحيح ولا كود واسم يحددوا الهوية'}`,
+    reason: `${REVIEW_PREFIX}${read.reason || 'لا يوجد رقم قومي صحيح ولا كود واسم يحددان الهوية'}`,
     holders: [],
     nidRead: read,
     evidence,

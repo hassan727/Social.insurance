@@ -98,9 +98,9 @@ export function readNationalId(value: unknown): NidFormatRead {
 
   if (typeof value === 'number') {
     if (!Number.isFinite(value)) return BROKEN('not_digits', 'الرقم القومي لازم يكون أرقام فقط', rawText);
-    if (!Number.isInteger(value)) return BROKEN('decimal_value', 'الرقم القومي عدد صحيح، ومفيش كسر عشري', rawText);
+    if (!Number.isInteger(value)) return BROKEN('decimal_value', 'الرقم القومي عدد صحيح، ولا يوجد كسر عشري', rawText);
     if (!Number.isSafeInteger(value)) {
-      return BROKEN('number_precision_loss', 'الرقم مخزّن كرقم أكبر من الدقة الآمنة، فخاناته مش مضمونة', rawText);
+      return BROKEN('number_precision_loss', 'الرقم مخزّن كرقم أكبر من الدقة الآمنة، فخاناته غير مضمونة', rawText);
     }
     text = BigInt(value).toString();
   } else {
@@ -114,13 +114,13 @@ export function readNationalId(value: unknown): NidFormatRead {
       if (!expanded) return BROKEN('not_digits', 'الرقم القومي مكتوب بصيغة غير مفهومة', rawText);
       significant = expanded.significant;
       if (text.startsWith('-')) return BROKEN('negative', 'الرقم القومي لا يكون بالسالب', rawText, significant);
-      if (!expanded.integer) return BROKEN('decimal_value', 'الرقم القومي عدد صحيح، ومفيش كسر عشري', rawText, significant);
+      if (!expanded.integer) return BROKEN('decimal_value', 'الرقم القومي عدد صحيح، ولا يوجد كسر عشري', rawText, significant);
       // The written value carries fewer than fourteen meaningful digits: the rest
       // do not exist, so there is nothing to read and nothing to invent.
       if (significant < 14) {
         return BROKEN(
           'scientific_precision_loss',
-          `الرقم مكتوب بصيغة علمية وفيه ${significant} خانة معنوية بس من 14 — الخانات الناقصة مش موجودة، ومينفعش تخترعها`,
+          `الرقم مكتوب بصيغة علمية وفيه ${significant} خانة معنوية فقط من 14 — الخانات الناقصة غير موجودة، ولا يجوز اختراعها`,
           rawText, significant
         );
       }
@@ -130,7 +130,7 @@ export function readNationalId(value: unknown): NidFormatRead {
       if (text.startsWith('+')) text = text.slice(1);
       // The Excel float artifact only: «29001011234567.0» is the whole number.
       if (/^\d+\.0+$/.test(text)) text = text.slice(0, text.indexOf('.'));
-      if (/[.,]/.test(text)) return BROKEN('decimal_value', 'الرقم القومي عدد صحيح، ومفيش كسر عشري', rawText);
+      if (/[.,]/.test(text)) return BROKEN('decimal_value', 'الرقم القومي عدد صحيح، ولا يوجد كسر عشري', rawText);
       if (!/^\d[\d\s\-\u2010-\u2015\u00A0]*$/.test(text)) {
         return BROKEN('not_digits', 'الرقم القومي يحتوي على حروف أو رموز — لازم يكون أرقام فقط', rawText);
       }

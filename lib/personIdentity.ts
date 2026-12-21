@@ -182,7 +182,7 @@ export function matchMasterPerson(rows: MasterCandidate[], want: IdentityWant): 
       return {
         ok: false,
         reason: 'name_required',
-        message: `${REVIEW_PREFIX}الكود ${code} لوحده مش معرّف — لازم اسم الصف يطابق اسم صاحب الكود`,
+        message: `${REVIEW_PREFIX}الكود ${code} وحده ليس معرّفًا — يلزم أن يطابق اسم الصف اسم صاحب الكود`,
         candidates: holders,
       };
     }

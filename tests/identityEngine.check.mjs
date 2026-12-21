@@ -13,12 +13,17 @@ import { join } from 'node:path';
 const localTsc = join(process.cwd(), 'node_modules/.bin/tsc');
 const tsc = existsSync(localTsc) ? localTsc : 'tsc';
 const out = mkdtempSync(join(tmpdir(), 'identity-engine-'));
-execFileSync(tsc, [
-  '--ignoreConfig', '--target', 'es2022', '--module', 'commonjs', '--skipLibCheck',
+// tsc 7 refuses to load tsconfig.json when files are named (TS5112) and needs
+// --ignoreConfig; tsc 5 rejects that flag. One of the two works in each install.
+const tscArgs = ['--target', 'es2022', '--module', 'commonjs', '--skipLibCheck',
   '--esModuleInterop', '--outDir', out,
   'lib/identity/nidFormat.ts', 'lib/identity/name.ts', 'lib/identity/decision.ts',
-  'lib/identity/writeGate.ts', 'lib/identity/lossyCells.ts', 'lib/personIdentity.ts', 'lib/identityMatching.ts',
-], { stdio: 'inherit' });
+  'lib/identity/writeGate.ts', 'lib/identity/lossyCells.ts', 'lib/personIdentity.ts', 'lib/identityMatching.ts'];
+try {
+  execFileSync(tsc, tscArgs, { stdio: 'pipe' });
+} catch {
+  execFileSync(tsc, ['--ignoreConfig', ...tscArgs], { stdio: 'inherit' });
+}
 const require = createRequire(import.meta.url);
 const nid = require(join(out, 'identity/nidFormat.js'));
 const names = require(join(out, 'identity/name.js'));
