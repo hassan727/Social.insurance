@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { resolveEmployeeState } from '@/lib/employeeReconciliation';
 import { supabaseService } from '@/lib/supabaseServer';
+import { approveIdentityWrite } from '@/lib/identity/writeGate';
 import { computeActivity, loadActivityContext, loadActivityContextForPerson } from '@/lib/activityStatus';
 import { getDiscrepancies } from '@/lib/dataQualityEngine';
 import { loadPhonesForPerson } from '@/lib/employeeContacts';
@@ -307,6 +308,19 @@ export async function PATCH(
 
     if (Object.keys(updates).length === 0) {
       return NextResponse.json({ error: 'No valid fields to update' }, { status: 400 });
+    }
+
+    // The identity values of this edit pass the one gate first.
+    if ('national_id' in updates || 'employee_name' in updates) {
+      const approved = approveIdentityWrite({
+        route: 'app/api/employee/[id]',
+        nationalId: 'national_id' in updates ? updates.national_id : null,
+        name: 'employee_name' in updates ? updates.employee_name : undefined,
+      });
+      if (!approved.ok) {
+        return NextResponse.json({ success: false, error: approved.code, message: approved.reason }, { status: 400 });
+      }
+      if (approved.nationalId) updates.national_id = approved.nationalId;
     }
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

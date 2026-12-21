@@ -12,6 +12,7 @@ import { fetchAllRows, fetchAllRowsByKey } from './pagedSelect';
 import * as XLSX from 'xlsx';
 import { checkNationalId } from '@/lib/nationalId';
 import { readNationalId } from '@/lib/identity/nidFormat';
+import { approveIdentityWrite } from '@/lib/identity/writeGate';
 import { normalizeName as normalizeNameText } from '@/lib/identity/name';
 import { resolveNationalIdForRow, type NationalIdResolution } from '@/lib/nationalIdResolution';
 import { invalidateReportsCache } from './reportsEngine';
@@ -1341,6 +1342,29 @@ export async function importSheet(
             continue;
           }
         }
+        // The one gate before any write (lib/identity/writeGate.ts). A value the
+        // reader accepted still has to hold together; if it does not, the row goes
+        // to review and nothing is written.
+        const gate = approveIdentityWrite({
+          route: 'lib/smartImportService',
+          nationalId: rawNatId,
+          name: rawName,
+          requireNationalId: true,
+        });
+        if (!gate.ok) {
+          await recordConflict('import_no_national_id', {
+            employee_name: rawName || null,
+            employee_code: rawCode || null,
+            national_id_raw: readNationalId(rawNatId).raw,
+            failing_reason: gate.reason,
+            row_number: rowNumber,
+            action_required: 'الرقم القومي لم يجتز بوابة الهوية. لم يُكتب أي شيء — الحالة للمراجعة.',
+          });
+          warnings.push(`صف ${rowNumber}: ${gate.reason} — لم يُستورد ويحتاج مراجعة`);
+          skippedRows++;
+          continue;
+        }
+
         // ROW ACCOUNT (confirmed mixed-source model): an explicit
         // الشركه/الشركة cell wins over the operator-selected account. On a
         // sheet that HAS a company column, a blank or unknown cell is

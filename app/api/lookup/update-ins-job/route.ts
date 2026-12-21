@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { approveIdentityWrite } from '@/lib/identity/writeGate';
 import { supabaseService } from '@/lib/supabaseServer';
 
 /**
@@ -12,7 +13,10 @@ import { supabaseService } from '@/lib/supabaseServer';
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const nid = String(body?.national_id || '').replace(/\D/g, '');
+    // The person is found by national id: it passes the one gate before anything is written.
+    const approved = approveIdentityWrite({ route: 'app/api/lookup/update-ins-job', nationalId: body?.national_id, requireNationalId: true });
+    if (!approved.ok) return NextResponse.json({ success: false, error: approved.reason }, { status: 400 });
+    const nid = String(approved.nationalId);
     // Same edit path for the three master fields; default stays the insurance profession.
     const FIELDS = ['insurance_job_title', 'phone_number', 'insurance_number'] as const;
     const field = (FIELDS as readonly string[]).includes(body?.field) ? (body.field as string) : 'insurance_job_title';

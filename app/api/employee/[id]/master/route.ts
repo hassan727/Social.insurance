@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseServiceClient } from '@/lib/supabaseServer';
 import { getSessionRole } from '@/lib/auth';
+import { approveIdentityWrite } from '@/lib/identity/writeGate';
 
 /**
  * PATCH /api/employee/[id]/master
@@ -32,6 +33,19 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     for (const f of FIELDS) if (body && f in body && body[f] !== undefined) fields[f] = body[f];
     if (!confirmed_by || !String(confirmed_by).trim()) {
       return NextResponse.json({ success: false, error: 'confirmed_by_required', message: MESSAGES.confirmed_by_required }, { status: 400 });
+    }
+    // The identity values of this edit pass the one gate first (lib/identity/writeGate.ts):
+    // a national id that is incomplete or invented is refused here, never stored.
+    if ('national_id' in fields || 'employee_name' in fields) {
+      const approved = approveIdentityWrite({
+        route: 'app/api/employee/[id]/master',
+        nationalId: 'national_id' in fields ? fields.national_id : null,
+        name: 'employee_name' in fields ? fields.employee_name : undefined,
+      });
+      if (!approved.ok) {
+        return NextResponse.json({ success: false, error: approved.code, message: approved.reason }, { status: 400 });
+      }
+      if (approved.nationalId) fields.national_id = approved.nationalId;
     }
     const role = await getSessionRole();
     const by = role ? `${String(confirmed_by).trim()} (shared ${role} session)` : String(confirmed_by).trim();

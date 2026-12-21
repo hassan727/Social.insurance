@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { changeEmployeeNationalId, restoreEmployeeNationalId } from '@/lib/effectiveFields';
+import { approveIdentityWrite } from '@/lib/identity/writeGate';
 
 /**
  * /api/employee/[id]/national-id
@@ -29,9 +30,19 @@ export async function POST(
   try {
     const { id } = await params;
     const body = await request.json().catch(() => ({}));
+    // One gate for every write of an identity (lib/identity/writeGate.ts): the
+    // number must be complete and hold together before the database function runs.
+    const approved = approveIdentityWrite({
+      route: 'app/api/employee/[id]/national-id',
+      nationalId: String(body?.new_national_id ?? ''),
+      requireNationalId: true,
+    });
+    if (!approved.ok) {
+      return NextResponse.json({ success: false, error: approved.code, message: approved.reason }, { status: 400 });
+    }
     const res = await changeEmployeeNationalId({
       employeeId: id,
-      newNationalId: String(body?.new_national_id ?? ''),
+      newNationalId: String(approved.nationalId),
       by: String(body?.confirmed_by || 'بطاقة الموظف'),
       reason: String(body?.reason ?? ''),
       confirmed: body?.confirmed === true,

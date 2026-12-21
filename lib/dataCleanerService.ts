@@ -4,6 +4,7 @@
  */
 
 import { supabaseService } from './supabaseServer';
+import { approveIdentityWrite } from '@/lib/identity/writeGate';
 
 interface DataQualityIssue {
   employee_id: string;
@@ -118,6 +119,24 @@ export async function attemptAutoFix(employeeId: string): Promise<boolean> {
   }
 
   if (Object.keys(fixes).length === 0) return false;
+
+  // The identity values of a fix pass the one gate first: a swap that would put a
+  // name in the national-id column, or an incomplete id, is dropped, not written.
+  if ('national_id' in fixes || 'employee_name' in fixes) {
+    const approved = approveIdentityWrite({
+      route: 'lib/dataCleanerService',
+      nationalId: fixes.national_id ?? null,
+      name: 'employee_name' in fixes ? fixes.employee_name : undefined,
+    });
+    if (!approved.ok) {
+      delete fixes.national_id;
+      delete fixes.employee_name;
+      if (Object.keys(fixes).length === 0) return false;
+    } else {
+      if (approved.nationalId) fixes.national_id = approved.nationalId;
+      if (approved.name) fixes.employee_name = approved.name;
+    }
+  }
 
   // Apply fixes
   const { error: updateError } = await supabaseService

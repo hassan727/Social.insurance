@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseService } from '@/lib/supabaseServer';
 import { isVisibleAccountLabel, visibleAccountOf } from '@/lib/visibleAccounts';
 import { normalizeArabicText } from '@/lib/arabicText';
+import { approveIdentityWrite } from '@/lib/identity/writeGate';
 
 /**
  * GET /api/conflicts
@@ -563,9 +564,19 @@ export async function POST(request: NextRequest) {
 
     // A national id is a person's identity: it must be 14 digits and must not
     // already belong to someone else in the master.
-    let finalValue = value;
+    // Every identity value written from this page passes the one gate first.
+    const approved = approveIdentityWrite({
+      route: 'app/api/conflicts',
+      nationalId: field === 'national_id' ? value : null,
+      name: field === 'employee_name' ? value : undefined,
+      requireNationalId: field === 'national_id',
+    });
+    if (!approved.ok) {
+      return NextResponse.json({ success: false, error: approved.reason }, { status: 400 });
+    }
+    let finalValue = approved.name ?? value;
     if (field === 'national_id') {
-      const digits = value.replace(/\D/g, '');
+      const digits = String(approved.nationalId);
       if (digits.length !== 14) {
         return NextResponse.json({ success: false, error: 'الرقم القومي لازم يكون 14 رقم' }, { status: 400 });
       }

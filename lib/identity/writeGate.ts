@@ -27,18 +27,34 @@ export const IDENTITY_WRITE_ROUTES: Record<string, string> = {
   'app/api/import/execute': 'رفع الشيتات (المسار الوحيد المشترك مع smart-import)',
   'app/api/smart-import/execute': 'رفع الشيتات من شاشة الاستيراد الذكي',
   'app/api/employee/[id]/master': 'تعديل بطاقة الموظف — national_id والاسم',
+  'app/api/employee/[id]': 'تعديل بطاقة الموظف عبر edit_employee_profile',
+  'app/api/lookup/update-ins-job': 'تعديل المسمى التأميني — الرقم القومي يمر على البوابة',
   'app/api/employee/[id]/national-id': 'تغيير الرقم القومي وتراجعه',
   'app/api/conflicts': 'اعتماد قيمة تعارض وحفظها في السجل الأساسي',
-  'app/api/checklist': 'تسجيل حالة في صفوف المصادر (بدون كتابة السجل الأساسي)',
   'app/api/lookup/search-history': 'مزامنة السجل الأساسي من البحث',
-  'app/api/database-control': 'إجراءات المزامنة',
-  'app/api/smart-import/decisions': 'قرارات المراجعة (جدول قرارات فقط)',
-  'app/api/official-print-audit/print': 'رفع بيان التأمينات (صفوف مصدر فقط)',
   'lib/smartImportService': 'محرك الرفع: كتابة السجل الأساسي والمصادر',
+  'lib/dataCleanerService': 'إصلاح صفوف السجل الأساسي (تبديل قيم مقلوبة) — لازم يمر على البوابة',
+  'lib/matchingEngine': 'قبول مرشح بينشئ موظف جديد — لازم يمر على البوابة',
   'lib/effectiveFields': 'تغيير الرقم القومي داخل قاعدة البيانات',
-  'lib/printStore': 'تخزين صفوف بيان التأمينات',
-  'lib/exactSheetStore': 'النسخة الحرفية للشيتات',
-  'lib/employeeUpdateBatch': 'دفعة تحديثات السجل الأساسي',
+};
+
+/**
+ * Files that match the field pattern but do NOT write a person's identity: they
+ * write source rows, logs or decisions. Each one carries the reason, and the
+ * check refuses an exemption for any file that writes employees_master.
+ */
+export const IDENTITY_WRITE_EXEMPT: Record<string, string> = {
+  'app/api/checklist': 'بيكتب صفوف المصادر وسجل الشيك ليست — مش بيكتب national_id أو الاسم في السجل الأساسي',
+  'app/api/smart-import/decisions': 'بيكتب جدول قرارات المراجعة فقط',
+  'app/api/insurance/generate': 'بيكتب صفوف التأمينات الشهرية المشتقة، مش هوية الموظف',
+  'app/api/lookup/search': 'بيكتب سجل البحث فقط',
+  'app/api/assistant': 'بيكتب سجل المحادثة فقط',
+  'app/api/database-control': 'بيزامن حقول التأمينات والاستقالة على صف الموظف بالـ id — مابيكتبش هوية',
+  'lib/dataQualityEngine': 'تقارير فروق فقط',
+  'lib/officialPrintAuditRuns': 'سجل تشغيلات التدقيق',
+  'lib/printStore': 'تخزين صفوف بيان التأمينات كمصدر',
+  'app/api/official-print-audit/print': 'رفع بيان التأمينات — صفوف مصدر فقط',
+  'lib/exactSheetStore': 'النسخة الحرفية للشيتات — صفوف مصدر فقط',
 };
 
 export type IdentityWriteRefusal =
@@ -131,10 +147,48 @@ export interface SourceCheck {
  */
 export function checkIdentityWriteSource(path: string, source: string): SourceCheck {
   if (!IDENTITY_FIELD.test(source) || !WRITE_CALL.test(source)) return { ok: true };
-  const key = path.replace(/^\.?\//, '').replace(/\/route\.ts$/, '');
+  const key = path.replace(/^\.?\//, '').replace(/\/route\.ts$/, '').replace(/\.tsx?$/, '');
   const registered = key in IDENTITY_WRITE_ROUTES;
   const usesGate = /identity\/writeGate/.test(source) && /approveIdentityWrite\s*\(/.test(source);
   if (registered && usesGate) return { ok: true };
+  // An exemption is only for a file that does not write the master's identity.
+  if (!registered && key in IDENTITY_WRITE_EXEMPT && !writesMasterIdentity(source)) {
+    return { ok: true };
+  }
   if (!registered) return { ok: false, reason: `بيكتب رقم قومي/اسم ومش مسجل في بوابة الهوية: ${key}` };
   return { ok: false, reason: `مسجل في بوابة الهوية لكنه مش بيمر عليها: ${key}` };
+}
+
+/**
+ * Does this source write a person's identity into employees_master? The write
+ * payload is read as a brace-matched object literal, so a file that only updates
+ * insurance fields on a master row (or only reads master rows) is not confused
+ * with one that writes national_id/employee_name.
+ */
+export function writesMasterIdentity(source: string): boolean {
+  if (/rpc\s*\(\s*['"](?:edit_employee_profile|change_employee_national_id)['"]/.test(source)) return true;
+  const from = /\.from\(\s*['"]employees_master['"]\s*\)/g;
+  let hit: RegExpExecArray | null;
+  while ((hit = from.exec(source)) !== null) {
+    // Only this statement: stop at the next .from( so another table's write is not read as this one's.
+    const nextFrom = source.indexOf('.from(', hit.index + 10);
+    const rest = source.slice(hit.index, nextFrom > 0 ? nextFrom : hit.index + 5000);
+    const call = rest.match(/\.(?:update|insert|upsert)\s*\(/);
+    if (!call || call.index === undefined) continue;
+    const open = rest.indexOf('{', call.index);
+    if (open < 0) continue;
+    let depth = 0;
+    let close = -1;
+    for (let i = open; i < rest.length; i++) {
+      if (rest[i] === '{') depth++;
+      else if (rest[i] === '}') {
+        depth--;
+        if (depth === 0) { close = i; break; }
+      }
+    }
+    if (close < 0) continue;
+    const block = rest.slice(open, close + 1);
+    if (/\bnational_id\s*:|\bemployee_name\s*:/.test(block)) return true;
+  }
+  return false;
 }

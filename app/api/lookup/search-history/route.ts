@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseService } from '@/lib/supabaseServer';
+import { approveIdentityWrite } from '@/lib/identity/writeGate';
 import {
   asAccountId,
   isValidNid,
@@ -827,6 +828,15 @@ async function syncEmployeeWithDatabase(params: {
   if (insurance_status !== undefined) masterUpdateData.insurance_status = insurance_status || null;
   if (status !== undefined) masterUpdateData.current_status = status || null;
   if (subscription_start_date !== undefined) masterUpdateData.insurance_start_date = subscription_start_date || null;
+
+  // An identity value from this screen passes the one gate before anything is written.
+  if (national_id) {
+    const approved = approveIdentityWrite({ route: 'app/api/lookup/search-history', nationalId: national_id, name: employee_name });
+    if (!approved.ok) {
+      return NextResponse.json({ success: false, error: approved.reason }, { status: 400 });
+    }
+    national_id = String(approved.nationalId);
+  }
 
   if (match?.ok) {
     // Every master/profile edit goes through edit_employee_profile: uniqueness checks + history old vs new.

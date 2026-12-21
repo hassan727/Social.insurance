@@ -11,6 +11,7 @@
 
 import { supabaseService } from './supabaseServer';
 import { cleanNationalId } from './smartImportService';
+import { approveIdentityWrite } from './identity/writeGate';
 import type { Json } from '@/types/supabase';
 
 // One implementation, in lib/arabicText.ts, so duplicate detection can use it
@@ -394,12 +395,21 @@ export async function rejectCandidateMatch(
   const rawRow = (candidate.row_data || {}) as Record<string, unknown>;
   const companyAccount = (rawRow.company_account as string) || (rawRow.account as string) || '';
 
+  // Accepting a candidate creates a person: the identity values pass the one gate first.
+  const approved = approveIdentityWrite({
+    route: 'lib/matchingEngine',
+    nationalId: candidate.raw_national_id,
+    name: candidate.raw_name,
+    requireNationalId: true,
+  });
+  if (!approved.ok) throw new Error(approved.reason);
+
   const { data: newEmp, error: createErr } = await supabaseService
     .from('employees_master')
     .insert({
       company_account: companyAccount,
       employee_code: candidate.raw_code,
-      national_id: candidate.raw_national_id,
+      national_id: approved.nationalId,
       employee_name: candidate.raw_name || 'موظف جديد',
       current_status: (rawRow.status as string) || null,
       consolidated_data: { [candidate.sheet_name]: rawRow } as any,

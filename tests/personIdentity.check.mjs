@@ -49,15 +49,16 @@ const master = [
 ];
 
 // 1. The same code in the two companies never crosses.
-const egHit = matchMasterPerson(master, { accountId: EG, code: '50061' });
+// A code is never an identity on its own: it needs the account AND the person's name.
+const egHit = matchMasterPerson(master, { accountId: EG, code: '50061', name: 'موظف غاز' });
 check(egHit.ok && egHit.person.id === 'm-eg-50061', 'code 50061 in EG picks the EG person', JSON.stringify(egHit));
-const mgHit = matchMasterPerson(master, { accountId: MG, code: '50061' });
+const mgHit = matchMasterPerson(master, { accountId: MG, code: '50061', name: 'موظف مودرن' });
 check(mgHit.ok && mgHit.person.id === 'm-mg-50061', 'code 50061 in MG picks the MG person', JSON.stringify(mgHit));
-const mgAsText = matchMasterPerson(master, { accountId: '2', code: ' 50061 ' });
+const mgAsText = matchMasterPerson(master, { accountId: '2', code: ' 50061 ', name: 'موظف مودرن' });
 check(mgAsText.ok && mgAsText.person.id === 'm-mg-50061', 'a text account id and a padded code still scope to MG');
 
 // 2. No account: a code decides nothing, and the row is marked for review.
-const noAccount = matchMasterPerson(master, { code: '50061' });
+const noAccount = matchMasterPerson(master, { code: '50061', name: 'موظف غاز' });
 check(!noAccount.ok && noAccount.reason === 'no_account', 'a code without an account is refused', JSON.stringify(noAccount));
 check(needsReview('no_account') === true, 'no_account needs a human');
 
@@ -81,7 +82,11 @@ check(!ambiguous.ok && ambiguous.reason === 'ambiguous' && ambiguous.candidates.
 
 // 6. One code twice inside the same account: review, never a coin toss.
 const dupCode = [...master, { id: 'm-eg-50061-b', account_id: EG, national_id: '29001019999999', employee_code: '50061', employee_name: 'نفس الكود في نفس الحساب' }];
-const dupCodeHit = matchMasterPerson(dupCode, { accountId: EG, code: '50061' });
+const dupCodeHit = matchMasterPerson(dupCode, { accountId: EG, code: '50061', name: 'موظف غاز' });
+const codeAlone = matchMasterPerson(master, { accountId: EG, code: '50061' });
+check(!codeAlone.ok && codeAlone.reason === 'name_required', 'a code without the person\'s name is not an identity');
+const codeWrongName = matchMasterPerson(master, { accountId: EG, code: '50061', name: 'اسم مختلف' });
+check(!codeWrongName.ok && codeWrongName.reason === 'name_differs', 'a code with another name is refused');
 check(!dupCodeHit.ok && dupCodeHit.reason === 'ambiguous', 'a code repeated inside one account goes to review');
 
 // 7. Placeholders are not codes, and nothing is identified by nothing.
