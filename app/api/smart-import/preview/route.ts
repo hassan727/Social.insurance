@@ -4,6 +4,7 @@ import { supabaseService } from '@/lib/supabaseServer';
 import { resolveAccountId } from '@/lib/accountResolver';
 import { readUploadedFile } from '@/lib/uploadedFile';
 import { analyzeWorkbook, summarizeResolutions } from '@/lib/smartImportAnalysis';
+import { exposeLossyNumbers } from '@/lib/identity/lossyCells';
 
 export const maxDuration = 300;
 
@@ -83,6 +84,7 @@ export async function POST(request: Request) {
       const firstSheet = availableSheets[0];
       const worksheet = workbook.Sheets[firstSheet.excel_name];
       if (worksheet) {
+        exposeLossyNumbers(worksheet as unknown as Record<string, unknown>);
         const rawData = XLSX.utils.sheet_to_json<unknown[]>(worksheet, {
           header: 1,
           defval: '',

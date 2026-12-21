@@ -20,6 +20,7 @@ import { decideIdentity, buildIdentityIndexes, codeKey as identityCodeKey, nidKe
 import { flushEmployeeUpdates } from './employeeUpdateBatch';
 import type { Json, Database } from '@/types/supabase';
 import type { SourceType } from './excelParser';
+import { exposeLossyNumbers } from '@/lib/identity/lossyCells';
 
 // Type aliases for clarity
 type IncomingInsertRow = Database['public']['Tables']['incoming_insurance_records']['Insert'];
@@ -887,6 +888,9 @@ export async function importSheet(
     }
 
     // 3. Parse sheet data
+    // A number Excel can only show in scientific form reaches the reader as the text
+    // the sheet shows, so its missing digits are refused instead of invented.
+    exposeLossyNumbers(worksheet as unknown as Record<string, unknown>);
     const rawData = XLSX.utils.sheet_to_json<unknown[]>(worksheet, {
       header: 1,
       defval: '',

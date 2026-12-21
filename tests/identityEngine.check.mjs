@@ -17,7 +17,7 @@ execFileSync(tsc, [
   '--ignoreConfig', '--target', 'es2022', '--module', 'commonjs', '--skipLibCheck',
   '--esModuleInterop', '--outDir', out,
   'lib/identity/nidFormat.ts', 'lib/identity/name.ts', 'lib/identity/decision.ts',
-  'lib/identity/writeGate.ts', 'lib/personIdentity.ts', 'lib/identityMatching.ts',
+  'lib/identity/writeGate.ts', 'lib/identity/lossyCells.ts', 'lib/personIdentity.ts', 'lib/identityMatching.ts',
 ], { stdio: 'inherit' });
 const require = createRequire(import.meta.url);
 const nid = require(join(out, 'identity/nidFormat.js'));
@@ -25,6 +25,7 @@ const names = require(join(out, 'identity/name.js'));
 const engine = require(join(out, 'identity/decision.js'));
 const gate = require(join(out, 'identity/writeGate.js'));
 const person = require(join(out, 'personIdentity.js'));
+const lossyCells = require(join(out, 'identity/lossyCells.js'));
 
 let pass = 0;
 let fail = 0;
@@ -141,6 +142,19 @@ const invented = person.matchMasterPerson(master, { accountId: EG, nationalId: '
 check(invented.ok && invented.by === 'code', 'master: an invented id is never matched; code + the same name is', JSON.stringify(invented));
 const inventedNoName = person.matchMasterPerson(master, { accountId: EG, nationalId: '2.91033E+13', code: '70001', name: 'اسم تالت' });
 check(!inventedNoName.ok, 'master: an invented id with another name is refused');
+
+// ── 4b. A number Excel only shows in scientific form ───────────────────────
+const sheet = {
+  A1: { t: 'n', v: 29103300000000, w: '2.91E+13' },
+  A2: { t: 'n', v: 29001011234567, w: '29001011234567' },
+  A3: { t: 's', v: '29001011234567' },
+  A4: { t: 'n', v: 5000, w: '5,000' },
+  '!ref': 'A1:A4',
+};
+const changed = lossyCells.exposeLossyNumbers(sheet);
+check(changed === 1 && sheet.A1.v === '2.91E+13' && sheet.A1.t === 's', 'lossy: the cell Excel shows as 2.91E+13 reaches the reader as that text', JSON.stringify(sheet.A1));
+check(sheet.A2.v === 29001011234567 && sheet.A4.v === 5000, 'lossy: a normal number and a money cell keep their values');
+check(nid.readNationalId(sheet.A1.v).issue === 'scientific_precision_loss', 'lossy: and the reader refuses it instead of inventing digits');
 
 // ── 5. The gate ─────────────────────────────────────────────────────────────
 const ok = gate.approveIdentityWrite({ route: 'app/api/import/execute', nationalId: '290 0101 1234567', name: ' موظف ' });

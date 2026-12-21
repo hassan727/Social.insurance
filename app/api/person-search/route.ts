@@ -14,9 +14,8 @@ const db = supabaseService as any;
 
 const PER_SOURCE = 40;
 const digitsOf = (v: unknown): string => String(v ?? '').replace(/\D/g, '');
-const normName = (v: unknown): string =>
-  String(v ?? '').trim().replace(/[أإآء]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
-    .replace(/[\u064B-\u065F]/g, '').replace(/\s+/g, ' ').toLowerCase();
+// The ONE name normalizer (lib/identity/name.ts).
+const normName = (v: unknown): string => normalizeName(v);
 
 type Hit = Record<string, unknown>;
 type Person = { nationalId: string; name: string; employeeCode: string; companyAccount: string; sources: Record<string, Hit> };

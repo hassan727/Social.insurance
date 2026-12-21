@@ -98,17 +98,12 @@ export function accountIdOf(companyAccount: string | null | undefined): number |
   return null;
 }
 
+/**
+ * The ONE name normalizer (lib/identity/name.ts), keeping this module's own
+ * policy of comparing the first four name parts.
+ */
 export function normName(n: string | null | undefined): string {
-  return String(n ?? '')
-    .replace(/[\u064B-\u065F\u0640]/g, '')
-    .replace(/[أإآ]/g, 'ا')
-    .replace(/ى/g, 'ي')
-    .replace(/ة/g, 'ه')
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 4)
-    .join(' ');
+  return normalizeName(n).split(' ').filter(Boolean).slice(0, 4).join(' ');
 }
 const normCode = (c: unknown) => String(c ?? '').trim().replace(/^0+(?=\d)/, '');
 const ym = (y: number, m: number) => `${m}/${y}`;

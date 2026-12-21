@@ -1,4 +1,4 @@
-import { normalizeArabicText } from './arabicText';
+import { normalizeName } from './identity/name';
 import { visibleAccountOf } from './visibleAccounts';
 
 /**
@@ -15,7 +15,7 @@ import { visibleAccountOf } from './visibleAccounts';
  * another, and a fourth name part appears in the resignation tab.
  */
 export const nameKey = (name: unknown): string =>
-  normalizeArabicText(String(name ?? '')).replace(/\s+/g, ' ').trim();
+  normalizeName(String(name ?? '')).replace(/\s+/g, ' ').trim();
 
 export interface DuplicateMatch {
   /** 'same' = identical name, 'close' = one name contains the other (an extra name part) */

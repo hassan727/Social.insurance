@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx';
 import { autoMapColumns, SOURCE_COLUMNS, SourceType } from '@/lib/excelParser';
 import { supabaseService } from '@/lib/supabaseServer';
 import { readUploadedFile } from '@/lib/uploadedFile';
+import { exposeLossyNumbers } from '@/lib/identity/lossyCells';
 
 export const maxDuration = 300;
 
@@ -72,6 +73,7 @@ export async function POST(request: Request) {
     }
 
     // Convert sheet to json array of objects (using raw string representation)
+    exposeLossyNumbers(worksheet as unknown as Record<string, unknown>);
     const rawData = XLSX.utils.sheet_to_json<unknown[]>(worksheet, {
       header: 1,
       defval: '',

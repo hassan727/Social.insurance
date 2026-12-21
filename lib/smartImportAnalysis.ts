@@ -4,6 +4,7 @@ import { supabaseService } from './supabaseServer';
 import { fetchAllRows } from './pagedSelect';
 import { cleanNationalId } from './smartImportService';
 import { resolveUnknownCompany, type Resolution, type ResolutionStatus } from './accountResolution';
+import { exposeLossyNumbers } from '@/lib/identity/lossyCells';
 
 /**
  * READ-ONLY identity preview for the smart import. It writes nothing.
@@ -105,6 +106,7 @@ function* walk(workbook: XLSX.WorkBook, ctx: Ctx, onlySheet?: string): Generator
     const ws = workbook.Sheets[name];
     if (!ws) { yield { sheet: name, hasNid: false, notes: [], dataRows: 0 }; continue; }
     const startRow = XLSX.utils.decode_range(ws['!ref'] || 'A1').s.r;
+    exposeLossyNumbers(ws as unknown as Record<string, unknown>);
     const raw = XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, defval: '', blankrows: true });
     let hIdx = 0, best = 0;
     for (let r = 0; r < Math.min(15, raw.length); r++) {

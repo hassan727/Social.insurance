@@ -35,15 +35,12 @@ const NID_RE = /^[0-9]{14}$/;
  */
 const PER_PERSON_ACTIVITY_LIMIT = 25;
 
+/**
+ * The ONE name normalizer (lib/identity/name.ts). This used to be a fourth copy
+ * of the same rules; it is a name for it now, so search and matching agree.
+ */
 export function normName(s: string | null | undefined): string {
-  return String(s || '')
-    .replace(/[\u064B-\u0652\u0640]/g, '')
-    .replace(/[أإآ]/g, 'ا')
-    .replace(/ى/g, 'ي')
-    .replace(/ة/g, 'ه')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .toLowerCase();
+  return normalizeName(s);
 }
 
 // Spelling-tolerant ilike pattern: alef/hamza, yaa/alef-maqsura and taa-marbuta/haa variants match each other.

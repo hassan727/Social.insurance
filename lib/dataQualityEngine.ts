@@ -575,14 +575,9 @@ async function checkInvalidNationalId(): Promise<DiscrepancyRecord[]> {
 // HELPER: Normalize Arabic text for comparison
 // ═══════════════════════════════════════════════════════════════════════════
 
+/** The ONE name normalizer (lib/identity/name.ts). */
 function normalizeText(text: string): string {
-  return text
-    .trim()
-    .replace(/[أإآ]/g, 'ا')
-    .replace(/ة/g, 'ه')
-    .replace(/ى/g, 'ي')
-    .replace(/\s+/g, ' ')
-    .toLowerCase();
+  return normalizeName(text);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
