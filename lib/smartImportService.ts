@@ -1508,6 +1508,20 @@ export async function importSheet(
           const daysForMonth = (m: number): unknown => {
             const cell = rowData[`شهر ${m}`] ?? rowData[`شهر${m}`] ?? rowData[`M${m}`] ?? rowData[`شهر_${m}`];
             if (hasDays(cell)) return cell;
+            // A registered sheet stores the attendance column under its own header
+            // text, so the exact spelling never matches: «عدد ايام  الحضور» carries
+            // two spaces, and the company statement calls the same thing «اجمالى عدد
+            // ايام عمل الموظف». Compared on one spelling, spaces removed.
+            const wanted = (k: string) => k.replace(/\s+/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+            for (const [key, value] of Object.entries(rowData)) {
+              const k = wanted(key);
+              if (
+                (k.includes('عددايامالحضور') || k.includes('ايامالحضور') || k.includes('عددايامعمل') || k === 'attendance_days') &&
+                hasDays(value)
+              ) {
+                return value;
+              }
+            }
             return rowData['عدد ايام الحضور'] ?? rowData['عدد أيام الحضور'] ?? rowData['ايام الحضور'] ?? rowData['attendance_days'];
           };
           const monthEntries: Array<{ m: number; days: unknown; wage?: unknown }> = [];
