@@ -4,6 +4,7 @@ import { autoMapColumns, SOURCE_COLUMNS, SourceType } from '@/lib/excelParser';
 import { supabaseService } from '@/lib/supabaseServer';
 import { readUploadedFile } from '@/lib/uploadedFile';
 import { workbookKind, notWorkbookMessage } from '@/lib/workbookFile';
+import { readImportWorkbook } from '@/lib/workbookRead';
 
 export const maxDuration = 300;
 
@@ -51,19 +52,12 @@ export async function POST(request: Request) {
     if ('error' in up) return NextResponse.json({ error: up.error }, { status: up.status });
     const buffer = up.buffer;
 
-    let workbook: XLSX.WorkBook;
-    try {
-      workbook = XLSX.read(buffer, { type: 'buffer', cellDates: true, cellText: true, raw: false });
-    } catch {
-      // A real reason, not one generic line (2026-12-23): a file that is not a
-      // workbook at all is named as what it is; a workbook that cannot be read is
-      // named as damaged or protected.
-      const kind = workbookKind(buffer);
-      return NextResponse.json(
-        { error: kind ? 'الملف مصنّف Excel لكنه تالف أو محمي بكلمة سر — تعذر قراءته.' : notWorkbookMessage(buffer) },
-        { status: 400 },
-      );
-    }
+    // One reader for a workbook or a text table (2026-12-23): the format is the
+    // content. A CSV, a TSV, or a text file saved with an .xlsx name is decoded and
+    // read as a table; anything else is refused with the reason it actually is.
+    const read = readImportWorkbook(buffer);
+    if (!read.ok) return NextResponse.json({ error: read.error }, { status: 400 });
+    const workbook = read.workbook;
 
     const sheetNames = workbook.SheetNames;
     if (!sheetNames || sheetNames.length === 0) {

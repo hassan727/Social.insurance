@@ -6,7 +6,7 @@ import { createClient as createBrowserClient } from '@supabase/supabase-js';
 import { UploadCloud, FileCheck, RefreshCw, CheckCircle2, Sparkles, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import type { SourceType } from '@/lib/excelParser';
-import { workbookKind, notWorkbookMessage, WORKBOOK_ACCEPT } from '@/lib/workbookFile';
+import { WORKBOOK_ACCEPT } from '@/lib/workbookFile';
 
 /**
  * /import: the operator names the source type, the month and year (for the two
@@ -117,14 +117,12 @@ export default function ImportPage() {
     } finally { setReading(false); }
   };
 
-  const pick = async (f: File) => {
+  const pick = (f: File) => {
     if (!contextReady) { toast.warning(isMonthly ? 'اختر الحساب ونوع الملف والسنة والشهر أولاً' : 'اختر الحساب ونوع الملف أولاً'); return; }
-    // The format is the file's content, never its name (2026-12-23): a real workbook
-    // is read whatever it is called, and a file that is not one is refused with the
-    // reason it actually is.
-    if (f.size === 0) { toast.error('الملف فارغ (0 بايت) — اختر ملف Excel فيه بيانات'); return; }
-    const head = new Uint8Array(await f.slice(0, 8).arrayBuffer());
-    if (!workbookKind(head)) { toast.error(notWorkbookMessage(head)); return; }
+    // The format is the file's content, never its name (2026-12-23): a workbook or a
+    // text table (CSV/TSV) is read as it is; the server names the reason for anything
+    // it cannot read.
+    if (f.size === 0) { toast.error('الملف فارغ (0 بايت) — اختر ملف فيه بيانات'); return; }
     if (f.size > 50 * 1024 * 1024) { toast.error('حجم الملف كبير جداً — الحد الأقصى 50 MB'); return; }
     setFile(f); setDry(null); setDone(null); setTabsDone([]);
     void readSheets(f, sourceType as SourceType);

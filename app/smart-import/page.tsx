@@ -12,7 +12,7 @@ import { StatCards, SheetTable, NoteList } from '@/components/ImportReport';
 import ReviewCard from '@/components/ReviewCard';
 import ImportRowsPanel, { type DetailRow } from '@/components/ImportRowsPanel';
 import { todayInSheets } from '@/lib/dateOnly';
-import { workbookKind, notWorkbookMessage, WORKBOOK_ACCEPT } from '@/lib/workbookFile';
+import { WORKBOOK_ACCEPT } from '@/lib/workbookFile';
 
 interface SheetInfo {
   excel_name: string;
@@ -224,17 +224,12 @@ export default function SmartImportPage() {
     return j.path as string;
   };
 
-  const handleFileSelect = async (file: File) => {
-    // The format is the content, never the name (2026-12-23): a real workbook is
-    // read whatever it is called, and a file that is not one is refused with the
-    // reason it actually is.
+  const handleFileSelect = (file: File) => {
+    // The format is the file's content, never its name (2026-12-23): a workbook or a
+    // text table (CSV/TSV) is read as it is; the server names the reason for anything
+    // it cannot read.
     if (file.size === 0) {
-      toast.error('الملف فارغ (0 بايت) — اختر ملف Excel فيه بيانات');
-      return;
-    }
-    const head = new Uint8Array(await file.slice(0, 8).arrayBuffer());
-    if (!workbookKind(head)) {
-      toast.error(notWorkbookMessage(head));
+      toast.error('الملف فارغ (0 بايت) — اختر ملف فيه بيانات');
       return;
     }
     setSelectedFile(file);

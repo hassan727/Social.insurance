@@ -5,7 +5,7 @@
  * real workbook whose name did not literally end in .xlsx/.xls was refused before a
  * single byte was read, and a file named .xlsx that is not a workbook passed the gate
  * and failed later. The format is the content, not the name: a ZIP container
- * (xlsx / xlsm / xlsb) or an OLE2 compound file (xls).
+ * (xlsx / xlsm / xlsb), an OLE2 compound file (xls), or plain text (CSV/TSV export).
  */
 
 export type WorkbookKind = 'zip' | 'ole2' | null;
@@ -31,22 +31,72 @@ export function workbookKind(bytes: Uint8Array): WorkbookKind {
   return null;
 }
 
-/** The picker's own filter: every format a workbook can arrive in, nothing else. */
-export const WORKBOOK_ACCEPT = '.xlsx,.xls,.xlsm,.xlsb';
+/** The picker's own filter: every format an import can arrive in, nothing else. */
+export const WORKBOOK_ACCEPT = '.xlsx,.xls,.xlsm,.xlsb,.csv,.txt';
 
 /**
- * The reason a file is not a workbook, said plainly — never one generic line.
- * A file that is not a workbook at all never reaches the parser, so this is the
- * only place the person can be told what their file actually is.
+ * The reason a file is not something this importer can read, said plainly.
  */
 export function notWorkbookMessage(bytes: Uint8Array): string {
   const head = Array.from(bytes.slice(0, 64))
     .map((b) => (b >= 32 && b < 127 ? String.fromCharCode(b) : ' '))
     .join('')
     .trim();
-  if (/^</.test(head)) return 'الملف صفحة ويب (HTML) وليس ملف Excel — نزّل الورقة بصيغة xlsx.';
+  if (/^</.test(head)) return 'الملف صفحة ويب (HTML) وليس جدول بيانات — نزّل الورقة بصيغة xlsx أو csv.';
   if (/^Rar!/i.test(head)) return 'الملف مضغوط RAR وليس ملف Excel — فك الضغط واختر ملف xlsx من جواه.';
-  if (/^,|^"?[\u0600-\u06FFA-Za-z0-9]+,/.test(head)) return 'الملف نصي (CSV) وليس ملف Excel — حوّله إلى xlsx.';
-  if (/^%PDF/i.test(head)) return 'الملف PDF وليس ملف Excel — اختر ملف xlsx.';
-  return 'الملف ليس ملف Excel صالحًا (لا xlsx ولا xls): محتواه لا يطابق أي صيغة مصنّف.';
+  if (/^%PDF/i.test(head)) return 'الملف PDF وليس ملف Excel — اختر ملف xlsx أو csv.';
+  return 'الملف ليس مصنّف Excel ولا نصًا مقروءًا: محتواه غير معروف.';
+}
+
+export type DecodedText = { text: string; encoding: 'utf-8' | 'utf-8-bom' | 'windows-1256'; delimiter: string };
+
+const SNIFF_BYTES = 8192;
+
+/** A NUL or a burst of control bytes means this is not a text table. */
+function looksBinary(bytes: Uint8Array): boolean {
+  const n = Math.min(bytes.length, SNIFF_BYTES);
+  if (n === 0) return true;
+  let bad = 0;
+  for (let i = 0; i < n; i++) {
+    const b = bytes[i];
+    if (b === 0) return true;
+    if (b < 9 || (b > 13 && b < 32)) bad++;
+  }
+  return bad / n > 0.02;
+}
+
+/**
+ * Decode a text table the way a Google Sheets / Excel export actually arrives:
+ * UTF-8 with or without a BOM, and Windows-1256 for a file saved by an older Arabic
+ * Windows. The delimiter is the one that separates the most fields in the first line.
+ */
+export function decodeText(bytes: Uint8Array): DecodedText | null {
+  if (looksBinary(bytes)) return null;
+  let encoding: DecodedText['encoding'] = 'utf-8';
+  let text = '';
+  if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+    encoding = 'utf-8-bom';
+    text = new TextDecoder('utf-8').decode(bytes.subarray(3));
+  } else {
+    try {
+      text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    } catch {
+      try {
+        text = new TextDecoder('windows-1256').decode(bytes);
+        encoding = 'windows-1256';
+      } catch {
+        return null;
+      }
+    }
+  }
+  if (!text.trim()) return null;
+  const firstLine = (text.split(/\r?\n/)[0] || '').slice(0, 4000);
+  const counts: Record<string, number> = { ',': 0, ';': 0, '\t': 0, '|': 0 };
+  for (const ch of firstLine) if (ch in counts) counts[ch] += 1;
+  let delimiter = ',';
+  let best = 0;
+  for (const [ch, n] of Object.entries(counts)) {
+    if (n > best) { best = n; delimiter = ch; }
+  }
+  return { text, encoding, delimiter };
 }
