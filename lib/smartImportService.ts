@@ -11,6 +11,7 @@ import type { WriteTally } from './dryRunClient';
 import { fetchAllRows, fetchAllRowsByKey } from './pagedSelect';
 import * as XLSX from 'xlsx';
 import { checkNationalId } from '@/lib/nationalId';
+import { findHeaderRowIndex } from '@/lib/headerRow';
 import { resolveNationalIdForRow, type NationalIdResolution } from '@/lib/nationalIdResolution';
 import { invalidateReportsCache } from './reportsEngine';
 import { decideIdentity, buildIdentityIndexes, codeKey as identityCodeKey, nidKey } from './identityMatching';
@@ -931,28 +932,10 @@ export async function importSheet(
       };
     }
 
-    // Smart header row finder: scan first 15 rows to find the row with the most column headers
-    let headerRowIndex = 0;
-    let maxHeaderScore = 0;
-    const headerKeywords = [
-      'كود', 'code', 'اسم', 'name', 'قومي', 'قومى', 'national', 'وظيفة', 'job',
-      'تاريخ', 'date', 'تأمين', 'مرتب', 'salary', 'إدارة', 'ادارة', 'منطقة', 'منطقه', 'حالة', 'حاله'
-    ];
-
-    for (let r = 0; r < Math.min(15, rawData.length); r++) {
-      const row = (rawData[r] as unknown[] || []).map((c) => String(c || '').trim().toLowerCase());
-      const nonEmptyCells = row.filter(Boolean);
-      const matchedKeywords = nonEmptyCells.filter((cell) =>
-        headerKeywords.some((kw) => cell.includes(kw))
-      ).length;
-
-      // Score based on keyword matches and column count
-      const score = matchedKeywords * 3 + nonEmptyCells.length;
-      if (score > maxHeaderScore && nonEmptyCells.length >= 2) {
-        maxHeaderScore = score;
-        headerRowIndex = r;
-      }
-    }
+    // Smart header row finder — one implementation, shared with the preview
+    // (lib/headerRow.ts): scan the first 15 rows for the one that carries the most
+    // known column words and cells.
+    const headerRowIndex = findHeaderRowIndex(rawData as unknown[][]);
 
     const rawHeaders = (rawData[headerRowIndex] as unknown[] || []).map((h) => String(h || '').trim());
     // Exact copy of the tab (every row, column and cell as shown). Non-blocking: a failure
