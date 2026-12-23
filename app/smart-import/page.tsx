@@ -12,6 +12,7 @@ import { StatCards, SheetTable, NoteList } from '@/components/ImportReport';
 import ReviewCard from '@/components/ReviewCard';
 import ImportRowsPanel, { type DetailRow } from '@/components/ImportRowsPanel';
 import { todayInSheets } from '@/lib/dateOnly';
+import { workbookKind, notWorkbookMessage, WORKBOOK_ACCEPT } from '@/lib/workbookFile';
 
 interface SheetInfo {
   excel_name: string;
@@ -223,9 +224,17 @@ export default function SmartImportPage() {
     return j.path as string;
   };
 
-  const handleFileSelect = (file: File) => {
-    if (!file.name.match(/\.(xlsx|xls)$/i)) {
-      toast.error('صيغة الملف غير مدعومة. يرجى اختيار .xlsx أو .xls');
+  const handleFileSelect = async (file: File) => {
+    // The format is the content, never the name (2026-12-23): a real workbook is
+    // read whatever it is called, and a file that is not one is refused with the
+    // reason it actually is.
+    if (file.size === 0) {
+      toast.error('الملف فارغ (0 بايت) — اختر ملف Excel فيه بيانات');
+      return;
+    }
+    const head = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+    if (!workbookKind(head)) {
+      toast.error(notWorkbookMessage(head));
       return;
     }
     setSelectedFile(file);
@@ -739,8 +748,8 @@ export default function SmartImportPage() {
 
             <input
               type="file"
-              accept=".xlsx,.xls"
-              onChange={(e) => e.target.files?.[0] && handleFileSelect(e.target.files[0])}
+              accept={WORKBOOK_ACCEPT}
+              onChange={(e) => { if (e.target.files?.[0]) void handleFileSelect(e.target.files[0]); }}
               style={{ display: 'none' }}
               id="file-input"
             />

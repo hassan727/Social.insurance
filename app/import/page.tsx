@@ -6,6 +6,7 @@ import { createClient as createBrowserClient } from '@supabase/supabase-js';
 import { UploadCloud, FileCheck, RefreshCw, CheckCircle2, Sparkles, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import type { SourceType } from '@/lib/excelParser';
+import { workbookKind, notWorkbookMessage, WORKBOOK_ACCEPT } from '@/lib/workbookFile';
 
 /**
  * /import: the operator names the source type, the month and year (for the two
@@ -116,9 +117,14 @@ export default function ImportPage() {
     } finally { setReading(false); }
   };
 
-  const pick = (f: File) => {
+  const pick = async (f: File) => {
     if (!contextReady) { toast.warning(isMonthly ? 'اختر الحساب ونوع الملف والسنة والشهر أولاً' : 'اختر الحساب ونوع الملف أولاً'); return; }
-    if (!/\.(xlsx|xls)$/i.test(f.name)) { toast.error('صيغة الملف غير مدعومة. اختر ملف .xlsx أو .xls'); return; }
+    // The format is the file's content, never its name (2026-12-23): a real workbook
+    // is read whatever it is called, and a file that is not one is refused with the
+    // reason it actually is.
+    if (f.size === 0) { toast.error('الملف فارغ (0 بايت) — اختر ملف Excel فيه بيانات'); return; }
+    const head = new Uint8Array(await f.slice(0, 8).arrayBuffer());
+    if (!workbookKind(head)) { toast.error(notWorkbookMessage(head)); return; }
     if (f.size > 50 * 1024 * 1024) { toast.error('حجم الملف كبير جداً — الحد الأقصى 50 MB'); return; }
     setFile(f); setDry(null); setDone(null); setTabsDone([]);
     void readSheets(f, sourceType as SourceType);
@@ -260,9 +266,9 @@ export default function ImportPage() {
 
         <div
           onDragOver={(e) => { e.preventDefault(); }}
-          onDrop={(e) => { e.preventDefault(); if (e.dataTransfer.files?.[0]) pick(e.dataTransfer.files[0]); }}
+          onDrop={(e) => { e.preventDefault(); if (e.dataTransfer.files?.[0]) void pick(e.dataTransfer.files[0]); }}
           style={{ border: `2px dashed ${file ? 'var(--success)' : 'rgba(100,116,139,0.25)'}`, borderRadius: 20, padding: '1.6rem', textAlign: 'center', background: file ? 'rgba(16,185,129,0.05)' : 'rgba(15,23,42,0.02)' }}>
-          <input type="file" id="excel-file" accept=".xlsx,.xls" disabled={!contextReady || !!busy} onChange={(e) => { if (e.target.files?.[0]) pick(e.target.files[0]); }} style={{ display: 'none' }} />
+          <input type="file" id="excel-file" accept={WORKBOOK_ACCEPT} disabled={!contextReady || !!busy} onChange={(e) => { if (e.target.files?.[0]) void pick(e.target.files[0]); }} style={{ display: 'none' }} />
           <label htmlFor="excel-file" style={{ cursor: contextReady ? 'pointer' : 'not-allowed', display: 'block', opacity: contextReady ? 1 : 0.55 }}>
             {file ? <FileCheck style={{ width: 30, height: 30, color: 'var(--success)' }} /> : <UploadCloud style={{ width: 30, height: 30, color: 'var(--ink-3)' }} />}
             <p style={{ fontSize: 15, fontWeight: 800, color: 'var(--ink-0)', margin: '8px 0 4px' }}>
