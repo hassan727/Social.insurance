@@ -973,6 +973,17 @@ export async function importSheet(
       // Use registered column definitions
       columnDefs = sheetDef.column_definitions as unknown as ColumnDefinition[];
       mapping = autoMapColumns(rawHeaders, columnDefs, sheetName);
+      // A registered sheet keeps its own column list, but a file can carry columns it
+      // has never seen — «صافي المرتب», «اجمالى عدد ايام عمل الموظف». Dropping them
+      // left the month with no net and no attendance in the row (2026-12-23), so they
+      // are kept under their own header exactly as an unregistered sheet keeps them.
+      const known = new Set(columnDefs.map((d) => d.key));
+      rawHeaders.forEach((header, idx) => {
+        if (!header || known.has(header) || mapping[header] !== undefined) return;
+        columnDefs.push({ key: header, label: header, type: 'text', aliases: [header] });
+        mapping[header] = idx;
+        known.add(header);
+      });
     } else {
       // Auto-detect columns for unregistered sheets
       const nonBlankHeaders = rawHeaders.filter(Boolean);
