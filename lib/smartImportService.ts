@@ -12,6 +12,7 @@ import { fetchAllRows, fetchAllRowsByKey } from './pagedSelect';
 import * as XLSX from 'xlsx';
 import { checkNationalId } from '@/lib/nationalId';
 import { findHeaderRowIndex } from '@/lib/headerRow';
+import { buildCodeNationalIdIndex, resolveNationalIdFromCode, normCode, type CodeNationalIdIndex } from '@/lib/codeNationalIdIndex';
 import { resolveNationalIdForRow, type NationalIdResolution } from '@/lib/nationalIdResolution';
 import { invalidateReportsCache } from './reportsEngine';
 import { decideIdentity, buildIdentityIndexes, codeKey as identityCodeKey, nidKey } from './identityMatching';
@@ -715,6 +716,16 @@ export async function importSheet(
   // for this account and use the id that passes and repeats most. One lookup per
   // code per run, never one per row.
   const nidByCodeCache = new Map<string, NationalIdResolution>();
+  // The national id a code stands for, read from this account's own records
+  // (Hassan, 2026-12-23). Built once, on the first row that has no id of its own.
+  let codeNidIndex: CodeNationalIdIndex | null = null;
+  let codeNidIndexBuilding: Promise<CodeNationalIdIndex> | null = null;
+  const codeNidIndexFor = async (): Promise<CodeNationalIdIndex> => {
+    if (codeNidIndex) return codeNidIndex;
+    if (!codeNidIndexBuilding) codeNidIndexBuilding = buildCodeNationalIdIndex(db, accountId);
+    codeNidIndex = await codeNidIndexBuilding;
+    return codeNidIndex;
+  };
   // national id -> the account its master row belongs to, so a code search never
   // borrows an id from another company (account is the boundary, 2026-12-19).
   const nidAccountId = new Map<string, number | null>();
@@ -765,6 +776,7 @@ export async function importSheet(
   let updatedEmployees = 0;
   let skippedRows = 0;
   let blankRows = 0;
+  let ignoredRows = 0;         // rows that are not people at all: a pasted list of codes, a totals line
   let nonEmptyRows = 0;        // rows with any identity content (trailing blank rows are benign)
   let processingFailures = 0;  // parse/write failures: block snapshot prune (fail closed)
   let threeKeyHolds = 0;       // rows held for review: national id on file, code or name not the same man
@@ -1289,6 +1301,19 @@ export async function importSheet(
           rowData['اسم']
         ).trim() : null;
 
+        // A list of codes pasted under the table is not a payroll row, and neither
+        // is the totals line (Hassan, 2026-12-23: July 2,791 such rows, October 231).
+        // They are ignored, not sent to review as if they were people.
+        const rowValues = (row as unknown[]).map((v) => String(v ?? '').trim()).filter(Boolean);
+        if (rawCode && !rawName) {
+          const distinctCodes = [...new Set(rowValues.map((v) => normCode(v)).filter(Boolean))];
+          if (distinctCodes.length === 1 && distinctCodes[0] === normCode(rawCode)) { ignoredRows++; continue; }
+        }
+        if (!rawCode && !rawName && rowValues.length > 0 && /^(الإجمالى|الاجمالى|الإجمالي|الاجمالي|total)$/i.test(rowValues[0])) {
+          ignoredRows++;
+          continue;
+        }
+
         // Skip rows without a valid 14-digit national ID. User-steered rule
         // (2026-11-25 14:43): identity matching is by NATIONAL ID ONLY — no
         // employee-code, insurance-number, or name fallback. A content row
@@ -1308,7 +1333,23 @@ export async function importSheet(
             (v) => v !== null && v !== undefined && !/^[\s\-\u2013\u2014]*$/.test(String(v))
           );
           if (!hasAnyContent) { blankRows++; continue; }
-          if (hasAnyContent) {
+          // No id in the row itself: read the one the code stands for from this
+          // account's own records (Hassan, 2026-12-23). One person behind the code
+          // gives the id; several are settled by the name; an unsettled code is a
+          // review row, never a guess.
+          let resolvedByCode = false;
+          if (rawCode) {
+            const index = await codeNidIndexFor();
+            const byCode = resolveNationalIdFromCode(index, rawCode, rawName);
+            if (byCode.kind === 'resolved') {
+              rawNatId = byCode.nationalId;
+              resolvedByCode = true;
+              warnings.push(
+                `صف ${rowNumber}: مفيش رقم قومي في الملف — اتقرأ من الكود ${rawCode} ${byCode.by === 'name' ? '(الكود لأكتر من شخص، والاسم حسم)' : '(الكود لشخص واحد في الأكونت)'}`
+              );
+            }
+          }
+          if (!resolvedByCode) {
             const check = checkNationalId(rawNatId);
             const resolution = rawCode ? await resolveNationalIdByCode(String(rawCode), rawNatId) : null;
             if (resolution && resolution.basis === 'majority' && resolution.chosen) {
@@ -2122,6 +2163,11 @@ export async function importSheet(
       }
 
       const outcome = tabOutcome(dataRows.length, skippedRows);
+      if (ignoredRows > 0) {
+        warnings.push(
+          `اتجاهل ${ignoredRows} صف مش صف موظف (قائمة أكواد ملزوقة تحت الجدول أو سطر الإجمالى) — مش محسوب في القراءة ولا في المراجعة`
+        );
+      }
       return {
         success: outcome.success,
         imported_rows: outcome.imported_rows,
