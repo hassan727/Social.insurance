@@ -15,13 +15,17 @@ export async function DELETE(request: Request) {
     // account (the same period exists in both companies) and only with an explicit
     // confirmation, so it can never run as a bare request.
     const body = await request.json();
-    const { source_type, period_year, period_month, account_id, company_account, confirm } = body as {
+    const { source_type, period_year, period_month, account_id, company_account, confirm, logs_only, keep_latest } = body as {
       account_id?: number | string;
       company_account?: string;
       confirm?: string;
       source_type: string;
       period_year: number;
       period_month: number;
+      /** clean only the import-log rows (the month's data stays as it is) */
+      logs_only?: boolean;
+      /** keep the newest log row — the one the stored rows came from — and drop the older ones */
+      keep_latest?: boolean;
     };
 
     if (!source_type || !period_year || !period_month) {
@@ -61,31 +65,52 @@ export async function DELETE(request: Request) {
       source_type === 'monthly_payroll' ? 'monthly_payroll_records' : 'monthly_insurance_records';
 
     // 1. Delete all records from the data table
-    const { error: recordsDeleteError, count: deletedCount } = await supabaseService
-      .from(targetTable as 'monthly_payroll_records')
-      .delete({ count: 'exact' })
-      .eq('period_year', period_year)
-      .eq('period_month', period_month)
-      .eq('account_id', accountId);
+    // Deleted in small batches by id (2026-12-23): one delete over thousands of rows
+    // hits the statement timeout, and the month then fails with its rows already gone.
+    // Ids first, short deletes after: every step stays well inside the timeout.
+    const BATCH = 400;
+    const deleteByIds = async (table: 'monthly_payroll_records' | 'monthly_insurance_records' | 'import_logs', ids: string[]) => {
+      for (let i = 0; i < ids.length; i += BATCH) {
+        const chunk = ids.slice(i, i + BATCH);
+        const { error } = await supabaseService.from(table).delete().in('id', chunk);
+        if (error) throw new Error(`فشل حذف ${table}: ${error.message}`);
+      }
+    };
 
-    if (recordsDeleteError) {
-      throw new Error(
-        `فشل حذف سجلات ${targetTable}: ${recordsDeleteError.message}`
-      );
+    let deletedCount = 0;
+    if (!logs_only) {
+      for (let round = 0; round < 200; round++) {
+        const { data: ids, error: idError } = await supabaseService
+          .from(targetTable as 'monthly_payroll_records')
+          .select('id')
+          .eq('period_year', period_year)
+          .eq('period_month', period_month)
+          .eq('account_id', accountId)
+          .limit(BATCH * 4);
+        if (idError) throw new Error(`فشل قراءة سجلات ${targetTable}: ${idError.message}`);
+        const list = (ids ?? []).map((r) => String((r as { id: string }).id));
+        if (list.length === 0) break;
+        await deleteByIds(targetTable as 'monthly_payroll_records', list);
+        deletedCount += list.length;
+        if (list.length < BATCH * 4) break;
+      }
     }
 
-    // 2. Delete import log entries for this sheet
-    const { error: logDeleteError } = await supabaseService
+    // 2. Delete import log entries for this sheet. Same batching, and the newest row
+    // can be kept: it is the one the stored month came from.
+    const { data: logRows, error: logReadError } = await supabaseService
       .from('import_logs')
-      .delete()
+      .select('id, created_at')
       .eq('source_type', source_type)
       .eq('period_year', period_year)
       .eq('period_month', period_month)
-      .eq('account_id', accountId);
-
-    if (logDeleteError) {
-      throw new Error(`فشل حذف سجلات سجل الاستيراد: ${logDeleteError.message}`);
-    }
+      .eq('account_id', accountId)
+      .order('created_at', { ascending: false });
+    if (logReadError) throw new Error(`فشل قراءة سجل الاستيراد: ${logReadError.message}`);
+    const logIds = (logRows ?? []).map((r) => String((r as { id: string }).id));
+    const logsToDelete = keep_latest ? logIds.slice(1) : logIds;
+    await deleteByIds('import_logs', logsToDelete);
+    const deletedLogs = logsToDelete.length;
 
     const monthNames: Record<number, string> = {
       1: 'يناير', 2: 'فبراير', 3: 'مارس', 4: 'أبريل', 5: 'مايو', 6: 'يونيو',
@@ -95,8 +120,12 @@ export async function DELETE(request: Request) {
 
     return NextResponse.json({
       success: true,
-      deletedRecords: deletedCount ?? 0,
-      message: `تم حذف ورقة ${sheetLabel} شهر ${monthNames[period_month] || period_month} ${period_year} بنجاح. (${deletedCount ?? 0} سجل محذوف)`,
+      deletedRecords: deletedCount,
+      deletedLogs,
+      keptLatestLog: keep_latest === true,
+      message: logs_only
+        ? `تم تنظيف سجل الاستيراد لشهر ${monthNames[period_month] || period_month} ${period_year}: ${deletedLogs} سطر محذوف${keep_latest ? ' مع الإبقاء على الأحدث' : ''}`
+        : `تم حذف ورقة ${sheetLabel} شهر ${monthNames[period_month] || period_month} ${period_year} بنجاح. (${deletedCount} سجل محذوف)`,
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'حدث خطأ غير متوقع أثناء الحذف';
