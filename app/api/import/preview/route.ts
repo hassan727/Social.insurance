@@ -5,6 +5,7 @@ import { supabaseService } from '@/lib/supabaseServer';
 import { readUploadedFile } from '@/lib/uploadedFile';
 import { workbookKind, notWorkbookMessage } from '@/lib/workbookFile';
 import { readImportWorkbook } from '@/lib/workbookRead';
+import { findHeaderRowIndex } from '@/lib/headerRow';
 
 export const maxDuration = 300;
 
@@ -84,11 +85,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'الصفحة المحددة فارغة لا تحتوي على بيانات' }, { status: 400 });
     }
 
-    // Find the header row (first non-empty row)
-    let headerRowIndex = 0;
-    while (headerRowIndex < rawData.length && (!rawData[headerRowIndex] || (rawData[headerRowIndex] as unknown[]).length === 0)) {
-      headerRowIndex++;
-    }
+    // The real header is not always the first row (2026-12-23): a payroll export
+    // starts with the month's figures or with merged group headings, and the header
+    // sits on row 2 or 6. Same finder as the import runner.
+    const headerRowIndex = findHeaderRowIndex(rawData as unknown[][]);
 
     const headers = (rawData[headerRowIndex] as unknown[]).map((h) => String(h || '').trim()).filter(Boolean);
     if (headers.length === 0) {
