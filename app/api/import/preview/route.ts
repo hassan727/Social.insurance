@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx';
 import { autoMapColumns, SOURCE_COLUMNS, SourceType } from '@/lib/excelParser';
 import { supabaseService } from '@/lib/supabaseServer';
 import { readUploadedFile } from '@/lib/uploadedFile';
+import { workbookKind, notWorkbookMessage } from '@/lib/workbookFile';
 
 export const maxDuration = 300;
 
@@ -54,7 +55,14 @@ export async function POST(request: Request) {
     try {
       workbook = XLSX.read(buffer, { type: 'buffer', cellDates: true, cellText: true, raw: false });
     } catch {
-      return NextResponse.json({ error: 'تعذر قراءة ملف Excel. تأكد من سلامة وصيغة الملف.' }, { status: 400 });
+      // A real reason, not one generic line (2026-12-23): a file that is not a
+      // workbook at all is named as what it is; a workbook that cannot be read is
+      // named as damaged or protected.
+      const kind = workbookKind(buffer);
+      return NextResponse.json(
+        { error: kind ? 'الملف مصنّف Excel لكنه تالف أو محمي بكلمة سر — تعذر قراءته.' : notWorkbookMessage(buffer) },
+        { status: 400 },
+      );
     }
 
     const sheetNames = workbook.SheetNames;

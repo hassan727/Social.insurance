@@ -82,12 +82,17 @@ export async function GET(request: Request) {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         accountId = (accounts || []).find((a: any) => String(a.account_code) === accountCode)?.id ?? null;
       }
+      // The months are read from the import log, not from the payroll table
+      // (2026-12-23): the table holds ~95,000 rows for 2026, so a 5,000-row window
+      // ordered newest-first held November alone and only الربع الرابع appeared.
+      // import_logs carries one row per imported month and account, and the delete
+      // route removes it together with the rows it describes.
       let q = supabaseService
-        .from('monthly_payroll_records')
+        .from('import_logs')
         .select('period_year, period_month, account_id')
-        .order('period_year', { ascending: false })
-        .order('period_month', { ascending: false })
-        .limit(5000);
+        .eq('source_type', 'monthly_payroll')
+        .not('period_year', 'is', null)
+        .not('period_month', 'is', null);
       if (accountId !== null) q = q.eq('account_id', accountId);
       const { data: rows } = await q;
       const seen = new Map<string, { year: number; quarter: number; months: number[] }>();
@@ -158,7 +163,7 @@ export async function GET(request: Request) {
     }
     let payrollQuery = db
       .from('monthly_payroll_records')
-      .select('period_year,period_month,job_title,region,department,raw_data')
+      .select('period_year,period_month,job_title,region,department,net_salary,raw_data')
       .eq('national_id', nid)
       .order('period_month', { ascending: true });
     if (yearParam) payrollQuery = payrollQuery.eq('period_year', yearParam);
@@ -191,12 +196,21 @@ export async function GET(request: Request) {
     for (const r of pr) {
       const month = Number(r.period_month);
       const raw = (r.raw_data || {}) as Record<string, unknown>;
-      const net = parseAmount(rawPick(raw, ['صافى التحويل']));
+      // The stored column first (2026-12-20 made it the salary's home; the letter was
+      // still reading raw_data only, and a row written after that date carries NULL
+      // there — Hassan, 2026-12-23). raw_data stays the fallback for an older row.
+      const colNet = r.net_salary === null || r.net_salary === undefined || String(r.net_salary).trim() === ''
+        ? null
+        : parseAmount(r.net_salary);
+      const net = colNet ?? parseAmount(rawPick(raw, ['صافى التحويل']));
       if (net > 0 || !netByMonth[month]) netByMonth[month] = net;
       const salary = parseAmount(rawPick(raw, SALARY_KEYS));
       const daysText = rawPick(raw, DAYS_KEYS);
       const days = daysText ? parseAmount(daysText) : null;
-      detailByMonth[month] = { salary, transferNet: net, days, present: true };
+      const prev = detailByMonth[month];
+      // Two imports of the same month can sit side by side (a re-import leaves both);
+      // the row that carries a net wins, so a later empty row cannot blank the month.
+      if (!prev || net > 0) detailByMonth[month] = { salary, transferNet: net, days, present: true };
     }
     // Job / region / department: payroll rows of the chosen quarter first (latest month first),
     // then the other months (latest first). The first non-empty value wins.
