@@ -109,8 +109,19 @@ export async function DELETE(request: Request) {
     if (logReadError) throw new Error(`فشل قراءة سجل الاستيراد: ${logReadError.message}`);
     const logIds = (logRows ?? []).map((r) => String((r as { id: string }).id));
     const logsToDelete = keep_latest ? logIds.slice(1) : logIds;
-    await deleteByIds('import_logs', logsToDelete);
-    const deletedLogs = logsToDelete.length;
+    // The month's rows are already gone at this point. A log row that cannot be
+    // deleted (its delete times out on this database, 2026-12-23) must not turn a
+    // finished deletion into a failure: it is reported, with its ids, and the
+    // caller sees exactly what is left.
+    let logCleanupFailed = false;
+    let logCleanupError: string | null = null;
+    try {
+      await deleteByIds('import_logs', logsToDelete);
+    } catch (err: unknown) {
+      logCleanupFailed = true;
+      logCleanupError = err instanceof Error ? err.message : String(err);
+    }
+    const deletedLogs = logCleanupFailed ? 0 : logsToDelete.length;
 
     const monthNames: Record<number, string> = {
       1: 'يناير', 2: 'فبراير', 3: 'مارس', 4: 'أبريل', 5: 'مايو', 6: 'يونيو',
@@ -123,9 +134,15 @@ export async function DELETE(request: Request) {
       deletedRecords: deletedCount,
       deletedLogs,
       keptLatestLog: keep_latest === true,
+      logCleanupFailed,
+      logCleanupError,
+      logRowsLeft: logCleanupFailed ? logsToDelete : [],
       message: logs_only
         ? `تم تنظيف سجل الاستيراد لشهر ${monthNames[period_month] || period_month} ${period_year}: ${deletedLogs} سطر محذوف${keep_latest ? ' مع الإبقاء على الأحدث' : ''}`
         : `تم حذف ورقة ${sheetLabel} شهر ${monthNames[period_month] || period_month} ${period_year} بنجاح. (${deletedCount} سجل محذوف)`,
+      warning: logCleanupFailed
+        ? `الصفوف اتحذفت، لكن سطور سجل الاستيراد (${logsToDelete.length}) ما اتحذفتش: ${logCleanupError}`
+        : undefined,
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'حدث خطأ غير متوقع أثناء الحذف';
