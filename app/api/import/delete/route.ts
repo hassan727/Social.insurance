@@ -92,7 +92,9 @@ export async function DELETE(request: Request) {
         if (list.length === 0) break;
         await deleteByIds(targetTable as 'monthly_payroll_records', list);
         deletedCount += list.length;
-        if (list.length < BATCH * 4) break;
+        // The database answers at most 1,000 rows per read whatever the limit asks
+        // for, so a short page is NOT the end of the month: only an empty page is
+        // (2026-12-23 — a short page used to leave 4,780 rows behind).
       }
     }
 
