@@ -1276,8 +1276,12 @@ export async function importSheet(
           rowData.employee_code ||
           rowData['الكود'] ||
           rowData['كود'] ||
-          rowData['الكود'] ||
-          rowData['رقم الموظف']
+          rowData['رقم الموظف'] ||
+          // A registered sheet stores the cell under its own header text, so the
+          // performance code arrives under these names, not under employee_code.
+          rowData['رقم الاداء الجديد'] ||
+          rowData['رقم الاداء'] ||
+          rowData['كود الاداء']
         );
 
         let rawNatId = cleanNationalId(
