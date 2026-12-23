@@ -1,11 +1,11 @@
 import 'server-only';
-import * as XLSX from 'xlsx';
 import { importMultiSheetExcel, type ImportResult } from '@/lib/smartImportService';
 import { isSourceType, SOURCE_LABELS, type SourceType } from '@/lib/excelParser';
 import { groupImportIssues } from '@/lib/importIssues';
 import { supabaseService } from '@/lib/supabaseServer';
 import { resolveAccountId } from '@/lib/accountResolver';
 import { readUploadedFile } from '@/lib/uploadedFile';
+import { readImportWorkbook } from '@/lib/workbookRead';
 import { validateOverrides } from '@/lib/smartImportAnalysis';
 import { createDryRunClient, type WriteTally } from '@/lib/dryRunClient';
 
@@ -105,12 +105,10 @@ export async function runWorkbookImport(formData: FormData, onTab?: (e: TabEvent
   const up = await readUploadedFile(formData);
   if ('error' in up) return { status: up.status, payload: { error: up.error } };
 
-  let workbook: XLSX.WorkBook;
-  try {
-    workbook = XLSX.read(up.buffer, { type: 'buffer', cellDates: true, cellText: true, raw: false });
-  } catch {
-    return { status: 400, payload: { error: 'تعذر قراءة ملف Excel' } };
-  }
+  // One reader for a workbook or a text table (2026-12-23).
+  const read = readImportWorkbook(up.buffer);
+  if (!read.ok) return { status: 400, payload: { error: read.error } };
+  const workbook = read.workbook;
 
   // The operator-chosen sheet wins; otherwise every tab in the file, unless the
   // caller names a subset.
