@@ -17,6 +17,7 @@ import { resolveNationalIdForRow, type NationalIdResolution } from '@/lib/nation
 import { invalidateReportsCache } from './reportsEngine';
 import { decideIdentity, buildIdentityIndexes, codeKey as identityCodeKey, nidKey } from './identityMatching';
 import { flushEmployeeUpdates } from './employeeUpdateBatch';
+import { writeRowsInBatches } from './importWriteGateway';
 import type { Json, Database } from '@/types/supabase';
 import type { SourceType } from './excelParser';
 
@@ -97,6 +98,12 @@ export interface ImportResult {
   skipped_rows: number;
   /** Rows this tab actually loaded (total_rows minus skipped_rows). */
   imported_rows?: number;
+  /** Monthly rows this tab actually wrote (payroll + insurance), committed only. */
+  monthly_rows_written?: number;
+  /** Monthly rows the database refused (payroll + insurance): never counted as written. */
+  monthly_rows_refused?: number;
+  /** Monthly rows whose write got no answer: may or may not be in the table. */
+  monthly_rows_unconfirmed?: number;
   /** The tab loaded rows AND queued some for review: imported, not failed. */
   partial?: boolean;
   /** Padding rows (only blanks or placeholder dashes): ignored, in no count. */
@@ -645,6 +652,35 @@ export function tabOutcome(
   return { success: imported > 0 || dataRows === 0, partial: imported > 0 && skippedRows > 0, imported_rows: imported };
 }
 
+/**
+ * Group monthly rows by (account_id, period_year, period_month).
+ * import_month_atomic takes one triple; the batch may hold rows from several
+ * months and several accounts in the same array (a sheet can carry more than one
+ * month, and the row's own company cell can resolve to another account).
+ */
+type MonthGroup<T> = {
+  accountId: number | null;
+  year: number;
+  month: number;
+  rows: T[];
+};
+
+function groupByMonth<T extends {
+  account_id?: number | null;
+  period_year: number;
+  period_month: number;
+}>(rows: T[]): Map<string, MonthGroup<T>> {
+  const groups = new Map<string, MonthGroup<T>>();
+  for (const r of rows) {
+    const acc = (r.account_id ?? null) as number | null;
+    const key = `${acc ?? 'null'}|${r.period_year}|${r.period_month}`;
+    const g = groups.get(key) ?? { accountId: acc, year: r.period_year, month: r.period_month, rows: [] };
+    g.rows.push(r);
+    groups.set(key, g);
+  }
+  return groups;
+}
+
 export async function importSheet(
   companyAccount: string,
   sheetName: string,
@@ -780,8 +816,41 @@ export async function importSheet(
   let nonEmptyRows = 0;        // rows with any identity content (trailing blank rows are benign)
   let processingFailures = 0;  // parse/write failures: block snapshot prune (fail closed)
   let threeKeyHolds = 0;       // rows held for review: national id on file, code or name not the same man
+  // What the month tables actually took (Hassan, 2026-12-24): the import log used to
+  // count employees only, so a refused monthly chunk read as a successful import.
+  let monthlyRowsWritten = 0;
+  let monthlyRowsRefused = 0;
+  // A refusal and an unanswered write are not the same thing: the database refusing a
+  // row means it is not there, while a timeout or a dropped connection means we do not
+  // know. An unknown row is never reported as refused, because re-uploading it as if it
+  // had failed is how a row lands twice (Hassan, 2026-12-24).
+  let unconfirmedRows = 0;
+  /** Monthly rows only (payroll + insurance) whose write got no answer. */
+  let monthlyUnconfirmedRows = 0;
+  // One way to name a row in a message: its Excel line when it has one, else its person.
+  const rowLabel = (row: { source_row?: number | null; employee_name?: string | null; national_id?: string | null }) =>
+    row.source_row ? `صف ${row.source_row}` : (row.employee_name || row.national_id || 'صف بدون رقم');
+  const noteUnconfirmed = (row: { source_row?: number | null; employee_name?: string | null; national_id?: string | null }, message: string, what: string) => {
+    unconfirmedRows++;
+    warnings.push(`${rowLabel(row)}: نتيجة غير مؤكدة على ${what} (${message}) — الصف مش محسوب مرفوض؛ راجع إن كان اتكتب قبل إعادة الرفع`);
+  };
+  // The database's own words when a national ID already belongs to another person:
+  // 20261128000001 raises identity_conflict with ERRCODE 23505. The row is not written
+  // either way; this only makes the message say what actually happened.
+  const identityTakenMessage = (message: string) =>
+    /identity_conflict|23505|duplicate key/i.test(message)
+      ? 'الرقم القومي مأخوذ لشخص تاني — يحتاج مراجعة'
+      : message;
 
   try {
+    // The run is visibly in progress from its first moment: a log that stops here
+    // stays 'running', not 'completed' (تقييم a2085df، البند ٤).
+    // In a dry run nothing is written: the log stays 'pending' — a preview is not
+    // an import, and 'running' would read as if a real write had started.
+    if (!options.dryRun) {
+      await db.from('import_logs').update({ status: 'running' }).eq('id', importLogId);
+    }
+
     // 1. Get sheet definition from database (flexible matching for spaces and dots).
     // Source identity is (account, worksheet name): prefer a sheet registered
     // for THIS account; legacy global (account_id NULL) sheets are a fallback
@@ -1486,6 +1555,9 @@ export async function importSheet(
             employee_code: rawCode,
             employee_name: rawName,
             national_id: rawNatId,
+            // The row's account, so the resignation lands in its own account's
+            // uniqueness key instead of the unattributed one (2026-12-24).
+            account_id: effectiveAccountId,
             resignation_date: (rowData.resignation_date as string) || (rowData['تاريخ الاستقاله'] as string) || (rowData['تاريخ الاستقالة'] as string) || null,
             last_working_day: (rowData.last_working_day as string) || (rowData['اخر يوم عمل'] as string) || (rowData['آخر يوم عمل'] as string) || null,
             resignation_type: (rowData.resignation_type as string) || (rowData['نوع الاستقاله'] as string) || (rowData['نوع الاستقالة'] as string) || null,
@@ -1580,6 +1652,9 @@ export async function importSheet(
                 // The row's own line in the file, so a problem can be pointed at
                 // the sheet itself (Hassan, 2026-12-13).
                 source_row: rowNumber,
+                // Part of row_key: the same person on the same line of two different
+                // sources is two rows, not one (تقييم a2085df، البند ٢).
+                source_type: 'monthly_payroll',
                 job_title: (rowData.job_title as string) || (rowData['الوظيفه'] as string) || (rowData['الوظيفة'] as string) || null,
                 raw_data: toJson({ ...rowData, wage: item.wage || totalWage, month: item.m }),
               });
@@ -1594,6 +1669,8 @@ export async function importSheet(
                 national_id: rawNatId,
                 insurance_number: insNum ? String(insNum).trim() : null,
                 job_title: (rowData.insurance_job_title as string) || (rowData['الوظيفه في التامينات'] as string) || null,
+                source_row: rowNumber,
+                source_type: 'monthly_insurance',
                 raw_data: toJson({ ...rowData, ins_wage: insWage, month: item.m }),
               });
             }
@@ -1821,6 +1898,10 @@ export async function importSheet(
               errors.push(`صف ${rowNumber}: الكود ${rawCode || '--'} مستخدم بالفعل${holder ? ` للموظف ${holder.employee_name} (${holder.person_uid || '--'}، رقم قومي ${holder.national_id || '--'})` : ' لموظف آخر'} برقم قومي مختلف في نفس الشركة — لم يُستورد. إذا كان هذا تصحيحًا لرقمه القومي: أضف عمود "الرقم الموحد" بقيمة ${holder?.person_uid || 'رقمه'} أو اعتمد التصحيح صراحةً؛ لا توجد مطابقة بالكود ولا نقل تلقائي`);
               processingFailures++;
               skippedRows++;
+              // A refused row must not leave its monthly rows queued for writing
+              // (2026-12-24 workflow, ChatGPT priority 1): the row was queued at
+              // rowWriteMark above, and a continue here would still write them.
+              if (dropQueuedWrites) dropQueuedWrites();
               continue;
             }
             queuedUids.add(rowUid);
@@ -1895,12 +1976,163 @@ export async function importSheet(
             }
           }
         } catch (rowError) {
-          const errorMsg = `Row ${rowNumber}: ${rowError instanceof Error ? rowError.message : 'Unknown error'}`;
+          // Same rule in the exception path: a row that blew up must not leave the
+          // monthly rows it queued behind (2026-12-24 workflow, ChatGPT priority 1).
+          if (dropQueuedWrites) dropQueuedWrites();
+
+          const errorMsg = `Row ${rowNumber}: ${
+            rowError instanceof Error ? rowError.message : 'Unknown error'
+          }`;
+
           errors.push(errorMsg);
           skippedRows++;
           processingFailures++;
         }
       }
+
+    // 5a. Phase 1 Bridge Batches (Bridging the Two Worlds):
+    // Row Account wins (confirmed mixed-source model): a row whose own company cell
+    // resolves is stamped with THAT account; rows without a company cell take the
+    // import's validated account. Blank/unknown cells on company-column sheets never
+    // reach this phase (reviewed out in the row loop above).
+    payrollBatch.forEach((r) => {
+      const rd = (r.raw_data || {}) as Record<string, unknown>;
+      const rowAcc = resolveRowAccount(rd['الشركه'] ?? rd['الشركة']);
+      r.account_id = rowAcc ?? accountId;
+    });
+    insuranceBatch.forEach((r) => {
+      const rd = (r.raw_data || {}) as Record<string, unknown>;
+      const rowAcc = resolveRowAccount(rd['الشركه'] ?? rd['الشركة']);
+      r.account_id = rowAcc ?? accountId;
+    });
+
+    // One way to call a database function from this import, declared here because
+    // both the month gate below and the incoming batch use it.
+      const rpc = (db as unknown as {
+        rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+      }).rpc.bind(db);
+
+    // 5b. The month check (Hassan's decision, 2026-12-24): a month is replaced by
+    // deleting it first, or not imported at all. Landing a second copy of the same
+    // month beside the first is the duplicate this whole change exists to stop, so
+    // the tab STOPS here, before its first write.
+    //
+    // This is a read, so it is not atomic on its own: another import could write the
+    // same month between this read and the inserts below. It is a guard, not a lock.
+    // What stops two simultaneous imports of one month is the delete-first rule the
+    // operator follows, not this read.
+    {
+      const targets = new Map<
+        string,
+        { table: 'monthly_payroll_records' | 'monthly_insurance_records'; year: number; month: number; account: number | null }
+      >();
+      const addTargets = (
+        table: 'monthly_payroll_records' | 'monthly_insurance_records',
+        batch: Array<{ period_year: number; period_month: number; account_id?: number | null }>
+      ) => {
+        for (const r of batch) {
+          const account = (r.account_id ?? accountId ?? null) as number | null;
+          targets.set(`${table}|${account ?? 'null'}|${r.period_year}|${r.period_month}`, {
+            table,
+            year: r.period_year,
+            month: r.period_month,
+            account,
+          });
+        }
+      };
+      addTargets('monthly_payroll_records', payrollBatch);
+      addTargets('monthly_insurance_records', insuranceBatch);
+
+      // Step 4 of the 2026-12-24 workflow: the gate itself is one call per
+      // (account, month) into the database, where `lock_month_if_empty` takes an
+      // advisory lock and answers whether the month is empty. The lock lives for
+      // that call's own transaction, so it does not cover the inserts below: this
+      // is a guard, not one atomic import. The atomic version needs a single RPC
+      // that locks, checks and inserts together, which does not exist yet.
+      // The RPC keys on the account, so an unresolved account (null) keeps the
+      // read below as its only check.
+      const gateMonths = new Map<string, { year: number; month: number; account: number | null }>();
+      for (const t of targets.values()) {
+        gateMonths.set(`${t.account ?? 'null'}|${t.year}|${t.month}`, { year: t.year, month: t.month, account: t.account });
+      }
+      for (const m of gateMonths.values()) {
+        if (m.account === null) continue;
+        const { data: monthFree, error: gateErr } = await rpc('lock_month_if_empty', {
+          p_account: m.account,
+          p_year: m.year,
+          p_month: m.month,
+        });
+        if (gateErr) {
+          errors.push(`تعذّر قفل شهر ${m.month}/${m.year} قبل الرفع (${gateErr.message}) — لم يُكتب أي صف في هذه الورقة`);
+          await db.from('import_logs').update({ status: 'stopped' }).eq('id', importLogId);
+          return {
+            success: false,
+            total_rows: 0,
+            new_employees: 0,
+            updated_employees: 0,
+            skipped_rows: 0,
+            errors,
+            import_id: importLogId,
+          };
+        }
+        if (monthFree === false) {
+          errors.push(
+            `شهر ${m.month}/${m.year} موجود بالفعل — حساب ${companyAccount}: امسح الشهر الأول قبل الرفع. لم يُكتب أي صف في هذه الورقة.`
+          );
+          await db.from('import_logs').update({ status: 'stopped' }).eq('id', importLogId);
+          return {
+            success: false,
+            total_rows: 0,
+            new_employees: 0,
+            updated_employees: 0,
+            skipped_rows: 0,
+            errors,
+            import_id: importLogId,
+          };
+        }
+      }
+
+      for (const t of targets.values()) {
+        let q = db
+          .from(t.table)
+          .select('id', { count: 'exact', head: true })
+          .eq('period_year', t.year)
+          .eq('period_month', t.month)
+          .eq('is_archived', false);
+        if (t.account !== null) q = q.eq('account_id', t.account);
+        const { count, error: checkErr } = await q;
+        if (checkErr) {
+          errors.push(`تعذّر فحص شهر ${t.month}/${t.year} قبل الرفع (${checkErr.message}) — لم يُكتب أي صف في هذه الورقة`);
+          await db.from('import_logs').update({ status: 'stopped' }).eq('id', importLogId);
+          return {
+            success: false,
+            total_rows: 0,
+            new_employees: 0,
+            updated_employees: 0,
+            skipped_rows: 0,
+            errors,
+            import_id: importLogId,
+          };
+        }
+        if ((count ?? 0) > 0) {
+          const kind = t.table === 'monthly_payroll_records' ? 'مرتبات' : 'تأمينات';
+          const who = t.account === null ? 'بدون حساب محدد' : `حساب ${companyAccount}`;
+          errors.push(
+            `شهر ${t.month}/${t.year} موجود بالفعل — ${who} (${kind}): امسح الشهر الأول قبل الرفع. لم يُكتب أي صف في هذه الورقة.`
+          );
+          await db.from('import_logs').update({ status: 'stopped' }).eq('id', importLogId);
+          return {
+            success: false,
+            total_rows: 0,
+            new_employees: 0,
+            updated_employees: 0,
+            skipped_rows: 0,
+            errors,
+            import_id: importLogId,
+          };
+        }
+      }
+    }
 
     // 6. Execute high-speed batch operations in parallel chunks
     // A) Batch Insert New Employees (chunks of 150)
@@ -1909,20 +2141,52 @@ export async function importSheet(
     // rows that still fail become review errors, never phantom "new" counts,
     // and their dependent sheet_data/history rows are dropped below.
     const failedEmpIds = new Set<string>();
-    for (let i = 0; i < employeesToInsert.length; i += 150) {
-        const chunk = employeesToInsert.slice(i, i + 150);
-        const { error } = await db.from('employees_master').insert(chunk);
-        if (!error) { newEmployees += chunk.length; continue; }
-        for (const row of chunk) {
-          const { error: rowErr } = await db.from('employees_master').insert(row);
-          if (!rowErr) { newEmployees++; continue; }
+    await writeRowsInBatches({
+        rows: employeesToInsert,
+        batchSize: 150,
+        label: 'employees_master',
+        write: async (chunk) => ({ error: (await db.from('employees_master').insert(chunk)).error?.message ?? null }),
+        onRowFailed: async (row, message, refused) => {
           const rn = empRowNumberById.get(row.id as string);
-          errors.push(`صف ${rn ?? '?'}: تعذّر إدراج الموظف الجديد (${rowErr.message}) — لم يُستورد؛ يحتاج مراجعة`);
+          if (!refused) { noteUnconfirmed({ source_row: rn ?? null }, message, 'إدراج الموظف الجديد'); return; }
+          // A duplicate key can be the echo of a write that landed while its answer was lost.
+          // employees_master.id is on the row (newId), so the first check is that id: if the
+          // row is there, it is written, not refused.
+          if (/duplicate key|unique constraint/i.test(message)) {
+            const id = row.id as string;
+            const { data: byId } = await db.from('employees_master').select('id').eq('id', id).maybeSingle();
+            if (byId) { return; } // the row is there — written, not refused
+            // The 23505 came from one of the natural-key indexes. Report the real cause
+            // rather than the raw constraint message. Check national_id per account first,
+            // then person_id per account, then person_uid per account.
+            const nid = row.national_id as string | null;
+            const acc = row.account_id as number | null;
+            if (nid && acc !== null && acc !== undefined) {
+              const { data: byNid } = await db.from('employees_master')
+                .select('id').eq('account_id', acc).eq('national_id', nid).maybeSingle();
+              if (byNid) {
+                errors.push(`صف ${rn ?? '?'}: الرقم القومي ${nid} مسجل بالفعل لموظف آخر في نفس الحساب (${byNid.id}) — لم يُستورد؛ يحتاج مراجعة`);
+                processingFailures++;
+                skippedRows++;
+                failedEmpIds.add(id);
+                return;
+              }
+            }
+            if (/identity_conflict/i.test(message)) {
+              errors.push(`صف ${rn ?? '?'}: الرقم القومي ${nid ?? '—'} مسجل بالفعل لشخص آخر — لم يُستورد؛ يحتاج مراجعة`);
+              processingFailures++;
+              skippedRows++;
+              failedEmpIds.add(id);
+              return;
+            }
+          }
+          errors.push(`صف ${rn ?? '?'}: تعذّر إدراج الموظف الجديد (${identityTakenMessage(message)}) — لم يُستورد؛ يحتاج مراجعة`);
           processingFailures++;
           skippedRows++;
           failedEmpIds.add(row.id as string);
-        }
-      }
+        },
+        onBatchFailed: (n, message) => warnings.push(`دفعة ${n} موظف جديد فشلت كاملة (${message}) — تم تقسيمها وتحديد الصفوف المرفوضة`),
+      });
 
       // B) Batch Update Existing Employees
       // One request per row was the import's whole cost. The same rows and the
@@ -1946,11 +2210,16 @@ export async function importSheet(
           }
           return { rows };
         },
+        // UPDATE صريح، مش upsert: upsert بيرجّع الصف لو اتحذف بين الفحص والكتابة
+        // (تقييم a2085df، البند ١). الصفوف اللي مش موجودة بترجع في missing.
         upsertBatch: async (rows) => {
-          const { error: upErr } = await db
-            .from('employees_master')
-            .upsert(rows as EmployeeMasterInsert[], { onConflict: 'id' });
-          return { error: upErr ?? undefined };
+          const { data, error: upErr } = await rpc('update_employees_batch', { p_rows: rows });
+          if (upErr) return { error: upErr };
+          const result = data as { updated: number; missing: string[] };
+          if (result.missing.length > 0) {
+            return { error: { message: `صفوف اتحذفت بين الفحص والكتابة: ${result.missing.join(', ')}` } };
+          }
+          return { error: undefined };
         },
         updateOne: async (item) => {
           const { error: upErr } = await db
@@ -1960,9 +2229,10 @@ export async function importSheet(
           return { error: upErr ?? undefined };
         },
         onUpdated: (count) => { updatedEmployees += count; },
-        onRowFailed: (id, message) => {
+        onRowFailed: (id, message, refused) => {
           const rn = empRowNumberById.get(id);
-          errors.push(`صف ${rn ?? '?'}: تعذّر تحديث الموظف (${message}) — لم يُحدَّث؛ يحتاج مراجعة`);
+          if (!refused) { noteUnconfirmed({ source_row: rn ?? null }, message, 'تحديث الموظف'); return; }
+          errors.push(`صف ${rn ?? '?'}: تعذّر تحديث الموظف (${identityTakenMessage(message)}) — لم يُحدَّث؛ يحتاج مراجعة`);
           processingFailures++;
           skippedRows++;
           failedEmpIds.add(id);
@@ -1970,7 +2240,7 @@ export async function importSheet(
         onBatchFallback: (count, message) => {
           if (batchFallbackReported) return;
           batchFallbackReported = true;
-          warnings.push(`تحديث دفعة من ${count} موظف لم ينجح (${message}) — تم تحديثهم صفًا صفًا بدلًا من ذلك.`);
+          warnings.push(`تحديث دفعة من ${count} موظف لم ينجح كاملة (${message}) — تم تقسيمها وتحديد الصفوف المرفوضة.`);
         },
       });
 
@@ -1992,108 +2262,304 @@ export async function importSheet(
       });
       for (const [sid, empSet] of Array.from(empIdsBySheet.entries())) {
         const ids = Array.from(empSet);
-        for (let i = 0; i < ids.length; i += 200) {
-          const { error: supErr } = await db
-            .from('sheet_data')
-            .update({ is_latest: false })
-            .eq('sheet_id', sid)
-            .eq('is_latest', true)
-            .in('employee_id', ids.slice(i, i + 200));
-          if (supErr) { errors.push(`Snapshot supersede error: ${supErr.message}`); processingFailures++; }
-        }
+        // Same gateway: an UPDATE that drops a flag cannot be refused per row by a
+        // constraint, but a chunk that fails on transport used to be lost with one
+        // message. Split-retry recovers it, and a genuinely stuck id is named alone.
+        await writeRowsInBatches({
+          rows: ids,
+          batchSize: 200,
+          label: 'sheet_data.supersede',
+          write: async (chunk) => {
+            const { error: supErr } = await db
+              .from('sheet_data')
+              .update({ is_latest: false })
+              .eq('sheet_id', sid)
+              .eq('is_latest', true)
+              .in('employee_id', chunk);
+            return { error: supErr?.message ?? null };
+          },
+          onRowFailed: async (_id, message, refused) => {
+            if (!refused) { unconfirmedRows++; warnings.push(`نتيجة غير مؤكدة على تحديث صفوف الورقة السابقة (${message}) — راجع اللقطة قبل الاعتماد عليها`); return; }
+            errors.push(`Snapshot supersede error: ${message}`);
+            processingFailures++;
+          },
+          onBatchFailed: (n, message) => warnings.push(`تحديث ${n} صف ورقة دفعة واحدة لم ينجح (${message}) — تم تقسيمها`),
+        });
       }
       const counterAdjusted = new Set<string>();
+      // The employee write already committed and was counted; a lost dependent row
+      // (sheet_data, history) means the import for that employee did NOT fully
+      // persist, so his count moves to skipped — counters stay committed-only, and
+      // one employee is adjusted once however many of his dependent rows are lost.
+      const noteLostRow = (employeeId: string | null | undefined) => {
+        const eid = employeeId ?? '';
+        if (eid && counterAdjusted.has(eid)) return;
+        if (eid) counterAdjusted.add(eid);
+        const kind = eid ? empKindById.get(eid) : undefined;
+        if (kind === 'new') newEmployees--;
+        else if (kind === 'update') updatedEmployees--;
+        skippedRows++;
+      };
       const noteSheetDataFailure = (r: SheetDataInsert, msg: string) => {
         const rn = empRowNumberById.get(r.employee_id as string);
         errors.push(`صف ${rn ?? '?'}: تعذّر حفظ صف الورقة (${msg}) — فُقد؛ يحتاج مراجعة`);
         processingFailures++;
-        // The employee write already committed and was counted; a lost
-        // sheet_data row means the import for that row did NOT fully persist,
-        // so move the row's count to skipped — counters stay committed-only.
-        const eid = r.employee_id as string;
-        if (!counterAdjusted.has(eid)) {
-          counterAdjusted.add(eid);
-          const kind = empKindById.get(eid);
-          if (kind === 'new') newEmployees--;
-          else if (kind === 'update') updatedEmployees--;
-          skippedRows++;
-        }
+        noteLostRow(r.employee_id as string);
       };
-      for (let i = 0; i < sheetDataFiltered.length; i += 250) {
-        const chunk = sheetDataFiltered.slice(i, i + 250);
-        const { error } = await db.from('sheet_data').insert(chunk);
-        if (!error) continue;
-        for (const row of chunk) {
-          const { error: rowErr } = await db.from('sheet_data').insert(row);
-          if (rowErr) noteSheetDataFailure(row, rowErr.message);
-        }
-      }
+      await writeRowsInBatches({
+        rows: sheetDataFiltered,
+        batchSize: 250,
+        label: 'sheet_data',
+        write: async (chunk) => ({ error: (await db.from('sheet_data').insert(chunk)).error?.message ?? null }),
+        onRowFailed: async (row, message, refused) => {
+          if (!refused) { noteUnconfirmed({ source_row: empRowNumberById.get(row.employee_id as string) ?? null }, message, 'صف الورقة'); return; }
+          noteSheetDataFailure(row, message);
+        },
+        onBatchFailed: (n, message) => warnings.push(`دفعة ${n} صف في لقطة الورقة فشلت كاملة (${message}) — تم تقسيمها وتحديد الصفوف الفاشلة`),
+      });
 
       // D) Batch Insert History (chunks of 250)
       const historyFiltered = historyToInsert.filter((h) => !failedEmpIds.has(h.employee_id as string));
-      for (let i = 0; i < historyFiltered.length; i += 250) {
-        const chunk = historyFiltered.slice(i, i + 250);
-        const { error: histErr } = await db.from('employee_history').insert(chunk);
-        if (histErr) { errors.push(`خطأ في حفظ سجل التاريخ: ${histErr.message}`); processingFailures++; }
-      }
+      await writeRowsInBatches({
+        rows: historyFiltered,
+        batchSize: 250,
+        label: 'employee_history',
+        write: async (chunk) => ({ error: (await db.from('employee_history').insert(chunk)).error?.message ?? null }),
+        onRowFailed: async (row, message, refused) => {
+          if (!refused) { noteUnconfirmed({ source_row: empRowNumberById.get(row.employee_id as string) ?? null }, message, 'سجل التاريخ'); return; }
+          errors.push(`خطأ في حفظ سجل التاريخ: ${message}`);
+          processingFailures++;
+          // A lost history row counts like any other row of this import that did not
+          // fully persist (Hassan, 2026-12-24): it moves to skipped, not to success.
+          noteLostRow(row.employee_id as string);
+        },
+        onBatchFailed: (n, message) => warnings.push(`دفعة ${n} صف في سجل التاريخ فشلت كاملة (${message}) — تم تقسيمها`),
+      });
 
       // E) Phase 1 Bridge Batches (Bridging the Two Worlds):
-      // Row Account wins (confirmed mixed-source model): a row whose own
-      // company cell resolves is stamped with THAT account; rows without a
-      // company cell take the import's validated account. Blank/unknown
-      // cells on company-column sheets never reach this phase (reviewed out
-      // in the row loop above).
-      payrollBatch.forEach((r) => {
-        const rd = (r.raw_data || {}) as Record<string, unknown>;
-        const rowAcc = resolveRowAccount(rd['الشركه'] ?? rd['الشركة']);
-        r.account_id = rowAcc ?? accountId;
-      });
-      insuranceBatch.forEach((r) => {
-        const rd = (r.raw_data || {}) as Record<string, unknown>;
-        const rowAcc = resolveRowAccount(rd['الشركه'] ?? rd['الشركة']);
-        r.account_id = rowAcc ?? accountId;
-      });
+      // The account stamping happens above, before the month check, so both the check
+      // and the write see the same account on every row. Nothing here rewrites it.
       // Incoming insurance has ONE write path in the database (migration 20261215000009):
       // upsert_incoming_batch() keys each row by its OPERATION (process_id, which does not
       // include the status), updates the current row of an existing operation, and writes a
       // status event only when the status really changes. Re-importing the same status writes
       // no event, and two people who share a code stay two operations.
-      const rpc = (db as unknown as {
-        rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
-      }).rpc.bind(db);
-      for (let i = 0; i < incomingBatch.length; i += 150) {
-        const chunk = incomingBatch.slice(i, i + 150);
-        const { data, error } = await rpc('upsert_incoming_batch', {
-          p_import_id: importLogId,
-          p_rows: chunk,
-          p_source: 'import',
-        });
-        if (error) {
-          errors.push(`تعذّر حفظ صفوف وارد التأمين: ${error.message}`);
+      // The RPC keys every row by its operation, so re-sending a half that already
+      // landed is an update, not a duplicate. A transport failure is therefore split
+      // by the same gateway as every other write instead of losing its 150 rows
+      // behind one message (Hassan, 2026-12-24). Per-row refusals the RPC reports
+      // itself are recorded one by one, exactly as before.
+      const incomingWrite = await writeRowsInBatches({
+        rows: incomingBatch,
+        batchSize: 150,
+        label: 'incoming_insurance_records',
+        write: async (chunk) => {
+          const { data, error } = await rpc('upsert_incoming_batch', {
+            p_import_id: importLogId,
+            p_rows: chunk,
+            p_source: 'import',
+          });
+          if (error) return { error: error.message, refused: true };
+          const result = data as { errors?: { employee_name?: string; national_id?: string; error: string }[] } | null;
+          const rowErrors = result?.errors ?? [];
+          if (rowErrors.length > 0) {
+            return { error: rowErrors.map((e) => `${e.employee_name || e.national_id || '—'}: ${e.error}`).join('; '), refused: true };
+          }
+          return { error: null };
+        },
+        onRowFailed: async (row, message, refused) => {
+          if (!refused) { noteUnconfirmed(row, message, 'صف وارد التأمين'); return; }
+          errors.push(`${rowLabel(row)}: تعذّر حفظ صف وارد التأمين (${message}) — لم يُستورد؛ يحتاج مراجعة`);
           processingFailures++;
-          continue;
-        }
-        const result = data as { errors?: { employee_name?: string; national_id?: string; error: string }[] } | null;
-        for (const rowErr of result?.errors ?? []) {
-          errors.push(`تعذّر حفظ صف وارد التأمين (${rowErr.employee_name || rowErr.national_id || '—'}): ${rowErr.error}`);
+          skippedRows++;
+        },
+        onBatchFailed: (n, message) => warnings.push(`دفعة ${n} صف وارد تأمين فشلت كاملة (${message}) — تم تقسيمها وتحديد الصفوف المرفوضة`),
+      });
+      void incomingWrite;
+      const resignationWrite = await writeRowsInBatches({
+        rows: resignationBatch,
+        batchSize: 150,
+        label: 'resignation_records',
+        write: async (chunk) => ({ error: (await db.from('resignation_records').insert(chunk)).error?.message ?? null }),
+        onRowFailed: async (row, message, refused) => {
+          if (!refused) { noteUnconfirmed(row, message, 'الاستقالة'); return; }
+          // The row has no id on it; the duplicate is on row_key — either
+          // uq_resignation_one_per_event_per_account (account_id IS NOT NULL) or
+          // uq_resignation_one_per_event_unattributed (account_id IS NULL).
+          // Rebuild the key the DB generated:
+          //   COALESCE(person_id::text, 'nid:' || national_id, 'nm:' || code || '|' || name, 'row:' || id)
+          //   || '|' || resignation_date || '|' || last_working_day
+          //   || '|' || resignation_type || '|' || supply_date
+          // The row carries no id and no person_id at insert time; the key the DB computes
+          // uses 'nid:' when national_id is present, else 'nm:' + code + name. If both are
+          // empty the DB falls back to 'row:' || id — that key cannot be reproduced here,
+          // and the row is reported as refused with the database's own words.
+          if (/duplicate key|unique constraint/i.test(message)) {
+            const nid = row.national_id ? String(row.national_id).replace(/\D/g, '') : '';
+            const code = row.employee_code ? String(row.employee_code) : '';
+            const name = row.employee_name ? String(row.employee_name) : '';
+            const identity = nid
+              ? `nid:${nid}`
+              : (code || name)
+                ? `nm:${code}|${name}`
+                : null;
+            if (identity) {
+              const rowKey = [
+                identity,
+                row.resignation_date ?? '',
+                row.last_working_day ?? '',
+                row.resignation_type ?? '',
+                row.supply_date ?? '',
+              ].join('|');
+              // The account: the row's own (set by resignationBatch.push), else the
+              // import's account. The unique index is on (account_id, row_key) when the
+              // account is not null, and on (row_key) alone when it is null.
+              const acc = (row as { account_id?: number | null }).account_id ?? accountId ?? null;
+              let q = db.from('resignation_records').select('id').eq('row_key', rowKey);
+              if (acc !== null) q = q.eq('account_id', acc);
+              else q = q.is('account_id', null);
+              const { data: existing } = await q.maybeSingle();
+              if (existing) {
+                // The row is there — an echo of a write whose answer was lost.
+                return;
+              }
+            }
+          }
+          errors.push(`${rowLabel(row)}: تعذّر حفظ الاستقالة (${message}) — لم يُستورد؛ يحتاج مراجعة`);
           processingFailures++;
+          skippedRows++;
+          // Same trail as payroll and insurance: a refused row goes to the review
+          // queue with its own line and the database's own words.
+          await recordConflict('import_unmatched_person', {
+            row_number: (row as { source_row?: number | null }).source_row ?? null,
+            national_id: row.national_id ?? null,
+            employee_name: row.employee_name ?? null,
+            reason: `تعذّر حفظ الاستقالة: ${message}`,
+            action_required: 'الصف لم يُكتب في الاستقالات — راجع سبب رفض قاعدة البيانات ثم أعد رفع الصف',
+          });
+        },
+        onBatchFailed: (n, message) => warnings.push(`دفعة ${n} صف استقالات فشلت كاملة (${message}) — تم تقسيمها وتحديد الصفوف المرفوضة`),
+      });
+      /**
+       * Write one monthly table. In a real run the rows go through import_month_atomic
+       * when the group has a resolved account (locks, checks and inserts inside one
+       * transaction, 20261224000005); rows whose account is null are refused here with
+       * the trigger's own words (aa_require_account, 20261128000013). In a dry run the
+       * RPC is never called: the dry-run client answers every rpc with { data: null,
+       * error: null } (lib/dryRunClient.ts lines 70-73), so a null result there is the
+       * dry-run signature, not a lost answer. A dry run counts the rows it would write
+       * through the gateway (writeRowsInBatches → db.from(table).insert), which is the
+       * same path the tally records as 'insert'.
+       */
+      const runMonthGroups = async (
+        table: 'monthly_payroll_records' | 'monthly_insurance_records',
+        rows: PayrollInsertRow[] | InsuranceInsertRow[],
+        label: 'صف المرتب الشهري' | 'صف التأمينات الشهري',
+      ): Promise<{ written: number; refused: number; unconfirmed: number }> => {
+        const isDryRun = Boolean(options.dryRun);
+        let written = 0;
+        let refused = 0;
+        const unconfirmed = 0;
+        const groups = groupByMonth(rows);
+
+        // In a dry run every group goes through the gateway: nothing is written, the
+        // tally counts the rows as 'insert', and no row is reported as unconfirmed
+        // (a dry run has no verdict to lose).
+        if (isDryRun) {
+          const gw = await writeRowsInBatches({
+            rows,
+            batchSize: 150,
+            label,
+            write: async (chunk) => ({ error: (await db.from(table).insert(chunk)).error?.message ?? null }),
+            onRowFailed: async (row, message, refusedFlag) => {
+              if (!refusedFlag) { noteUnconfirmed(row, message, label); return; }
+              errors.push(`${rowLabel(row)}: تعذّر حفظ ${label} (${message}) — لم يُستورد؛ يحتاج مراجعة`);
+              processingFailures++;
+              skippedRows++;
+            },
+            onBatchFailed: (n, message) => warnings.push(`دفعة ${n} صف ${label} فشلت كاملة (${message}) — تم تقسيمها`),
+          });
+          return { written: gw.written, refused: gw.failed, unconfirmed: gw.unconfirmed };
         }
-      }
-      for (let i = 0; i < resignationBatch.length; i += 150) {
-        const chunk = resignationBatch.slice(i, i + 150);
-        const { error } = await db.from('resignation_records').insert(chunk);
-        if (error) console.error('Bridge resignation_records error:', error.message);
-      }
-      for (let i = 0; i < payrollBatch.length; i += 150) {
-        const chunk = payrollBatch.slice(i, i + 150);
-        const { error } = await db.from('monthly_payroll_records').insert(chunk);
-        if (error) { errors.push(`Bridge monthly_payroll error: ${error.message}`); processingFailures++; }
-      }
-      for (let i = 0; i < insuranceBatch.length; i += 150) {
-        const chunk = insuranceBatch.slice(i, i + 150);
-        const { error } = await db.from('monthly_insurance_records').insert(chunk);
-        if (error) { errors.push(`Bridge monthly_insurance error: ${error.message}`); processingFailures++; }
-      }
+
+        // Real run: one atomic month per (account, year, month) group.
+        for (const g of groups.values()) {
+          if (g.accountId === null) {
+            // No account on the row: the DB trigger aa_require_account (20261128000013)
+            // raises 23502. Refuse with the same words; the row never reaches the insert.
+            for (const r of g.rows) {
+              errors.push(`${rowLabel(r)}: الصف الشهري لا يمكن حفظه بدون حساب (الشركة) — اختر الحساب قبل الرفع`);
+              processingFailures++;
+              skippedRows++;
+            }
+            refused += g.rows.length;
+            continue;
+          }
+          const { data, error } = await rpc('import_month_atomic', {
+            p_table: table,
+            p_import_id: importLogId,
+            p_rows: g.rows,
+            p_account: g.accountId,
+            p_year: g.year,
+            p_month: g.month,
+          });
+          if (error) {
+            // Transport failure: the RPC never gave a verdict. Do NOT resend the group
+            // through the gateway: the atomic insert may have landed. Count unconfirmed.
+            for (const r of g.rows) {
+              monthlyUnconfirmedRows++;
+              noteUnconfirmed(r, error.message, label);
+            }
+            continue;
+          }
+          const result = data as {
+            status: 'ok' | 'month_exists';
+            inserted?: number;
+            refused?: Array<{ source_row?: string | number | null; national_id?: string | null; employee_name?: string | null; error: string }>;
+          } | null;
+          if (!result) {
+            // In a real run a null result with no error is the absence of a verdict.
+            for (const r of g.rows) {
+              monthlyUnconfirmedRows++;
+              noteUnconfirmed(r, 'import_month_atomic returned no data', label);
+            }
+            continue;
+          }
+          if (result.status === 'month_exists') {
+            const accLabel = (g.accountId !== null && accountCodeById.get(g.accountId)) || companyAccount;
+            errors.push(
+              `شهر ${g.month}/${g.year} موجود بالفعل — حساب ${accLabel}: امسح الشهر الأول قبل الرفع. لم يُكتب أي صف في هذه الدفعة.`
+            );
+            processingFailures++;
+            skippedRows += g.rows.length;
+            refused += g.rows.length;
+            continue;
+          }
+          // status === 'ok'
+          written += result.inserted ?? 0;
+          for (const r of result.refused ?? []) {
+            refused += 1;
+            const rn = r.source_row ?? '?';
+            errors.push(`صف ${rn}: تعذّر حفظ ${label} (${r.error}) — لم يُستورد؛ يحتاج مراجعة`);
+            processingFailures++;
+            skippedRows++;
+            await recordConflict('import_unmatched_person', {
+              row_number: r.source_row ?? null,
+              national_id: r.national_id ?? null,
+              employee_name: r.employee_name ?? null,
+              reason: `تعذّر حفظ ${label}: ${r.error}`,
+              action_required: 'الصف لم يُكتب في الشهر — راجع سبب رفض قاعدة البيانات ثم أعد رفع الصف',
+            });
+          }
+        }
+        return { written, refused, unconfirmed };
+      };
+
+      const payrollAgg = await runMonthGroups('monthly_payroll_records', payrollBatch, 'صف المرتب الشهري');
+      const insuranceAgg = await runMonthGroups('monthly_insurance_records', insuranceBatch, 'صف التأمينات الشهري');
+      monthlyRowsWritten += payrollAgg.written + insuranceAgg.written;
+      monthlyRowsRefused += payrollAgg.refused + insuranceAgg.refused;
+      void resignationWrite;
 
       // C2) Per-worksheet snapshot semantics (user-approved 2026-11-25 12:05):
       // a re-upload of THIS worksheet for THIS account is a new snapshot of
@@ -2143,20 +2609,29 @@ export async function importSheet(
           const staleEmpIds = (accEmps || [])
             .map((e) => e.id as string)
             .filter((id) => !importedEmpIds.has(id));
-          for (let i = 0; i < staleEmpIds.length; i += 200) {
-            const chunk = staleEmpIds.slice(i, i + 200);
-            let flipQ = db
-              .from('sheet_data')
-              .update({ is_latest: false })
-              .eq('sheet_id', acctSheetId)
-              .eq('is_latest', true)
-              .in('employee_id', chunk);
-            // Stream scoping only when the stream has logged imports; with no
-            // logs there is nothing this stream could have written.
-            if (streamLogIds.length === 0) continue;
-            flipQ = flipQ.in('import_id', streamLogIds);
-            const { error: flipErr } = await flipQ;
-            if (flipErr) errors.push(`Snapshot flip error: ${flipErr.message}`);
+          // Stream scoping only when the stream has logged imports; with no
+          // logs there is nothing this stream could have written.
+          if (streamLogIds.length > 0) {
+            await writeRowsInBatches({
+              rows: staleEmpIds,
+              batchSize: 200,
+              label: 'sheet_data.flip',
+              write: async (chunk) => {
+                const { error: flipErr } = await db
+                  .from('sheet_data')
+                  .update({ is_latest: false })
+                  .eq('sheet_id', acctSheetId)
+                  .eq('is_latest', true)
+                  .in('employee_id', chunk)
+                  .in('import_id', streamLogIds);
+                return { error: flipErr?.message ?? null };
+              },
+              onRowFailed: async (_id, message, refused) => {
+                if (!refused) { unconfirmedRows++; warnings.push(`نتيجة غير مؤكدة على إخفاء صفوف الورقة القديمة (${message}) — راجع اللقطة قبل الاعتماد عليها`); return; }
+                errors.push(`Snapshot flip error: ${message}`);
+              },
+              onBatchFailed: (n, message) => warnings.push(`تحديث ${n} صف ورقة دفعة واحدة لم ينجح (${message}) — تم تقسيمها`),
+            });
           }
         }
       } else if (currentSheetId && accountId === null) {
@@ -2191,7 +2666,24 @@ export async function importSheet(
         );
       }
 
+      if (unconfirmedRows > 0) {
+        warnings.push(
+          `${unconfirmedRows} صف/صفوف لم تصل نتيجة مؤكدة على كتابتها (انقطاع أو مهلة) — مش محسوبة مرفوضة؛ راجعها قبل إعادة الرفع حتى لا تتكرر.`
+        );
+      }
       const outcome = tabOutcome(dataRows.length, skippedRows);
+      // The tab's own final state. A run that dies before this line stays 'running',
+      // so an interrupted import never reads as completed (تقييم a2085df، البند ٤).
+      // A dry run writes nothing and has no verdict: its log stays 'pending' — not
+      // 'completed' (a preview is not an import), not 'running' (it has finished),
+      // not 'stopped' (it did not stop on a gate). The notes say so in words.
+      const finalStatus = options.dryRun
+        ? 'pending'
+        : outcome.success && skippedRows === 0 ? 'completed'
+        : outcome.partial ? 'partial'
+        : !outcome.success ? 'failed'
+        : 'completed';
+      await db.from('import_logs').update({ status: finalStatus }).eq('id', importLogId);
       if (ignoredRows > 0) {
         warnings.push(
           `اتجاهل ${ignoredRows} صف مش صف موظف (قائمة أكواد ملزوقة تحت الجدول أو سطر الإجمالى) — مش محسوب في القراءة ولا في المراجعة`
@@ -2205,6 +2697,9 @@ export async function importSheet(
         new_employees: newEmployees,
         updated_employees: updatedEmployees,
         skipped_rows: skippedRows,
+        monthly_rows_written: monthlyRowsWritten,
+        monthly_rows_refused: monthlyRowsRefused,
+        monthly_rows_unconfirmed: monthlyUnconfirmedRows,
         blank_rows: blankRows,
         errors: errors,
         warnings: warnings.length ? warnings : undefined,
@@ -2261,6 +2756,7 @@ export async function importMultiSheetExcel(
         sheet_name: selectedSheets.length === 1 ? selectedSheets[0] : null,
         period_year: options.periodYear ?? null,
         period_month: options.periodMonth ?? null,
+        status: 'pending',
         notes: `Multi-sheet import for ${companyAccount}: ${selectedSheets.join(', ')}`,
       })
       .select('id')
@@ -2291,6 +2787,14 @@ export async function importMultiSheetExcel(
     const totalUpdated = Object.values(results).reduce((sum, r) => sum + r.updated_employees, 0);
     const totalSkipped = Object.values(results).reduce((sum, r) => sum + r.skipped_rows, 0);
     const totalRead = Object.values(results).reduce((sum, r) => sum + r.total_rows, 0);
+    // The month tables are what an insurance/payroll file is FOR: the log says how many
+    // of those rows actually landed, not only how many employee records were touched
+    // (Hassan, 2026-12-24). Absent on tabs that carry no monthly rows.
+    const totalMonthlyRows = Object.values(results).reduce((sum, r) => sum + (r.monthly_rows_written ?? 0), 0);
+    // What the month tables REFUSED is part of the same record: a tab whose month rows
+    // were refused must not read as a clean import in the log (Hassan, 2026-12-24).
+    const totalMonthlyRefused = Object.values(results).reduce((sum, r) => sum + (r.monthly_rows_refused ?? 0), 0);
+    const totalMonthlyUnconfirmed = Object.values(results).reduce((sum, r) => sum + (r.monthly_rows_unconfirmed ?? 0), 0);
 
     await db
       .from('import_logs')
@@ -2298,7 +2802,12 @@ export async function importMultiSheetExcel(
         total_rows_read: totalRead,
         rows_accepted: totalNew + totalUpdated,
         rows_rejected: totalSkipped,
-        notes: `Imported ${selectedSheets.length} sheets: ${totalNew} new, ${totalUpdated} updated, ${totalSkipped} skipped`,
+        notes: (options.dryRun
+          ? `dry-run: ${selectedSheets.length} sheets, ${totalRead} rows read, ${totalNew + totalUpdated} would be written, ${totalSkipped} would be skipped`
+          : `Imported ${selectedSheets.length} sheets: ${totalNew} new, ${totalUpdated} updated, ${totalSkipped} skipped`)
+        + (totalMonthlyRows > 0 ? (options.dryRun ? ` · صفوف شهر هتتكتب: ${totalMonthlyRows}` : ` · صفوف الشهر المكتوبة: ${totalMonthlyRows}`) : '')
+        + (totalMonthlyRefused > 0 ? ` · صفوف شهر مرفوضة: ${totalMonthlyRefused}` : '')
+        + (totalMonthlyUnconfirmed > 0 ? ` · صفوف شهر غير مؤكدة: ${totalMonthlyUnconfirmed}` : ''),
       })
       .eq('id', importLog.id);
 

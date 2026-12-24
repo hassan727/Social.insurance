@@ -503,6 +503,7 @@ export type Database = {
           rows_rejected: number | null
           sheet_name: string | null
           source_type: string
+          status: string
           total_rows_read: number | null
         }
         Insert: {
@@ -634,6 +635,8 @@ export type Database = {
           raw_data: Json | null
           region: string | null
           sap_code: string | null
+          source_row: number | null
+          source_type: string | null
         }
         Insert: {
           account_id?: number | null
@@ -651,6 +654,8 @@ export type Database = {
           raw_data?: Json | null
           region?: string | null
           sap_code?: string | null
+          source_row?: number | null
+          source_type?: string | null
         }
         Update: {
           account_id?: number | null
@@ -668,6 +673,8 @@ export type Database = {
           raw_data?: Json | null
           region?: string | null
           sap_code?: string | null
+          source_row?: number | null
+          source_type?: string | null
         }
         Relationships: [
           {
@@ -705,6 +712,7 @@ export type Database = {
           region: string | null
           review_status: string | null
           source_row: number | null
+          source_type: string | null
           sap_code: string | null
         }
         Insert: {
@@ -725,6 +733,7 @@ export type Database = {
           region?: string | null
           review_status?: string | null
           source_row?: number | null
+          source_type?: string | null
           sap_code?: string | null
         }
         Update: {
@@ -745,6 +754,7 @@ export type Database = {
           region?: string | null
           review_status?: string | null
           source_row?: number | null
+          source_type?: string | null
           sap_code?: string | null
         }
         Relationships: [
@@ -766,6 +776,7 @@ export type Database = {
       }
       resignation_records: {
         Row: {
+          account_id: number | null
           created_at: string
           employee_code: string | null
           employee_name: string | null
@@ -780,6 +791,7 @@ export type Database = {
           supply_date: string | null
         }
         Insert: {
+          account_id?: number | null
           created_at?: string
           employee_code?: string | null
           employee_name?: string | null
@@ -794,6 +806,7 @@ export type Database = {
           supply_date?: string | null
         }
         Update: {
+          account_id?: number | null
           created_at?: string
           employee_code?: string | null
           employee_name?: string | null
