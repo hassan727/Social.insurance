@@ -805,6 +805,13 @@ export async function importSheet(
     unconfirmedRows++;
     warnings.push(`${rowLabel(row)}: نتيجة غير مؤكدة على ${what} (${message}) — الصف مش محسوب مرفوض؛ راجع إن كان اتكتب قبل إعادة الرفع`);
   };
+  // The database's own words when a national ID already belongs to another person:
+  // 20261128000001 raises identity_conflict with ERRCODE 23505. The row is not written
+  // either way; this only makes the message say what actually happened.
+  const identityTakenMessage = (message: string) =>
+    /identity_conflict|23505|duplicate key/i.test(message)
+      ? 'الرقم القومي مأخوذ لشخص تاني — يحتاج مراجعة'
+      : message;
 
   try {
     // The run is visibly in progress from its first moment: a log that stops here
@@ -2106,7 +2113,7 @@ export async function importSheet(
         onRowFailed: async (row, message, refused) => {
           const rn = empRowNumberById.get(row.id as string);
           if (!refused) { noteUnconfirmed({ source_row: rn ?? null }, message, 'إدراج الموظف الجديد'); return; }
-          errors.push(`صف ${rn ?? '?'}: تعذّر إدراج الموظف الجديد (${message}) — لم يُستورد؛ يحتاج مراجعة`);
+          errors.push(`صف ${rn ?? '?'}: تعذّر إدراج الموظف الجديد (${identityTakenMessage(message)}) — لم يُستورد؛ يحتاج مراجعة`);
           processingFailures++;
           skippedRows++;
           failedEmpIds.add(row.id as string);
@@ -2158,7 +2165,7 @@ export async function importSheet(
         onRowFailed: (id, message, refused) => {
           const rn = empRowNumberById.get(id);
           if (!refused) { noteUnconfirmed({ source_row: rn ?? null }, message, 'تحديث الموظف'); return; }
-          errors.push(`صف ${rn ?? '?'}: تعذّر تحديث الموظف (${message}) — لم يُحدَّث؛ يحتاج مراجعة`);
+          errors.push(`صف ${rn ?? '?'}: تعذّر تحديث الموظف (${identityTakenMessage(message)}) — لم يُحدَّث؛ يحتاج مراجعة`);
           processingFailures++;
           skippedRows++;
           failedEmpIds.add(id);
