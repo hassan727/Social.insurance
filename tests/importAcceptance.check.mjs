@@ -188,8 +188,12 @@ notRun(7, 'two simultaneous uploads of the same month → only one proceeds',
   staticCheck('11c', 'the run is marked running at the start of the tab',
     /update\(\{ status: 'running' \}\)/.test(SRC), 'importSheet start');
   staticCheck('11d', 'the tab writes its final state before returning',
-    /const finalStatus = outcome\.success && skippedRows === 0 \? 'completed'/.test(SRC)
+    /const finalStatus = options\.dryRun/.test(SRC)
+    && /outcome\.success && skippedRows === 0 \? 'completed'/.test(SRC)
     && /update\(\{ status: finalStatus \}\)/.test(SRC), 'importSheet return');
+  staticCheck('11g', 'a preview never reads as a real run: pending, and no running write',
+    /\? 'pending'/.test(SRC) && /if \(!options\.dryRun\) \{\s*\n\s*await db\.from\('import_logs'\)\.update\(\{ status: 'running' \}\)/.test(SRC),
+    'dry-run branch');
   const stopped = (SRC.match(/status: 'stopped'/g) || []).length;
   staticCheck('11e', 'every gate return marks the run stopped', stopped >= 4, `stopped writes=${stopped}`);
 }

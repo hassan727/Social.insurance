@@ -845,7 +845,11 @@ export async function importSheet(
   try {
     // The run is visibly in progress from its first moment: a log that stops here
     // stays 'running', not 'completed' (تقييم a2085df، البند ٤).
-    await db.from('import_logs').update({ status: 'running' }).eq('id', importLogId);
+    // In a dry run nothing is written: the log stays 'pending' — a preview is not
+    // an import, and 'running' would read as if a real write had started.
+    if (!options.dryRun) {
+      await db.from('import_logs').update({ status: 'running' }).eq('id', importLogId);
+    }
 
     // 1. Get sheet definition from database (flexible matching for spaces and dots).
     // Source identity is (account, worksheet name): prefer a sheet registered
@@ -2670,7 +2674,12 @@ export async function importSheet(
       const outcome = tabOutcome(dataRows.length, skippedRows);
       // The tab's own final state. A run that dies before this line stays 'running',
       // so an interrupted import never reads as completed (تقييم a2085df، البند ٤).
-      const finalStatus = outcome.success && skippedRows === 0 ? 'completed'
+      // A dry run writes nothing and has no verdict: its log stays 'pending' — not
+      // 'completed' (a preview is not an import), not 'running' (it has finished),
+      // not 'stopped' (it did not stop on a gate). The notes say so in words.
+      const finalStatus = options.dryRun
+        ? 'pending'
+        : outcome.success && skippedRows === 0 ? 'completed'
         : outcome.partial ? 'partial'
         : !outcome.success ? 'failed'
         : 'completed';
@@ -2793,8 +2802,10 @@ export async function importMultiSheetExcel(
         total_rows_read: totalRead,
         rows_accepted: totalNew + totalUpdated,
         rows_rejected: totalSkipped,
-        notes: `Imported ${selectedSheets.length} sheets: ${totalNew} new, ${totalUpdated} updated, ${totalSkipped} skipped`
-        + (totalMonthlyRows > 0 ? ` · صفوف الشهر المكتوبة: ${totalMonthlyRows}` : '')
+        notes: (options.dryRun
+          ? `dry-run: ${selectedSheets.length} sheets, ${totalRead} rows read, ${totalNew + totalUpdated} would be written, ${totalSkipped} would be skipped`
+          : `Imported ${selectedSheets.length} sheets: ${totalNew} new, ${totalUpdated} updated, ${totalSkipped} skipped`)
+        + (totalMonthlyRows > 0 ? (options.dryRun ? ` · صفوف شهر هتتكتب: ${totalMonthlyRows}` : ` · صفوف الشهر المكتوبة: ${totalMonthlyRows}`) : '')
         + (totalMonthlyRefused > 0 ? ` · صفوف شهر مرفوضة: ${totalMonthlyRefused}` : '')
         + (totalMonthlyUnconfirmed > 0 ? ` · صفوف شهر غير مؤكدة: ${totalMonthlyUnconfirmed}` : ''),
       })
