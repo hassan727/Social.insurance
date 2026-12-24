@@ -796,6 +796,8 @@ export async function importSheet(
   // know. An unknown row is never reported as refused, because re-uploading it as if it
   // had failed is how a row lands twice (Hassan, 2026-12-24).
   let unconfirmedRows = 0;
+  /** Monthly rows only (payroll + insurance) whose write got no answer. */
+  let monthlyUnconfirmedRows = 0;
   // One way to name a row in a message: its Excel line when it has one, else its person.
   const rowLabel = (row: { source_row?: number | null; employee_name?: string | null; national_id?: string | null }) =>
     row.source_row ? `صف ${row.source_row}` : (row.employee_name || row.national_id || 'صف بدون رقم');
@@ -805,6 +807,10 @@ export async function importSheet(
   };
 
   try {
+    // The run is visibly in progress from its first moment: a log that stops here
+    // stays 'running', not 'completed' (تقييم a2085df، البند ٤).
+    await db.from('import_logs').update({ status: 'running' }).eq('id', importLogId);
+
     // 1. Get sheet definition from database (flexible matching for spaces and dots).
     // Source identity is (account, worksheet name): prefer a sheet registered
     // for THIS account; legacy global (account_id NULL) sheets are a fallback
@@ -1603,6 +1609,9 @@ export async function importSheet(
                 // The row's own line in the file, so a problem can be pointed at
                 // the sheet itself (Hassan, 2026-12-13).
                 source_row: rowNumber,
+                // Part of row_key: the same person on the same line of two different
+                // sources is two rows, not one (تقييم a2085df، البند ٢).
+                source_type: 'monthly_payroll',
                 job_title: (rowData.job_title as string) || (rowData['الوظيفه'] as string) || (rowData['الوظيفة'] as string) || null,
                 raw_data: toJson({ ...rowData, wage: item.wage || totalWage, month: item.m }),
               });
@@ -1618,6 +1627,7 @@ export async function importSheet(
                 insurance_number: insNum ? String(insNum).trim() : null,
                 job_title: (rowData.insurance_job_title as string) || (rowData['الوظيفه في التامينات'] as string) || null,
                 source_row: rowNumber,
+                source_type: 'monthly_insurance',
                 raw_data: toJson({ ...rowData, ins_wage: insWage, month: item.m }),
               });
             }
@@ -2011,6 +2021,7 @@ export async function importSheet(
         });
         if (gateErr) {
           errors.push(`تعذّر قفل شهر ${m.month}/${m.year} قبل الرفع (${gateErr.message}) — لم يُكتب أي صف في هذه الورقة`);
+          await db.from('import_logs').update({ status: 'stopped' }).eq('id', importLogId);
           return {
             success: false,
             total_rows: 0,
@@ -2025,6 +2036,7 @@ export async function importSheet(
           errors.push(
             `شهر ${m.month}/${m.year} موجود بالفعل — حساب ${companyAccount}: امسح الشهر الأول قبل الرفع. لم يُكتب أي صف في هذه الورقة.`
           );
+          await db.from('import_logs').update({ status: 'stopped' }).eq('id', importLogId);
           return {
             success: false,
             total_rows: 0,
@@ -2048,6 +2060,7 @@ export async function importSheet(
         const { count, error: checkErr } = await q;
         if (checkErr) {
           errors.push(`تعذّر فحص شهر ${t.month}/${t.year} قبل الرفع (${checkErr.message}) — لم يُكتب أي صف في هذه الورقة`);
+          await db.from('import_logs').update({ status: 'stopped' }).eq('id', importLogId);
           return {
             success: false,
             total_rows: 0,
@@ -2064,6 +2077,7 @@ export async function importSheet(
           errors.push(
             `شهر ${t.month}/${t.year} موجود بالفعل — ${who} (${kind}): امسح الشهر الأول قبل الرفع. لم يُكتب أي صف في هذه الورقة.`
           );
+          await db.from('import_logs').update({ status: 'stopped' }).eq('id', importLogId);
           return {
             success: false,
             total_rows: 0,
@@ -2122,11 +2136,16 @@ export async function importSheet(
           }
           return { rows };
         },
+        // UPDATE صريح، مش upsert: upsert بيرجّع الصف لو اتحذف بين الفحص والكتابة
+        // (تقييم a2085df، البند ١). الصفوف اللي مش موجودة بترجع في missing.
         upsertBatch: async (rows) => {
-          const { error: upErr } = await db
-            .from('employees_master')
-            .upsert(rows as EmployeeMasterInsert[], { onConflict: 'id' });
-          return { error: upErr ?? undefined };
+          const { data, error: upErr } = await rpc('update_employees_batch', { p_rows: rows });
+          if (upErr) return { error: upErr };
+          const result = data as { updated: number; missing: string[] };
+          if (result.missing.length > 0) {
+            return { error: { message: `صفوف اتحذفت بين الفحص والكتابة: ${result.missing.join(', ')}` } };
+          }
+          return { error: undefined };
         },
         updateOne: async (item) => {
           const { error: upErr } = await db
@@ -2311,7 +2330,7 @@ export async function importSheet(
         label: 'monthly_payroll_records',
         write: async (chunk) => ({ error: (await db.from('monthly_payroll_records').insert(chunk)).error?.message ?? null }),
         onRowFailed: async (row, message, refused) => {
-          if (!refused) { noteUnconfirmed(row, message, 'صف المرتب الشهري'); return; }
+          if (!refused) { monthlyUnconfirmedRows++; noteUnconfirmed(row, message, 'صف المرتب الشهري'); return; }
           // A duplicate key can be the echo of a write that landed while its answer
           // was lost: check the row's own key before calling it a failure (step 5).
           if (/duplicate key/i.test(message) && row.source_row !== undefined) {
@@ -2347,7 +2366,7 @@ export async function importSheet(
         label: 'monthly_insurance_records',
         write: async (chunk) => ({ error: (await db.from('monthly_insurance_records').insert(chunk)).error?.message ?? null }),
         onRowFailed: async (row, message, refused) => {
-          if (!refused) { noteUnconfirmed(row, message, 'صف التأمينات الشهري'); return; }
+          if (!refused) { monthlyUnconfirmedRows++; noteUnconfirmed(row, message, 'صف التأمينات الشهري'); return; }
           // Same rule as payroll (step 5).
           if (/duplicate key/i.test(message) && row.source_row !== undefined) {
             const { data: existing } = await db
@@ -2491,6 +2510,13 @@ export async function importSheet(
         );
       }
       const outcome = tabOutcome(dataRows.length, skippedRows);
+      // The tab's own final state. A run that dies before this line stays 'running',
+      // so an interrupted import never reads as completed (تقييم a2085df، البند ٤).
+      const finalStatus = outcome.success && skippedRows === 0 ? 'completed'
+        : outcome.partial ? 'partial'
+        : !outcome.success ? 'failed'
+        : 'completed';
+      await db.from('import_logs').update({ status: finalStatus }).eq('id', importLogId);
       if (ignoredRows > 0) {
         warnings.push(
           `اتجاهل ${ignoredRows} صف مش صف موظف (قائمة أكواد ملزوقة تحت الجدول أو سطر الإجمالى) — مش محسوب في القراءة ولا في المراجعة`
@@ -2506,7 +2532,7 @@ export async function importSheet(
         skipped_rows: skippedRows,
         monthly_rows_written: monthlyRowsWritten,
         monthly_rows_refused: monthlyRowsRefused,
-        monthly_rows_unconfirmed: unconfirmedRows,
+        monthly_rows_unconfirmed: monthlyUnconfirmedRows,
         blank_rows: blankRows,
         errors: errors,
         warnings: warnings.length ? warnings : undefined,
@@ -2563,6 +2589,7 @@ export async function importMultiSheetExcel(
         sheet_name: selectedSheets.length === 1 ? selectedSheets[0] : null,
         period_year: options.periodYear ?? null,
         period_month: options.periodMonth ?? null,
+        status: 'pending',
         notes: `Multi-sheet import for ${companyAccount}: ${selectedSheets.join(', ')}`,
       })
       .select('id')

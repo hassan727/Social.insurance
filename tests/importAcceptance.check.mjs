@@ -49,8 +49,11 @@ const { flushEmployeeUpdates } = require(join(out, 'employeeUpdateBatch.js'));
 const SRC = readFileSync(new URL('../lib/smartImportService.ts', import.meta.url), 'utf8');
 
 // ── the row_key rule, as the database generates it ───────────────────────────
+// migration 20261224000003 appends '|s' || source_type after the source_row suffix.
 const rowKey = (r) =>
-  `${r.account_id}|${r.period_year}|${r.period_month}|nid:${r.national_id}` + (r.source_row ? `|r${r.source_row}` : '');
+  `${r.account_id}|${r.period_year}|${r.period_month}|nid:${r.national_id}`
+  + (r.source_row ? `|r${r.source_row}` : '')
+  + (r.source_type ? `|s${r.source_type}` : '');
 const base = { account_id: 2, period_year: 2026, period_month: 9 };
 const mk = (i, nid, source_row) => ({ ...base, i, national_id: nid, employee_code: String(50000 + i), ...(source_row ? { source_row } : {}) });
 function makeTable() {
@@ -82,8 +85,20 @@ function makeTable() {
 }
 
 // ── 2. same national id + same source_row from two different sources ─────────
-notRun(2, 'same national id + same source_row from two different sources → no unintended collision',
-  'source identity is not part of row_key: the column does not exist in the schema (raw-2), so the test cannot pass and no SQL was provided');
+{
+  const t = makeTable();
+  const payrollRow = { ...mk(0, '30602052604499', 100), source_type: 'monthly_payroll' };
+  const insuranceRow = { ...mk(1, '30602052604499', 100), source_type: 'monthly_insurance' };
+  const res = await writeRowsInBatches({ rows: [payrollRow, insuranceRow], batchSize: 150, label: 'x', write: t.write, onRowFailed: async () => {} });
+  check(2, 'same national id + same source_row from two sources → two keys, both kept',
+    res.written === 2 && t.rows.size === 2 && rowKey(payrollRow) !== rowKey(insuranceRow),
+    `${rowKey(payrollRow)} / ${rowKey(insuranceRow)}`);
+  staticCheck('2b', 'source_type is written on both monthly batches',
+    /source_type: 'monthly_payroll'/.test(SRC) && /source_type: 'monthly_insurance'/.test(SRC), 'payrollBatch.push / insuranceBatch.push');
+  const mig2 = new URL('../supabase/migrations/20261224000003_source_type_in_row_key.sql', import.meta.url);
+  staticCheck('2c', 'the key migration appends the source to row_key',
+    existsSync(mig2) && /\|s/.test(readFileSync(mig2, 'utf8')), 'migration 20261224000003');
+}
 
 // ── 3 + 4 + 5. a refused row leaves no monthly rows behind ───────────────────
 {
@@ -164,31 +179,59 @@ notRun(7, 'two simultaneous uploads of the same month → only one proceeds',
 }
 
 // ── 11. the program dies after creating import_logs and before updating it ──
-notRun(11, 'stopping after import_logs is created shows the run as uncertain',
-  'import_logs has no status column (raw-10) and no migration for one was provided');
+{
+  const mig = new URL('../supabase/migrations/20261224000004_import_logs_status.sql', import.meta.url);
+  staticCheck(11, 'import_logs gets an explicit status column with the six states',
+    existsSync(mig) && /status IN \('pending', 'running', 'completed', 'failed', 'partial', 'stopped'\)/.test(readFileSync(mig, 'utf8')),
+    'migration 20261224000004');
+  staticCheck('11b', 'the log is created as pending', /status: 'pending',/.test(SRC), 'importMultiSheetExcel insert');
+  staticCheck('11c', 'the run is marked running at the start of the tab',
+    /update\(\{ status: 'running' \}\)/.test(SRC), 'importSheet start');
+  staticCheck('11d', 'the tab writes its final state before returning',
+    /const finalStatus = outcome\.success && skippedRows === 0 \? 'completed'/.test(SRC)
+    && /update\(\{ status: finalStatus \}\)/.test(SRC), 'importSheet return');
+  const stopped = (SRC.match(/status: 'stopped'/g) || []).length;
+  staticCheck('11e', 'every gate return marks the run stopped', stopped >= 4, `stopped writes=${stopped}`);
+}
 
 // ── 12. the employee is deleted between the existence check and the write ───
 {
+  staticCheck('12a', 'the update phase no longer upserts employees_master',
+    !/\.upsert\(rows as EmployeeMasterInsert/.test(SRC) && !/from\('employees_master'\)\s*\n\s*\.upsert\(/.test(SRC),
+    'no upsert on employees_master in the import');
+  staticCheck('12b', 'the update phase calls update_employees_batch',
+    /rpc\('update_employees_batch'/.test(SRC), 'smartImportService caller');
+  const mig12 = new URL('../supabase/migrations/20261224000002_update_employees_batch.sql', import.meta.url);
+  const migText = existsSync(mig12) ? readFileSync(mig12, 'utf8') : '';
+  staticCheck('12c', 'the RPC updates by id and reports the missing rows',
+    /UPDATE public\.employees_master t SET/.test(migText) && /v_missing := array_append\(v_missing, v_id\)/.test(migText)
+    && !/INSERT INTO public\.employees_master/.test(migText), 'migration 20261224000002');
+
+  // Behaviour: the row exists at the check, is gone at the write, and the module must
+  // report it as failed — not counted as updated, and nothing re-created.
   const existingAtCheck = new Map([['A', { id: 'A', company_account: 'EG', employee_name: 'حسام' }]]);
-  const tableAfterDelete = new Map(); // the row disappears between the check and the write
+  const liveRows = new Map(); // deleted between the check and the write
   let inserts = 0;
   let updates = 0;
+  let updatedCount = 0;
   const failed = [];
   await flushEmployeeUpdates([{ id: 'A', data: { current_region: 'القاهرة' } }], {
     fetchExistingRows: async (ids) => ({ rows: new Map(ids.filter((id) => existingAtCheck.has(id)).map((id) => [id, existingAtCheck.get(id)])) }),
-    // PostgREST upsert = INSERT ... ON CONFLICT DO UPDATE: a row that vanished is INSERTED
+    // update_employees_batch: UPDATE only; the caller turns 'missing' into an error
     upsertBatch: async (batch) => {
+      const missing = [];
       for (const r of batch) {
-        if (!tableAfterDelete.has(r.id)) { inserts++; tableAfterDelete.set(r.id, r); }
+        if (liveRows.has(r.id)) { updates++; liveRows.set(r.id, r); } else missing.push(r.id);
       }
-      return { error: undefined };
+      return missing.length ? { error: { message: `صفوف اتحذفت بين الفحص والكتابة: ${missing.join(', ')}` } } : { error: undefined };
     },
-    updateOne: async (item) => { updates++; return { error: 'no rows returned' }; },
-    onUpdated: () => {},
+    updateOne: async () => { inserts++; return { error: { message: 'no rows returned' } }; },
+    onUpdated: (n) => { updatedCount += n; },
     onRowFailed: (id, message) => { failed.push(id); },
   });
-  check(12, 'an employee deleted between the check and the write is not re-created by the update path',
-    inserts === 0, `inserts=${inserts} updates=${updates} failed=${failed.join(',')}`);
+  check(12, 'an employee deleted between the check and the write is reported, not re-created',
+    inserts === 0 && failed.length === 1 && failed[0] === 'A' && updatedCount === 0,
+    `inserts=${inserts} updates=${updates} failed=${failed.join(',')} updated=${updatedCount}`);
 }
 
 const line = (k) => results.filter((r) => r.ok === k).length;
