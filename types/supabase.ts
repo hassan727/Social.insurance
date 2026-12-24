@@ -520,6 +520,7 @@ export type Database = {
           sheet_name?: string | null
           source_type: string
           total_rows_read?: number | null
+          status?: string
         }
         Update: {
           account_id?: number | null
@@ -535,6 +536,7 @@ export type Database = {
           sheet_name?: string | null
           source_type?: string
           total_rows_read?: number | null
+          status?: string
         }
         Relationships: []
       }
@@ -637,6 +639,20 @@ export type Database = {
           sap_code: string | null
           source_row: number | null
           source_type: string | null
+          is_archived: boolean
+          archived_at: string | null
+          row_key: string | null
+          identity_key: string | null
+          person_id: string | null
+          attendance_days: string | null
+          note: string | null
+          review_status: string | null
+          match_key: string | null
+          match_basis: Json | null
+          matched_at: string | null
+          matched_by: string | null
+          archive_reason: string | null
+          archive_counterpart_id: string | null
         }
         Insert: {
           account_id?: number | null
@@ -656,6 +672,18 @@ export type Database = {
           sap_code?: string | null
           source_row?: number | null
           source_type?: string | null
+          is_archived?: boolean
+          archived_at?: string | null
+          person_id?: string | null
+          attendance_days?: string | null
+          note?: string | null
+          review_status?: string | null
+          match_key?: string | null
+          match_basis?: Json | null
+          matched_at?: string | null
+          matched_by?: string | null
+          archive_reason?: string | null
+          archive_counterpart_id?: string | null
         }
         Update: {
           account_id?: number | null
@@ -675,6 +703,18 @@ export type Database = {
           sap_code?: string | null
           source_row?: number | null
           source_type?: string | null
+          is_archived?: boolean
+          archived_at?: string | null
+          person_id?: string | null
+          attendance_days?: string | null
+          note?: string | null
+          review_status?: string | null
+          match_key?: string | null
+          match_basis?: Json | null
+          matched_at?: string | null
+          matched_by?: string | null
+          archive_reason?: string | null
+          archive_counterpart_id?: string | null
         }
         Relationships: [
           {
@@ -714,6 +754,17 @@ export type Database = {
           source_row: number | null
           source_type: string | null
           sap_code: string | null
+          is_archived: boolean
+          archived_at: string | null
+          row_key: string | null
+          identity_key: string | null
+          person_id: string | null
+          match_key: string | null
+          match_basis: Json | null
+          matched_at: string | null
+          matched_by: string | null
+          archive_reason: string | null
+          archive_counterpart_id: string | null
         }
         Insert: {
           account_id?: number | null
@@ -735,6 +786,15 @@ export type Database = {
           source_row?: number | null
           source_type?: string | null
           sap_code?: string | null
+          is_archived?: boolean
+          archived_at?: string | null
+          person_id?: string | null
+          match_key?: string | null
+          match_basis?: Json | null
+          matched_at?: string | null
+          matched_by?: string | null
+          archive_reason?: string | null
+          archive_counterpart_id?: string | null
         }
         Update: {
           account_id?: number | null
@@ -756,6 +816,15 @@ export type Database = {
           source_row?: number | null
           source_type?: string | null
           sap_code?: string | null
+          is_archived?: boolean
+          archived_at?: string | null
+          person_id?: string | null
+          match_key?: string | null
+          match_basis?: Json | null
+          matched_at?: string | null
+          matched_by?: string | null
+          archive_reason?: string | null
+          archive_counterpart_id?: string | null
         }
         Relationships: [
           {
@@ -789,6 +858,9 @@ export type Database = {
           resignation_date: string | null
           resignation_type: string | null
           supply_date: string | null
+          row_key: string | null
+          identity_key: string | null
+          person_id: string | null
         }
         Insert: {
           account_id?: number | null
@@ -804,6 +876,7 @@ export type Database = {
           resignation_date?: string | null
           resignation_type?: string | null
           supply_date?: string | null
+          person_id?: string | null
         }
         Update: {
           account_id?: number | null
@@ -819,6 +892,7 @@ export type Database = {
           resignation_date?: string | null
           resignation_type?: string | null
           supply_date?: string | null
+          person_id?: string | null
         }
         Relationships: [
           {
