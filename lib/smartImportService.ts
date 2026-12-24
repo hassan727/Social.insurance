@@ -1981,7 +1981,7 @@ export async function importSheet(
         onBatchFallback: (count, message) => {
           if (batchFallbackReported) return;
           batchFallbackReported = true;
-          warnings.push(`تحديث دفعة من ${count} موظف لم ينجح (${message}) — تم تحديثهم صفًا صفًا بدلًا من ذلك.`);
+          warnings.push(`تحديث دفعة من ${count} موظف لم ينجح كاملة (${message}) — تم تقسيمها وتحديد الصفوف المرفوضة.`);
         },
       });
 
@@ -2003,15 +2003,28 @@ export async function importSheet(
       });
       for (const [sid, empSet] of Array.from(empIdsBySheet.entries())) {
         const ids = Array.from(empSet);
-        for (let i = 0; i < ids.length; i += 200) {
-          const { error: supErr } = await db
-            .from('sheet_data')
-            .update({ is_latest: false })
-            .eq('sheet_id', sid)
-            .eq('is_latest', true)
-            .in('employee_id', ids.slice(i, i + 200));
-          if (supErr) { errors.push(`Snapshot supersede error: ${supErr.message}`); processingFailures++; }
-        }
+        // Same gateway: an UPDATE that drops a flag cannot be refused per row by a
+        // constraint, but a chunk that fails on transport used to be lost with one
+        // message. Split-retry recovers it, and a genuinely stuck id is named alone.
+        await writeRowsInBatches({
+          rows: ids,
+          batchSize: 200,
+          label: 'sheet_data.supersede',
+          write: async (chunk) => {
+            const { error: supErr } = await db
+              .from('sheet_data')
+              .update({ is_latest: false })
+              .eq('sheet_id', sid)
+              .eq('is_latest', true)
+              .in('employee_id', chunk);
+            return { error: supErr?.message ?? null };
+          },
+          onRowFailed: async (_id, message) => {
+            errors.push(`Snapshot supersede error: ${message}`);
+            processingFailures++;
+          },
+          onBatchFailed: (n, message) => warnings.push(`تحديث ${n} صف ورقة دفعة واحدة لم ينجح (${message}) — تم تقسيمها`),
+        });
       }
       const counterAdjusted = new Set<string>();
       const noteSheetDataFailure = (r: SheetDataInsert, msg: string) => {
@@ -2077,28 +2090,37 @@ export async function importSheet(
       const rpc = (db as unknown as {
         rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
       }).rpc.bind(db);
-      for (let i = 0; i < incomingBatch.length; i += 150) {
-        const chunk = incomingBatch.slice(i, i + 150);
-        const { data, error } = await rpc('upsert_incoming_batch', {
-          p_import_id: importLogId,
-          p_rows: chunk,
-          p_source: 'import',
-        });
-        if (error) {
-          errors.push(`تعذّر حفظ صفوف وارد التأمين: ${error.message}`);
+      // The RPC keys every row by its operation, so re-sending a half that already
+      // landed is an update, not a duplicate. A transport failure is therefore split
+      // by the same gateway as every other write instead of losing its 150 rows
+      // behind one message (Hassan, 2026-12-24). Per-row refusals the RPC reports
+      // itself are recorded one by one, exactly as before.
+      const incomingWrite = await writeRowsInBatches({
+        rows: incomingBatch,
+        batchSize: 150,
+        label: 'incoming_insurance_records',
+        write: async (chunk) => {
+          const { data, error } = await rpc('upsert_incoming_batch', {
+            p_import_id: importLogId,
+            p_rows: chunk,
+            p_source: 'import',
+          });
+          if (error) return { error: error.message };
+          const result = data as { errors?: { employee_name?: string; national_id?: string; error: string }[] } | null;
+          for (const rowErr of result?.errors ?? []) {
+            errors.push(`تعذّر حفظ صف وارد التأمين (${rowErr.employee_name || rowErr.national_id || '—'}): ${rowErr.error}`);
+            processingFailures++;
+          }
+          return { error: null };
+        },
+        onRowFailed: async (row, message) => {
+          errors.push(`${rowLabel(row)}: تعذّر حفظ صف وارد التأمين (${message}) — لم يُستورد؛ يحتاج مراجعة`);
           processingFailures++;
-          continue;
-        }
-        const result = data as { errors?: { employee_name?: string; national_id?: string; error: string }[] } | null;
-        for (const rowErr of result?.errors ?? []) {
-          errors.push(`تعذّر حفظ صف وارد التأمين (${rowErr.employee_name || rowErr.national_id || '—'}): ${rowErr.error}`);
-          processingFailures++;
-        }
-      }
-      // Every bridge write goes through the one gateway (lib/importWriteGateway.ts):
-      // a chunk the database refuses is split in half until the refusing row is alone,
-      // that row is recorded with the database's own message, and every other row lands.
-      // No chunk disappears behind a single message again (Hassan, 2026-12-24).
+          skippedRows++;
+        },
+        onBatchFailed: (n, message) => warnings.push(`دفعة ${n} صف وارد تأمين فشلت كاملة (${message}) — تم تقسيمها وتحديد الصفوف المرفوضة`),
+      });
+      void incomingWrite;
       const resignationWrite = await writeRowsInBatches({
         rows: resignationBatch,
         batchSize: 150,
@@ -2201,20 +2223,28 @@ export async function importSheet(
           const staleEmpIds = (accEmps || [])
             .map((e) => e.id as string)
             .filter((id) => !importedEmpIds.has(id));
-          for (let i = 0; i < staleEmpIds.length; i += 200) {
-            const chunk = staleEmpIds.slice(i, i + 200);
-            let flipQ = db
-              .from('sheet_data')
-              .update({ is_latest: false })
-              .eq('sheet_id', acctSheetId)
-              .eq('is_latest', true)
-              .in('employee_id', chunk);
-            // Stream scoping only when the stream has logged imports; with no
-            // logs there is nothing this stream could have written.
-            if (streamLogIds.length === 0) continue;
-            flipQ = flipQ.in('import_id', streamLogIds);
-            const { error: flipErr } = await flipQ;
-            if (flipErr) errors.push(`Snapshot flip error: ${flipErr.message}`);
+          // Stream scoping only when the stream has logged imports; with no
+          // logs there is nothing this stream could have written.
+          if (streamLogIds.length > 0) {
+            await writeRowsInBatches({
+              rows: staleEmpIds,
+              batchSize: 200,
+              label: 'sheet_data.flip',
+              write: async (chunk) => {
+                const { error: flipErr } = await db
+                  .from('sheet_data')
+                  .update({ is_latest: false })
+                  .eq('sheet_id', acctSheetId)
+                  .eq('is_latest', true)
+                  .in('employee_id', chunk)
+                  .in('import_id', streamLogIds);
+                return { error: flipErr?.message ?? null };
+              },
+              onRowFailed: async (_id, message) => {
+                errors.push(`Snapshot flip error: ${message}`);
+              },
+              onBatchFailed: (n, message) => warnings.push(`تحديث ${n} صف ورقة دفعة واحدة لم ينجح (${message}) — تم تقسيمها`),
+            });
           }
         }
       } else if (currentSheetId && accountId === null) {

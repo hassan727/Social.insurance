@@ -1,32 +1,36 @@
 /**
- * The employees_master update phase of an import, in batches instead of one
- * request per row.
+ * The employees_master update phase of an import.
  *
- * Why: the import used to send one UPDATE per matched row (5,138 rows in a
- * Database tab meant 5,138 round trips, and that was the whole cost of the
- * import). The same writes now go out in batches of 200, keyed on the primary
- * key, and every batch is checked against the ids that exist first, so a batch
- * can only ever touch a row that is already there — never insert one.
+ * Why batching exists: the import used to send one UPDATE per matched row (5,138
+ * rows in a Database tab meant 5,138 round trips, and that was the whole cost of
+ * the import). The same writes now go out in batches of 200, keyed on the primary
+ * key, and every batch is checked against the ids that exist first, so a batch can
+ * only ever touch a row that is already there — never insert one.
  *
- * The behaviour it must keep, and does:
+ * One write path (Hassan, 2026-12-24: «مش عايز تعارض او ترقيع»): the batches go
+ * through the import's single gateway (lib/importWriteGateway.ts) like every other
+ * table. A batch the database refuses is split in half until the refusing row is
+ * alone; that row is reported with the database's own message and the rest lands.
+ * There is no second retry loop here and no second way to write a row.
+ *
+ * What stays true:
  *   * the same rows are written with the same values;
  *   * a row that is not in the table is still handed to the one-row UPDATE,
  *     exactly as before (that path matches nothing and changes nothing);
- *   * a batch that fails falls back to the one-row path for ITS OWN rows only,
- *     so one bad row never takes its neighbours down with it;
- *   * the caller's counters stay committed-only: onUpdated fires only for rows
- *     a batch really wrote, onRowFailed only for rows that really failed.
+ *   * the caller's counters stay committed-only: onUpdated fires only for rows a
+ *     batch really wrote, onRowFailed only for rows that really failed.
  *
  * The batch is an upsert on the primary key, so its INSERT side still has to
  * build a legal row: the caller supplies the existing row's NOT NULL columns
  * (they are written back unchanged), and every id is checked against the table
  * first, so nothing is ever inserted.
  *
- * The one deliberate difference: an employee repeated in the same file is
- * written once (his last row wins) instead of once per row. A batch update
- * cannot touch the same row twice in one statement, and "last row wins" is the
- * result the old loop produced anyway.
+ * An employee repeated in the same file is written once (his last row wins): a
+ * batch update cannot touch the same row twice in one statement, and "last row
+ * wins" is the result the old loop produced anyway.
  */
+
+import { writeRowsInBatches } from './importWriteGateway';
 
 export interface EmployeeUpdateItem {
   id: string;
@@ -42,40 +46,23 @@ export interface FlushEmployeeUpdatesDeps {
   fetchExistingRows: (ids: string[]) => Promise<{ rows: Map<string, Record<string, unknown>> | null; error?: string }>;
   /** Write rows whose id is known to exist. Never called with an unknown id. */
   upsertBatch: (rows: Array<Record<string, unknown> & { id: string }>) => Promise<{ error?: { message: string } }>;
-  /** The original one-row write, kept as the fallback path. */
+  /** The one-row UPDATE, for a row whose id is not in the table. */
   updateOne: (item: EmployeeUpdateItem) => Promise<{ error?: { message: string } }>;
   onUpdated: (count: number) => void;
   onRowFailed: (id: string, message: string) => void;
-  /** A batch failed and its rows went through the one-row path instead. */
+  /** A batch failed and was split by the gateway; reported once per batch. */
   onBatchFallback?: (count: number, message: string) => void;
   /** Rows per batch. 200 is the size the sheet_data phase already uses. */
   chunkSize?: number;
 }
 
 export const EMPLOYEE_UPDATE_CHUNK = 200;
-/** The old loop's parallelism, kept for the fallback path only. */
-export const FALLBACK_PARALLEL = 20;
 
 export async function flushEmployeeUpdates(
   items: EmployeeUpdateItem[],
   deps: FlushEmployeeUpdatesDeps
 ): Promise<void> {
   const chunkSize = deps.chunkSize && deps.chunkSize > 0 ? deps.chunkSize : EMPLOYEE_UPDATE_CHUNK;
-
-  const oneByOne = async (rows: EmployeeUpdateItem[]) => {
-    for (let i = 0; i < rows.length; i += FALLBACK_PARALLEL) {
-      await Promise.all(
-        rows.slice(i, i + FALLBACK_PARALLEL).map(async (item) => {
-          const { error } = await deps.updateOne(item);
-          if (!error) {
-            deps.onUpdated(1);
-            return;
-          }
-          deps.onRowFailed(item.id, error.message);
-        })
-      );
-    }
-  };
 
   // One entry per employee, in first-seen order, holding his LAST row.
   const byId = new Map<string, EmployeeUpdateItem>();
@@ -89,32 +76,55 @@ export async function flushEmployeeUpdates(
   }
   const queued = Array.from(byId.values());
 
+  /** The one-row UPDATE, through the same gateway: one write path, no second loop. */
+  const writeOneByOne = async (rows: EmployeeUpdateItem[]) => {
+    const res = await writeRowsInBatches({
+      rows,
+      batchSize: 1,
+      label: 'employees_master (one row)',
+      write: async (chunk) => ({ error: (await deps.updateOne(chunk[0])).error?.message ?? null }),
+      onRowFailed: async (item, message) => deps.onRowFailed(item.id, message),
+    });
+    deps.onUpdated(res.written);
+  };
+
+  if (queued.length === 0) {
+    if (withoutId.length > 0) await writeOneByOne(withoutId);
+    return;
+  }
+
+  // The id check stays chunked: one .in('id', [...]) over thousands of ids is a URL
+  // the API refuses, so the same 200-row chunks the writes use carry the check too.
   for (let i = 0; i < queued.length; i += chunkSize) {
     const chunk = queued.slice(i, i + chunkSize);
     const found = await deps.fetchExistingRows(chunk.map((r) => r.id));
     if (!found.rows) {
-      // The existence check itself failed: nothing here can be batched safely.
-      await oneByOne(chunk);
+      // The existence check itself failed for this chunk: nothing here can be
+      // batched safely, so its rows take the one-row UPDATE.
+      await writeOneByOne(chunk);
       continue;
     }
-    const existing = found.rows;
-    const present = chunk.filter((r) => existing.has(r.id));
-    const absent = chunk.filter((r) => !existing.has(r.id));
+    const present = chunk.filter((r) => found.rows!.has(r.id));
+    const absent = chunk.filter((r) => !found.rows!.has(r.id));
 
     if (present.length > 0) {
       // The existing row supplies the columns the INSERT side must not leave
       // empty (NOT NULL, no default). They carry their own current values, so
       // the update writes them back unchanged; the item's own values win, and
       // the id is last so nothing can override the row being written.
-      const { error } = await deps.upsertBatch(present.map((r) => ({ ...existing.get(r.id), ...r.data, id: r.id })));
-      if (!error) deps.onUpdated(present.length);
-      else {
-        deps.onBatchFallback?.(present.length, error.message);
-        await oneByOne(present);
-      }
+      const res = await writeRowsInBatches({
+        rows: present,
+        batchSize: chunkSize,
+        label: 'employees_master (batch)',
+        write: async (batch) => ({
+          error: (await deps.upsertBatch(batch.map((r) => ({ ...found.rows!.get(r.id), ...r.data, id: r.id })))).error?.message ?? null,
+        }),
+        onRowFailed: async (item, message) => deps.onRowFailed(item.id, message),
+        onBatchFailed: (n, message) => deps.onBatchFallback?.(n, message),
+      });
+      deps.onUpdated(res.written);
     }
-    if (absent.length > 0) await oneByOne(absent);
+    if (absent.length > 0) await writeOneByOne(absent);
   }
-
-  if (withoutId.length > 0) await oneByOne(withoutId);
+  if (withoutId.length > 0) await writeOneByOne(withoutId);
 }

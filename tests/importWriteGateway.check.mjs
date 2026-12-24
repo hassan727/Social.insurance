@@ -12,7 +12,7 @@
 // rule the database applies (migration 20261128000003 line 145 + 20261201000018
 // line 17), so a green run here is a statement about the database, not about a stub.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -25,7 +25,15 @@ const tscArgs = [
 ];
 const tscLink = join(process.cwd(), 'node_modules/.bin/tsc');
 if (existsSync(tscLink)) execFileSync(tscLink, tscArgs, { stdio: 'inherit' });
-else execFileSync(process.execPath, [join(process.cwd(), 'node_modules/typescript/lib/tsc.js'), ...tscArgs], { stdio: 'inherit' });
+else {
+  // npm's bin link is missing (a partial install), so the compiler's own entry point runs.
+  // In that state node_modules/@types can be half-installed and tsc would fail on an
+  // unrelated type library, so typeRoots is pinned to an empty directory: neither
+  // module under test carries an ambient type.
+  const emptyTypes = join(tmpdir(), 'no-types');
+  mkdirSync(emptyTypes, { recursive: true });
+  execFileSync(process.execPath, [join(process.cwd(), 'node_modules/typescript/lib/tsc.js'), '--typeRoots', emptyTypes, ...tscArgs], { stdio: 'inherit' });
+}
 const require = createRequire(import.meta.url);
 const { writeRowsInBatches } = require(join(out, 'importWriteGateway.js'));
 
@@ -130,19 +138,59 @@ const mk = (i, nid, source_row) => ({ ...base, i, national_id: nid, employee_cod
   check('4. chunking is 150/150/20', t.attempts.join(',') === '150,150,20', t.attempts.join(','));
 }
 
-// ── 5. The engine itself: source_row on insurance rows, gateway on every monthly write ──
+// ── 5. Payroll: the same two people on one national id, 150-row block, real index ──
+{
+  const t = makeTable();
+  const rows = [];
+  for (let i = 0; i < 150; i++) rows.push({ ...mk(i, `2900101120${String(3000 + i)}`, 3000 + i), table: 'payroll' });
+  rows[100].national_id = '30602052604499';
+  rows[120].national_id = '30602052604499';
+  const failed = [];
+  const res = await writeRowsInBatches({
+    rows, batchSize: 150, label: 'monthly_payroll_records',
+    write: t.write,
+    onRowFailed: async (row, message) => { failed.push({ row, message }); },
+  });
+  check('5. payroll: two people on one national id are both written', res.written === 150 && res.failed === 0, `written=${res.written} failed=${res.failed}`);
+  check('5. payroll: the two rows hold two different keys', rowKey(rows[100]) !== rowKey(rows[120]), `${rowKey(rows[100])} vs ${rowKey(rows[120])}`);
+  check('5. payroll: the same person twice in one month is two rows, not one', (() => {
+    const t2 = makeTable();
+    const a = { ...mk(0, '29001011209999', 4001) };
+    const b = { ...mk(1, '29001011209999', 4002) };
+    return rowKey(a) !== rowKey(b);
+  })(), 'two Excel lines = two keys');
+}
+
+// ── 6. The key generation itself: a legacy row (no source_row) and a new row for the
+//      same person and month are TWO different keys, so both land. The gateway cannot
+//      and must not hide that: it is a property of the generated row_key, not of the
+//      write. Recorded here so nobody reads a green run as "duplicates are impossible".
+{
+  const t = makeTable();
+  const legacy = mk(0, '29001011207777'); // written before source_row was part of the key
+  await t.write([legacy]);
+  const fresh = mk(1, '29001011207777', 5001); // the same person, from a file with the line number
+  const res = await writeRowsInBatches({ rows: [fresh], batchSize: 150, label: 'monthly_payroll_records', write: t.write, onRowFailed: async () => {} });
+  check('6. a legacy key and a new key are different keys', rowKey(legacy) !== rowKey(fresh), `${rowKey(legacy)} vs ${rowKey(fresh)}`);
+  check('6. so the month holds two rows for one person', res.written === 1 && t.rows.size === 2, `written=${res.written} rows=${t.rows.size}`);
+}
+
+// ── 7. The engine itself: source_row on insurance rows, gateway on every monthly write ──
 {
   const src = readFileSync(new URL('../lib/smartImportService.ts', import.meta.url), 'utf8');
   const insBlock = src.slice(src.indexOf('insuranceBatch.push({'), src.indexOf('});', src.indexOf('insuranceBatch.push({')));
-  check('5. monthly_insurance rows carry the Excel line', /source_row:\s*rowNumber/.test(insBlock), 'insuranceBatch.push');
+  check('7. monthly_insurance rows carry the Excel line', /source_row:\s*rowNumber/.test(insBlock), 'insuranceBatch.push');
   const payBlock = src.slice(src.indexOf('payrollBatch.push({'), src.indexOf('});', src.indexOf('payrollBatch.push({')));
-  check('5. monthly_payroll rows still carry it', /source_row:\s*rowNumber/.test(payBlock), 'payrollBatch.push');
+  check('7. monthly_payroll rows still carry it', /source_row:\s*rowNumber/.test(payBlock), 'payrollBatch.push');
+  // 9 sites: employees_master insert, employee updates, sheet_data insert,
+  // employee_history, incoming RPC, resignation, payroll, insurance,
+  // and the two is_latest=false flips (supersede + prune) — 9 calls, no plain chunk write.
   const gw = (src.match(/writeRowsInBatches\(\{/g) || []).length;
-  check('5. every table the import writes goes through the gateway', gw === 6, `writeRowsInBatches calls=${gw}`);
-  check('5. no plain chunk INSERT is left on the monthly tables',
+  check('7. every table the import writes goes through the gateway', gw === 9, `writeRowsInBatches calls=${gw}`);
+  check('7. no plain chunk INSERT is left on the monthly tables',
     !/for \(let i = 0; i < (payrollBatch|insuranceBatch|resignationBatch)\.length/.test(src));
-  check('5. the import log counts the monthly rows it wrote', /صفوف الشهر المكتوبة/.test(src));
-  check('5. the log counts only committed monthly rows', /monthlyRowsWritten \+= payrollWrite\.written \+ insuranceWrite\.written/.test(src));
+  check('7. the import log counts the monthly rows it wrote', /صفوف الشهر المكتوبة/.test(src));
+  check('7. the log counts only committed monthly rows', /monthlyRowsWritten \+= payrollWrite\.written \+ insuranceWrite\.written/.test(src));
 }
 
 console.log(`\nRESULT pass=${failures === 0 ? 'all' : 'partial'} fail=${failures}`);

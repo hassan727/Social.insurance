@@ -58,22 +58,28 @@ export async function writeRowsInBatches<T>(input: WriteRowsInput<T>): Promise<W
   let failed = 0;
   let splitBatches = 0;
 
-  /** Write one chunk; on failure split it until the refusing row is alone. */
-  const writeChunk = async (chunk: T[]): Promise<void> => {
-    if (chunk.length === 0) return;
-    const attempt = await write(chunk);
-    if (!attempt.error) {
-      written += chunk.length;
-      return;
-    }
+  /**
+   * A chunk the database already refused: split it in half and write each half.
+   * A half that is refused is split again, down to a single row, which is handed
+   * to onRowFailed with the message the database gave. The refused chunk itself is
+   * never sent a second time unchanged: the first attempt is the evidence, and a
+   * repeat of it would only add a round trip.
+   */
+  const splitAndWrite = async (chunk: T[], refusal: string): Promise<void> => {
     if (chunk.length === 1) {
       failed += 1;
-      await onRowFailed(chunk[0], attempt.error);
+      await onRowFailed(chunk[0], refusal);
       return;
     }
     const mid = Math.ceil(chunk.length / 2);
-    await writeChunk(chunk.slice(0, mid));
-    await writeChunk(chunk.slice(mid));
+    for (const half of [chunk.slice(0, mid), chunk.slice(mid)]) {
+      const attempt = await write(half);
+      if (!attempt.error) {
+        written += half.length;
+        continue;
+      }
+      await splitAndWrite(half, attempt.error);
+    }
   };
 
   for (let i = 0; i < rows.length; i += size) {
@@ -86,7 +92,7 @@ export async function writeRowsInBatches<T>(input: WriteRowsInput<T>): Promise<W
     // The chunk as a whole was refused: say so once, then find the row(s).
     splitBatches += 1;
     onBatchFailed?.(chunk.length, attempt.error);
-    await writeChunk(chunk);
+    await splitAndWrite(chunk, attempt.error);
   }
 
   if (written + failed !== rows.length) {

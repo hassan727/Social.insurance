@@ -1,16 +1,19 @@
 // The employees_master update phase: batched, and still exactly the old write.
 //   node --experimental-strip-types tests/employee-update-batch.check.mjs
 //
-// What has to hold for the import to stay honest:
+// What has to hold for the import to stay honest (rewritten 2026-12-24 with the
+// one write gateway: the batch is split by lib/importWriteGateway.ts, there is no
+// second retry loop here):
 //   * the same rows are written with the same values, and the counters still
 //     count only rows that were really written;
 //   * a batch never inserts: a row whose id is not in the table goes through
 //     the original one-row UPDATE instead;
-//   * a failed batch falls back to one-row writes for its own rows only, so a
-//     single bad row cannot take its neighbours down;
+//   * a failed batch is split in half until the refusing row is alone: that row
+//     is reported with the database's message and its neighbours land;
 //   * an employee repeated in the file is written once, last row winning.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
@@ -28,18 +31,30 @@ const check = (ok, label, detail = '') => {
 const out = join(process.cwd(), '.test-build-batch');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-execFileSync(join(process.cwd(), 'node_modules/.bin/tsc'), [
+const tscArgs = [
   '--target', 'es2022', '--module', 'commonjs', '--skipLibCheck', '--esModuleInterop', '--outDir', out,
   'lib/employeeUpdateBatch.ts',
-], { stdio: 'inherit' });
+];
+const tscLink = join(process.cwd(), 'node_modules/.bin/tsc');
+if (existsSync(tscLink)) execFileSync(tscLink, tscArgs, { stdio: 'inherit' });
+else {
+  // npm's bin link is missing (a partial install), so the compiler's own entry point runs.
+  // In that state node_modules/@types can be half-installed and tsc would fail on an
+  // unrelated type library, so typeRoots is pinned to an empty directory: neither
+  // module under test carries an ambient type.
+  const emptyTypes = join(tmpdir(), 'no-types');
+  mkdirSync(emptyTypes, { recursive: true });
+  execFileSync(process.execPath, [join(process.cwd(), 'node_modules/typescript/lib/tsc.js'), '--typeRoots', emptyTypes, ...tscArgs], { stdio: 'inherit' });
+}
 
 const require = createRequire(import.meta.url);
 const { flushEmployeeUpdates, EMPLOYEE_UPDATE_CHUNK } = require(join(out, 'employeeUpdateBatch.js'));
 
 // A fake table: `existing` is what the id check sees, `upsertFails` makes a
 // batch fail, `rowFails` makes one row's one-row write fail.
-function harness({ existing, upsertFails = () => false, rowFails = () => false, checkFails = false }) {
+function harness({ existing, upsertFails = () => false, failFirstBatchOfSize = 0, rowFails = () => false, checkFails = false }) {
   const calls = { checks: [], upserts: [], single: [], updated: 0, failed: [], fallbacks: [] };
+  let transientUsed = false;
   const deps = {
     fetchExistingRows: async (ids) => {
       calls.checks.push(ids.slice());
@@ -54,6 +69,10 @@ function harness({ existing, upsertFails = () => false, rowFails = () => false, 
     },
     upsertBatch: async (rows) => {
       calls.upserts.push(rows.map((r) => ({ ...r })));
+      if (!transientUsed && failFirstBatchOfSize && rows.length === failFirstBatchOfSize) {
+        transientUsed = true;
+        return { error: { message: 'transient batch failure' } };
+      }
       const bad = rows.find((r) => upsertFails(r));
       return bad ? { error: { message: 'batch failed' } } : {};
     },
@@ -114,35 +133,37 @@ const allIds = (n) => new Set(items(n).map((r) => r.id));
   check(calls.failed.length === 0, 'absent row: not reported as a failure');
 }
 
-// 3. A failing batch falls back to one-row writes for its own rows only.
+// 3. A batch refused because of ONE row: the row is isolated, its neighbours land,
+//    and the row is reported with the database's message (no second retry loop).
 {
   const rows = items(450);
   const existing = allIds(450);
   const { calls, deps } = harness({ existing, upsertFails: (r) => r.id === 'id-0250' });
   await flushEmployeeUpdates(rows, deps);
-  check(calls.upserts.length === 3, 'batch failure: three batches attempted', `got ${calls.upserts.length}`);
-  // Batch 2 (ids 200..399) fails, so exactly its 200 rows fall back.
-  check(calls.single.length === 200, 'batch failure: only the failing batch falls back', `got ${calls.single.length}`);
-  const fallbackIds = calls.single.map((c) => c.id);
-  check(fallbackIds.includes('id-0250') && fallbackIds.includes('id-0200') && !fallbackIds.includes('id-0001'), 'batch failure: fallback covers the failed batch alone');
-  check(calls.updated === 450, 'batch failure: every row still written', `got ${calls.updated}`);
-  check(calls.failed.length === 0, 'batch failure: nothing reported failed when the row writes succeed');
-  check(calls.fallbacks.length === 1 && calls.fallbacks[0].count === 200, 'batch failure: the fallback is reported once with its row count', JSON.stringify(calls.fallbacks));
+  const sizes = calls.upserts.map((b) => b.length);
+  check(sizes[0] === 200 && sizes[1] === 200, 'refused batch: the first two batches go out at 200 each', sizes.join(','));
+  check(sizes.includes(50), 'refused batch: the last chunk still goes out at its own size (50)', sizes.join(','));
+  check(sizes[2] === 100, 'refused batch: the refused batch is split in half, not retried whole', sizes.slice(0, 4).join(','));
+  check(calls.failed.length === 1 && calls.failed[0].id === 'id-0250', 'refused batch: exactly the refusing row is reported', JSON.stringify(calls.failed));
+  check(calls.failed[0].message === 'batch failed', 'refused batch: the report carries the database message', calls.failed[0]?.message);
+  check(calls.updated === 449, 'refused batch: the other 449 rows are counted as written', `got ${calls.updated}`);
+  check(calls.single.length === 0, 'refused batch: a present row never falls back to another write path', `got ${calls.single.length}`);
+  check(calls.fallbacks.length === 1 && calls.fallbacks[0].count === 200, 'refused batch: the split is reported once with the batch size', JSON.stringify(calls.fallbacks));
+  const singles = calls.upserts.filter((b) => b.length === 1).map((b) => b[0].id);
+  check(singles.includes('id-0250'), 'refused batch: the refusing row really was retried alone', singles.join(','));
 }
 
-// 4. One corrupt row: it alone fails, the rest of its batch and the import survive.
+// 4. A batch that fails for no row in particular (transient): the split recovers it
+//    and nothing is reported as a bad row.
 {
   const rows = items(450);
   const existing = allIds(450);
-  const { calls, deps } = harness({
-    existing,
-    upsertFails: (r) => r.id === 'id-0250',
-    rowFails: (item) => item.id === 'id-0250',
-  });
+  const { calls, deps } = harness({ existing, failFirstBatchOfSize: 200 });
   await flushEmployeeUpdates(rows, deps);
-  check(calls.failed.length === 1 && calls.failed[0].id === 'id-0250', 'one bad row: exactly one row reported failed', JSON.stringify(calls.failed));
-  check(calls.updated === 449, 'one bad row: the other 449 counted as written', `got ${calls.updated}`);
-  check(calls.single.length === 200, 'one bad row: its whole batch was retried, not the whole import', `got ${calls.single.length}`);
+  check(calls.updated === 450, 'transient failure: every row is written', `got ${calls.updated}`);
+  check(calls.failed.length === 0, 'transient failure: no row is reported failed', JSON.stringify(calls.failed));
+  check(calls.fallbacks.length === 1, 'transient failure: the split is reported once', JSON.stringify(calls.fallbacks));
+  check(calls.upserts[0].length === 200 && calls.upserts[1].length === 100, 'transient failure: the failed batch is retried in halves', calls.upserts.slice(0, 3).map((b) => b.length).join(','));
 }
 
 // 5. The id check itself failing means no batching at all.
