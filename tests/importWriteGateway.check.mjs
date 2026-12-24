@@ -182,11 +182,12 @@ const mk = (i, nid, source_row) => ({ ...base, i, national_id: nid, employee_cod
   check('7. monthly_insurance rows carry the Excel line', /source_row:\s*rowNumber/.test(insBlock), 'insuranceBatch.push');
   const payBlock = src.slice(src.indexOf('payrollBatch.push({'), src.indexOf('});', src.indexOf('payrollBatch.push({')));
   check('7. monthly_payroll rows still carry it', /source_row:\s*rowNumber/.test(payBlock), 'payrollBatch.push');
-  // 7 sites in smartImportService: employees_master insert, sheet_data insert,
-  // employee_history, incoming RPC, resignation, and the two is_latest=false flips.
-  // Payroll and insurance left the gateway for import_month_atomic (20261224000005).
+  // 8 sites in smartImportService: employees_master insert, sheet_data insert,
+  // employee_history, incoming RPC, resignation, the two is_latest=false flips,
+  // and the dry-run branch of runMonthGroups. In a real run payroll and insurance
+  // go through import_month_atomic (20261224000005), never the gateway.
   const gw = (src.match(/writeRowsInBatches\(\{/g) || []).length;
-  check('7. every table the import writes goes through the gateway or the atomic month RPC', gw === 7 && /rpc\('import_month_atomic'/.test(src), `writeRowsInBatches calls=${gw}`);
+  check('7. every table the import writes goes through the gateway or the atomic month RPC', gw === 8 && /rpc\('import_month_atomic'/.test(src), `writeRowsInBatches calls=${gw}`);
   check('7. no plain chunk INSERT is left on the monthly tables',
     !/for \(let i = 0; i < (payrollBatch|insuranceBatch|resignationBatch)\.length/.test(src));
   check('7. the import log counts the monthly rows it wrote', /صفوف الشهر المكتوبة/.test(src));

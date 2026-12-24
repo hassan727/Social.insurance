@@ -2437,29 +2437,52 @@ export async function importSheet(
         onBatchFailed: (n, message) => warnings.push(`دفعة ${n} صف استقالات فشلت كاملة (${message}) — تم تقسيمها وتحديد الصفوف المرفوضة`),
       });
       /**
-       * Write one monthly table through the atomic month RPC when the group has a
-       * resolved account. import_month_atomic locks, checks and inserts inside one
-       * transaction (20261224000005), so two imports of one month cannot both pass the
-       * gate. Rows whose account is null cannot use the RPC: the DB trigger
-       * aa_require_account (20261128000013) refuses them outright, and we name that
-       * reason here instead of sending them to the gateway to fail with a generic
-       * message. Rows the RPC refuses one by one are recorded with the database's own
-       * words, exactly as the gateway does.
+       * Write one monthly table. In a real run the rows go through import_month_atomic
+       * when the group has a resolved account (locks, checks and inserts inside one
+       * transaction, 20261224000005); rows whose account is null are refused here with
+       * the trigger's own words (aa_require_account, 20261128000013). In a dry run the
+       * RPC is never called: the dry-run client answers every rpc with { data: null,
+       * error: null } (lib/dryRunClient.ts lines 70-73), so a null result there is the
+       * dry-run signature, not a lost answer. A dry run counts the rows it would write
+       * through the gateway (writeRowsInBatches → db.from(table).insert), which is the
+       * same path the tally records as 'insert'.
        */
       const runMonthGroups = async (
         table: 'monthly_payroll_records' | 'monthly_insurance_records',
         rows: PayrollInsertRow[] | InsuranceInsertRow[],
         label: 'صف المرتب الشهري' | 'صف التأمينات الشهري',
       ): Promise<{ written: number; refused: number; unconfirmed: number }> => {
+        const isDryRun = Boolean(options.dryRun);
         let written = 0;
         let refused = 0;
         const unconfirmed = 0;
         const groups = groupByMonth(rows);
+
+        // In a dry run every group goes through the gateway: nothing is written, the
+        // tally counts the rows as 'insert', and no row is reported as unconfirmed
+        // (a dry run has no verdict to lose).
+        if (isDryRun) {
+          const gw = await writeRowsInBatches({
+            rows,
+            batchSize: 150,
+            label,
+            write: async (chunk) => ({ error: (await db.from(table).insert(chunk)).error?.message ?? null }),
+            onRowFailed: async (row, message, refusedFlag) => {
+              if (!refusedFlag) { noteUnconfirmed(row, message, label); return; }
+              errors.push(`${rowLabel(row)}: تعذّر حفظ ${label} (${message}) — لم يُستورد؛ يحتاج مراجعة`);
+              processingFailures++;
+              skippedRows++;
+            },
+            onBatchFailed: (n, message) => warnings.push(`دفعة ${n} صف ${label} فشلت كاملة (${message}) — تم تقسيمها`),
+          });
+          return { written: gw.written, refused: gw.failed, unconfirmed: gw.unconfirmed };
+        }
+
+        // Real run: one atomic month per (account, year, month) group.
         for (const g of groups.values()) {
           if (g.accountId === null) {
             // No account on the row: the DB trigger aa_require_account (20261128000013)
-            // raises 23502 'الصف الشهري لا يمكن حفظه بدون حساب'. Refuse here with the
-            // same words; the row never reaches the insert.
+            // raises 23502. Refuse with the same words; the row never reaches the insert.
             for (const r of g.rows) {
               errors.push(`${rowLabel(r)}: الصف الشهري لا يمكن حفظه بدون حساب (الشركة) — اختر الحساب قبل الرفع`);
               processingFailures++;
@@ -2491,13 +2514,14 @@ export async function importSheet(
             refused?: Array<{ source_row?: string | number | null; national_id?: string | null; employee_name?: string | null; error: string }>;
           } | null;
           if (!result) {
-            for (const r of g.rows) noteUnconfirmed(r, 'import_month_atomic returned no data', label);
+            // In a real run a null result with no error is the absence of a verdict.
+            for (const r of g.rows) {
+              monthlyUnconfirmedRows++;
+              noteUnconfirmed(r, 'import_month_atomic returned no data', label);
+            }
             continue;
           }
           if (result.status === 'month_exists') {
-            // The whole month is refused: none of these rows is written; the month's
-            // rows stay as they are. The caller stops the tab (the gate already ran,
-            // but another import could have landed between the gate and this call).
             const accLabel = (g.accountId !== null && accountCodeById.get(g.accountId)) || companyAccount;
             errors.push(
               `شهر ${g.month}/${g.year} موجود بالفعل — حساب ${accLabel}: امسح الشهر الأول قبل الرفع. لم يُكتب أي صف في هذه الدفعة.`
