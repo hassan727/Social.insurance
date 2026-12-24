@@ -776,6 +776,7 @@ export type Database = {
       }
       resignation_records: {
         Row: {
+          account_id: number | null
           created_at: string
           employee_code: string | null
           employee_name: string | null
@@ -790,6 +791,7 @@ export type Database = {
           supply_date: string | null
         }
         Insert: {
+          account_id?: number | null
           created_at?: string
           employee_code?: string | null
           employee_name?: string | null
@@ -804,6 +806,7 @@ export type Database = {
           supply_date?: string | null
         }
         Update: {
+          account_id?: number | null
           created_at?: string
           employee_code?: string | null
           employee_name?: string | null

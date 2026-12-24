@@ -28,14 +28,17 @@ BEGIN
   FOR r IN SELECT * FROM jsonb_array_elements(COALESCE(p_rows, '[]'::jsonb)) LOOP
     BEGIN
       EXECUTE format(
-        'INSERT INTO public.%I (%s) SELECT %s FROM jsonb_populate_record(NULL::public.%I, $1)',
+        'INSERT INTO public.%I (%s) SELECT %s FROM jsonb_populate_record(NULL::public.%I, $1) AS r',
         p_table,
         (SELECT string_agg(quote_ident(column_name), ',' ORDER BY ordinal_position)
          FROM information_schema.columns WHERE table_schema='public' AND table_name=p_table AND column_name NOT IN ('id','identity_key','row_key','created_at')),
-        (SELECT string_agg('r.' || quote_ident(column_name), ',' ORDER BY ordinal_position)
+        (SELECT string_agg(
+           CASE WHEN column_name = 'import_id' THEN format('COALESCE(r.%I, $2)', column_name)
+                ELSE format('r.%I', column_name) END,
+           ',' ORDER BY ordinal_position)
          FROM information_schema.columns WHERE table_schema='public' AND table_name=p_table AND column_name NOT IN ('id','identity_key','row_key','created_at')),
         p_table
-      ) USING r;
+      ) USING r, p_import_id;
       v_inserted := v_inserted + 1;
     EXCEPTION WHEN OTHERS THEN
       v_refused := v_refused || jsonb_build_object(
