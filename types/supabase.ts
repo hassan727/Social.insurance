@@ -634,6 +634,7 @@ export type Database = {
           raw_data: Json | null
           region: string | null
           sap_code: string | null
+          source_row: number | null
         }
         Insert: {
           account_id?: number | null
@@ -651,6 +652,7 @@ export type Database = {
           raw_data?: Json | null
           region?: string | null
           sap_code?: string | null
+          source_row?: number | null
         }
         Update: {
           account_id?: number | null
@@ -668,6 +670,7 @@ export type Database = {
           raw_data?: Json | null
           region?: string | null
           sap_code?: string | null
+          source_row?: number | null
         }
         Relationships: [
           {
