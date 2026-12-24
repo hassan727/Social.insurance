@@ -49,7 +49,7 @@ export interface FlushEmployeeUpdatesDeps {
   /** The one-row UPDATE, for a row whose id is not in the table. */
   updateOne: (item: EmployeeUpdateItem) => Promise<{ error?: { message: string } }>;
   onUpdated: (count: number) => void;
-  onRowFailed: (id: string, message: string) => void;
+  onRowFailed: (id: string, message: string, refused: boolean) => void;
   /** A batch failed and was split by the gateway; reported once per batch. */
   onBatchFallback?: (count: number, message: string) => void;
   /** Rows per batch. 200 is the size the sheet_data phase already uses. */
@@ -83,7 +83,7 @@ export async function flushEmployeeUpdates(
       batchSize: 1,
       label: 'employees_master (one row)',
       write: async (chunk) => ({ error: (await deps.updateOne(chunk[0])).error?.message ?? null }),
-      onRowFailed: async (item, message) => deps.onRowFailed(item.id, message),
+      onRowFailed: async (item, message, refused) => deps.onRowFailed(item.id, message, refused),
     });
     deps.onUpdated(res.written);
   };
@@ -119,7 +119,7 @@ export async function flushEmployeeUpdates(
         write: async (batch) => ({
           error: (await deps.upsertBatch(batch.map((r) => ({ ...found.rows!.get(r.id), ...r.data, id: r.id })))).error?.message ?? null,
         }),
-        onRowFailed: async (item, message) => deps.onRowFailed(item.id, message),
+        onRowFailed: async (item, message, refused) => deps.onRowFailed(item.id, message, refused),
         onBatchFailed: (n, message) => deps.onBatchFallback?.(n, message),
       });
       deps.onUpdated(res.written);
