@@ -410,10 +410,14 @@ export default function LookupPage() {
   // as you type.
   const queryIsSearchable = (val: string): boolean => searchIsReady(val, searchMode);
 
-  // A card picked from a name / code / partial-ID list is written to the search history with the current
+  // A card picked from a name / code list is written to the search history with the current
   // purpose, exactly like a full national-ID search is (one row per national ID per day).
   // Cards with no national ID (unlinked payroll) cannot be logged: the history is keyed by national ID.
+  // A national-ID search is already logged by the server itself, so opening its card must NOT
+  // run the search a second time (2026-12-25: that duplicate ran the whole search again, ~1 s of
+  // server work for nothing, on every card opened).
   const logPickedToHistory = (c: SearchCandidate) => {
+    if (searchMode === 'nid') return;
     if (c.record_kind !== 'master') return;
     const nid = (c.national_id || '').replace(/\D/g, '');
     if (nid.length !== 14) return;
@@ -841,12 +845,8 @@ export default function LookupPage() {
     return false;
   };
 
-  // One verdict for the whole open file: a resigned employee's banner and profile
-  // card are red end to end, and a Not active one too (Hassan, 2026-12-17/19). Same
-  // rule the search result card uses, computed once here.
-  const detailsDanger = details
-    ? isDangerCard({ resigned: details.resignation?.found, activity: details.activity?.state })
-    : false;
+  // The profile itself is never painted red (Hassan, 2026-12-25): the red marker sits on
+  // the resignation card inside it, and on the search result card. Nothing else.
 
   return (
     <div className="theme-pro" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', position: 'relative', overflowX: 'clip' }}>
@@ -1951,18 +1951,18 @@ export default function LookupPage() {
 
                     {/* ═══ STICKY QUICK-ID BANNER ═══ */}
                     <div
-                      className={`quick-id-banner${detailsDanger ? ` ${DANGER_CARD_CLASS}` : ''}`}
+                      className="quick-id-banner"
                       style={{
                         position: 'static',
                         borderRadius: 18,
                         overflow: 'hidden',
-                        border: detailsDanger ? '2px solid #7f1d1d' : '2px solid var(--primary-a3)',
-                        background: detailsDanger ? '#b91c1c' : 'var(--surface)',
+                        border: '2px solid var(--primary-a3)',
+                        background: 'var(--surface)',
                         boxShadow: 'none',
                       }}
                     >
                       {/* Top row: name + RES badge */}
-                      <div className={detailsDanger ? 'danger-header' : undefined} style={{
+                      <div style={{
                         padding: '12px 18px',
                         display: 'flex',
                         alignItems: 'center',
@@ -2416,13 +2416,14 @@ export default function LookupPage() {
                           );
                         })()}
 
-                        {/* Employee Profile */}
+                        {/* Employee Profile — never painted red end to end: the red marker
+                            belongs to the resignation card inside it (Hassan, 2026-12-25). */}
                         <div
-                          className={`glass-card${detailsDanger ? ` ${DANGER_CARD_CLASS}` : ''}`}
+                          className="glass-card"
                           style={{ borderRadius: 24, overflow: 'hidden' }}
                         >
                           {/* Header */}
-                          <div className={detailsDanger ? 'danger-header' : undefined} style={{ padding: '1.5rem 2rem', background: 'var(--bg)', borderBottom: '1px solid var(--brand-wash-2)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+                          <div style={{ padding: '1.5rem 2rem', background: 'var(--bg)', borderBottom: '1px solid var(--brand-wash-2)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
                               <div style={{ width: 56, height: 56, borderRadius: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--brand-wash-3)', border: '1px solid var(--brand-wash-5)' }}>
                                 <User style={{ width: 28, height: 28, color: 'var(--primary)' }} />
@@ -2513,8 +2514,8 @@ export default function LookupPage() {
                             </p>
                           </div>
 
-                          {/* Resignation */}
-                          <div className="glass-card" style={{ borderRadius: 24, padding: '1.5rem' }}>
+                          {/* Resignation — the one card that carries the red marker (Hassan, 2026-12-25) */}
+                          <div className={`glass-card${details.resignation.found ? ` ${DANGER_CARD_CLASS}` : ''}`} style={{ borderRadius: 24, padding: '1.5rem' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20, paddingBottom: 16, borderBottom: '1px solid var(--slate-wash)' }}>
                               <div style={{ width: 40, height: 40, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--pink-a1-2)', border: '1px solid var(--pink-a2-2)' }}>
                                 <Briefcase style={{ width: 18, height: 18, color: 'var(--danger)' }} />

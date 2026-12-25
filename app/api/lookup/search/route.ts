@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { searchEmployees } from '@/lib/lookupService';
 import { resolveEmployeeStatesBulk } from '@/lib/employeeReconciliation';
 import { resolveS1 } from '@/lib/subscriptionDates';
@@ -15,6 +15,108 @@ type JsonValue = any;
 /** Build a plain-object snapshot of one search result for JSONB storage */
 function toJsonPayload(result: ReturnType<typeof Array.prototype.find>, purpose: string): JsonValue {
   return JSON.parse(JSON.stringify({ ...result, _search_purpose: purpose }));
+}
+
+/**
+ * The search log is written AFTER the answer is sent (2026-12-25).
+ *
+ * Hassan's complaint: the search took long. Half of the wait was this block —
+ * a SELECT and then an UPDATE/INSERT on search_history for every result, run
+ * before the response was returned. The log records what was searched; it is
+ * not part of the answer, so the person waiting for a card must not pay for it.
+ * The rule is unchanged: one row per 14-digit national id per Cairo day.
+ */
+async function logSearchHistory(
+  results: Awaited<ReturnType<typeof searchEmployees>>,
+  digitsOnly: string,
+  purpose: string,
+  userIp: string
+): Promise<void> {
+  const todayStr = todayInSheets(); // the Cairo day
+  try {
+    if (results.length > 0) {
+      for (const result of results) {
+        const natId = result.national_id?.trim() || null;
+        // Must have a valid 14-digit national ID
+        if (!natId || natId.length !== 14) continue;
+
+        const empCode = result.employee_code?.trim() || null;
+
+        // Build safe JSON payload (strips class instances like S1CalculationInfo)
+        const searchResultJson: JsonValue = toJsonPayload(result, purpose);
+
+        let currentInsStatus = result.insurance_status || null;
+        if (purpose === 'discrepancy' && !currentInsStatus) {
+          currentInsStatus = 'مناقضة';
+        } else if (purpose === 'supplied' && !currentInsStatus) {
+          currentInsStatus = 'تم التوريد';
+        }
+
+        const basePayload = {
+          search_query: natId,
+          national_id: natId,
+          employee_code: empCode,
+          employee_name: result.employee_name || null,
+          result_found: true,
+          results_count: results.length,
+          user_ip: userIp,
+          company_account: result.company_account || null,
+          insurance_status: currentInsStatus,
+          status: result.status || null,
+          has_resignation: result.has_resignation || false,
+          first_both_month: result.first_both_month || null,
+          attendance_days: result.attendance_days || null,
+          search_result: searchResultJson,
+          search_timestamp: new Date().toISOString(),
+        };
+
+        // Check if a record for this national_id already exists today
+        const { data: existing } = await supabaseService
+          .from('search_history')
+          .select('id')
+          .gte('search_timestamp', `${todayStr}T00:00:00.000Z`)
+          .eq('result_found', true)
+          .eq('national_id', natId)
+          .limit(1)
+          .maybeSingle();
+
+        if (existing?.id) {
+          // UPDATE — refresh data, do NOT create duplicate
+          await supabaseService
+            .from('search_history')
+            .update(basePayload)
+            .eq('id', existing.id);
+        } else {
+          // INSERT — first search for this national ID today
+          await supabaseService.from('search_history').insert(basePayload);
+        }
+      }
+    } else if (digitsOnly.length === 14) {
+      // Exactly 14 digits entered but not found in any database
+      // Deduplicate not-found logs for the same national ID on the same day
+      const { data: existingNotFound } = await supabaseService
+        .from('search_history')
+        .select('id')
+        .gte('search_timestamp', `${todayStr}T00:00:00.000Z`)
+        .eq('result_found', false)
+        .eq('national_id', digitsOnly)
+        .limit(1)
+        .maybeSingle();
+
+      if (!existingNotFound) {
+        await supabaseService.from('search_history').insert({
+          search_query: digitsOnly,
+          national_id: digitsOnly,
+          result_found: false,
+          results_count: 0,
+          user_ip: userIp,
+          search_timestamp: new Date().toISOString(),
+        });
+      }
+    }
+  } catch (logError) {
+    console.error('Failed to log search history:', logError);
+  }
 }
 
 export async function GET(request: Request) {
@@ -173,104 +275,12 @@ export async function GET(request: Request) {
     if (previewReadOnly) {
       return NextResponse.json({ success: true, results, history_logged: false, national_id_correction: nidCorrection });
     }
-    if (results.length > 0) {
-      try {
-        const userIp = request.headers.get('x-forwarded-for') ||
-          request.headers.get('x-real-ip') ||
-          'unknown';
-        const todayStr = todayInSheets(); // the Cairo day
-
-        for (const result of results) {
-          const natId = result.national_id?.trim() || null;
-          // Must have a valid 14-digit national ID
-          if (!natId || natId.length !== 14) continue;
-
-          const empCode = result.employee_code?.trim() || null;
-
-          // Build safe JSON payload (strips class instances like S1CalculationInfo)
-          const searchResultJson: JsonValue = toJsonPayload(result, purpose);
-
-          let currentInsStatus = result.insurance_status || null;
-          if (purpose === 'discrepancy' && !currentInsStatus) {
-            currentInsStatus = 'مناقضة';
-          } else if (purpose === 'supplied' && !currentInsStatus) {
-            currentInsStatus = 'تم التوريد';
-          }
-
-          const basePayload = {
-            search_query: natId,
-            national_id: natId,
-            employee_code: empCode,
-            employee_name: result.employee_name || null,
-            result_found: true,
-            results_count: results.length,
-            user_ip: userIp,
-            company_account: result.company_account || null,
-            insurance_status: currentInsStatus,
-            status: result.status || null,
-            has_resignation: result.has_resignation || false,
-            first_both_month: result.first_both_month || null,
-            attendance_days: result.attendance_days || null,
-            search_result: searchResultJson,
-            search_timestamp: new Date().toISOString(),
-          };
-
-          // Check if a record for this national_id already exists today
-          const { data: existing } = await supabaseService
-            .from('search_history')
-            .select('id')
-            .gte('search_timestamp', `${todayStr}T00:00:00.000Z`)
-            .eq('result_found', true)
-            .eq('national_id', natId)
-            .limit(1)
-            .maybeSingle();
-
-          if (existing?.id) {
-            // UPDATE — refresh data, do NOT create duplicate
-            await supabaseService
-              .from('search_history')
-              .update(basePayload)
-              .eq('id', existing.id);
-          } else {
-            // INSERT — first search for this national ID today
-            await supabaseService.from('search_history').insert(basePayload);
-          }
-        }
-      } catch (logError) {
-        console.error('Failed to log search history:', logError);
-      }
-    } else if (digitsOnly.length === 14) {
-      // Exactly 14 digits entered but not found in any database
-      try {
-        const userIp = request.headers.get('x-forwarded-for') ||
-          request.headers.get('x-real-ip') ||
-          'unknown';
-        const todayStr = todayInSheets();
-
-        // Deduplicate not-found logs for the same national ID on the same day
-        const { data: existingNotFound } = await supabaseService
-          .from('search_history')
-          .select('id')
-          .gte('search_timestamp', `${todayStr}T00:00:00.000Z`)
-          .eq('result_found', false)
-          .eq('national_id', digitsOnly)
-          .limit(1)
-          .maybeSingle();
-
-        if (!existingNotFound) {
-          await supabaseService.from('search_history').insert({
-            search_query: digitsOnly,
-            national_id: digitsOnly,
-            result_found: false,
-            results_count: 0,
-            user_ip: userIp,
-            search_timestamp: new Date().toISOString(),
-          });
-        }
-      } catch (logError) {
-        console.error('Failed to log empty search:', logError);
-      }
-    }
+    // The log row is not part of the answer: written after the response is sent
+    // (2026-12-25), so the person never waits for a SELECT + UPDATE per result.
+    const userIp = request.headers.get('x-forwarded-for') ||
+      request.headers.get('x-real-ip') ||
+      'unknown';
+    after(() => logSearchHistory(results, digitsOnly, purpose, userIp));
 
     return NextResponse.json({ success: true, results, national_id_correction: nidCorrection });
   } catch (err: unknown) {

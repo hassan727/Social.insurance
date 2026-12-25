@@ -7,8 +7,7 @@
 
 import { supabaseService } from '@/lib/supabaseServer';
 import { buildLitMonths, type MonthRow } from '@/lib/monthLighting';
-import { getSnapshot } from '@/lib/employeeSnapshot';
-import { computeActivity, loadActivityContextForPeople } from '@/lib/activityStatus';
+import { computeActivity, loadActivityContextRecent, type ActivityContext } from '@/lib/activityStatus';
 import type { SearchCandidate } from '@/lib/lookupService';
 import { nidProblem, holdReason } from '@/lib/reviewFlags';
 import { checkNationalId } from '@/lib/nationalId';
@@ -30,10 +29,31 @@ const MAX_CARDS = 60;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NID_RE = /^[0-9]{14}$/;
 /**
- * Above this many people a search keeps the table-wide snapshot instead of
- * reading each person's own rows: a list of hundreds would be hundreds of reads.
+ * The activity context a search needs: the last two months of the two accounts the
+ * app shows, read once per instance instead of the whole payroll table.
+ *
+ * Why not getSnapshot(): that reads every master row (3,200) and then pages through
+ * the whole payroll table by offset/limit (measured 2026-12-25: 16.2 s on the first
+ * name search of a fresh instance). A search already knows the people it found; it
+ * needs the months they were paid in, not every row in the database.
  */
-const PER_PERSON_ACTIVITY_LIMIT = 25;
+const ACTIVITY_ACCOUNTS = [1, 2]; // غاز مصر, مودرن جاز — the only accounts the app shows
+let recentActivityCache: { ctx: ActivityContext; at: number } | null = null;
+let recentActivityInflight: Promise<ActivityContext> | null = null;
+
+async function recentActivityContext(): Promise<ActivityContext> {
+  const ttl = Number(process.env.ACTIVITY_TTL_MS ?? 15 * 60_000);
+  if (recentActivityCache && Date.now() - recentActivityCache.at < ttl) return recentActivityCache.ctx;
+  if (!recentActivityInflight) {
+    recentActivityInflight = loadActivityContextRecent(ACTIVITY_ACCOUNTS)
+      .then((ctx) => {
+        recentActivityCache = { ctx, at: Date.now() };
+        return ctx;
+      })
+      .finally(() => { recentActivityInflight = null; });
+  }
+  return recentActivityInflight;
+}
 
 export function normName(s: string | null | undefined): string {
   return String(s || '')
@@ -183,35 +203,21 @@ export async function searchRecords(term: string, scope?: string | null, mode?: 
   ]);
 
   const out: SearchCandidate[] = [];
-  // A search needs the activity of the people it found, not of the whole table.
-  // getSnapshot() reads all 9,825 master rows plus the two latest payroll months
-  // of every account: measured 20.3 s on its own, and the first search after a
-  // restart waited 10 s for the card because of it (2026-12-09). The per-person
-  // context reads only the rows of the people in hand. A wide list (a name
-  // search returning hundreds) keeps the snapshot: that many people would be
-  // that many reads.
-  const perPerson = masterList.length > 0 && masterList.length <= PER_PERSON_ACTIVITY_LIMIT;
-  const actCtx = perPerson
-    ? await loadActivityContextForPeople(masterList.map((m) => ({
+  // A search needs the activity of the people it found, not of the whole table
+  // (2026-12-25): one cached read of the last two months of the shown accounts,
+  // shared by every search on this instance. Nothing reads the master table or
+  // pages through the payroll table any more.
+  const actCtx = await recentActivityContext();
+  const activityStateOf = (m: MasterRow) =>
+    computeActivity(
+      {
         company_account: accById.get(m.account_id ?? -1)?.account_code ?? null,
         employee_code: m.employee_code,
         national_id: m.national_id,
         employee_name: m.employee_name,
-      })))
-    : null;
-  const snap = actCtx ? null : await getSnapshot();
-  const activityStateOf = (m: MasterRow) =>
-    actCtx
-      ? computeActivity(
-          {
-            company_account: accById.get(m.account_id ?? -1)?.account_code ?? null,
-            employee_code: m.employee_code,
-            national_id: m.national_id,
-            employee_name: m.employee_name,
-          },
-          actCtx
-        ).state
-      : (snap?.activity.get(m.id)?.state ?? null);
+      },
+      actCtx
+    ).state;
   const monthKey = (y: number, m: number) => `${y}-${m}`;
   const latest = (keys: string[]) => keys
     .map((k) => k.split('-').map(Number) as [number, number])

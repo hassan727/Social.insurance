@@ -772,52 +772,32 @@ body:has(.theme-pro) {
 .field-box {
   border: 1px solid #94a3b8;
 }
-/* On the red card the edge turns white, so it stays visible on red. */
-.card-status-danger .field-box {
-  border-color: rgba(255, 255, 255, 0.45);
-}
-
-/* ── Whole-card status colour (Hassan, 2026-12-17; corrected 2026-12-19) ──────
-   ONLY the resigned employee's card is red, as a marker: the card's own background
-   and border. What sits inside the card stays neutral — the field boxes keep a
-   white surface, a #94a3b8 edge and their normal text colour — because a card that
-   is red inside and out reads as "all the cards are red", not as a status mark.
-   The card's header words turn white so they stay readable on the red band. */
-.card-status-danger {
-  background: #b91c1c !important;
-  border-color: #7f1d1d !important;
-  color: #ffffff;
-  box-shadow: 0 10px 30px rgba(185, 28, 28, 0.28) !important;
-}
+/* The red card (Hassan, 2026-12-25): a light red surface with a clear red edge, not a
+   solid dark slab. It marks a danger status (استقالة / Not Active) and stays easy to
+   read: every value inside keeps its normal dark text on its own light box. The word
+   «استقالة» or «Not Active» is still the red one, so the eye catches it without the
+   whole card shouting. */
+.card-status-danger,
 .theme-pro .card-status-danger {
-  background: #b91c1c !important;
-  border-color: #7f1d1d !important;
+  background: #fef2f2 !important;
+  border: 1.5px solid #dc2626 !important;
+  border-inline-start-width: 6px !important;
+  color: var(--ink-0) !important;
+  box-shadow: 0 6px 18px rgba(220, 38, 38, 0.10) !important;
 }
-/* The header band keeps the red behind it, and its words are white. */
+/* The header band keeps the card's own surface; its words stay dark like the rest. */
 .card-status-danger .danger-header {
   background: transparent !important;
-  border-bottom-color: rgba(255, 255, 255, 0.35) !important;
-}
-.card-status-danger .danger-header,
-.card-status-danger .danger-header * {
-  color: #ffffff !important;
-}
-.theme-pro .card-status-danger .danger-header,
-.theme-pro .card-status-danger .danger-header *,
-.card-status-danger .danger-header .badge-brand,
-.card-status-danger .danger-header .font-mono-pro {
-  color: #ffffff !important;
-}
-.card-status-danger .danger-header .badge-brand,
-.card-status-danger .danger-header .font-mono-pro {
-  background: rgba(255, 255, 255, 0.16) !important;
-  border-color: rgba(255, 255, 255, 0.45) !important;
+  border-bottom-color: rgba(220, 38, 38, 0.30) !important;
 }
 /* No red inside: every box keeps the neutral surface and its own words. */
 .card-status-danger .field-box {
   background: #ffffff !important;
   border-color: #94a3b8 !important;
   color: var(--ink-0) !important;
+}
+.card-status-danger .field-box * {
+  color: inherit;
 }
 .card-status-danger .glass-card,
 .card-status-danger .glass-card-hover {
