@@ -49,11 +49,7 @@ insert into public.employee_field_map (field_name, label_ar, master_column, is_o
   -- (Hassan, 2026-12-26 09:26). بتتقرا من عمود «الحالة في الشركة» في التاب
   -- المدموج أولاً، وبعده عمود «الحاله» في الوارد.
   ('company_status',        'الحالة في الشركة',    null, true, 76,
-     array['company_status','الحالة في الشركة','الحاله في الشركه','حالة الشركة']),
-  -- «مكتب التوريد» حقل مستقل عن «طريقة التوريد» (ChatGPT, relayed 2026-12-26):
-  -- أسماء المكاتب متسجلش كطريقة توريد، والتوحيد بيتم في الكود مش في الشيت.
-  ('supply_office',         'مكتب التوريد',        null, false, 206,
-     array['supply_office','مكتب التوريد','مكتب توريد'])
+     array['company_status','الحالة في الشركة','الحاله في الشركه','حالة الشركة'])
 on conflict (field_name) do update
   set label_ar        = excluded.label_ar,
       master_column   = excluded.master_column,
@@ -101,30 +97,16 @@ update public.employee_field_map
    set sheet_key_norms = (
      select array_agg(distinct public.norm_sheet_key(k) order by public.norm_sheet_key(k))
        from unnest(sheet_key_norms) k)
- where field_name in ('subscription_end_date','form_type','record_date','company_status','supply_office');
+ where field_name in ('subscription_end_date','form_type','record_date','company_status');
 
--- مكتب التوريد: توحيد صيغ المكتب في العرض فقط (ChatGPT, 2026-12-26).
--- القيم الخام تفضل في الشيت زي ما هي؛ «مكتب» لوحدها و«علاء» و«توكن» ما بتتوحّدش
--- قبل تأكيد معناها، فبتفضل زي ما هي.
-create or replace function public.norm_supply_office(p text)
-returns text language sql immutable as $fn$
-  select case public.norm_sheet_key(p)
-    when 'عجوزه' then 'العجوزة'
-    when 'العجوزه' then 'العجوزة'
-    when 'مكتبالعجوزه' then 'العجوزة'
-    when 'هرم' then 'الهرم'
-    when 'الهرم' then 'الهرم'
-    when 'مكتبالهرم' then 'الهرم'
-    else nullif(btrim(p), '')
-  end;
-$fn$;
-
--- هل القيمة دي اسم مكتب توريد معروف؟ (بتستبعد من «طريقة التوريد» لأنها اتكتبت
--- في العمود الغلط أثناء الدمج)
-create or replace function public.is_supply_office(p text)
-returns boolean language sql immutable as $fn$
-  select public.norm_sheet_key(p) in ('عجوزه','العجوزه','مكتبالعجوزه','هرم','الهرم','مكتبالهرم');
-$fn$;
+-- «مكتب التوريد» و«طريقة التوريد» مفهوم واحد (Hassan, 2026-12-26 10:35): العمودان
+-- مصدران لنفس الخانة، والقيم كلها طرق توريد صحيحة تُعرض كما هي — بلا توحيد ولا
+-- استبعاد ولا نقل. «طريقه التوريد» الأول، و«مكتب التوريد» لما تكون الأولى فاضية.
+update public.employee_field_map
+   set sheet_key_norms = (
+     select array_agg(distinct x order by x)
+       from unnest(sheet_key_norms || array['مكتب التوريد','مكتب توريد','supply_office']) x)
+ where field_name = 'supply_method';
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- 2. The source rule. 'social_first' replaces 'incoming_only' and takes the
@@ -141,7 +123,7 @@ returns text language sql immutable as $fn$
     when p_field in ('insurance_status','supply_status','insurance_start_date',
                      'subscription_end_date','termination_reason','form_type','record_date',
                      'insurance_number','insurance_job_title','insurance_salary',
-                     'supply_method','crm_number','company_status','supply_office') then 'social_first'
+                     'supply_method','crm_number','company_status') then 'social_first'
   end;
 $fn$;
 
@@ -233,7 +215,10 @@ AS $function$
                then case ds.sheet_name when 'New' then 0 when 'Database' then 1 else 2 end
              else case ds.sheet_name when 'Database' then 0 when 'New' then 1 else 2 end
            end as priority,
-           0::integer as period, sd.row_number, sd.id::text as stable_key
+           0::integer as period, sd.row_number,
+           -- «طريقه التوريد» قبل «مكتب التوريد» لما الاتنين في نفس الصف
+           sd.id::text || case when public.norm_sheet_key(e.key) in ('مكتبالتوريد','مكتبتوريد','supplyoffice')
+                               then '~b' else '~a' end as stable_key
     from emp
     left join public.company_accounts ca on ca.id = emp.account_id
     join public.sheet_data sd on sd.is_latest is true
@@ -259,10 +244,6 @@ AS $function$
       and (sd.row_national_id is null or sd.row_national_id !~ '^[0-9]{14}$' or sd.row_national_id = emp.national_id)
       and jsonb_typeof(e.value) in ('string','number')
       and (k.field_name <> 'national_id' or regexp_replace(e.value #>> '{}', '[^0-9]', '', 'g') = emp.national_id)
-      -- اسم المكتب مش طريقة توريد (ChatGPT, 2026-12-26): القيمة اللي بقت في العمود
-      -- الغلط أثناء الدمج ما تتعرضش كطريقة توريد.
-      and (k.field_name <> 'supply_method' or ds.sheet_name <> 'Social.insurance'
-           or not public.is_supply_office(e.value #>> '{}'))
     union all
     select k.field_name, k.value, coalesce(nullif(btrim(l.sheet_name), ''), 'المرتبات'),
            r.created_at, r.import_id, 0, r.period_year * 12 + r.period_month, r.source_row, r.id::text
@@ -336,8 +317,7 @@ AS $function$
   phone_disagreement as (
     select count(distinct regexp_replace(value, '[[:space:]-]', '', 'g')) > 1 as flagged from first_per_phone_tab
   )
-  select distinct on (c.field_name) c.field_name,
-    case when c.field_name = 'supply_office' then public.norm_supply_office(c.value) else c.value end as value,
+  select distinct on (c.field_name) c.field_name, c.value,
     case when c.value is not null then c.source_sheet end, c.source_at, c.source_import_id,
     case when c.field_name = 'phone_number' then d.flagged else false end
   from candidates c cross join phone_disagreement d

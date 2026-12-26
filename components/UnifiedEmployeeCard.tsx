@@ -450,7 +450,6 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             <CopyableBadge label="حركة الاستمارة (س١/س٦)" value={insAction} accent={insRec?.movement ? 'var(--success)' : 'var(--warn)'} source={insSource} />
             <CopyableBadge label="حالة التوريد" value={eff('supply_status')} source={src('supply_status')} />
             <CopyableBadge label="طريقة التوريد" value={eff('supply_method', soc?.supplyMethod)} source={src('supply_method')} />
-            <CopyableBadge label="مكتب التوريد" value={eff('supply_office')} source={src('supply_office')} />
             {(() => {
               const res = details.resignation?.records?.[0];
               const term = (eff('termination_reason') as string) || '';
@@ -848,7 +847,6 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
           <CopyableBadge label="تاريخ العملية" value={dmyOrEmpty(eff('record_date'))} mono source={src('record_date')} />
           <CopyableBadge label="حالة التوريد" value={eff('supply_status')} source={src('supply_status')} />
           <CopyableBadge label="طريقة التوريد" value={eff('supply_method', soc?.supplyMethod)} source={src('supply_method')} />
-          <CopyableBadge label="مكتب التوريد" value={eff('supply_office')} source={src('supply_office')} />
         </div>
 
         {/* أرقام وارد التأمين: the nineteen columns exactly as the tab names them,

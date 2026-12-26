@@ -22,8 +22,6 @@ delete from public.employee_field_map
  where field_name in ('subscription_end_date','form_type','record_date','company_status');
 
 drop function if exists public.employee_effective_fields_bulk(integer);
-drop function if exists public.norm_supply_office(text);
-drop function if exists public.is_supply_office(text);
 drop function if exists public.employee_card_source_tail(text);
 
 CREATE OR REPLACE FUNCTION public.field_source_value(p_employee_id uuid, p_national_id text DEFAULT NULL::text, p_account_id integer DEFAULT NULL::integer)
