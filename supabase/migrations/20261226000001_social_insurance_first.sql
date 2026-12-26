@@ -44,7 +44,7 @@ insert into public.employee_field_map (field_name, label_ar, master_column, is_o
   ('form_type',             'نوع الاستمارة',        null, true, 122,
      array['form_type','نوع الاستماره','نوع الاستمارة']),
   ('record_date',           'تاريخ العملية',        null, true, 123,
-     array['record_date','تاريخ العمليه','تاريخ العملية','date']),
+     array['record_date','تاريخ العمليه','تاريخ العملية']),
   -- «الحالة في الشركة»: حالة التوظيف داخل الشركة، مش الحالة التأمينية
   -- (Hassan, 2026-12-26 09:26). بتتقرا من عمود «الحالة في الشركة» في التاب
   -- المدموج أولاً، وبعده عمود «الحاله» في الوارد.
@@ -61,8 +61,42 @@ on conflict (field_name) do update
       is_overridable  = excluded.is_overridable,
       sort_order      = excluded.sort_order;
 
--- The stored spellings are normalised the same way 20261215000011 does it, so the
--- header lookup matches the tab's own wording («نوع الاستماره» = «form_type»).
+-- ─────────────────────────────────────────────────────────────────────────────
+-- 1b. The tab registry. After «بلب» was deleted the merged tab carries 21 columns;
+--    the registry still listed the 13 of the old tab. The importer keeps unknown
+--    headers under their own name, so nothing was lost — but the import screen and
+--    the merge read the registry, so it must name the same 21 columns. Matching is
+--    by header text (autoMapColumns), never by column letter.
+-- ─────────────────────────────────────────────────────────────────────────────
+update public.dynamic_sheets
+   set column_definitions = '[
+        {"key": "employee_code", "label": "الكود", "type": "text", "aliases": ["الكود"]},
+        {"key": "employee_name", "label": "الاسم", "type": "text", "aliases": ["الاسم"]},
+        {"key": "national_id", "label": "الرقم القومى", "type": "text", "aliases": ["الرقم القومى","الرقم القومي"]},
+        {"key": "insurance_status", "label": "الحاله التامينيه", "type": "text", "aliases": ["الحاله التامينيه","الحالة التأمينية"]},
+        {"key": "company_status", "label": "الحالة في الشركة", "type": "text", "aliases": ["الحالة في الشركة","الحاله في الشركه","حالة الشركة"]},
+        {"key": "insurance_number", "label": "الرقم التامينى", "type": "text", "aliases": ["الرقم التامينى","الرقم التأميني"]},
+        {"key": "insurance_salary", "label": "الاجر التامينى", "type": "currency", "aliases": ["الاجر التامينى","الأجر التأميني"]},
+        {"key": "insurance_job_title", "label": "الوظيفه في التامينات", "type": "text", "aliases": ["الوظيفه في التامينات","الوظيفة في التأمينات"]},
+        {"key": "actual_job_title", "label": "الوظيفة الفعلية", "type": "text", "aliases": ["الوظيفة الفعلية","الوظيفه الفعليه"]},
+        {"key": "subscription_start_date", "label": "تاريخ بدايه الاشتراك", "type": "date", "aliases": ["تاريخ بدايه الاشتراك","تاريخ بداية الاشتراك"]},
+        {"key": "subscription_end_date", "label": "تاريخ نهاية الاشتراك", "type": "date", "aliases": ["تاريخ نهاية الاشتراك","تاريخ نهايه الاشتراك"]},
+        {"key": "termination_reason", "label": "سبب الانتهاء", "type": "text", "aliases": ["سبب الانتهاء"]},
+        {"key": "supply_method", "label": "طريقه التوريد", "type": "text", "aliases": ["طريقه التوريد","طريقة التوريد"]},
+        {"key": "supply_office", "label": "مكتب التوريد", "type": "text", "aliases": ["مكتب التوريد","مكتب توريد"]},
+        {"key": "form_type", "label": "نوع الاستماره", "type": "text", "aliases": ["نوع الاستماره","نوع الاستمارة"]},
+        {"key": "crm_number", "label": "رقم ال CRM", "type": "text", "aliases": ["رقم ال CRM"]},
+        {"key": "record_date", "label": "تاريخ العمليه", "type": "date", "aliases": ["تاريخ العمليه","تاريخ العملية"]},
+        {"key": "date", "label": "التاريخ", "type": "date", "aliases": ["التاريخ"]},
+        {"key": "note", "label": "note", "type": "text", "aliases": ["note","ملاحظة"]},
+        {"key": "source", "label": "المصدر", "type": "text", "aliases": ["المصدر"]},
+        {"key": "note_2", "label": "ملاحظة", "type": "text", "aliases": ["ملاحظة"]}
+     ]'::jsonb,
+       total_columns = 21,
+       updated_at = now()
+ where sheet_name = 'Social.insurance';
+
+
 update public.employee_field_map
    set sheet_key_norms = (
      select array_agg(distinct public.norm_sheet_key(k) order by public.norm_sheet_key(k))
