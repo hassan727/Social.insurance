@@ -44,7 +44,12 @@ insert into public.employee_field_map (field_name, label_ar, master_column, is_o
   ('form_type',             'نوع الاستمارة',        null, true, 122,
      array['form_type','نوع الاستماره','نوع الاستمارة']),
   ('record_date',           'تاريخ العملية',        null, true, 123,
-     array['record_date','تاريخ العمليه','تاريخ العملية','date'])
+     array['record_date','تاريخ العمليه','تاريخ العملية','date']),
+  -- «الحالة في الشركة»: حالة التوظيف داخل الشركة، مش الحالة التأمينية
+  -- (Hassan, 2026-12-26 09:26). بتتقرا من عمود «الحالة في الشركة» في التاب
+  -- المدموج أولاً، وبعده عمود «الحاله» في الوارد.
+  ('company_status',        'الحالة في الشركة',    null, true, 76,
+     array['company_status','الحالة في الشركة','الحاله في الشركه','حالة الشركة'])
 on conflict (field_name) do update
   set label_ar        = excluded.label_ar,
       master_column   = excluded.master_column,
@@ -56,9 +61,9 @@ on conflict (field_name) do update
 -- header lookup matches the tab's own wording («نوع الاستماره» = «form_type»).
 update public.employee_field_map
    set sheet_key_norms = (
-     select array_agg(distinct public.norm_sheet_key(k))
+     select array_agg(distinct public.norm_sheet_key(k) order by public.norm_sheet_key(k))
        from unnest(sheet_key_norms) k)
- where field_name in ('subscription_end_date','form_type','record_date');
+ where field_name in ('subscription_end_date','form_type','record_date','company_status');
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- 2. The source rule. 'social_first' replaces 'incoming_only' and takes the
@@ -75,7 +80,7 @@ returns text language sql immutable as $fn$
     when p_field in ('insurance_status','supply_status','insurance_start_date',
                      'subscription_end_date','termination_reason','form_type','record_date',
                      'insurance_number','insurance_job_title','insurance_salary',
-                     'supply_method','crm_number') then 'social_first'
+                     'supply_method','crm_number','company_status') then 'social_first'
   end;
 $fn$;
 
@@ -96,6 +101,21 @@ $fn$;
 comment on function public.employee_card_source_tail(text) is
   'آخر مصدر مسموح للخانة بعد Social.insurance والبرنت والوارد: أي تاب (للخانات اللي كانت بتقرا من أي تاب) أو لا شيء';
 
+-- The same layer, for a whole account at once: the reports read thousands of
+-- people and cannot call employee_effective_fields once per employee
+-- (Hassan, 2026-12-26: the report and the card must not disagree).
+create or replace function public.employee_effective_fields_bulk(p_account_id integer default null)
+returns table (employee_id uuid, field_name text, effective_value text, source_sheet text)
+language sql stable as $fn$
+  select e.id, f.field_name, f.effective_value, f.source_sheet
+    from public.employees_master e
+    cross join lateral public.employee_effective_fields(e.id) f
+   where p_account_id is null or e.account_id = p_account_id;
+$fn$;
+
+comment on function public.employee_effective_fields_bulk(integer) is
+  'نفس طبقة المصدر لحساب كامل مرة واحدة — للتقارير بدل نداء لكل موظف';
+
 CREATE OR REPLACE FUNCTION public.field_source_value(p_employee_id uuid, p_national_id text DEFAULT NULL::text, p_account_id integer DEFAULT NULL::integer)
  RETURNS TABLE(field_name text, value text, source_sheet text, source_at timestamp with time zone, source_import_id uuid, has_disagreement boolean)
  LANGUAGE sql
@@ -113,17 +133,32 @@ AS $function$
     select id, file_name, sheet_name, uploaded_at
     from public.official_print_imports order by uploaded_at desc, id desc limit 1
   ),
+  -- The latest print import that actually carries THIS person's row, and only
+  -- rows of his own company (Hassan/ChatGPT, 2026-12-26): a global latest import
+  -- hid the other company's print, and a national id appearing under two
+  -- accounts could read the other company's row.
   print_fields as (
-    select k.field_name, case when count(distinct btrim(k.value)) = 1 then min(btrim(k.value)) end as value,
+    select k.field_name,
+           case when count(distinct btrim(k.value)) = 1 then min(btrim(k.value)) end as value,
+           count(distinct btrim(k.value)) > 1 as has_disagreement,
            coalesce(nullif(btrim(p.sheet_name), ''), nullif(btrim(p.file_name), ''), 'برنت العمالة') as source_sheet,
            p.uploaded_at, p.id
-    from latest_print p
-    join public.official_print_rows r on r.import_id = p.id
-    join emp on emp.national_id ~ '^[0-9]{14}$' and r.national_id = emp.national_id
+    from emp
+    join lateral (
+      select pi.id, pi.file_name, pi.sheet_name, pi.uploaded_at
+        from public.official_print_imports pi
+       where emp.national_id ~ '^[0-9]{14}$'
+         and exists (select 1 from public.official_print_rows rr
+                      where rr.import_id = pi.id and rr.national_id = emp.national_id)
+       order by pi.uploaded_at desc, pi.id desc
+       limit 1
+    ) p on true
+    join public.official_print_rows r on r.import_id = p.id and r.national_id = emp.national_id
     cross join lateral (values ('insurance_number', r.insurance_number), ('insurance_job_title', r.insurance_job_title), ('insurance_salary', r.insurance_salary::text)) k(field_name,value)
     where nullif(btrim(k.value), '') is not null
       and (k.field_name <> 'insurance_number' or btrim(k.value) !~ '^0+$')
-      and (k.field_name <> 'insurance_job_title' or nullif(btrim(r.company_account), '') is null
+      and (nullif(btrim(r.company_account), '') is null
+           or nullif(btrim(emp.company_account), '') is null
            or public.canonical_company_text(r.company_account) = public.canonical_company_text(emp.company_account))
     group by k.field_name, p.sheet_name, p.file_name, p.uploaded_at, p.id
   ),
@@ -173,7 +208,13 @@ AS $function$
     cross join lateral (values ('current_job_title', r.job_title)) k(field_name, value)
     union all
     select p.field_name, p.value, p.source_sheet, p.uploaded_at, p.id,
-           case when public.employee_card_source_rule(p.field_name) = 'social_first' then 1 else -1 end,
+           -- A conflicting print blanks the insurance number and nothing else
+           -- (ChatGPT's decision, relayed by Hassan 2026-12-26): two different
+           -- insurance numbers for one person is a data-quality alarm, not a gap
+           -- to paper over. Every other field falls through to the next source.
+           case when public.employee_card_source_rule(p.field_name) = 'social_first'
+                 then case when p.field_name = 'insurance_number' and p.has_disagreement then -1 else 1 end
+                else -1 end,
            0, 0, p.id::text
     from print_fields p
     union all
@@ -213,6 +254,7 @@ AS $function$
       ('termination_reason',  v.termination_reason),
       ('form_type',           v.form_type),
       ('record_date',         v.record_date),
+      ('company_status',      v.status),
       ('insurance_number',    v.insurance_number),
       ('insurance_job_title', v.insurance_job_title),
       ('supply_method',       v.supply_method),

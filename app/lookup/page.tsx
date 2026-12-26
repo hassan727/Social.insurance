@@ -49,8 +49,8 @@ function getStatusCfg(status: string) {
 }
 
 /* ─── Copyable data row ─── */
-function DataRow({ label, value, mono = false, accent }: {
-  label: string; value?: unknown; mono?: boolean; accent?: string;
+function DataRow({ label, value, mono = false, accent, hint }: {
+  label: string; value?: unknown; mono?: boolean; accent?: string; hint?: string;
 }) {
   const strVal = value != null ? String(value) : '';
   const [copied, setCopied] = useState(false);
@@ -88,6 +88,9 @@ function DataRow({ label, value, mono = false, accent }: {
           </button>
         )}
       </div>
+      {hint && (
+        <div style={{ fontSize: 10, color: 'var(--ink-4)', marginTop: 4 }}>{hint}</div>
+      )}
     </div>
   );
 }
@@ -2458,25 +2461,37 @@ export default function LookupPage() {
                           <div style={{ padding: '1.5rem 2rem' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
                               <ShieldCheck style={{ width: 15, height: 15, color: 'var(--primary)' }} />
-                              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>بيانات أرقام وارد التأمين — المصدر الرسمي</span>
+                              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>بيانات التأمينات — من طبقة المصدر</span>
                             </div>
+                            {(() => {
+                              // The same layer the card reads (Hassan, 2026-12-26): a block that read the
+                              // warad row directly showed a second, different value for the same field.
+                              const fs = (f: string) => (details.field_sources?.[f]?.effective_value as string | undefined) || undefined;
+                              const fsSrc = (f: string) => details.field_sources?.[f]?.source_sheet || undefined;
+                              return (
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10 }}>
                               {[
                                 { label: 'الاسم الكامل', value: details.incomingInsurance.record?.employee_name || details.identifiers.employee_name },
                                 { label: 'كود الموظف', value: details.incomingInsurance.record?.employee_code || details.identifiers.employee_code || '--', mono: true },
                                 { label: 'الرقم القومي', value: details.incomingInsurance.record?.national_id || details.identifiers.national_id, mono: true },
                                 { label: 'الشركة', value: details.incomingInsurance.company_account, accent: 'var(--success)' },
-                                { label: 'الوظيفة', value: details.incomingInsurance.record?.job_title },
-                                { label: 'الرقم التأميني', value: details.incomingInsurance.record?.insurance_number, mono: true, accent: 'var(--primary)' },
+                                { label: 'الوظيفة', value: fs('current_job_title'), hint: fsSrc('current_job_title') },
+                                { label: 'الرقم التأميني', value: fs('insurance_number'), hint: fsSrc('insurance_number'), mono: true, accent: 'var(--primary)' },
+                                { label: 'الحالة التأمينية', value: fs('insurance_status'), hint: fsSrc('insurance_status') },
+                                { label: 'الحالة في الشركة', value: fs('company_status'), hint: fsSrc('company_status') },
                                 { label: 'التأمين في الدليل', value: details.masterStatus?.insuranceValue },
-                                { label: 'بداية الاشتراك', value: details.incomingInsurance.record?.subscription_start_date ? dmy(details.incomingInsurance.record.subscription_start_date) : undefined, mono: true },
-                                { label: 'نهاية الاشتراك', value: details.incomingInsurance.record?.subscription_end_date ? dmy(details.incomingInsurance.record.subscription_end_date) : undefined, mono: true },
+                                { label: 'بداية الاشتراك', value: fs('insurance_start_date') ? dmy(fs('insurance_start_date')) : undefined, hint: fsSrc('insurance_start_date'), mono: true },
+                                { label: 'نهاية الاشتراك', value: fs('subscription_end_date') ? dmy(fs('subscription_end_date')) : undefined, hint: fsSrc('subscription_end_date'), mono: true },
+                                { label: 'نوع الاستمارة', value: fs('form_type'), hint: fsSrc('form_type') },
+                                { label: 'تاريخ العملية', value: fs('record_date') ? dmy(fs('record_date')) : undefined, hint: fsSrc('record_date'), mono: true },
                                 // وارد التأمينات نفسه: هل فيه س1؟ هل فيه س6 بتاريخه؟ (Hassan, 2026-12-07)
                                 { label: 'س١ في وارد التأمينات', value: details.resolved?.warad.s1Date ? `متورد — ${dmy(details.resolved.warad.s1Date)}` : 'غير موردة', mono: true },
                                 { label: 'س٦ في وارد التأمينات', value: details.resolved?.warad.s6Date ? `متورد — ${dmy(details.resolved.warad.s6Date)}` : 'غير موردة', mono: true },
-                                { label: 'سبب الانتهاء', value: details.incomingInsurance.record?.termination_reason },
+                                { label: 'سبب الانتهاء', value: fs('termination_reason'), hint: fsSrc('termination_reason') },
                               ].map((item, i) => <DataRow key={i} {...item} />)}
                             </div>
+                            );
+                            })()}
                           </div>
                         </div>
 

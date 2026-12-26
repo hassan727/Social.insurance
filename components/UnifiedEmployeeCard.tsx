@@ -433,6 +433,20 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
                         </div>
             <CopyableBadge label="العنوان" value={eff('address', u?.address)} source={src('address')} />
             <CopyableBadge label="الحالة التأمينية" value={eff('insurance_status', details.resolved?.insurance?.sheetStatus)} source={src('insurance_status')} />
+            {/* The warad row stays the reference for the insurance state (ChatGPT's
+                decision, relayed 2026-12-26): the card shows the Social.insurance
+                value, and says what the warad row says when the two differ. */}
+            {(() => {
+              const shown = String(eff('insurance_status') ?? '').trim();
+              const warad = String(details.incomingInsurance.record?.insurance_status ?? '').trim();
+              if (!shown || !warad || shown === warad) return null;
+              return (
+                <div style={{ gridColumn: '1 / -1', fontSize: 11, color: 'var(--ink-3)' }}>
+                  الوارد يقول: <span className="font-mono-pro">{warad}</span> — القيمة المعروضة من {src('insurance_status')?.source_sheet || 'المصدر'}
+                </div>
+              );
+            })()}
+            <CopyableBadge label="الحالة في الشركة" value={eff('company_status')} source={src('company_status')} />
             <CopyableBadge label="حركة الاستمارة (س١/س٦)" value={insAction} accent={insRec?.movement ? 'var(--success)' : 'var(--warn)'} source={insSource} />
             <CopyableBadge label="حالة التوريد" value={eff('supply_status')} source={src('supply_status')} />
             <CopyableBadge label="طريقة التوريد" value={eff('supply_method', soc?.supplyMethod)} source={src('supply_method')} />

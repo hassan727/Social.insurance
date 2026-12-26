@@ -132,8 +132,35 @@ let cachedData: {
   resignationRecords: Record<string, unknown>[];
   masterEmployees: Record<string, unknown>[];
   importLogs: Record<string, unknown>[];
+  /** the card's own value-source layer, keyed by employee id then field */
+  effectiveFields: Map<string, Record<string, { value: string | null; sheet: string | null }>>;
   timestamp: number;
 } | null = null;
+
+/**
+ * The same layer the employee card reads (employee_effective_fields_bulk), one
+ * call for the whole account. The report used to take the insurance number, the
+ * insurance job and the subscription date from the warad row and the master,
+ * while the card had already moved to the source layer — two answers for one
+ * field (Hassan, 2026-12-26).
+ */
+async function loadEffectiveFields(): Promise<Map<string, Record<string, { value: string | null; sheet: string | null }>>> {
+  const out = new Map<string, Record<string, { value: string | null; sheet: string | null }>>();
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data, error } = await (supabaseService as any).rpc('employee_effective_fields_bulk', { p_account_id: null });
+    if (error) return out;
+    for (const r of (data ?? []) as { employee_id: string; field_name: string; effective_value: string | null; source_sheet: string | null }[]) {
+      const bucket = out.get(r.employee_id) ?? {};
+      bucket[r.field_name] = { value: r.effective_value, sheet: r.source_sheet };
+      out.set(r.employee_id, bucket);
+    }
+  } catch {
+    // A missing layer is not a report failure: the report falls back to the
+    // values it read before.
+  }
+  return out;
+}
 
 export function invalidateReportsCache() {
   cachedData = null;
@@ -145,7 +172,7 @@ async function getCachedRawData() {
     return cachedData;
   }
 
-  const [incomingIns, monthlyIns, payrollRecords, resignationRecords, masterEmployees, importLogs] = await Promise.all([
+  const [incomingIns, monthlyIns, payrollRecords, resignationRecords, masterEmployees, importLogs, effectiveFields] = await Promise.all([
     // The current row of each incoming operation (one per process). Counting raw rows
     // counted a status change twice; the status now lives in incoming_status_events
     // (migration 20261215000009) and this view exposes the current one.
@@ -155,6 +182,7 @@ async function getCachedRawData() {
     fetchAllRecords('resignation_records'),
     fetchAllRecords('employees_master', 'id, account_id, company_account, employee_code, national_id, employee_name, current_status, current_job_title, current_region, current_department, insurance_number, insurance_status, consolidated_data'),
     fetchAllRecords('import_logs', 'id, account_id'),
+    loadEffectiveFields(),
   ]);
 
   cachedData = {
@@ -164,6 +192,7 @@ async function getCachedRawData() {
     resignationRecords,
     masterEmployees,
     importLogs,
+    effectiveFields,
     timestamp: now,
   };
 
@@ -186,7 +215,7 @@ export async function generateReportData(
   const insWageHeader = `الأجر التأميني (${rules.insuranceWageMin}-${rules.insuranceWageMax})`;
   const minWageHeader = `المرتب الفعلي الشامل (≥ ${rules.minWage})`;
 
-  const { incomingIns, monthlyIns, payrollRecords, resignationRecords, masterEmployees, importLogs } = await getCachedRawData();
+  const { incomingIns, monthlyIns, payrollRecords, resignationRecords, masterEmployees, importLogs, effectiveFields } = await getCachedRawData();
 
   // A source row's account: the account of its import batch, else its own account
   // column, else the company label it carries when that label names a shown account.
@@ -222,6 +251,13 @@ export async function generateReportData(
   // The national id is the identity key, so its map is global. A code is not an
   // identity: its map is keyed by account + code, and a row with no account can
   // never pick a code entry up.
+  // The card's value-source layer, by employee id: what the card shows wins over
+  // what the raw row says, so the report and the card never disagree.
+  const layerOf = (employeeId: string) => (field: string): string => {
+    const row = effectiveFields.get(employeeId)?.[field];
+    const v = row?.value == null ? '' : String(row.value).trim();
+    return v;
+  };
   const globalByNid = new Map<string, Record<string, unknown>>();
   const globalByCode = new Map<string, Record<string, unknown>>();
 
@@ -449,9 +485,9 @@ export async function generateReportData(
         code,
         name,
         job: (emp.current_job_title as string) || '',
-        insJob: raw['الوظيفه في التامينات'] || '',
-        subDate: raw['تاريخ بدايه الاشتراك'] || '',
-        insNum: (emp.insurance_number as string) || raw['الرقم التاميني'] || '',
+        insJob: layerOf(String(emp.id))('insurance_job_title') || raw['الوظيفه في التامينات'] || '',
+        subDate: layerOf(String(emp.id))('insurance_start_date') || raw['تاريخ بدايه الاشتراك'] || '',
+        insNum: layerOf(String(emp.id))('insurance_number') || (emp.insurance_number as string) || raw['الرقم التاميني'] || '',
         companyAcc,
       });
     }
@@ -462,9 +498,9 @@ export async function generateReportData(
         code,
         name,
         job: (emp.current_job_title as string) || '',
-        insJob: raw['الوظيفه في التامينات'] || '',
-        subDate: raw['تاريخ بدايه الاشتراك'] || '',
-        insNum: (emp.insurance_number as string) || raw['الرقم التاميني'] || '',
+        insJob: layerOf(String(emp.id))('insurance_job_title') || raw['الوظيفه في التامينات'] || '',
+        subDate: layerOf(String(emp.id))('insurance_start_date') || raw['تاريخ بدايه الاشتراك'] || '',
+        insNum: layerOf(String(emp.id))('insurance_number') || (emp.insurance_number as string) || raw['الرقم التاميني'] || '',
         companyAcc,
       });
     }
