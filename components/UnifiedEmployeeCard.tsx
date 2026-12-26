@@ -310,7 +310,11 @@ const resignedMark = details.resignation?.found ? (
                 </div>
                 <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-3)', marginTop: 2 }}>
                   <FieldSourceLine source={src('insurance_start_date')} />
-                  {s1?.calculatedDate ? `تاريخ بداية الاشتراك المحسوب للمراجعة: ${dmy(s1.calculatedDate)}` : null}
+                  {/* Only a real disagreement is printed (2026-12-26): the computed
+                      date beside an identical recorded date was noise. */}
+                  {s1?.computedDate && s1.computedDate !== s1.date
+                    ? `تاريخ بداية الاشتراك المحسوب: ${dmy(s1.computedDate)} — مختلف عن المسجل`
+                    : null}
                 </div>
                 {(details.attendance_overages || []).map((o) => (
                   <div key={`${o.year}-${o.month}`} style={{

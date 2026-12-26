@@ -46,12 +46,28 @@ export type S1CalculationInfo = {
   basis: S1Basis;
   blocked?: S1Blocked;
   message: string;
+  /** the date the resolver settled on, when it has one (S1Resolution always does) */
+  date?: string | null;
+  /** the sheet that supplied the shown date, named as it should be printed */
+  source?: string;
+  /**
+   * The computed date the formula produced, kept beside a recorded one so a
+   * disagreement can be shown instead of hidden (2026-12-26). Null when the
+   * computed side had nothing.
+   */
+  computedDate?: string | null;
 };
 
 /** The one س1 answer every screen reads: the date, where it came from, and why. */
 export type S1Resolution = S1CalculationInfo & {
   date: string | null;
   source: string;
+  /**
+   * The computed date the formula produced, kept beside a recorded one so a
+   * disagreement can be shown instead of hidden (2026-12-26). Null when the
+   * computed side had nothing.
+   */
+  computedDate?: string | null;
 };
 
 export type S6CalculationInfo = {
@@ -266,6 +282,7 @@ export function resolveS1(
       blocked: null,
       date: supplied,
       source: `${suppliedName} — س١`,
+      computedDate: base.calculatedDate ?? null,
       message: `متورد في ${suppliedName}`,
     };
   }

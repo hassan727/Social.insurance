@@ -1815,7 +1815,9 @@ export default function LookupPage() {
                                       color: s1Supplied ? 'var(--success)' : 'var(--ink-3)',
                                     }}
                                   >
-                                    {s1Supplied ? 'من أرقام وارد التأمين' : 'محسوب'}
+                                    {/* The winning source, as the resolver named it
+                                        (2026-12-26): the same words the file prints. */}
+                                    {s1Supplied ? (s1Info?.source || 'من أرقام وارد التأمين') : 'محسوب'}
                                   </span>
                                 ) : null}
                               </div>
@@ -2069,7 +2071,9 @@ export default function LookupPage() {
                               return s1.date ? dmy(s1.date) : '--';
                             })(),
                             // One word, so the tile never shows a date without saying where it came from.
-                            note: details.resolved?.s1?.basis === 'supplied' ? 'من أرقام وارد التأمين' : details.resolved?.s1?.basis === 'computed' ? 'محسوب' : undefined,
+                            // The winning source, named by the resolver (2026-12-26):
+                            // the search card and the file print the same words.
+                            note: details.resolved?.s1?.basis === 'supplied' ? (details.resolved?.s1?.source || 'من أرقام وارد التأمين') : details.resolved?.s1?.basis === 'computed' ? 'محسوب' : undefined,
                             mono: true,
                             colorFn: (_v?: string) => 'var(--info)',
                             copy: !!details.resolved?.s1?.date
