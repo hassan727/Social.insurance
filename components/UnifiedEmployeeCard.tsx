@@ -415,26 +415,30 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
               <span>{nidState.text}</span>
             </div>
             <CopyableBadge label="كود الموظف" value={eff('employee_code', details.identifiers.employee_code)} mono accent="var(--primary)" source={src('employee_code')} />
-            <CopyableBadge label="الرقم التأميني" value={eff('insurance_number', soc?.insuranceNumber || (details.incomingInsurance.record?.insurance_number as string))} mono accent="var(--success)" source={src('insurance_number')} />
-            <CopyableBadge label="الوظيفة" value={eff('current_job_title', u?.jobTitle || (details.incomingInsurance.record?.job_title as string))} source={src('current_job_title')} />
-            <CopyableBadge label="الوظيفة في التأمينات" value={eff('insurance_job_title', soc?.insuranceJobTitle || (details.incomingInsurance.record?.insurance_job_title as string))} accent="var(--violet)" source={src('insurance_job_title')} />
+            <CopyableBadge label="الرقم التأميني" value={eff('insurance_number', soc?.insuranceNumber)} mono accent="var(--success)" source={src('insurance_number')} />
+            <CopyableBadge label="الوظيفة" value={eff('current_job_title', u?.jobTitle)} source={src('current_job_title')} />
+            <CopyableBadge label="الوظيفة في التأمينات" value={eff('insurance_job_title', soc?.insuranceJobTitle)} accent="var(--violet)" source={src('insurance_job_title')} />
             <CopyableBadge label="الأجر التأميني" value={eff('insurance_salary', soc?.insuranceSalary ?? workIns?.insuranceSalary) == null ? '' : formatEgp(eff('insurance_salary', soc?.insuranceSalary ?? workIns?.insuranceSalary))} mono accent="var(--warn)" source={src('insurance_salary')} />
+            <CopyableBadge label="تاريخ بداية الاشتراك" value={dmyOrEmpty(eff('insurance_start_date'))} mono source={src('insurance_start_date')} />
+            <CopyableBadge label="تاريخ نهاية الاشتراك" value={dmyOrEmpty(eff('subscription_end_date'))} mono source={src('subscription_end_date')} />
+            <CopyableBadge label="نوع الاستمارة" value={eff('form_type')} accent="var(--violet)" source={src('form_type')} />
+            <CopyableBadge label="تاريخ العملية" value={dmyOrEmpty(eff('record_date'))} mono source={src('record_date')} />
             <CopyableBadge label="الشركة" value={u?.companyAccount || details.incomingInsurance.company_account} mono accent="var(--success)" source={companySource} />
-            <CopyableBadge label="تاريخ استلام العمل" value={dmy(eff('hire_date', u?.hireDate || (details.incomingInsurance.record?.hire_date as string) || ''))} mono source={src('hire_date')} />
-            <CopyableBadge label="المنطقة / الفرع" value={eff('current_region', u?.region || (details.incomingInsurance.record?.region as string))} source={src('current_region')} />
-            <CopyableBadge label="الإدارة التابع لها" value={eff('current_department', u?.department || (details.incomingInsurance.record?.department as string))} source={src('current_department')} />
+            <CopyableBadge label="تاريخ استلام العمل" value={dmy(eff('hire_date', u?.hireDate || ''))} mono source={src('hire_date')} />
+            <CopyableBadge label="المنطقة / الفرع" value={eff('current_region', u?.region)} source={src('current_region')} />
+            <CopyableBadge label="الإدارة التابع لها" value={eff('current_department', u?.department)} source={src('current_department')} />
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                           <span style={{ fontSize: 10, color: 'var(--ink-3)' }}>رقم الهاتف</span>
                           <PhoneLines phones={details.phones} fallback={eff('phone_number', u?.phoneNumber) as string} />
                         </div>
             <CopyableBadge label="العنوان" value={eff('address', u?.address)} source={src('address')} />
-            <CopyableBadge label="الحالة التأمينية" value={eff('insurance_status', details.resolved?.insurance?.sheetStatus || (details.incomingInsurance.record?.insurance_status as string))} source={src('insurance_status')} />
+            <CopyableBadge label="الحالة التأمينية" value={eff('insurance_status', details.resolved?.insurance?.sheetStatus)} source={src('insurance_status')} />
             <CopyableBadge label="حركة الاستمارة (س١/س٦)" value={insAction} accent={insRec?.movement ? 'var(--success)' : 'var(--warn)'} source={insSource} />
             <CopyableBadge label="حالة التوريد" value={eff('supply_status')} source={src('supply_status')} />
-            <CopyableBadge label="طريقة التوريد" value={eff('supply_method', soc?.supplyMethod || (details.incomingInsurance.record?.supply_method as string))} source={src('supply_method')} />
+            <CopyableBadge label="طريقة التوريد" value={eff('supply_method', soc?.supplyMethod)} source={src('supply_method')} />
             {(() => {
               const res = details.resignation?.records?.[0];
-              const term = (details.incomingInsurance.record?.termination_reason as string) || '';
+              const term = (eff('termination_reason') as string) || '';
               // «استقالة» in one word, and only when his OWN account's RES. sheet has
               // a row for him (Hassan, 2026-12-17). No date, no type appended.
               const value = res ? resignationChipLabel(resignationDateOf(details.resignation?.records)) : (term || '--');
@@ -818,20 +822,23 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 12 }}>
-          <CopyableBadge label="الرقم التأميني" value={eff('insurance_number', soc?.insuranceNumber || details.incomingInsurance.record?.insurance_number)} mono accent="var(--violet)" source={src('insurance_number')} />
-          <CopyableBadge label="الحالة التأمينية" value={eff('insurance_status', details.resolved?.insurance?.sheetStatus || (details.incomingInsurance.record?.insurance_status as string))} accent="var(--success)" source={src('insurance_status')} />
+          <CopyableBadge label="الرقم التأميني" value={eff('insurance_number', soc?.insuranceNumber)} mono accent="var(--violet)" source={src('insurance_number')} />
+          <CopyableBadge label="الحالة التأمينية" value={eff('insurance_status', details.resolved?.insurance?.sheetStatus)} accent="var(--success)" source={src('insurance_status')} />
           <CopyableBadge label="حركة الاستمارة (س١/س٦)" value={insAction} accent={insRec?.movement ? 'var(--success)' : 'var(--warn)'} source={insSource} />
           <CopyableBadge label="الأجر التأميني" value={eff('insurance_salary', soc?.insuranceSalary ?? workIns?.insuranceSalary) == null ? '' : formatEgp(eff('insurance_salary', soc?.insuranceSalary ?? workIns?.insuranceSalary))} mono accent="var(--info)" source={src('insurance_salary')} />
-          <CopyableBadge label="الوظيفة في التأمينات" value={eff('insurance_job_title', soc?.insuranceJobTitle || details.incomingInsurance.record?.insurance_job_title)} source={src('insurance_job_title')} />
+          <CopyableBadge label="الوظيفة في التأمينات" value={eff('insurance_job_title', soc?.insuranceJobTitle)} source={src('insurance_job_title')} />
           <CopyableBadge label="تاريخ بداية الاشتراك" value={recordedS1} mono source={src('insurance_start_date')} />
+          <CopyableBadge label="تاريخ نهاية الاشتراك" value={dmyOrEmpty(eff('subscription_end_date'))} mono source={src('subscription_end_date')} />
+          <CopyableBadge label="نوع الاستمارة" value={eff('form_type')} accent="var(--violet)" source={src('form_type')} />
+          <CopyableBadge label="تاريخ العملية" value={dmyOrEmpty(eff('record_date'))} mono source={src('record_date')} />
           <CopyableBadge label="حالة التوريد" value={eff('supply_status')} source={src('supply_status')} />
-          <CopyableBadge label="طريقة التوريد" value={eff('supply_method', soc?.supplyMethod || details.incomingInsurance.record?.supply_method)} source={src('supply_method')} />
+          <CopyableBadge label="طريقة التوريد" value={eff('supply_method', soc?.supplyMethod)} source={src('supply_method')} />
         </div>
 
         {/* أرقام وارد التأمين: the nineteen columns exactly as the tab names them,
             values as stored, no date conversion, an empty cell is «--»
             (Hassan, 2026-12-17). */}
-        {details.incomingInsurance?.record && (
+        {details.incomingInsurance?.has_warad_row && (
           <div style={{ marginTop: 14 }}>
             <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--ink-3)', marginBottom: 6 }}>أرقام وارد التأمين</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8 }}>

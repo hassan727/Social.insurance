@@ -1039,6 +1039,8 @@ export interface EmployeeDetailsResult {
   };
   incomingInsurance: {
     found: boolean;
+    /** true only when the person has a row of his own in أرقام وارد التأمين */
+    has_warad_row: boolean;
     record: Record<string, unknown> | null;
     company_account: string | null; // Account
   };
@@ -2385,11 +2387,17 @@ export async function getEmployeeFullDetails(params: {
     latest_evidence,
     incomingInsurance: {
       found: Boolean(incomingRecord || masterEmp || socialInsData),
+      // The block «أرقام وارد التأمين» on the card is that tab's row and nothing
+      // else (Hassan, 2026-12-26): the master and the Social.insurance row used to
+      // fill it silently, so a master value was printed under the warad tab's name.
+      // Each of the fields below now reads its own source (employee_effective_fields),
+      // and the warad block shows only what the warad row carries.
+      has_warad_row: Boolean(incomingRecord),
       record: {
         ...(incomingRecord || {}),
-        insurance_number: (incomingRecord?.insurance_number as string) || (masterEmp?.insurance_number as string) || (socialInsData?.insuranceNumber as string) || null,
-        job_title: (incomingRecord?.job_title as string) || (masterEmp?.current_job_title as string) || cleanDbJob || null,
-        insurance_job_title: (incomingRecord?.insurance_job_title as string) || (masterEmp?.insurance_job_title as string) || (socialInsData?.insuranceJobTitle as string) || null,
+        insurance_number: (incomingRecord?.insurance_number as string) || null,
+        job_title: (incomingRecord?.job_title as string) || null,
+        insurance_job_title: (incomingRecord?.insurance_job_title as string) || null,
         status: (incomingRecord?.status as string) || null, // warad record's own status only — master status is reported separately
         // Display exact source values; classifications remain a separate field for rules.
         insurance_status: (incomingRecord?.insurance_status as string | null) ?? null,
@@ -2400,7 +2408,7 @@ export async function getEmployeeFullDetails(params: {
         activity_classification: (incomingRecord?.activity_state as string | null) ?? null,
         has_contradiction: (incomingRecord?.has_contradiction as boolean) || false,
         contradiction_reason: (incomingRecord?.contradiction_reason as string) || null,
-        subscription_start_date: (incomingRecord?.subscription_start_date as string) || (masterEmp?.insurance_start_date as string) || (socialInsData?.subscriptionStartDate as string) || null,
+        subscription_start_date: (incomingRecord?.subscription_start_date as string) || null,
         company_account: companyAccount || (masterEmp?.company_account as string) || null,
         employee_code: (incomingRecord?.employee_code as string) || (masterEmp?.employee_code as string) || cleanDbCode || targetCode || null,
         national_id: (incomingRecord?.national_id as string) || (masterEmp?.national_id as string) || cleanDbNid || targetNid || null,
