@@ -49,7 +49,11 @@ insert into public.employee_field_map (field_name, label_ar, master_column, is_o
   -- (Hassan, 2026-12-26 09:26). بتتقرا من عمود «الحالة في الشركة» في التاب
   -- المدموج أولاً، وبعده عمود «الحاله» في الوارد.
   ('company_status',        'الحالة في الشركة',    null, true, 76,
-     array['company_status','الحالة في الشركة','الحاله في الشركه','حالة الشركة'])
+     array['company_status','الحالة في الشركة','الحاله في الشركه','حالة الشركة']),
+  -- «مكتب التوريد» حقل مستقل عن «طريقه التوريد» (Hassan, 2026-12-26 16:53 و17:18):
+  -- العمودان يفضلوا زي ما هما، كل واحد كارته، والقيم كما هي بلا توحيد ولا دمج.
+  ('supply_office',         'مكتب التوريد',        null, true, 206,
+     array['supply_office','مكتب التوريد','مكتب توريد'])
 on conflict (field_name) do update
   set label_ar        = excluded.label_ar,
       master_column   = excluded.master_column,
@@ -97,16 +101,7 @@ update public.employee_field_map
    set sheet_key_norms = (
      select array_agg(distinct public.norm_sheet_key(k) order by public.norm_sheet_key(k))
        from unnest(sheet_key_norms) k)
- where field_name in ('subscription_end_date','form_type','record_date','company_status');
-
--- «مكتب التوريد» و«طريقة التوريد» مفهوم واحد (Hassan, 2026-12-26 10:35): العمودان
--- مصدران لنفس الخانة، والقيم كلها طرق توريد صحيحة تُعرض كما هي — بلا توحيد ولا
--- استبعاد ولا نقل. «طريقه التوريد» الأول، و«مكتب التوريد» لما تكون الأولى فاضية.
-update public.employee_field_map
-   set sheet_key_norms = (
-     select array_agg(distinct x order by x)
-       from unnest(sheet_key_norms || array['مكتب التوريد','مكتب توريد','supply_office']) x)
- where field_name = 'supply_method';
+ where field_name in ('subscription_end_date','form_type','record_date','company_status','supply_office');
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- 2. The source rule. 'social_first' replaces 'incoming_only' and takes the
@@ -123,7 +118,7 @@ returns text language sql immutable as $fn$
     when p_field in ('insurance_status','supply_status','insurance_start_date',
                      'subscription_end_date','termination_reason','form_type','record_date',
                      'insurance_number','insurance_job_title','insurance_salary',
-                     'supply_method','crm_number','company_status') then 'social_first'
+                     'supply_method','crm_number','company_status','supply_office') then 'social_first'
   end;
 $fn$;
 
@@ -215,10 +210,7 @@ AS $function$
                then case ds.sheet_name when 'New' then 0 when 'Database' then 1 else 2 end
              else case ds.sheet_name when 'Database' then 0 when 'New' then 1 else 2 end
            end as priority,
-           0::integer as period, sd.row_number,
-           -- «طريقه التوريد» قبل «مكتب التوريد» لما الاتنين في نفس الصف
-           sd.id::text || case when public.norm_sheet_key(e.key) in ('مكتبالتوريد','مكتبتوريد','supplyoffice')
-                               then '~b' else '~a' end as stable_key
+           0::integer as period, sd.row_number, sd.id::text as stable_key
     from emp
     left join public.company_accounts ca on ca.id = emp.account_id
     join public.sheet_data sd on sd.is_latest is true

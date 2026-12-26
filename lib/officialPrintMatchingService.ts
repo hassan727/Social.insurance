@@ -301,7 +301,8 @@ export interface MatchedForensicRecord {
   incomingDetails?: {
     formType?: string;          // س1 أو س6
     crmNumber?: string;         // رقم الـ CRM
-    supplyMethod?: string;      // مكتب التوريد (هرم، عجوزة، الخ)
+    supplyMethod?: string;      // طريقه التوريد كما في وارد (عمود الوارد وحده)
+    supplyOffice?: string;      // مكتب التوريد — حقله المستقل من طبقة المصدر (Social.insurance عمود N)
     recordDate?: string;        // تاريخ التسجيل والتوريد كما هو في الشيت
     movementDate?: string | null; // نفس التاريخ بصيغة yyyy-mm-dd
     afterPrint?: boolean;       // الحركة بعد تاريخ البرنت: مش البرنت اللي قالها
@@ -473,6 +474,35 @@ async function fetchNewSheetRows(): Promise<Record<string, any>[]> {
   return all as Record<string, any>[];
 }
 
+/**
+ * «مكتب التوريد» لكل موظف، من نفس طبقة المصدر اللي الكارت بيقرا منها.
+ * غياب الدالة (طبقة مش متطبقة) مش خطأ: الخانة تفضل «--».
+ */
+async function loadSupplyOfficeByNationalId(
+  masterRecords: Record<string, any>[]
+): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data, error } = await (supabaseService as any).rpc('employee_effective_fields_bulk', { p_account_id: null });
+    if (error || !data) return out;
+    const byEmployee = new Map<string, string>();
+    for (const r of data as { employee_id: string; field_name: string; effective_value: string | null }[]) {
+      if (r.field_name === 'supply_office' && r.effective_value) byEmployee.set(r.employee_id, r.effective_value);
+    }
+    if (byEmployee.size === 0) return out;
+    for (const m of masterRecords) {
+      const id = String(m.id || '');
+      const nid = String(m.national_id || '').trim();
+      const v = byEmployee.get(id);
+      if (v && nid) out.set(nid, v);
+    }
+  } catch {
+    // no layer, no column — the report still renders
+  }
+  return out;
+}
+
 export async function runOfficialPrintForensicAudit(
   targetAccount: 'E.G' | 'm.g' | 'ALL' = 'ALL',
   forceRefresh = false
@@ -519,6 +549,9 @@ export async function runOfficialPrintForensicAudit(
 
   // قاموس المهن: مبنى من عناوين الوظائف اللي في المرتبات والماستر والبرنت نفسهم،
   // ومحفوظ في بيانات البرنامج مش في الكود.
+  // «مكتب التوريد» من طبقة المصدر مرة واحدة لكل الحساب (Hassan, 2026-12-26 17:18).
+  const supplyOfficeByNid = await loadSupplyOfficeByNationalId(masterRecords);
+
   const jobDictionary = await loadJobDictionary();
 
   // 1. فهرسة برنت العمالة الرسمي — من الملف اللي اترفع فعلاً.
@@ -819,6 +852,9 @@ export async function runOfficialPrintForensicAudit(
         formType: incomingRec.form_type || rawInc['نوع الاستماره'] || rawInc['نوع الاستمارة'] || undefined,
         crmNumber: incomingRec.crm_number || rawInc['رقم ال CRM'] || rawInc['رقم CRM'] || undefined,
         supplyMethod: incomingRec.supply_method || rawInc['طريقه التوريد'] || rawInc['طريقة التوريد'] || undefined,
+        // «مكتب التوريد» حقل مستقل (Hassan, 2026-12-26 17:18): يتقرا من خانته، مش من
+        // «طريقه التوريد» في الوارد — ده كان بيطبع «مكتب التوريد: علاء» وهو مش مكتبه.
+        supplyOffice: supplyOfficeByNid.get(String(incomingRec.national_id || '').trim()) || undefined,
         recordDate: rawRecordDate,
         movementDate: movementISO,
         // A movement dated after the print is not the print speaking.
@@ -1142,7 +1178,8 @@ export async function generateOfficialPrintForensicWorkbook(
       'التصنيف الرقابي': r.finalForensicStatus,
       'هل تم توريد س1 بوارد التأمين؟': r.incomingDetails?.formType || (r.incomingDetails?.crmNumber ? 'نعم (س١)' : 'لا'),
       'الرقم المرجعي': r.incomingDetails?.crmNumber || '--',
-      'مكتب التوريد': r.incomingDetails?.supplyMethod || '--',
+      'طريقه التوريد': r.incomingDetails?.supplyMethod || '--',
+      'مكتب التوريد': r.incomingDetails?.supplyOffice || '--',
       'تاريخ التوريد': r.incomingDetails?.recordDate || '--',
       'حالة التوريد بوارد التأمين': r.incomingDetails?.insuranceStatus || '--',
       'الإجراء التنفيذي المطلوب': r.actionRequired,

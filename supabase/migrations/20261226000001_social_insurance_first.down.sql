@@ -19,7 +19,7 @@ returns text language sql immutable as $fn$
 $fn$;
 
 delete from public.employee_field_map
- where field_name in ('subscription_end_date','form_type','record_date','company_status');
+ where field_name in ('subscription_end_date','form_type','record_date','company_status','supply_office');
 
 drop function if exists public.employee_effective_fields_bulk(integer);
 drop function if exists public.employee_card_source_tail(text);
