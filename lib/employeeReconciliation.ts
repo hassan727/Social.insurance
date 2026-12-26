@@ -535,11 +535,22 @@ export function buildResolvedState(
     (s1Typed.length ? s1Typed : s1Rows).map((r) => ({ value: 'س١', date: ymd(r.subscription_start_date), source: 'وارد التأمين' }))
   );
   const waradS1Date = waradS1 ? ymd(waradS1.date) : null;
-  const s1 = resolveS1(input.s1 ?? null, waradS1Date);
+  // Social.insurance is the first source for س1 (ChatGPT/Hassan, 2026-12-26); the
+  // warad row is a second source, not a replacement, and the computed date is the
+  // last resort. Two different recorded dates are both stated, never hidden.
+  const socialS1Date = ymd(input.s1SocialDate ?? null);
+  const suppliedS1Date = socialS1Date || waradS1Date;
+  const suppliedS1Name = socialS1Date ? 'Social.insurance' : waradS1Date ? 'أرقام وارد التأمين' : '';
+  const s1 = resolveS1(input.s1 ?? null, suppliedS1Date, suppliedS1Name || undefined);
   // Notes carry facts and their source only. No sentence about how the date was
   // reached and no label describing it (Hassan, 2026-12-09).
   if (s1.date) {
-    dateNotes.push(`بداية الاشتراك (س١): ${fmtDMY(s1.date)} — ${s1.basis === 'supplied' ? 'وارد التأمين' : 'محسوب'}`);
+    dateNotes.push(`بداية الاشتراك (س١): ${fmtDMY(s1.date)} — ${s1.basis === 'supplied' ? suppliedS1Name : 'محسوب'}`);
+  }
+  if (socialS1Date && waradS1Date && socialS1Date !== waradS1Date) {
+    dateNotes.push(
+      `تاريخ بداية الاشتراك مختلف: Social.insurance ${fmtDMY(socialS1Date)} · أرقام وارد التأمين ${fmtDMY(waradS1Date)} — المعروض من Social.insurance`
+    );
   }
 
   // ── س6: latest of the movement in وارد التأمين, the computed month, the resignation ──

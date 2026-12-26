@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import {
   Briefcase, FolderCheck, HeartPulse, Landmark, CreditCard,
   ShieldAlert, ShieldCheck, FileText, CheckCircle2, Copy, AlertTriangle,
-  User, Clock, Phone, MapPin, FileCheck, Calendar, Sparkles, Building2, HelpCircle
+  User, Clock, Phone, MapPin, FileCheck, Calendar, Sparkles, Building2, HelpCircle, LogOut
 } from 'lucide-react';
 import { resignationChipLabel, resignationDateOf } from '@/lib/sheetDates';
 import { formatEgp } from '@/lib/money';
@@ -89,7 +89,7 @@ function workInsuranceCell(
   return cellText(fallback[key]);
 }
 
-function CopyableBadge({ label, value, mono = false, accent, source }: { label: string; value?: unknown; mono?: boolean; accent?: string; source?: { source_sheet?: string | null; is_manual?: boolean; has_disagreement?: boolean } | null }) {
+function CopyableBadge({ label, value, mono = false, accent, source, icon }: { label: string; value?: unknown; mono?: boolean; accent?: string; icon?: React.ReactNode; source?: { source_sheet?: string | null; is_manual?: boolean; has_disagreement?: boolean } | null }) {
   const text = value != null ? String(value).trim() : '';
   // «--» is the only empty state on the card (Hassan, 2026-12-17): no sentence, no
   // «لا توجد…», no «مفيش…». A dash a sheet wrote in that cell counts as empty too.
@@ -109,7 +109,7 @@ function CopyableBadge({ label, value, mono = false, accent, source }: { label: 
       }}
       className="glass-card-hover"
     >
-      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-4)', marginBottom: 4 }}>{label}</div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 700, color: 'var(--ink-4)', marginBottom: 4 }}>{icon}{label}</div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
         <span
           className={mono ? 'font-mono-pro' : ''}
@@ -167,6 +167,12 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
   // Only what the database recorded is printed; nothing is inferred here
   // (Hassan, 2026-12-15).
   const src = (field: string) => details.field_sources?.[field];
+// The resignation mark beside the name (ChatGPT/Hassan, 2026-12-26): one sign, no
+// sentence, so a resigned employee is recognisable at a glance. The words stay
+// «استقالة» wherever the card already says them.
+const resignedMark = details.resignation?.found ? (
+  <LogOut size={12} color="var(--danger)" aria-label="استقالة" />
+) : null;
   // Sections whose values come straight from one tab that the field-source layer
   // does not cover yet: Medical, Bank ACC., Deductions and the notes column of
   // Database. The tab IS the source of every value in that section, so the card
@@ -406,7 +412,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
             بيانات الموظف للاستمارات
           </h4>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10 }}>
-            <CopyableBadge label="الاسم" value={eff('employee_name', details.identifiers.employee_name)} accent="var(--ink-0)" source={src('employee_name')} />
+            <CopyableBadge label="الاسم" value={eff('employee_name', details.identifiers.employee_name)} accent="var(--ink-0)" source={src('employee_name')} icon={resignedMark} />
             <CopyableBadge label="الرقم القومي" value={nidValue} mono accent="var(--info)" source={src('national_id')} />            {/* One line under the field: the state and where the value came from
                 (ChatGPT/Hassan, 2026-12-15). Not a red bar — red is for errors that
                 block an action, and this one never blocks anything. */}
@@ -503,7 +509,7 @@ export default function UnifiedEmployeeCard({ details, onSwitchToTimeline }: Pro
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 12 }}>
-          <CopyableBadge label="الاسم" value={eff('employee_name', u?.employeeName)} source={src('employee_name')} />
+          <CopyableBadge label="الاسم" value={eff('employee_name', u?.employeeName)} source={src('employee_name')} icon={resignedMark} />
           <CopyableBadge label="كود الموظف" value={eff('employee_code', details.identifiers.employee_code)} mono accent="var(--primary)" source={src('employee_code')} />
           <CopyableBadge label="الرقم القومي" value={nidValue} mono accent="var(--info)" source={src('national_id')} />
           <CopyableBadge label="الوظيفة" value={eff('current_job_title', u?.jobTitle)} accent="var(--ink-0)" source={src('current_job_title')} />

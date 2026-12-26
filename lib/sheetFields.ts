@@ -169,7 +169,9 @@ export function sameSheet(a: string, b: string): boolean {
  */
 export function displayPhone(v: unknown): string {
   const s = String(v ?? '').trim();
-  if (!s || ['0', '-', '—'].includes(s)) return '';
+  // A zero a sheet wrote is shown as it is (ChatGPT/Hassan, 2026-12-26): hiding it
+  // made a real cell disappear from the card. Only a dash or an em dash is empty.
+  if (!s || ['-', '—'].includes(s)) return '';
   // A country code is dropped only when the rest is a full 10-digit number.
   const local = s.replace(/^(\+20|0020)/, '').replace(/[\s-]/g, '');
   if (local !== s && /^1\d{9}$/.test(local)) return '0' + local;

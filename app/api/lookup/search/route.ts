@@ -148,7 +148,10 @@ export async function GET(request: Request) {
         // function the employee file uses. The candidate's own computed value (from
         // that month's attendance) is the computed side; his س1 row in أرقام وارد
         // التأمين, when there is one, is the supplied side and wins.
-        s1_info: resolveS1(r.s1_info ?? null, resolved.warad.s1Date),
+        // The one س1 answer, as the employee file computes it: Social.insurance
+        // first, then the warad row, then the computed date (2026-12-26). The
+        // search card and the file can no longer disagree.
+        s1_info: resolved.s1 ?? resolveS1(r.s1_info ?? null, resolved.warad.s1Date),
         warad_s1_date: resolved.warad.s1Date,
         warad_s6_date: resolved.warad.s6Date,
         // كل عامود في صفه في أرقام وارد التأمين، لكارت في نتيجة البحث.

@@ -227,7 +227,9 @@ AS $function$
         or (k.field_name = 'insurance_number' and ds.sheet_name in ('New','Social.insurance'))
         or (k.field_name = 'insurance_job_title' and ds.sheet_name = 'Social.insurance'))
       and (k.field_name <> 'insurance_number' or btrim(e.value #>> '{}') !~ '^0+$')
-      and (k.field_name <> 'phone_number' or (ds.sheet_name in ('Database','New') and btrim(e.value #>> '{}') !~ '^0+$'))
+      -- A zero phone is a value the sheet wrote, not an empty cell (2026-12-26):
+      -- it is kept and shown as it is, so only the sheet name decides here.
+      and (k.field_name <> 'phone_number' or ds.sheet_name in ('Database','New'))
       and (ds.account_id is null or ds.account_id = emp.account_id)
       and (l.account_id is null or l.account_id = emp.account_id)
       and (sd.employee_id = emp.id

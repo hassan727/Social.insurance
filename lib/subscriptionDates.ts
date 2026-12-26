@@ -250,7 +250,8 @@ export function computeS1Date(
  */
 export function resolveS1(
   computed: S1CalculationInfo | null | undefined,
-  suppliedDate: string | null | undefined
+  suppliedDate: string | null | undefined,
+  suppliedName: string = 'أرقام وارد التأمين'
 ): S1Resolution {
   const supplied = parseAnyDate(suppliedDate);
   if (supplied) {
@@ -259,13 +260,13 @@ export function resolveS1(
       ...base,
       calculatedDate: supplied,
       recordedDate: supplied,
-      formula: 'تاريخ بداية الاشتراك المسجل في أرقام وارد التأمين',
+      formula: `تاريخ بداية الاشتراك المسجل في ${suppliedName}`,
       status: 'recorded',
       basis: 'supplied',
       blocked: null,
       date: supplied,
-      source: 'أرقام وارد التأمين — س١',
-      message: 'متورد في أرقام وارد التأمين',
+      source: `${suppliedName} — س١`,
+      message: `متورد في ${suppliedName}`,
     };
   }
   const info = computed ?? emptyS1('لا يوجد شهر فيه مرتبات وتأمينات مع بعض', 'no_shared_month');
