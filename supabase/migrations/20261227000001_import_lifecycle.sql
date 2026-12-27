@@ -180,9 +180,13 @@ CREATE OR REPLACE FUNCTION public.claim_import_sheet(
 RETURNS SETOF public.import_sheet_runs
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public, pg_temp
+SET search_path = pg_catalog, public
 AS $$
 BEGIN
+    -- A null id, token or duration would create a lease with no usable expiry.
+    IF p_sheet_run_id IS NULL OR p_lease_token IS NULL OR p_lease_seconds IS NULL THEN
+        RAISE EXCEPTION 'claim_import_sheet: id, token and duration are required';
+    END IF;
     IF p_lease_seconds < 15 OR p_lease_seconds > 240 THEN
         RAISE EXCEPTION 'Invalid lease duration';
     END IF;
@@ -211,6 +215,19 @@ REVOKE ALL ON FUNCTION public.claim_import_sheet(uuid, uuid, integer)
 FROM PUBLIC, anon, authenticated;
 
 GRANT EXECUTE ON FUNCTION public.claim_import_sheet(uuid, uuid, integer)
+TO service_role;
+
+-- The lifecycle tables are server-side bookkeeping. Nothing but the app server
+-- (service_role) may read or write them; RLS on with no policy is the second lock.
+ALTER TABLE public.import_jobs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.import_sheet_runs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.import_batch_runs ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON TABLE public.import_jobs, public.import_sheet_runs, public.import_batch_runs
+FROM PUBLIC, anon, authenticated;
+
+GRANT SELECT, INSERT, UPDATE, DELETE
+ON TABLE public.import_jobs, public.import_sheet_runs, public.import_batch_runs
 TO service_role;
 
 COMMIT;
