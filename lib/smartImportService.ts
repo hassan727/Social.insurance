@@ -6,7 +6,6 @@
 import { dateOnly } from '@/lib/dateOnly';
 import { supabaseService } from './supabaseServer';
 import { accountIdOfText } from './accountIdResolver';
-import { storeExactTab } from './exactSheetStore';
 import type { WriteTally } from './dryRunClient';
 import { fetchAllRows, fetchAllRowsByKey } from './pagedSelect';
 import * as XLSX from 'xlsx';
@@ -1028,14 +1027,11 @@ export async function importSheet(
     const headerRowIndex = findHeaderRowIndex(rawData as unknown[][]);
 
     const rawHeaders = (rawData[headerRowIndex] as unknown[] || []).map((h) => String(h || '').trim());
-    // Exact copy of the tab (every row, column and cell as shown). Non-blocking: a failure
-    // becomes a warning and the normal import continues unchanged.
-    let exactReport: Record<string, unknown> | undefined;
-    {
-      const exact = await storeExactTab(String(accountId ?? companyAccount), companyAccount, sheetName, worksheet, rawData[headerRowIndex] as unknown[] || [], db);
-      if (exact.warning) warnings.push(exact.warning);
-      exactReport = exact.report;
-    }
+    // The exact-copy tab store is deliberately NOT called from the import path.
+    // exact_store_tab deletes the tab's stored rows and exact_relink TRUNCATEs the
+    // whole link layer (row_link + review_queue) before rebuilding it from
+    // employees_master. Any import run would therefore destroy the existing links.
+    // The import writes only its own tables; the exact copy is never a side effect.
     const dataRows = rawData.slice(headerRowIndex + 1);
     // A windowed call (the batch path) owns one slice of the sheet. The request
     // that reaches the last row also owns the snapshot prune and the final status,
@@ -2753,7 +2749,6 @@ export async function importSheet(
               employee_name: (r.employee_name as string) ?? null,
             }))
           : undefined,
-        exact_report: exactReport,
       };
     } catch (error) {
       return {
