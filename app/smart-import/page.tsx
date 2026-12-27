@@ -349,12 +349,15 @@ export default function SmartImportPage() {
         let done = false;
         let guard = 0;
         let rowsRead = 0;
+        // One batch id per sheet, kept across retries: a request whose response was
+        // lost replays that same batch instead of committing a second one.
+        const batchId = crypto.randomUUID();
         while (!done && guard < 1000) {
           guard += 1;
           const res = await fetch(`/api/smart-import/jobs/${jobId}/batch`, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ sheet_run_id: sheet.id }),
+            body: JSON.stringify({ sheet_run_id: sheet.id, batch_id: batchId }),
           });
           const data = await res.json().catch(() => ({} as Record<string, unknown>));
           if (!res.ok) {
@@ -369,7 +372,7 @@ export default function SmartImportPage() {
           combinedSummary.total_new_employees += Number((data as { new_employees?: number }).new_employees || 0);
           combinedSummary.total_updated_employees += Number((data as { updated_employees?: number }).updated_employees || 0);
           combinedSummary.total_skipped_rows += Number((data as { skipped_rows?: number }).skipped_rows || 0);
-          combinedSummary.total_errors += Array.isArray((data as { errors?: unknown[] }).errors) ? ((data as { errors?: unknown[] }).errors as unknown[]).length : 0;
+          combinedSummary.total_errors += Array.isArray((data as { warnings?: unknown[] }).warnings) ? ((data as { warnings?: unknown[] }).warnings as unknown[]).length : 0;
           done = (data as { done?: boolean }).done === true;
           setImportProgress((p) => ({ ...p, currentSheetProgress: 100, message: `جاري استيراد: ${displayName} — ${(data as { next_row?: number }).next_row || 0} من ${rowsRead || '؟'}` }));
         }
