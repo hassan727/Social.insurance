@@ -313,107 +313,84 @@ export default function SmartImportPage() {
     let approvalsRejected: { national_id: string; reason: string }[] = [];
 
     try {
-      for (let sIdx = 0; sIdx < selectedSheets.length; sIdx++) {
-        const sheetName = selectedSheets[sIdx];
-        const sheetInfo = previewData?.available_sheets.find((s) => s.excel_name === sheetName);
-        const displayName = sheetInfo?.display_name || sheetName;
-        const currentPercent = Math.round((sIdx / selectedSheets.length) * 100);
+      // One durable job for the whole file, then short batch requests per tab.
+      // No single function call owns a tab any more: the job keeps the cursor, so a
+      // request cut off at the platform ceiling resumes from the last committed row
+      // instead of vanishing and leaving the log 'running' (2026-12-27).
+      const jobForm = new FormData();
+      jobForm.append('storage_path', await ensureUploaded());
+      jobForm.append('file_name', selectedFile.name);
+      jobForm.append('company_account', companyAccount);
+      jobForm.append('selected_sheets', JSON.stringify(selectedSheets));
+      if (approvals.size > 0) {
+        jobForm.append('account_overrides', JSON.stringify([...approvals].map(([national_id, account_id]) => ({ national_id, account_id, manual: manualNids.has(national_id) }))));
+      }
 
+      const jobRes = await fetch('/api/smart-import/jobs', { method: 'POST', body: jobForm });
+      const jobData = await jobRes.json();
+      if (!jobRes.ok || !jobData.job) throw new Error(jobData.error || 'تعذر تجهيز عملية الاستيراد');
+      const jobId = jobData.job.id as string;
+      const jobSheets = (jobData.sheets || []) as { id: string; sheet_name: string; sheet_index: number }[];
+      approvalsApplied = Math.max(approvalsApplied, Number(jobData.approvals_applied || 0));
+
+      for (let sIdx = 0; sIdx < jobSheets.length; sIdx++) {
+        const sheet = jobSheets[sIdx];
+        const sheetInfo = previewData?.available_sheets.find((s) => s.excel_name === sheet.sheet_name);
+        const displayName = sheetInfo?.display_name || sheet.sheet_name;
         setImportProgress({
           currentSheet: displayName,
           currentSheetIndex: sIdx + 1,
-          totalSheets: selectedSheets.length,
+          totalSheets: jobSheets.length,
           currentSheetProgress: 10,
-          overallProgress: currentPercent,
-          message: `جاري استيراد: ${displayName} (${sIdx + 1} من ${selectedSheets.length})...`,
+          overallProgress: Math.round((sIdx / jobSheets.length) * 100),
+          message: `جاري استيراد: ${displayName} (${sIdx + 1} من ${jobSheets.length})...`,
         });
 
-        const formData = new FormData();
-        formData.append('storage_path', await ensureUploaded());
-        formData.append('file_name', selectedFile.name);
-        formData.append('company_account', companyAccount);
-        formData.append('selected_sheets', JSON.stringify([sheetName]));
-        if (approvals.size > 0) formData.append('account_overrides', JSON.stringify([...approvals].map(([national_id, account_id]) => ({ national_id, account_id, manual: manualNids.has(national_id) }))));
-
-        const res = await fetch('/api/smart-import/execute', {
-          method: 'POST',
-          body: formData,
-        });
-
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || `فشل استيراد ورقة "${displayName}"`);
+        let done = false;
+        let guard = 0;
+        let rowsRead = 0;
+        while (!done && guard < 1000) {
+          guard += 1;
+          const res = await fetch(`/api/smart-import/jobs/${jobId}/batch`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ sheet_run_id: sheet.id }),
+          });
+          const data = await res.json().catch(() => ({} as Record<string, unknown>));
+          if (!res.ok) {
+            const current = (data as { sheet?: { status?: string } }).sheet;
+            if (res.status === 409 && current?.status && ['completed', 'completed_with_errors', 'failed'].includes(String(current.status))) {
+              done = true;
+              break;
+            }
+            throw new Error((data as { error?: string }).error || `فشل استيراد ورقة "${displayName}"`);
+          }
+          rowsRead = Number((data as { total_rows?: number }).total_rows || rowsRead);
+          combinedSummary.total_new_employees += Number((data as { new_employees?: number }).new_employees || 0);
+          combinedSummary.total_updated_employees += Number((data as { updated_employees?: number }).updated_employees || 0);
+          combinedSummary.total_skipped_rows += Number((data as { skipped_rows?: number }).skipped_rows || 0);
+          combinedSummary.total_errors += Array.isArray((data as { errors?: unknown[] }).errors) ? ((data as { errors?: unknown[] }).errors as unknown[]).length : 0;
+          done = (data as { done?: boolean }).done === true;
+          setImportProgress((p) => ({ ...p, currentSheetProgress: 100, message: `جاري استيراد: ${displayName} — ${(data as { next_row?: number }).next_row || 0} من ${rowsRead || '؟'}` }));
         }
-
-        approvalsApplied = Math.max(approvalsApplied, data.approvals_applied || 0);
-        if (Array.isArray(data.approvals_rejected) && data.approvals_rejected.length) approvalsRejected = data.approvals_rejected;
-        // Aggregate summary
         combinedSummary.total_sheets_imported += 1;
-        if (data.summary) {
-          combinedSummary.total_new_employees += data.summary.total_new_employees || 0;
-          combinedSummary.total_updated_employees += data.summary.total_updated_employees || 0;
-          combinedSummary.total_skipped_rows += data.summary.total_skipped_rows || 0;
-          combinedSummary.total_errors += data.summary.total_errors || 0;
-          combinedSummary.total_cross_account_conflicts += data.summary.total_cross_account_conflicts || 0;
-        }
-        // Distinguish fully successful worksheets from processed-with-issues:
-        // a sheet with errors/conflicts is NOT a full success.
-        const sheetIssues = ((data.summary && data.summary.total_errors) || 0) + ((data.summary && data.summary.total_cross_account_conflicts) || 0);
-        if (data.success === false || (data.summary && data.summary.sheets_failed > 0)) {
-          combinedSummary.sheets_failed += 1;
-        } else if (sheetIssues > 0) {
-          combinedSummary.sheets_partial += 1;
+        if (done) {
+          const sheetErrors = combinedSummary.total_errors;
+          if (sheetErrors > 0) combinedSummary.sheets_partial += 1;
+          else combinedSummary.sheets_success += 1;
         } else {
-          combinedSummary.sheets_success += (data.summary && data.summary.sheets_success) || 1;
+          combinedSummary.sheets_failed += 1;
         }
-        // Route returns detailed_results; accept sheet_results for safety.
-        const perSheet = data.detailed_results || data.sheet_results;
-        if (perSheet) {
-          Object.assign(combinedSheetResults, perSheet);
-        }
-
-        const nextPercent = Math.round(((sIdx + 1) / selectedSheets.length) * 100);
         setImportProgress({
           currentSheet: displayName,
           currentSheetIndex: sIdx + 1,
-          totalSheets: selectedSheets.length,
+          totalSheets: jobSheets.length,
           currentSheetProgress: 100,
-          overallProgress: nextPercent,
-          message: `تم استيراد ${displayName} بنجاح (${sIdx + 1} من ${selectedSheets.length})`,
+          overallProgress: Math.round(((sIdx + 1) / jobSheets.length) * 100),
+          message: `تم استيراد ${displayName} (${sIdx + 1} من ${jobSheets.length})`,
         });
       }
 
-      const elapsedTime = ((Date.now() - startTime) / 1000).toFixed(1);
-      const issueCount = (combinedSummary.total_errors || 0) + (combinedSummary.total_cross_account_conflicts || 0);
-      const failedSheets = combinedSummary.sheets_failed || 0;
-      const hasIssues = issueCount > 0 || failedSheets > 0;
-      const finalMessage = failedSheets > 0
-        ? `فشل استيراد ${failedSheets} من ${selectedSheets.length} ورقة — راجع الأخطاء بالأسفل`
-        : hasIssues
-          ? `اكتمل الاستيراد جزئيًا في ${elapsedTime} ثانية: ${issueCount} صف/تعارض يحتاج مراجعة — لم تُعتمد اللقطة كاملة`
-          : `تم استيراد ${selectedSheets.length} ورقة بنجاح في ${elapsedTime} ثانية`;
-      setImportProgress({
-        currentSheet: hasIssues ? 'اكتمل مع مراجعة' : 'اكتمل بنجاح',
-        currentSheetIndex: selectedSheets.length,
-        totalSheets: selectedSheets.length,
-        currentSheetProgress: 100,
-        overallProgress: 100,
-        message: finalMessage,
-      });
-
-      setImportResult({
-        success: !hasIssues,
-        message: finalMessage,
-        summary: combinedSummary,
-        approvals_applied: approvalsApplied,
-        approvals_rejected: approvalsRejected,
-        detailed_results: combinedSheetResults,
-      });
-      if (hasIssues) {
-        toast.error(finalMessage);
-      } else {
-        toast.success(finalMessage);
-      }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'حدث خطأ أثناء الاستيراد');
       setImportProgress({

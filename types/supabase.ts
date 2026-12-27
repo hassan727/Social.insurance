@@ -1256,11 +1256,280 @@ export type Database = {
           }
         ]
       }
+      import_jobs: {
+        Row: {
+          id: string
+          file_name: string
+          storage_path: string
+          file_sha256: string
+          account_id: number
+          source_type: string | null
+          period_year: number | null
+          period_month: number | null
+          selected_sheets: Json
+          status: string
+          total_sheets: number
+          completed_sheets: number
+          failed_sheets: number
+          approvals: Json
+          error_message: string | null
+          created_at: string
+          started_at: string | null
+          completed_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          file_name: string
+          storage_path: string
+          file_sha256: string
+          account_id: number
+          source_type?: string | null
+          period_year?: number | null
+          period_month?: number | null
+          selected_sheets?: Json
+          status?: string
+          total_sheets?: number
+          completed_sheets?: number
+          failed_sheets?: number
+          approvals?: Json
+          error_message?: string | null
+          created_at?: string
+          started_at?: string | null
+          completed_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          file_name?: string
+          storage_path?: string
+          file_sha256?: string
+          account_id?: number
+          source_type?: string | null
+          period_year?: number | null
+          period_month?: number | null
+          selected_sheets?: Json
+          status?: string
+          total_sheets?: number
+          completed_sheets?: number
+          failed_sheets?: number
+          approvals?: Json
+          error_message?: string | null
+          created_at?: string
+          started_at?: string | null
+          completed_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "import_jobs_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "company_accounts"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      import_sheet_runs: {
+        Row: {
+          id: string
+          job_id: string
+          import_log_id: string
+          sheet_name: string
+          sheet_index: number
+          status: string
+          total_rows: number
+          next_row: number
+          last_committed_row: number
+          rows_read: number
+          rows_accepted: number
+          rows_rejected: number
+          rows_unconfirmed: number
+          new_employees: number
+          updated_employees: number
+          conflicts_written: number
+          errors: Json
+          warnings: Json
+          lease_token: string | null
+          lease_expires_at: string | null
+          error_message: string | null
+          created_at: string
+          started_at: string | null
+          completed_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          job_id: string
+          import_log_id: string
+          sheet_name: string
+          sheet_index: number
+          status?: string
+          total_rows?: number
+          next_row?: number
+          last_committed_row?: number
+          rows_read?: number
+          rows_accepted?: number
+          rows_rejected?: number
+          rows_unconfirmed?: number
+          new_employees?: number
+          updated_employees?: number
+          conflicts_written?: number
+          errors?: Json
+          warnings?: Json
+          lease_token?: string | null
+          lease_expires_at?: string | null
+          error_message?: string | null
+          created_at?: string
+          started_at?: string | null
+          completed_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          job_id?: string
+          import_log_id?: string
+          sheet_name?: string
+          sheet_index?: number
+          status?: string
+          total_rows?: number
+          next_row?: number
+          last_committed_row?: number
+          rows_read?: number
+          rows_accepted?: number
+          rows_rejected?: number
+          rows_unconfirmed?: number
+          new_employees?: number
+          updated_employees?: number
+          conflicts_written?: number
+          errors?: Json
+          warnings?: Json
+          lease_token?: string | null
+          lease_expires_at?: string | null
+          error_message?: string | null
+          created_at?: string
+          started_at?: string | null
+          completed_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "import_sheet_runs_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "import_jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "import_sheet_runs_import_log_id_fkey"
+            columns: ["import_log_id"]
+            isOneToOne: false
+            referencedRelation: "import_logs"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      import_batch_runs: {
+        Row: {
+          id: string
+          sheet_run_id: string
+          batch_number: number
+          start_row: number
+          end_row: number
+          status: string
+          batch_id: string
+          rows_read: number
+          rows_accepted: number
+          rows_rejected: number
+          write_summary: Json
+          error_message: string | null
+          started_at: string | null
+          committed_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          sheet_run_id: string
+          batch_number: number
+          start_row: number
+          end_row: number
+          status?: string
+          batch_id?: string
+          rows_read?: number
+          rows_accepted?: number
+          rows_rejected?: number
+          write_summary?: Json
+          error_message?: string | null
+          started_at?: string | null
+          committed_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          sheet_run_id?: string
+          batch_number?: number
+          start_row?: number
+          end_row?: number
+          status?: string
+          batch_id?: string
+          rows_read?: number
+          rows_accepted?: number
+          rows_rejected?: number
+          write_summary?: Json
+          error_message?: string | null
+          started_at?: string | null
+          committed_at?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "import_batch_runs_sheet_run_id_fkey"
+            columns: ["sheet_run_id"]
+            isOneToOne: false
+            referencedRelation: "import_sheet_runs"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      claim_import_sheet: {
+        Args: {
+          p_sheet_run_id: string
+          p_lease_token: string
+          p_lease_seconds?: number
+        }
+        Returns: {
+          id: string
+          job_id: string
+          import_log_id: string
+          sheet_name: string
+          sheet_index: number
+          status: string
+          total_rows: number
+          next_row: number
+          last_committed_row: number
+          rows_read: number
+          rows_accepted: number
+          rows_rejected: number
+          rows_unconfirmed: number
+          new_employees: number
+          updated_employees: number
+          conflicts_written: number
+          errors: Json
+          warnings: Json
+          lease_token: string | null
+          lease_expires_at: string | null
+          error_message: string | null
+          created_at: string
+          started_at: string | null
+          completed_at: string | null
+          updated_at: string
+        }[]
+      }
       assistant_run_query: {
         Args: {
           p_query: string
