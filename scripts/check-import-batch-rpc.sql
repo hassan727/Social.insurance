@@ -1,6 +1,6 @@
 BEGIN;
-\i supabase/migrations/20261227000001_import_lifecycle.sql
-\i supabase/migrations/20261227000002_commit_import_batch.sql
+-- migrations loaded by scripts/check-import-batch-rpc.sh (BEGIN/COMMIT stripped)
+-- migrations loaded by scripts/check-import-batch-rpc.sh (BEGIN/COMMIT stripped)
 
 DO $$
 DECLARE
