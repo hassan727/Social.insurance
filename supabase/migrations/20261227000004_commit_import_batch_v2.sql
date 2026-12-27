@@ -55,6 +55,8 @@ DECLARE
     v_conflicted integer := 0;
     v_rows_stored integer := 0;
     v_stored_rows uuid[] := '{}'::uuid[];
+    v_stored_positions jsonb := '{}'::jsonb;
+    v_review_rows bigint[] := '{}'::bigint[];
 
     v_rc        integer;
     v_ins       boolean;
@@ -175,8 +177,16 @@ BEGIN
     IF v_run.lease_token IS DISTINCT FROM p_lease_token THEN
         RAISE EXCEPTION 'commit_import_batch: lease token does not own sheet run %', p_sheet_run_id;
     END IF;
-    IF v_run.lease_expires_at IS NULL OR v_run.lease_expires_at < now() THEN
+    -- now() is the transaction start; a long batch must be judged against the real
+    -- clock, otherwise an expired lease looks valid for the whole transaction.
+    IF v_run.lease_expires_at IS NULL OR v_run.lease_expires_at < clock_timestamp() THEN
         RAISE EXCEPTION 'commit_import_batch: lease on sheet run % has expired', p_sheet_run_id;
+    END IF;
+
+    -- Only a run that is being worked may receive a batch. A completed or failed
+    -- run with a live lease would otherwise accept writes it should not.
+    IF v_run.status NOT IN ('processing') THEN
+        RAISE EXCEPTION 'commit_import_batch: sheet run % is in state % and cannot take a batch', p_sheet_run_id, v_run.status;
     END IF;
 
     -- ------------------------------------------------------------ range checks
@@ -586,10 +596,18 @@ BEGIN
                 ELSE
                     -- xmax = 0 marks a real insert; anything else came from the
                     -- conflict branch, and ROW_COUNT alone cannot tell them apart.
+                    -- A conflict on row_key must update the record only while it still
+                    -- belongs to the same source row. Swapping source_row_id would
+                    -- silently move another row's identity, so that case is refused.
                     EXECUTE format(
-                        'INSERT INTO public.%I (%s) VALUES (%s) ON CONFLICT (row_key) DO UPDATE SET %s RETURNING (xmax = 0)',
-                        v_tbl, v_cols, v_vals, v_sets
+                        'INSERT INTO public.%I (%s) VALUES (%s) ON CONFLICT (row_key) DO UPDATE SET %s '
+                        'WHERE public.%I.source_row_id IS NULL OR public.%I.source_row_id = EXCLUDED.source_row_id '
+                        'RETURNING (xmax = 0)',
+                        v_tbl, v_cols, v_vals, v_sets, v_tbl, v_tbl
                     ) USING v_op_eff INTO v_ins;
+                    IF v_ins IS NULL THEN
+                        RAISE EXCEPTION 'commit_import_batch: row_key of % belongs to another source row (op %)', v_tbl, v_i;
+                    END IF;
                     IF v_ins IS TRUE THEN v_inserted := v_inserted + 1;
                     ELSE v_updated := v_updated + 1;
                     END IF;
@@ -620,12 +638,24 @@ BEGIN
                 WHERE sheet_run_id IS NOT NULL AND source_row_index IS NOT NULL
             DO UPDATE
             SET cells = EXCLUDED.cells
+            WHERE exact_sheets.src_row.source_row_id = EXCLUDED.source_row_id
+              AND exact_sheets.src_row.tab_id = EXCLUDED.tab_id
+              AND exact_sheets.src_row.row_number = EXCLUDED.row_number
             RETURNING source_row_id, id INTO v_src_row, v_row_id;
+            IF v_src_row IS NULL THEN
+                RAISE EXCEPTION 'commit_import_batch: source row position % already holds a different row (op %)',
+                    v_op ->> 'source_row_index', v_i;
+            END IF;
 
             IF v_ref IS NOT NULL THEN
                 v_refs := jsonb_set(v_refs, ARRAY[v_ref], to_jsonb(v_src_row::text));
             END IF;
             -- A row is counted once, whatever the plan sends for it.
+            IF v_stored_positions ? v_src_row::text
+               AND (v_stored_positions ->> v_src_row::text) <> (v_op ->> 'source_row_index') THEN
+                RAISE EXCEPTION 'commit_import_batch: source row % appears at two positions (op %)', v_src_row, v_i;
+            END IF;
+            v_stored_positions := jsonb_set(v_stored_positions, ARRAY[v_src_row::text], to_jsonb(v_op ->> 'source_row_index'));
             IF NOT (v_src_row = ANY (v_stored_rows)) THEN
                 v_stored_rows := v_stored_rows || v_src_row;
             END IF;
@@ -712,7 +742,23 @@ BEGIN
                 run_id = EXCLUDED.run_id,
                 person_id = EXCLUDED.person_id,
                 employee_account_id = EXCLUDED.employee_account_id;
-            v_review := v_review + 1;
+            -- Same protection as link.store: a review entry may name no person, but
+            -- never a person that does not exist or an account of someone else.
+            IF (v_op ->> 'person_id') IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM public.persons WHERE id = (v_op ->> 'person_id')::uuid) THEN
+                RAISE EXCEPTION 'commit_import_batch: review.enqueue names an unknown person (op %)', v_i;
+            END IF;
+            IF (v_op ->> 'employee_account_id') IS NOT NULL
+               AND NOT EXISTS (
+                   SELECT 1 FROM public.employee_accounts
+                   WHERE id = (v_op ->> 'employee_account_id')::uuid
+                     AND person_id = (v_op ->> 'person_id')::uuid
+               ) THEN
+                RAISE EXCEPTION 'commit_import_batch: review.enqueue account does not belong to that person (op %)', v_i;
+            END IF;
+            IF NOT (v_row_id = ANY (v_review_rows)) THEN
+                v_review_rows := v_review_rows || v_row_id;
+            END IF;
 
         ELSE
             RAISE EXCEPTION 'commit_import_batch: unknown operation type % (op %)', v_type, v_i;
@@ -726,6 +772,8 @@ BEGIN
     -- plan does not store is unconfirmed, not rejected: this function has no
     -- rejection path yet, so rows_rejected stays 0 by construction.
     v_rows_stored := COALESCE(array_length(v_stored_rows, 1), 0);
+    -- The link and review counters describe rows, not operations.
+    v_review := COALESCE(array_length(v_review_rows, 1), 0);
     v_unconfirmed := GREATEST(v_read - v_rows_stored, 0);
 
     UPDATE public.import_batch_runs
