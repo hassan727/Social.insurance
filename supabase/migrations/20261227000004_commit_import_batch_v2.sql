@@ -533,10 +533,10 @@ BEGIN
             SELECT
                 string_agg(format('%I', c.column_name), ', ' ORDER BY c.ordinal_position),
                 string_agg(
-                    format('($1 ->> %L)::%s', c.column_name, format_type(a.atttypid, a.atttypmod)),
+                    format('(NULLIF($1 ->> %L, %L))::%s', c.column_name, '', format_type(a.atttypid, a.atttypmod)),
                     ', ' ORDER BY c.ordinal_position),
                 string_agg(
-                    format('%I = ($1 ->> %L)::%s', c.column_name, c.column_name,
+                    format('%I = (NULLIF($1 ->> %L, %L))::%s', c.column_name, c.column_name, '',
                            format_type(a.atttypid, a.atttypmod)),
                     ', ' ORDER BY c.ordinal_position)
             INTO v_cols, v_vals, v_sets
