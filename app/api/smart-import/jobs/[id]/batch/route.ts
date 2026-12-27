@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { randomUUID } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 import { supabaseService } from '@/lib/supabaseServer';
-import { importSheet } from '@/lib/smartImportService';
+import { buildImportPlan } from '@/lib/importPlanBuilder';
 import { readImportWorkbook } from '@/lib/workbookRead';
 import { IMPORT_BUCKET, MAX_IMPORT_BYTES } from '@/lib/uploadedFile';
 
@@ -10,11 +10,17 @@ export const maxDuration = 300;
 /**
  * Run ONE batch of one tab.
  *
- * The request claims the sheet, processes a bounded window of rows, records the
- * batch and advances the sheet's committed cursor. Everything a request needs to
- * finish lives in Postgres, so a request that dies at the platform ceiling leaves
- * the cursor where the last committed batch ended and the next request continues
- * from there — the failure the old path could not survive (2026-12-27).
+ * The request does four things and only four things:
+ *   1. proves the sheet belongs to this job, and that the file is the one the job
+ *      was created for (SHA-256);
+ *   2. claims the sheet for the duration of the request;
+ *   3. builds a write plan for a bounded window of rows;
+ *   4. hands that plan to commit_import_batch, which writes the data, records the
+ *      batch, advances the cursor and releases the lease in ONE transaction.
+ *
+ * It never writes data, never writes a batch record and never moves the cursor
+ * itself. A request killed at the platform ceiling therefore leaves the cursor
+ * exactly where the last committed batch ended.
  *
  * BATCH_ROWS is deliberately small: the slowest tab measured (Bank ACC., 11 rows/s)
  * needs ~36s for 400 rows, and the workbook is re-read on every request.
@@ -30,26 +36,81 @@ type SheetRun = {
   total_rows: number;
   next_row: number;
   last_committed_row: number;
-  rows_read: number;
-  rows_accepted: number;
-  rows_rejected: number;
-  rows_unconfirmed: number;
-  new_employees: number;
-  updated_employees: number;
-  conflicts_written: number;
-  errors: string[] | null;
-  warnings: string[] | null;
+};
+
+type ImportJob = {
+  id: string;
+  account_id: number;
+  storage_path: string;
+  file_sha256: string;
+  source_type: string | null;
+  period_year: number | null;
+  period_month: number | null;
+  approvals: Record<string, number> | null;
 };
 
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id: jobId } = await ctx.params;
+
+  let sheetRunId: string | null = null;
+  let leaseToken: string | null = null;
+  let claimed = false;
+
   try {
-    const body = (await request.json()) as { sheet_run_id?: string };
-    const sheetRunId = body.sheet_run_id;
+    const body = (await request.json()) as { sheet_run_id?: string; batch_id?: string };
+    sheetRunId = body.sheet_run_id ?? null;
     if (!sheetRunId) return NextResponse.json({ error: 'sheet_run_id مطلوب' }, { status: 400 });
 
-    const leaseToken = randomUUID();
-    const { data: claimed, error: claimError } = await supabaseService.rpc('claim_import_sheet', {
+    // The client keeps its batch id across retries, so a retry after a lost
+    // response replays instead of writing a second time.
+    const batchId = body.batch_id && /^[0-9a-f-]{36}$/i.test(body.batch_id) ? body.batch_id : randomUUID();
+
+    // ---- 1. the sheet must belong to this job BEFORE anything is claimed.
+    const { data: sheetRow, error: sheetError } = await supabaseService
+      .from('import_sheet_runs')
+      .select('*')
+      .eq('id', sheetRunId)
+      .single();
+    if (sheetError || !sheetRow) {
+      return NextResponse.json({ error: 'الورقة غير موجودة' }, { status: 404 });
+    }
+    const sheet = sheetRow as unknown as SheetRun;
+    if (sheet.job_id !== jobId) {
+      return NextResponse.json({ error: 'الورقة لا تنتمي لهذه العملية' }, { status: 400 });
+    }
+
+    const { data: jobRow, error: jobError } = await supabaseService
+      .from('import_jobs')
+      .select('*')
+      .eq('id', jobId)
+      .single();
+    if (jobError || !jobRow) {
+      return NextResponse.json({ error: 'العملية غير موجودة' }, { status: 404 });
+    }
+    const job = jobRow as unknown as ImportJob;
+
+    // ---- 2. the file must be the one this job was created for.
+    const { data: blob, error: dlError } = await supabaseService.storage
+      .from(IMPORT_BUCKET)
+      .download(job.storage_path);
+    if (dlError || !blob) {
+      return NextResponse.json({ error: 'تعذر قراءة الملف المرفوع من المخزن' }, { status: 400 });
+    }
+    const buffer = Buffer.from(await blob.arrayBuffer());
+    if (buffer.length > MAX_IMPORT_BYTES) {
+      return NextResponse.json({ error: 'حجم الملف يتجاوز الحد الأقصى' }, { status: 400 });
+    }
+    const sha = createHash('sha256').update(buffer).digest('hex');
+    if (job.file_sha256 && sha !== job.file_sha256) {
+      return NextResponse.json(
+        { error: 'الملف المرفوع لا يطابق الملف الذي بدأت به العملية' },
+        { status: 409 },
+      );
+    }
+
+    // ---- 3. claim the sheet for this request only.
+    leaseToken = randomUUID();
+    const { data: claimData, error: claimError } = await supabaseService.rpc('claim_import_sheet', {
       p_sheet_run_id: sheetRunId,
       p_lease_token: leaseToken,
       p_lease_seconds: 240,
@@ -57,187 +118,185 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     if (claimError) {
       return NextResponse.json({ error: `تعذر حجز الورقة: ${claimError.message}` }, { status: 500 });
     }
-    const run = (Array.isArray(claimed) ? claimed[0] : claimed) as SheetRun | null;
+    const run = (Array.isArray(claimData) ? claimData[0] : claimData) as SheetRun | null;
     if (!run) {
-      const { data: current } = await supabaseService.from('import_sheet_runs').select('*').eq('id', sheetRunId).single();
+      const { data: current } = await supabaseService
+        .from('import_sheet_runs')
+        .select('*')
+        .eq('id', sheetRunId)
+        .single();
       return NextResponse.json(
         { error: 'الورقة محجوزة بطلب آخر أو منتهية', sheet: current ?? null },
         { status: 409 },
       );
     }
-    if (run.job_id !== jobId) {
-      return NextResponse.json({ error: 'الورقة لا تنتمي لهذه العملية' }, { status: 400 });
-    }
+    claimed = true;
 
-    const { data: job } = await supabaseService.from('import_jobs').select('*').eq('id', jobId).single();
-    if (!job) return NextResponse.json({ error: 'العملية غير موجودة' }, { status: 404 });
-
-    // The file lives in the private bucket; each request re-reads the rows it owns.
-    const { data: blob, error: dlError } = await supabaseService.storage.from(IMPORT_BUCKET).download(job.storage_path as string);
-    if (dlError || !blob) {
-      await failBatch(sheetRunId, run, `تعذر قراءة الملف المرفوع: ${dlError?.message || ''}`);
-      return NextResponse.json({ error: 'تعذر قراءة الملف المرفوع من المخزن' }, { status: 400 });
-    }
-    const buffer = Buffer.from(await blob.arrayBuffer());
-    if (buffer.length > MAX_IMPORT_BYTES) {
-      await failBatch(sheetRunId, run, 'حجم الملف يتجاوز الحد الأقصى');
-      return NextResponse.json({ error: 'حجم الملف يتجاوز الحد الأقصى' }, { status: 400 });
-    }
+    // ---- 4. read the window this batch owns.
     const read = readImportWorkbook(buffer);
     if (!read.ok) {
-      await failBatch(sheetRunId, run, read.error);
+      await failBatch(sheetRunId, leaseToken, read.error);
       return NextResponse.json({ error: read.error }, { status: 400 });
     }
     if (!read.workbook.Sheets[run.sheet_name]) {
-      await failBatch(sheetRunId, run, `الورقة "${run.sheet_name}" غير موجودة في الملف`);
-      return NextResponse.json({ error: `الورقة "${run.sheet_name}" غير موجودة في الملف` }, { status: 400 });
+      const message = `الورقة "${run.sheet_name}" غير موجودة في الملف`;
+      await failBatch(sheetRunId, leaseToken, message);
+      return NextResponse.json({ error: message }, { status: 400 });
+    }
+
+    // The exact-copy tab for this run lives in another schema, which the generated
+    // types do not cover; the query is narrowed here instead.
+    const exactDb = supabaseService as unknown as {
+      from: (table: string) => {
+        select: (columns: string) => {
+          eq: (column: string, value: unknown) => { maybeSingle: () => PromiseLike<{ data: unknown; error: unknown }> };
+        };
+      };
+    };
+    const { data: tabRow } = await exactDb
+      .from('exact_sheets.src_tab')
+      .select('id')
+      .eq('sheet_run_id', sheetRunId)
+      .maybeSingle();
+    const tabId = (tabRow as { id?: number } | null)?.id;
+    if (!tabId) {
+      const message = 'نسخة الورقة الحرفية غير مهيأة لهذه التشغيلة';
+      await failBatch(sheetRunId, leaseToken, message);
+      return NextResponse.json({ error: message }, { status: 409 });
     }
 
     const startRow = Number(run.next_row) || 0;
-    const endRow = startRow + Math.max(1, BATCH_ROWS);
-    const approvals = (job.approvals || {}) as Record<string, number>;
-    const overrides = new Map<string, number>(Object.entries(approvals).map(([nid, acc]) => [nid, Number(acc)]));
+    // A batch may never read past the sheet, and never past its own declared size.
+    const total = Number(run.total_rows) || 0;
+    const hardEnd = total > 0 ? total : startRow + BATCH_ROWS;
+    const endRow = Math.min(startRow + BATCH_ROWS, hardEnd);
 
     const { data: accountRow } = await supabaseService
       .from('company_accounts')
-      .select('account_code, aliases')
-      .eq('id', job.account_id as number)
+      .select('account_code')
+      .eq('id', job.account_id)
       .single();
-    const companyAccount =
-      (accountRow?.aliases || []).find((a: string) => /^[A-Za-z]\.[A-Za-z]/.test(a.trim())) ||
-      accountRow?.account_code ||
-      String(job.account_id);
+    const accountCode = (accountRow as { account_code?: string } | null)?.account_code ?? String(job.account_id);
 
-    const result = await importSheet(
-      companyAccount,
-      run.sheet_name,
-      read.workbook,
-      run.import_log_id,
-      job.account_id as number,
-      overrides.size > 0 ? overrides : undefined,
-      {
-        rowWindow: { start: startRow, end: endRow },
-        sourceType: (job.source_type as never) ?? null,
-        periodYear: (job.period_year as number | null) ?? null,
-        periodMonth: (job.period_month as number | null) ?? null,
-      },
-    );
-
-    const window = result.window ?? { start: startRow, end: startRow, done: true };
-    const done = window.done === true;
-    const batchNumber = await nextBatchNumber(sheetRunId);
-
-    await supabaseService.from('import_batch_runs').insert({
-      sheet_run_id: sheetRunId,
-      batch_number: batchNumber,
-      start_row: window.start,
-      end_row: window.end,
-      status: 'committed',
-      rows_read: result.total_rows === 0 ? 0 : window.end - window.start,
-      rows_accepted: result.new_employees + result.updated_employees,
-      rows_rejected: result.skipped_rows,
-      write_summary: {
-        new_employees: result.new_employees,
-        updated_employees: result.updated_employees,
-        monthly_rows_written: result.monthly_rows_written ?? 0,
-      },
-      started_at: new Date().toISOString(),
-      committed_at: new Date().toISOString(),
+    const built = await buildImportPlan({
+      workbook: read.workbook,
+      sheetName: run.sheet_name,
+      window: { start: startRow, end: endRow },
+      accountId: job.account_id,
+      importLogId: run.import_log_id,
+      kind: kindOf(job.source_type, run.sheet_name),
+      periodYear: job.period_year,
+      periodMonth: job.period_month,
+      sourceType: job.source_type,
+      tabId,
+      headerMap: {},
     });
 
-    const mergedErrors = [...(run.errors || []), ...result.errors].slice(-200);
-    const mergedWarnings = [...(run.warnings || []), ...(result.warnings || [])].slice(-200);
-    const accepted = Number(run.rows_accepted) + result.new_employees + result.updated_employees;
-    const rejected = Number(run.rows_rejected) + result.skipped_rows;
-    const status = done
-      ? result.success
-        ? result.partial || result.skipped_rows > 0
-          ? 'completed_with_errors'
-          : 'completed'
-        : 'failed'
-      : 'processing';
+    // ---- 5. the only write: one transaction, the whole plan or nothing.
+    const rpc = supabaseService.rpc.bind(supabaseService) as unknown as (
+      fn: string,
+      args: Record<string, unknown>,
+    ) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
+    const { data: committed, error: commitError } = await rpc('commit_import_batch', {
+      p_sheet_run_id: sheetRunId,
+      p_lease_token: leaseToken,
+      p_batch_id: batchId,
+      p_start_row: startRow,
+      p_end_row: endRow,
+      p_plan: built.plan,
+    });
+    if (commitError) {
+      // The transaction rolled back: the cursor and the lease are untouched, so the
+      // next request continues from the same row. The batch is marked failed, but
+      // only if this request still owns the lease.
+      await failBatch(sheetRunId, leaseToken, commitError.message);
+      return NextResponse.json({ error: `تعذر تثبيت الدفعة: ${commitError.message}` }, { status: 500 });
+    }
 
-    await supabaseService
-      .from('import_sheet_runs')
-      .update({
-        status,
-        total_rows: result.total_rows,
-        next_row: done ? window.end : window.end,
-        last_committed_row: Math.max(Number(run.last_committed_row), window.end - 1),
-        rows_read: Number(run.rows_read) + (window.end - window.start),
-        rows_accepted: accepted,
-        rows_rejected: rejected,
-        rows_unconfirmed: Number(run.rows_unconfirmed) + (result.monthly_rows_unconfirmed ?? 0),
-        new_employees: Number(run.new_employees) + result.new_employees,
-        updated_employees: Number(run.updated_employees) + result.updated_employees,
-        conflicts_written: Number(run.conflicts_written) + (result.conflicts_written ?? 0),
-        errors: mergedErrors,
-        warnings: mergedWarnings,
-        lease_token: null,
-        lease_expires_at: null,
-        completed_at: done ? new Date().toISOString() : null,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', sheetRunId);
+    const after = (Array.isArray(committed) ? committed[0] : committed) as SheetRun | null;
+    const done = built.done || (after ? Number(after.last_committed_row) + 1 >= Math.max(total, 1) : false);
 
     if (done) await advanceJob(jobId);
 
     return NextResponse.json({
       done,
+      batch_id: batchId,
       sheet: run.sheet_name,
-      start_row: window.start,
-      end_row: window.end,
-      total_rows: result.total_rows,
-      next_row: window.end,
-      new_employees: result.new_employees,
-      updated_employees: result.updated_employees,
-      skipped_rows: result.skipped_rows,
-      errors: result.errors.slice(0, 20),
-      warnings: (result.warnings || []).slice(0, 20),
+      account: accountCode,
+      start_row: startRow,
+      end_row: endRow,
+      next_row: after ? Number(after.next_row) : endRow,
+      total_rows: total,
+      rows_read: built.rowsRead,
+      warnings: built.warnings.slice(0, 20),
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'حدث خطأ أثناء تنفيذ الدفعة';
     console.error('Import batch error:', err);
+    if (claimed && sheetRunId && leaseToken) {
+      await failBatch(sheetRunId, leaseToken, message);
+    }
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
-async function failBatch(sheetRunId: string, run: SheetRun, message: string) {
+/** Which destination table this sheet feeds. */
+function kindOf(sourceType: string | null, sheetName: string): 'payroll' | 'insurance' | 'incoming' | 'resignation' {
+  const name = sheetName.toLowerCase();
+  if (sourceType === 'incoming_insurance' || name.includes('وارد')) return 'incoming';
+  if (sourceType === 'resignation' || name.includes('استقال')) return 'resignation';
+  if (sourceType === 'insurance' || name.includes('تأمين')) return 'insurance';
+  return 'payroll';
+}
+
+/**
+ * Marks the batch failed and releases the lease, but only while this request still
+ * owns the lease: a request that lost its lease must never clear another's.
+ */
+async function failBatch(sheetRunId: string, leaseToken: string, message: string) {
+  const { data } = await supabaseService
+    .from('import_sheet_runs')
+    .select('lease_token, errors')
+    .eq('id', sheetRunId)
+    .single();
+  const current = data as { lease_token?: string | null; errors?: string[] | null } | null;
+  if (!current || current.lease_token !== leaseToken) return;
+
   await supabaseService
     .from('import_sheet_runs')
     .update({
       status: 'failed',
-      error_message: message,
       lease_token: null,
       lease_expires_at: null,
       updated_at: new Date().toISOString(),
-      errors: [...(run.errors || []), message].slice(-200),
+      errors: [...(current.errors || []), message].slice(-200),
     })
-    .eq('id', sheetRunId);
-}
-
-async function nextBatchNumber(sheetRunId: string): Promise<number> {
-  const { count } = await supabaseService
-    .from('import_batch_runs')
-    .select('id', { count: 'exact', head: true })
-    .eq('sheet_run_id', sheetRunId);
-  return Number(count ?? 0) + 1;
+    .eq('id', sheetRunId)
+    .eq('lease_token', leaseToken);
 }
 
 /** A sheet finishing is what advances the job; the job closes when every sheet has. */
 async function advanceJob(jobId: string) {
-  const { data: sheets } = await supabaseService.from('import_sheet_runs').select('status').eq('job_id', jobId);
-  const all = sheets || [];
+  const { data: sheets } = await supabaseService
+    .from('import_sheet_runs')
+    .select('status')
+    .eq('job_id', jobId);
+  const all = (sheets ?? []) as Array<{ status: string }>;
   const done = all.filter((s) => ['completed', 'completed_with_errors', 'failed'].includes(String(s.status)));
   const failed = all.filter((s) => s.status === 'failed');
   const completedSheets = all.filter((s) => s.status === 'completed' || s.status === 'completed_with_errors');
   const finished = done.length === all.length && all.length > 0;
+
   await supabaseService
     .from('import_jobs')
     .update({
       completed_sheets: completedSheets.length,
       failed_sheets: failed.length,
-      status: finished ? (failed.length > 0 || completedSheets.length < all.length ? 'completed_with_errors' : 'completed') : 'processing',
+      status: finished
+        ? failed.length > 0 || completedSheets.length < all.length
+          ? 'completed_with_errors'
+          : 'completed'
+        : 'processing',
       completed_at: finished ? new Date().toISOString() : null,
       updated_at: new Date().toISOString(),
     })
