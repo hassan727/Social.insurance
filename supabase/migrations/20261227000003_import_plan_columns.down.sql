@@ -169,9 +169,7 @@ ALTER TABLE exact_sheets.src_row
 
 
 -- Restore the legacy one-version-per-file/tab constraint.
-ALTER TABLE exact_sheets.src_tab
-    DROP INDEX IF EXISTS uq_exact_src_tab_sheet_run;
-
+DROP INDEX IF EXISTS exact_sheets.uq_exact_src_tab_sheet_run;
 DROP INDEX IF EXISTS exact_sheets.idx_exact_src_tab_file_tab;
 
 ALTER TABLE exact_sheets.src_tab
