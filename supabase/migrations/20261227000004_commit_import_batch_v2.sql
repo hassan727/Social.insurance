@@ -37,6 +37,8 @@ DECLARE
     v_n        integer;
     v_type     text;
     v_ref      text;
+    v_op_eff   jsonb;
+    v_key      text;
     v_refs     jsonb := '{}'::jsonb;
     v_hash     text;
 
@@ -52,6 +54,7 @@ DECLARE
     v_review     integer := 0;
     v_conflicted integer := 0;
     v_rows_stored integer := 0;
+    v_stored_rows uuid[] := '{}'::uuid[];
 
     v_rc        integer;
     v_ins       boolean;
@@ -139,6 +142,12 @@ BEGIN
     IF FOUND THEN
         IF v_batch.sheet_run_id <> p_sheet_run_id THEN
             RAISE EXCEPTION 'commit_import_batch: batch % belongs to another sheet run', p_batch_id;
+        END IF;
+        -- A committed batch always carries the hash of the plan that wrote it. A
+        -- missing hash means the record cannot prove which plan ran, so the replay
+        -- is refused rather than trusted.
+        IF v_batch.status = 'committed' AND v_batch.plan_hash IS NULL THEN
+            RAISE EXCEPTION 'commit_import_batch: batch % has no plan hash', p_batch_id;
         END IF;
         IF v_batch.plan_hash IS NOT NULL AND v_batch.plan_hash <> v_hash THEN
             RAISE EXCEPTION 'commit_import_batch: batch % was committed with a different plan', p_batch_id;
@@ -243,13 +252,17 @@ BEGIN
                   AND account_id IS NOT DISTINCT FROM (v_op ->> 'account_id')::integer
                   AND is_current
             ) THEN
-                -- Supersede the previous current value of the same kind.
-                UPDATE public.person_identifiers
-                SET is_current = false, valid_to = now()
-                WHERE person_id = v_person
-                  AND kind = v_op ->> 'kind'
-                  AND account_id IS NOT DISTINCT FROM (v_op ->> 'account_id')::integer
-                  AND is_current;
+                -- Only a value that becomes current may supersede the previous one:
+                -- writing a historical value must never leave the person with no
+                -- current identifier at all.
+                IF COALESCE((v_op ->> 'is_current')::boolean, true) THEN
+                    UPDATE public.person_identifiers
+                    SET is_current = false, valid_to = now()
+                    WHERE person_id = v_person
+                      AND kind = v_op ->> 'kind'
+                      AND account_id IS NOT DISTINCT FROM (v_op ->> 'account_id')::integer
+                      AND is_current;
+                END IF;
 
                 INSERT INTO public.person_identifiers (
                     person_id, kind, value, account_id, is_current, reason, recorded_by
@@ -297,20 +310,40 @@ BEGIN
                     END IF;
                     v_seq := public.next_number('ACC:' || v_account_id);
                     v_operating := v_acc_code || '-' || lpad(v_seq::text, 6, '0');
-                    INSERT INTO public.person_account_numbers (person_id, account_id, seq, operating_no)
-                    VALUES (v_person, v_account_id, v_seq, v_operating);
+                    BEGIN
+                        INSERT INTO public.person_account_numbers (person_id, account_id, seq, operating_no)
+                        VALUES (v_person, v_account_id, v_seq, v_operating);
+                    EXCEPTION WHEN unique_violation THEN
+                        -- Another request allocated the number for this person and
+                        -- account first: keep its number, never a second one.
+                        SELECT operating_no INTO v_operating
+                        FROM public.person_account_numbers
+                        WHERE person_id = v_person AND account_id = v_account_id;
+                        IF v_operating IS NULL THEN RAISE; END IF;
+                    END;
                 END IF;
 
-                INSERT INTO public.employee_accounts (
-                    person_id, account_id, operating_no, operating_assigned_at,
-                    relationship_status, source_table
-                ) VALUES (
-                    v_person, v_account_id, v_operating, now(),
-                    COALESCE(v_op ->> 'relationship_status', 'historical_unverified'),
-                    'import_batch'
-                )
-                RETURNING id INTO v_account;
-                v_inserted := v_inserted + 1;
+                -- A concurrent import may have created the same account between the
+                -- read above and this insert. The unique constraint is the real guard;
+                -- losing that race means the row exists, so the plan continues with it.
+                BEGIN
+                    INSERT INTO public.employee_accounts (
+                        person_id, account_id, operating_no, operating_assigned_at,
+                        relationship_status, source_table
+                    ) VALUES (
+                        v_person, v_account_id, v_operating, now(),
+                        COALESCE(v_op ->> 'relationship_status', 'historical_unverified'),
+                        'import_batch'
+                    )
+                    RETURNING id INTO v_account;
+                    v_inserted := v_inserted + 1;
+                EXCEPTION WHEN unique_violation THEN
+                    SELECT id INTO v_account
+                    FROM public.employee_accounts
+                    WHERE person_id = v_person AND account_id = v_account_id;
+                    IF v_account IS NULL THEN RAISE; END IF;
+                    v_unchanged := v_unchanged + 1;
+                END;
             ELSE
                 v_unchanged := v_unchanged + 1;
             END IF;
@@ -338,13 +371,21 @@ BEGIN
             WHERE employee_account_id = v_account AND person_id = v_person;
 
             IF v_legacy IS NULL THEN
-                INSERT INTO public.legacy_employee_mapping (
-                    legacy_employee_id, employee_account_id, person_id, mapping_status, mapping_reason, mapped_at
-                ) VALUES (
-                    gen_random_uuid(), v_account, v_person, 'mapped', v_op ->> 'mapping_reason', now()
-                )
-                RETURNING legacy_employee_id INTO v_legacy;
-                v_inserted := v_inserted + 1;
+                BEGIN
+                    INSERT INTO public.legacy_employee_mapping (
+                        legacy_employee_id, employee_account_id, person_id, mapping_status, mapping_reason, mapped_at
+                    ) VALUES (
+                        gen_random_uuid(), v_account, v_person, 'mapped', v_op ->> 'mapping_reason', now()
+                    )
+                    RETURNING legacy_employee_id INTO v_legacy;
+                    v_inserted := v_inserted + 1;
+                EXCEPTION WHEN unique_violation THEN
+                    SELECT legacy_employee_id INTO v_legacy
+                    FROM public.legacy_employee_mapping
+                    WHERE employee_account_id = v_account AND person_id = v_person;
+                    IF v_legacy IS NULL THEN RAISE; END IF;
+                    v_unchanged := v_unchanged + 1;
+                END;
             ELSE
                 v_unchanged := v_unchanged + 1;
             END IF;
@@ -366,6 +407,13 @@ BEGIN
             IF v_account IS NULL OR v_legacy IS NULL THEN
                 RAISE EXCEPTION 'commit_import_batch: profile.upsert needs account and legacy mapping (op %)', v_i;
             END IF;
+            -- The two ids must belong together; holding both proves nothing.
+            IF NOT EXISTS (
+                SELECT 1 FROM public.legacy_employee_mapping
+                WHERE legacy_employee_id = v_legacy AND employee_account_id = v_account
+            ) THEN
+                RAISE EXCEPTION 'commit_import_batch: legacy mapping % does not belong to account %', v_legacy, v_account;
+            END IF;
 
             INSERT INTO public.employee_account_profiles (
                 employee_account_id, legacy_employee_id, employee_code, employee_name,
@@ -384,22 +432,26 @@ BEGIN
                 v_op ->> 'last_import_id',
                 COALESCE(v_op -> 'legacy_row', '{}'::jsonb)
             )
+            -- Partial update: a column the plan does not carry keeps its stored
+            -- value, so a sheet without a phone column cannot erase the phone. A
+            -- column the plan carries as an empty string becomes NULL, which is the
+            -- engine's way of saying "the source has nothing here".
             ON CONFLICT (employee_account_id) DO UPDATE SET
-                employee_code = EXCLUDED.employee_code,
-                employee_name = EXCLUDED.employee_name,
-                current_status = EXCLUDED.current_status,
-                current_job_title = EXCLUDED.current_job_title,
-                current_region = EXCLUDED.current_region,
-                current_department = EXCLUDED.current_department,
-                insurance_number = EXCLUDED.insurance_number,
-                insurance_status = EXCLUDED.insurance_status,
-                insurance_salary = EXCLUDED.insurance_salary,
-                insurance_job_title = EXCLUDED.insurance_job_title,
-                hire_date = EXCLUDED.hire_date,
-                phone_number = EXCLUDED.phone_number,
-                address = EXCLUDED.address,
-                last_import_id = EXCLUDED.last_import_id,
-                legacy_row = EXCLUDED.legacy_row
+                employee_code = CASE WHEN v_op ? 'employee_code' THEN EXCLUDED.employee_code ELSE employee_account_profiles.employee_code END,
+                employee_name = CASE WHEN v_op ? 'employee_name' THEN EXCLUDED.employee_name ELSE employee_account_profiles.employee_name END,
+                current_status = CASE WHEN v_op ? 'current_status' THEN EXCLUDED.current_status ELSE employee_account_profiles.current_status END,
+                current_job_title = CASE WHEN v_op ? 'current_job_title' THEN EXCLUDED.current_job_title ELSE employee_account_profiles.current_job_title END,
+                current_region = CASE WHEN v_op ? 'current_region' THEN EXCLUDED.current_region ELSE employee_account_profiles.current_region END,
+                current_department = CASE WHEN v_op ? 'current_department' THEN EXCLUDED.current_department ELSE employee_account_profiles.current_department END,
+                insurance_number = CASE WHEN v_op ? 'insurance_number' THEN EXCLUDED.insurance_number ELSE employee_account_profiles.insurance_number END,
+                insurance_status = CASE WHEN v_op ? 'insurance_status' THEN EXCLUDED.insurance_status ELSE employee_account_profiles.insurance_status END,
+                insurance_salary = CASE WHEN v_op ? 'insurance_salary' THEN EXCLUDED.insurance_salary ELSE employee_account_profiles.insurance_salary END,
+                insurance_job_title = CASE WHEN v_op ? 'insurance_job_title' THEN EXCLUDED.insurance_job_title ELSE employee_account_profiles.insurance_job_title END,
+                hire_date = CASE WHEN v_op ? 'hire_date' THEN EXCLUDED.hire_date ELSE employee_account_profiles.hire_date END,
+                phone_number = CASE WHEN v_op ? 'phone_number' THEN EXCLUDED.phone_number ELSE employee_account_profiles.phone_number END,
+                address = CASE WHEN v_op ? 'address' THEN EXCLUDED.address ELSE employee_account_profiles.address END,
+                last_import_id = CASE WHEN v_op ? 'last_import_id' THEN EXCLUDED.last_import_id ELSE employee_account_profiles.last_import_id END,
+                legacy_row = CASE WHEN v_op ? 'legacy_row' THEN EXCLUDED.legacy_row ELSE employee_account_profiles.legacy_row END
             RETURNING (xmax = 0) INTO v_ins;
 
             IF v_ins THEN v_inserted := v_inserted + 1;
@@ -442,11 +494,29 @@ BEGIN
                 v_tbl := 'matching_conflicts'; v_whitelist := v_cols_conflict;
             END IF;
 
-            -- Resolve a referenced source row, when the operation has one.
+            -- Resolve a referenced source row, when the operation has one, and put
+            -- the resolved id into the payload: a plan may name the row by ref, and
+            -- the record must still carry the id the database actually created.
             v_src_row := COALESCE(
                 (v_op ->> 'source_row_id')::uuid,
                 (v_refs ->> (v_op ->> 'source_row_ref'))::uuid
             );
+            IF v_src_row IS NOT NULL THEN
+                v_op_eff := v_op || jsonb_build_object('source_row_id', v_src_row::text);
+            ELSE
+                v_op_eff := v_op;
+            END IF;
+
+            -- Every data key must be on the whitelist. Control keys are removed
+            -- first, so a typo in a column name is refused instead of ignored.
+            FOR v_key IN SELECT jsonb_object_keys(v_op_eff) LOOP
+                IF v_key IN ('op', 'ref', 'source_row_ref') THEN
+                    CONTINUE;
+                END IF;
+                IF NOT (v_key = ANY (v_whitelist)) THEN
+                    RAISE EXCEPTION 'commit_import_batch: column % is not allowed on % (op %)', v_key, v_type, v_i;
+                END IF;
+            END LOOP;
 
             -- Build the column list from the catalog, restricted to the whitelist
             -- and to the keys the operation actually carries.
@@ -468,7 +538,7 @@ BEGIN
               AND c.table_name = v_tbl
               AND c.is_generated = 'NEVER'
               AND c.column_name = ANY (v_whitelist)
-              AND v_op ? c.column_name;
+              AND v_op_eff ? c.column_name;
 
             IF v_cols IS NULL THEN
                 RAISE EXCEPTION 'commit_import_batch: % carries no writable column (op %)', v_type, v_i;
@@ -491,12 +561,11 @@ BEGIN
                 -- These tables deduplicate on a generated row_key, so the write is
                 -- a plain insert with the conflict target named explicitly.
                 EXECUTE format(
-                    'INSERT INTO public.%I (%s) VALUES (%s) ON CONFLICT (row_key) DO UPDATE SET %s',
+                    'INSERT INTO public.%I (%s) VALUES (%s) ON CONFLICT (row_key) DO UPDATE SET %s RETURNING (xmax = 0)',
                     v_tbl, v_cols, v_vals, v_sets
-                ) USING v_op;
-                GET DIAGNOSTICS v_rc = ROW_COUNT;
-                IF v_rc > 0 THEN v_inserted := v_inserted + 1;
-                ELSE v_unchanged := v_unchanged + 1;
+                ) USING v_op_eff INTO v_ins;
+                IF v_ins IS TRUE THEN v_inserted := v_inserted + 1;
+                ELSE v_updated := v_updated + 1;
                 END IF;
 
             ELSE
@@ -506,7 +575,7 @@ BEGIN
                     EXECUTE format(
                         'UPDATE public.%I SET %s WHERE source_row_id = $2',
                         v_tbl, v_sets
-                    ) USING v_op, v_src_row;
+                    ) USING v_op_eff, v_src_row;
                     GET DIAGNOSTICS v_rc = ROW_COUNT;
                 ELSE
                     v_rc := 0;
@@ -515,19 +584,25 @@ BEGIN
                 IF v_rc > 0 THEN
                     v_updated := v_updated + 1;
                 ELSE
+                    -- xmax = 0 marks a real insert; anything else came from the
+                    -- conflict branch, and ROW_COUNT alone cannot tell them apart.
                     EXECUTE format(
-                        'INSERT INTO public.%I (%s) VALUES (%s) ON CONFLICT (row_key) DO UPDATE SET %s',
+                        'INSERT INTO public.%I (%s) VALUES (%s) ON CONFLICT (row_key) DO UPDATE SET %s RETURNING (xmax = 0)',
                         v_tbl, v_cols, v_vals, v_sets
-                    ) USING v_op;
-                    GET DIAGNOSTICS v_rc = ROW_COUNT;
-                    IF v_rc > 0 THEN v_inserted := v_inserted + 1;
-                    ELSE v_unchanged := v_unchanged + 1;
+                    ) USING v_op_eff INTO v_ins;
+                    IF v_ins IS TRUE THEN v_inserted := v_inserted + 1;
+                    ELSE v_updated := v_updated + 1;
                     END IF;
                 END IF;
             END IF;
 
         -- ================================================== exact source rows
         ELSIF v_type = 'source_row.store' THEN
+            IF (v_op ->> 'source_row_index')::integer < p_start_row
+               OR (v_op ->> 'source_row_index')::integer > p_end_row THEN
+                RAISE EXCEPTION 'commit_import_batch: source row index % is outside the batch window % .. %',
+                    v_op ->> 'source_row_index', p_start_row, p_end_row;
+            END IF;
             INSERT INTO exact_sheets.src_row (
                 tab_id, row_number, cells, source_row_id, sheet_run_id, batch_id, source_row_index
             ) VALUES (
@@ -550,7 +625,10 @@ BEGIN
             IF v_ref IS NOT NULL THEN
                 v_refs := jsonb_set(v_refs, ARRAY[v_ref], to_jsonb(v_src_row::text));
             END IF;
-            v_rows_stored := v_rows_stored + 1;
+            -- A row is counted once, whatever the plan sends for it.
+            IF NOT (v_src_row = ANY (v_stored_rows)) THEN
+                v_stored_rows := v_stored_rows || v_src_row;
+            END IF;
 
         -- ======================================================= link a source row
         ELSIF v_type = 'link.store' THEN
@@ -558,9 +636,25 @@ BEGIN
                 (v_op ->> 'source_row_id')::uuid,
                 (v_refs ->> (v_op ->> 'source_row_ref'))::uuid
             );
-            SELECT id INTO v_row_id FROM exact_sheets.src_row WHERE source_row_id = v_src_row;
+            SELECT id INTO v_row_id
+            FROM exact_sheets.src_row
+            WHERE source_row_id = v_src_row AND sheet_run_id = p_sheet_run_id;
             IF v_row_id IS NULL THEN
-                RAISE EXCEPTION 'commit_import_batch: link.store for unknown source row (op %)', v_i;
+                RAISE EXCEPTION 'commit_import_batch: link.store row does not belong to this run (op %)', v_i;
+            END IF;
+            -- A link may be deliberately empty (unlinked), but it may never name a
+            -- person that does not exist or an account that belongs to someone else.
+            IF (v_op ->> 'person_id') IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM public.persons WHERE id = (v_op ->> 'person_id')::uuid) THEN
+                RAISE EXCEPTION 'commit_import_batch: link.store names an unknown person (op %)', v_i;
+            END IF;
+            IF (v_op ->> 'employee_account_id') IS NOT NULL
+               AND NOT EXISTS (
+                   SELECT 1 FROM public.employee_accounts
+                   WHERE id = (v_op ->> 'employee_account_id')::uuid
+                     AND person_id = (v_op ->> 'person_id')::uuid
+               ) THEN
+                RAISE EXCEPTION 'commit_import_batch: link.store account does not belong to that person (op %)', v_i;
             END IF;
 
             INSERT INTO exact_sheets.row_link (
@@ -595,9 +689,11 @@ BEGIN
                 (v_op ->> 'source_row_id')::uuid,
                 (v_refs ->> (v_op ->> 'source_row_ref'))::uuid
             );
-            SELECT id INTO v_row_id FROM exact_sheets.src_row WHERE source_row_id = v_src_row;
+            SELECT id INTO v_row_id
+            FROM exact_sheets.src_row
+            WHERE source_row_id = v_src_row AND sheet_run_id = p_sheet_run_id;
             IF v_row_id IS NULL THEN
-                RAISE EXCEPTION 'commit_import_batch: review.enqueue for unknown source row (op %)', v_i;
+                RAISE EXCEPTION 'commit_import_batch: review.enqueue row does not belong to this run (op %)', v_i;
             END IF;
 
             INSERT INTO exact_sheets.review_queue (
@@ -626,7 +722,11 @@ BEGIN
     -- ------------------------------------------------ counters from the writes
     -- A row is accepted when its source row was stored in this batch. The record
     -- counters below say how many destination records those rows produced.
-    v_unconfirmed := GREATEST(v_read - v_rows_stored - v_rejected, 0);
+    -- rows_accepted counts the distinct source rows this batch stored. A row the
+    -- plan does not store is unconfirmed, not rejected: this function has no
+    -- rejection path yet, so rows_rejected stays 0 by construction.
+    v_rows_stored := COALESCE(array_length(v_stored_rows, 1), 0);
+    v_unconfirmed := GREATEST(v_read - v_rows_stored, 0);
 
     UPDATE public.import_batch_runs
     SET status = 'committed',

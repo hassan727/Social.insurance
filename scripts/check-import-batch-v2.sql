@@ -130,13 +130,35 @@ BEGIN
                 jsonb_build_object('op','payroll.upsert','not_a_column',1))));
         RAISE EXCEPTION 'a column outside the whitelist was accepted';
     EXCEPTION WHEN raise_exception THEN
-        IF SQLERRM NOT LIKE '%no writable column%' THEN RAISE; END IF;
+        IF SQLERRM NOT LIKE '%is not allowed on%' THEN RAISE; END IF;
     END;
 
     -- 9) the batch record carries the real counters
     SELECT count(*) INTO v_cnt FROM public.import_batch_runs
     WHERE batch_id = v_batch AND rows_inserted >= 5 AND status = 'committed';
     IF v_cnt <> 1 THEN RAISE EXCEPTION 'batch counters were not recorded'; END IF;
+
+    -- 10) a source row outside the batch window is refused
+    BEGIN
+        PERFORM public.commit_import_batch(v_run, v_token, gen_random_uuid(), 3, 3,
+            jsonb_build_object('operations', jsonb_build_array(
+                jsonb_build_object('op','source_row.store','tab_id',v_tab,'row_number',99,
+                                   'source_row_index',99,'cells',jsonb_build_array('x')))));
+        RAISE EXCEPTION 'a source row outside the window was accepted';
+    EXCEPTION WHEN raise_exception THEN
+        IF SQLERRM NOT LIKE '%outside the batch window%' THEN RAISE; END IF;
+    END;
+
+    -- 11) a link that names a row from another run is refused
+    BEGIN
+        PERFORM public.commit_import_batch(v_run, v_token, gen_random_uuid(), 3, 3,
+            jsonb_build_object('operations', jsonb_build_array(
+                jsonb_build_object('op','link.store','source_row_id',gen_random_uuid(),
+                                   'basis','nid_current','nid_seen','29001011234567'))));
+        RAISE EXCEPTION 'a link to a row from another run was accepted';
+    EXCEPTION WHEN raise_exception THEN
+        IF SQLERRM NOT LIKE '%does not belong to this run%' THEN RAISE; END IF;
+    END;
 
     RAISE NOTICE 'ALL SMOKE CHECKS PASSED';
 END;
