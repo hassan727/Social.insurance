@@ -1442,6 +1442,8 @@ export type Database = {
           rows_accepted: number
           rows_rejected: number
           write_summary: Json
+          plan_hash: string | null
+          rows_unconfirmed: number
           error_message: string | null
           started_at: string | null
           committed_at: string | null
@@ -1496,6 +1498,45 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      commit_import_batch: {
+        Args: {
+          p_sheet_run_id: string
+          p_lease_token: string
+          p_batch_id: string
+          p_start_row: number
+          p_end_row: number
+          p_plan: Json
+          p_plan_hash: string
+          p_counts?: Json
+        }
+        Returns: {
+          id: string
+          job_id: string
+          import_log_id: string
+          sheet_name: string
+          sheet_index: number
+          status: string
+          total_rows: number
+          next_row: number
+          last_committed_row: number
+          rows_read: number
+          rows_accepted: number
+          rows_rejected: number
+          rows_unconfirmed: number
+          new_employees: number
+          updated_employees: number
+          conflicts_written: number
+          errors: Json
+          warnings: Json
+          lease_token: string | null
+          lease_expires_at: string | null
+          error_message: string | null
+          created_at: string
+          started_at: string | null
+          completed_at: string | null
+          updated_at: string
+        }[]
+      }
       claim_import_sheet: {
         Args: {
           p_sheet_run_id: string
