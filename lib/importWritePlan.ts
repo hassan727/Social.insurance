@@ -131,7 +131,8 @@ export class WritePlanBuilder {
   }
 
   identifierEnsure(input: {
-    personRef: string;
+    personRef?: string;
+    personId?: string | null;
     kind: 'national_id' | 'employee_code';
     value: string;
     accountId?: number | null;
@@ -141,7 +142,8 @@ export class WritePlanBuilder {
   }): void {
     this.push({
       op: 'identifier.ensure',
-      person_ref: input.personRef,
+      ...(input.personRef ? { person_ref: input.personRef } : {}),
+      ...(input.personId ? { person_id: input.personId } : {}),
       kind: input.kind,
       value: input.value,
       account_id: input.accountId ?? null,
@@ -151,33 +153,49 @@ export class WritePlanBuilder {
     });
   }
 
-  accountEnsure(input: { personRef: string; accountId: number; relationshipStatus?: string }): string {
+  accountEnsure(input: {
+    personRef?: string;
+    personId?: string | null;
+    accountId: number;
+    relationshipStatus?: string;
+  }): string {
     const ref = this.nextRef('acct');
     this.push({
       op: 'account.ensure',
       ref,
-      person_ref: input.personRef,
+      ...(input.personRef ? { person_ref: input.personRef } : {}),
+      ...(input.personId ? { person_id: input.personId } : {}),
       account_id: input.accountId,
       relationship_status: input.relationshipStatus ?? 'historical_unverified',
     });
     return ref;
   }
 
-  legacyMappingEnsure(input: { accountRef: string; personRef: string; reason?: string }): string {
+  legacyMappingEnsure(input: {
+    accountRef?: string;
+    employeeAccountId?: string | null;
+    personRef?: string;
+    personId?: string | null;
+    reason?: string;
+  }): string {
     const ref = this.nextRef('legacy');
     this.push({
       op: 'legacy_mapping.ensure',
       ref,
-      employee_account_ref: input.accountRef,
-      person_ref: input.personRef,
+      ...(input.accountRef ? { employee_account_ref: input.accountRef } : {}),
+      ...(input.employeeAccountId ? { employee_account_id: input.employeeAccountId } : {}),
+      ...(input.personRef ? { person_ref: input.personRef } : {}),
+      ...(input.personId ? { person_id: input.personId } : {}),
       mapping_reason: input.reason ?? null,
     });
     return ref;
   }
 
   profileUpsert(input: {
-    accountRef: string;
-    legacyRef: string;
+    accountRef?: string;
+    employeeAccountId?: string | null;
+    legacyRef?: string;
+    legacyEmployeeId?: string | null;
     employeeName: string;
     employeeCode?: string | null;
     currentStatus?: string | null;
@@ -196,8 +214,10 @@ export class WritePlanBuilder {
   }): void {
     this.push({
       op: 'profile.upsert',
-      employee_account_ref: input.accountRef,
-      legacy_employee_ref: input.legacyRef,
+      ...(input.accountRef ? { employee_account_ref: input.accountRef } : {}),
+      ...(input.employeeAccountId ? { employee_account_id: input.employeeAccountId } : {}),
+      ...(input.legacyRef ? { legacy_employee_ref: input.legacyRef } : {}),
+      ...(input.legacyEmployeeId ? { legacy_employee_id: input.legacyEmployeeId } : {}),
       employee_name: input.employeeName,
       employee_code: input.employeeCode ?? null,
       current_status: input.currentStatus ?? null,
@@ -217,7 +237,8 @@ export class WritePlanBuilder {
   }
 
   historyAppend(input: {
-    legacyRef: string;
+    legacyRef?: string;
+    legacyEmployeeId?: string | null;
     changeType: string;
     changedFields?: string[];
     oldValues?: Record<string, PlanValue> | null;
@@ -227,7 +248,8 @@ export class WritePlanBuilder {
   }): void {
     this.push({
       op: 'history.append',
-      employee_ref: input.legacyRef,
+      ...(input.legacyRef ? { employee_ref: input.legacyRef } : {}),
+      ...(input.legacyEmployeeId ? { employee_id: input.legacyEmployeeId } : {}),
       change_type: input.changeType,
       changed_fields: input.changedFields ?? [],
       old_values: input.oldValues ?? null,
@@ -332,6 +354,14 @@ const REQUIRED_FIELDS: Record<OpType, string[]> = {
   'review.enqueue': ['reason'],
 };
 
+/** A ref field may be replaced by the explicit id of a record that already exists. */
+const ID_ALTERNATIVES: Record<string, string[]> = {
+  person_ref: ['person_id'],
+  employee_account_ref: ['employee_account_id'],
+  legacy_employee_ref: ['legacy_employee_id'],
+  employee_ref: ['employee_id'],
+};
+
 /** Fields that must name a ref the plan defined earlier. */
 const REF_FIELDS: Record<string, string[]> = {
   'identifier.ensure': ['person_ref'],
@@ -371,9 +401,12 @@ export function validateWritePlan(plan: WritePlan): PlanValidationIssue[] {
 
     for (const field of REF_FIELDS[type] ?? []) {
       const value = op[field];
-      if (typeof value !== 'string' || !defined.has(value)) {
-        issues.push({ index, op: type, message: `${field} must name a ref defined earlier` });
-      }
+      if (typeof value === 'string' && defined.has(value)) continue;
+      const alternative = (ID_ALTERNATIVES[field] ?? []).some(
+        (idField) => typeof op[idField] === 'string' && String(op[idField]).length > 0,
+      );
+      if (alternative) continue;
+      issues.push({ index: index, op: type, message: `${field} must name a ref defined earlier` });
     }
 
     if (type in COLUMN_WHITELIST) {
