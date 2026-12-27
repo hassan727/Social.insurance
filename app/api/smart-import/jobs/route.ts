@@ -4,6 +4,8 @@ import { supabaseService } from '@/lib/supabaseServer';
 import { resolveAccountId } from '@/lib/accountResolver';
 import { readUploadedFile } from '@/lib/uploadedFile';
 import { readImportWorkbook } from '@/lib/workbookRead';
+import { findHeaderRowIndex } from '@/lib/headerRow';
+import * as XLSX from 'xlsx';
 
 export const maxDuration = 300;
 
@@ -137,6 +139,54 @@ export async function POST(request: Request) {
       if (runError || !run) {
         return NextResponse.json({ error: `تعذر إنشاء مهمة الورقة: ${runError?.message || ''}` }, { status: 500 });
       }
+      // The exact copy of this tab, as its own immutable version for this run.
+      // The header row and the column count come from the file itself: a sheet we
+      // cannot measure is refused rather than stored with an invented shape.
+      const worksheet = read.workbook.Sheets[sheetName];
+      const grid = XLSX.utils.sheet_to_json<unknown[]>(worksheet, {
+        header: 1, raw: false, defval: '', blankrows: true,
+      });
+      const headerRow = findHeaderRowIndex(grid);
+      const ncols = grid.reduce((max, row) => Math.max(max, row.length), 0);
+      if (ncols === 0) {
+        await supabaseService.from('import_jobs').update({ status: 'failed', error_message: `الورقة "${sheetName}" ليس فيها أعمدة` }).eq('id', job.id);
+        return NextResponse.json({ error: `الورقة "${sheetName}" ليس فيها أعمدة` }, { status: 400 });
+      }
+
+      const driveId = `app:${companyAccount}:${fileName}`;
+      // exact_sheets is outside the generated types, so the two writes go through a
+      // narrowed client instead of a regenerated schema file.
+      const exactDb = supabaseService as unknown as {
+        from: (table: string) => {
+          upsert: (row: Record<string, unknown>, options: { onConflict: string }) => {
+            select: (columns: string) => { single: () => PromiseLike<{ data: unknown; error: { message: string } | null }> };
+          };
+          insert: (row: Record<string, unknown>) => PromiseLike<{ error: { message: string } | null }>;
+        };
+      };
+      const { data: fileRow, error: fileError } = await exactDb
+        .from('exact_sheets.src_file')
+        .upsert({ account_code: companyAccount, workbook_name: fileName, drive_file_id: driveId }, { onConflict: 'drive_file_id' })
+        .select('id')
+        .single();
+      if (fileError || !fileRow) {
+        return NextResponse.json({ error: `تعذر تسجيل نسخة الملف الحرفية: ${fileError?.message || ''}` }, { status: 500 });
+      }
+      const { error: tabError } = await exactDb
+        .from('exact_sheets.src_tab')
+        .insert({
+          file_id: (fileRow as { id: number }).id,
+          tab_name: sheetName,
+          header_row: headerRow + 1,
+          group_row: null,
+          ncols,
+          sheet_run_id: (run as { id: string }).id,
+        });
+      if (tabError) {
+        await supabaseService.from('import_jobs').update({ status: 'failed', error_message: `تعذر إنشاء نسخة الورقة الحرفية: ${tabError.message}` }).eq('id', job.id);
+        return NextResponse.json({ error: `تعذر إنشاء نسخة الورقة الحرفية: ${tabError.message}` }, { status: 500 });
+      }
+
       sheetRuns.push(run);
     }
 

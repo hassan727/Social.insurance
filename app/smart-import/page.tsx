@@ -369,9 +369,9 @@ export default function SmartImportPage() {
             throw new Error((data as { error?: string }).error || `فشل استيراد ورقة "${displayName}"`);
           }
           rowsRead = Number((data as { total_rows?: number }).total_rows || rowsRead);
-          combinedSummary.total_new_employees += Number((data as { new_employees?: number }).new_employees || 0);
-          combinedSummary.total_updated_employees += Number((data as { updated_employees?: number }).updated_employees || 0);
-          combinedSummary.total_skipped_rows += Number((data as { skipped_rows?: number }).skipped_rows || 0);
+          combinedSummary.total_new_employees += Number((data as { rows_inserted?: number }).rows_inserted || 0);
+          combinedSummary.total_updated_employees += Number((data as { rows_updated?: number }).rows_updated || 0);
+          combinedSummary.total_skipped_rows += Number((data as { rows_unconfirmed?: number }).rows_unconfirmed || 0);
           combinedSummary.total_errors += Array.isArray((data as { warnings?: unknown[] }).warnings) ? ((data as { warnings?: unknown[] }).warnings as unknown[]).length : 0;
           done = (data as { done?: boolean }).done === true;
           setImportProgress((p) => ({ ...p, currentSheetProgress: 100, message: `جاري استيراد: ${displayName} — ${(data as { next_row?: number }).next_row || 0} من ${rowsRead || '؟'}` }));

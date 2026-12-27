@@ -214,6 +214,15 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     }
 
     const after = (Array.isArray(committed) ? committed[0] : committed) as SheetRun | null;
+
+    // The counters the page shows come from the batch row the transaction wrote,
+    // never from anything the request guessed.
+    const { data: batchRow } = await supabaseService
+      .from('import_batch_runs')
+      .select('rows_read, rows_accepted, rows_inserted, rows_updated, rows_unchanged, rows_review, rows_unconfirmed')
+      .eq('batch_id', batchId)
+      .maybeSingle();
+    const counts = (batchRow ?? {}) as Record<string, number | null>;
     const done = built.done || (after ? Number(after.last_committed_row) + 1 >= Math.max(total, 1) : false);
 
     if (done) await advanceJob(jobId);
@@ -227,7 +236,13 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
       end_row: endRow,
       next_row: after ? Number(after.next_row) : endRow,
       total_rows: total,
-      rows_read: built.rowsRead,
+      rows_read: counts.rows_read ?? built.rowsRead,
+      rows_accepted: counts.rows_accepted ?? 0,
+      rows_inserted: counts.rows_inserted ?? 0,
+      rows_updated: counts.rows_updated ?? 0,
+      rows_unchanged: counts.rows_unchanged ?? 0,
+      rows_review: counts.rows_review ?? 0,
+      rows_unconfirmed: counts.rows_unconfirmed ?? 0,
       warnings: built.warnings.slice(0, 20),
     });
   } catch (err: unknown) {
