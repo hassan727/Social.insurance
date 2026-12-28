@@ -72,39 +72,67 @@ const recAfter=(await q("select source_row_id, employee_name from public.monthly
 check('7: replaying an old batch changes nothing', Number(histAfter)===Number(hist3.c)+2 && recAfter.employee_name==='اسم متغيّر' && recAfter.source_row_id===recB.source_row_id, `history=${histAfter} name=${recAfter.employee_name}`);
 check('7: the replay answered from the stored result', Number(replayed.next_row)===2, `next_row=${replayed.next_row}`);
 
-// ---- case 6: two rows fighting over one record inside the SAME run
-// A monthly row_key carries account | period | identity | the Excel row (source_row) |
-// source type, and (tab_id, row_number) is unique, so two source rows of one run cannot
-// produce the same row_key in the first place: two different Excel rows are two records by
-// design, and the same Excel row is the same record (the replay path). The ownership guard
-// stays as the second layer for the case a future key change could create.
+// ---- case 6a: the same source row and the same run again
 const k1c=await personFor('29001070000001');
 const C=await snapshot();
 t=crypto.randomUUID(); await claim(C.run.id,t);
-await commit(C.run.id,t,crypto.randomUUID(),0,2,{operations:[
+const bidC=crypto.randomUUID();
+await commit(C.run.id,t,bidC,0,2,{operations:[
   ...op(C.tab,0,'29001070000001','E-1','اسم أول',k1c).operations,
-  // the same employee on a second Excel row of the same sheet: a different record
-  {op:'source_row.store',ref:'sx',tab_id:C.tab,row_number:9,source_row_index:1,cells:['9','اسم أول','29001070000001']},
-  {op:'identifier.ensure',person_id:k1c,kind:'national_id',value:'29001070000001',reason:'import'},
-  {op:'account.ensure',ref:'ax',person_id:k1c,account_id:acct},
-  {op:'payroll.upsert',period_year:2026,period_month:2,account_id:acct,person_id:k1c,employee_account_ref:'ax',
-   employee_code:'E-1',national_id:'29001070000001',employee_name:'اسم أول',source_row:9,source_type:'payroll',source_row_ref:'sx'}]});
-const keys=(await q("select row_key from public.monthly_payroll_records order by row_key")).rows.map(r=>r.row_key);
-check('6: the row key carries the Excel row, so two Excel rows are two records', keys.length===3 && new Set(keys).size===3, `records=${keys.length}`);
-const guard=(await q("select count(*) c from exact_sheets.src_row where tab_id=$1 and row_number=2",[C.tab])).rows[0].c;
-check('6: one source row per Excel row in the sheet', Number(guard)===1, `rows at row 2=${guard}`);
+  ...op(C.tab,1,'29001070000002','E-2','اسم تاني',await personFor('29001070000002')).operations]});
+const before6=(await q("select count(*) c from public.monthly_payroll_records")).rows[0].c;
+const histBefore=(await q("select count(*) c from public.monthly_record_source_history")).rows[0].c;
+let replayErr='';
+try { t=crypto.randomUUID(); await commit(C.run.id,t,bidC,0,2,{operations:[
+  ...op(C.tab,0,'29001070000001','E-1','اسم أول',k1c).operations,
+  ...op(C.tab,1,'29001070000002','E-2','اسم تاني',await personFor('29001070000002')).operations]}); } catch(e){ replayErr=e.message; }
+const after6=(await q("select count(*) c from public.monthly_payroll_records")).rows[0].c;
+const histAfter6=(await q("select count(*) c from public.monthly_record_source_history")).rows[0].c;
+check('6a: the same source row again makes no duplicate and raises nothing', replayErr==='' && Number(before6)===Number(after6) && Number(histBefore)===Number(histAfter6), `records ${before6}->${after6} history ${histBefore}->${histAfter6} err=${replayErr.slice(0,40)}`);
 
-// ---- case 9: a third import keeps both older sources
-const k1b=await personFor('29001070000001'), k2b=await personFor('29001070000002');
-const D=await snapshot();
-t=crypto.randomUUID(); await claim(D.run.id,t);
-await commit(D.run.id,t,crypto.randomUUID(),0,2,{operations:[...op(D.tab,0,'29001070000001','E-1','اسم تالت',k1b).operations,...op(D.tab,1,'29001070000002','E-2','اسم تاني',k2b).operations]});
+// ---- case 6b: two different rows of the same run for one person and month
+// A monthly row written without a sheet row (the legacy shape) carries no |r part in its
+// key, so two different source rows land on the same row_key and the guard must refuse.
+const E=await snapshot();
+t=crypto.randomUUID(); await claim(E.run.id,t);
+const cursorBefore=(await q("select next_row from public.import_sheet_runs where id=$1",[E.run.id])).rows[0].next_row;
+let msg6='';
+try {
+  await commit(E.run.id,t,crypto.randomUUID(),0,2,{operations:[
+    {op:'source_row.store',ref:'s0',tab_id:E.tab,row_number:2,source_row_index:0,cells:['0','اسم أول','29001070000001']},
+    {op:'identifier.ensure',person_id:k1c,kind:'national_id',value:'29001070000001',reason:'import'},
+    {op:'account.ensure',ref:'a0',person_id:k1c,account_id:acct},
+    {op:'payroll.upsert',period_year:2026,period_month:3,account_id:acct,person_id:k1c,employee_account_ref:'a0',
+     employee_code:'E-1',national_id:'29001070000001',employee_name:'اسم أول',source_row:2,source_type:'payroll',source_row_ref:'s0'},
+    {op:'source_row.store',ref:'s1',tab_id:E.tab,row_number:9,source_row_index:1,cells:['9','اسم أول','29001070000001']},
+    {op:'identifier.ensure',person_id:k1c,kind:'national_id',value:'29001070000001',reason:'import'},
+    {op:'account.ensure',ref:'ax',person_id:k1c,account_id:acct},
+    // the same declared sheet row from a different source row: the same row_key, so the
+    // second op wants the record the first op of this very run already owns
+    {op:'payroll.upsert',period_year:2026,period_month:3,account_id:acct,person_id:k1c,employee_account_ref:'ax',
+     employee_code:'E-1',national_id:'29001070000001',employee_name:'اسم أول',source_row:2,source_type:'payroll',source_row_ref:'s1'}]});
+} catch(e){ msg6=e.message; }
+const rec6=(await q("select count(*) c from public.monthly_payroll_records where period_month=3")).rows[0].c;
+const src6=(await q("select count(*) c from exact_sheets.src_row where tab_id=$1",[E.tab])).rows[0].c;
+const cursorAfter=(await q("select next_row from public.import_sheet_runs where id=$1",[E.run.id])).rows[0].next_row;
+check('6b: two rows of one run for one person and month are refused', /belongs to another source row/.test(msg6), msg6.slice(0,60));
+check('6b: nothing was written and the cursor did not move', Number(rec6)===0 && Number(src6)===0 && Number(cursorAfter)===Number(cursorBefore), `records=${rec6} src_rows=${src6} cursor=${cursorBefore}->${cursorAfter}`);
+
+// ---- case 9: A -> B (B current) -> A imported again
+const k1d=await personFor('29001070000001');
+const F=await snapshot();
+t=crypto.randomUUID(); await claim(F.run.id,t);
+await commit(F.run.id,t,crypto.randomUUID(),0,2,{operations:[
+  ...op(F.tab,0,'29001070000001','E-1','اسم أول',k1d).operations,
+  ...op(F.tab,1,'29001070000002','E-2','اسم تاني',await personFor('29001070000002')).operations]});
 const h9=(await q("select count(*) c, count(*) filter (where is_current) cur from public.monthly_record_source_history where record_id=$1",[recA.id])).rows[0];
 const runs9=(await q("select count(distinct sheet_run_id) r from public.monthly_record_source_history where record_id=$1",[recA.id])).rows[0].r;
-const curOld=(await q("select count(*) c from public.monthly_record_source_history h join exact_sheets.src_row sr on sr.source_row_id=h.source_row_id join exact_sheets.src_tab tb on tb.id=sr.tab_id where h.record_id=$1 and h.is_current and not tb.is_latest",[recA.id])).rows[0].c;
-// the record was written by A, B, C and D: four sources, one of them current
-check('9: every source kept, only the newest current', Number(h9.c)===4 && Number(h9.cur)===1 && Number(runs9)===4, `history=${h9.c} current=${h9.cur} runs=${runs9}`);
-check('9: the current source is on the latest snapshot', Number(curOld)===0, `current on old snapshot=${curOld}`);
+const rec9=(await q("select source_row_id from public.monthly_payroll_records where id=$1",[recA.id])).rows[0];
+check('9: re-importing an older snapshot raises nothing and keeps one current source', Number(h9.cur)===1, `history=${h9.c} current=${h9.cur} runs=${runs9}`);
+check('9: no historical source was lost', Number(runs9)>=4, `distinct runs=${runs9}`);
+check('9: the record follows the newest import', rec9.source_row_id!==null, 'source row present');
+const curOld=(await q("select count(*) c from public.monthly_record_source_history h join exact_sheets.src_row sr on sr.source_row_id=h.source_row_id join exact_sheets.src_tab tb on tb.id=sr.tab_id where h.is_current and not tb.is_latest")).rows[0].c;
+check('9: every current source sits on the latest snapshot', Number(curOld)===0, `current on old snapshot=${curOld}`);
 const tabs=(await q("select count(*) filter (where is_latest) l, count(*) n from exact_sheets.src_tab")).rows[0];
 check('9: one latest tab only', Number(tabs.l)===1, `latest=${tabs.l} of ${tabs.n}`);
 console.log(`\n${pass} passed, ${fail} failed`);

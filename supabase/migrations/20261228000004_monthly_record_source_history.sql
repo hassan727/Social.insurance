@@ -35,4 +35,4 @@ ALTER TABLE public.monthly_record_source_history ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Allow all operations for service role on monthly_record_source_history"
     ON public.monthly_record_source_history;
 CREATE POLICY "Allow all operations for service role on monthly_record_source_history"
-    ON public.monthly_record_source_history FOR ALL USING (true) WITH CHECK (true);
+    ON public.monthly_record_source_history FOR ALL TO service_role USING (true) WITH CHECK (true);

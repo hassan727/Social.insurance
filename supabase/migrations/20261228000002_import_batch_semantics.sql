@@ -658,6 +658,13 @@ BEGIN
             ELSE
                 -- Monthly rows: a replayed source row updates its own record; a
                 -- new one inserts and may collide on the generated row_key.
+                IF v_src_row IS NOT NULL AND NOT EXISTS (
+                    SELECT 1 FROM exact_sheets.src_row sr
+                    WHERE sr.source_row_id = v_src_row
+                      AND sr.sheet_run_id = p_sheet_run_id
+                ) THEN
+                    RAISE EXCEPTION 'commit_import_batch: source row % does not belong to this run (op %)', v_src_row, v_i;
+                END IF;
                 IF v_src_row IS NOT NULL THEN
                     EXECUTE format(
                         'UPDATE public.%I SET %s WHERE source_row_id = $2 RETURNING id',
@@ -710,9 +717,16 @@ BEGIN
                         UPDATE public.monthly_record_source_history
                         SET is_current = false
                         WHERE record_table = v_tbl AND record_id = v_rec_id AND is_current;
+                        -- The same source may come back (an older snapshot imported again):
+                        -- it becomes current again instead of being inserted twice.
                         INSERT INTO public.monthly_record_source_history
                             (record_table, record_id, source_row_id, sheet_run_id, batch_id, is_current)
-                        VALUES (v_tbl, v_rec_id, v_src_row, p_sheet_run_id, p_batch_id, true);
+                        VALUES (v_tbl, v_rec_id, v_src_row, p_sheet_run_id, p_batch_id, true)
+                        ON CONFLICT (record_table, record_id, source_row_id) DO UPDATE
+                        SET is_current = true,
+                            sheet_run_id = EXCLUDED.sheet_run_id,
+                            batch_id = EXCLUDED.batch_id,
+                            linked_at = now();
                     END IF;
                 END IF;
             END IF;
