@@ -235,9 +235,12 @@ BEGIN
     END IF;
 
     -- ------------------------------------------------------------ range checks
-    IF p_start_row <> v_run.last_committed_row + 1 THEN
+    -- The windows must follow each other with no gap and no overlap: a batch starts
+    -- exactly at next_row. The only request that may name an older range is a replay of
+    -- a batch that already committed, and that returns before this point.
+    IF p_start_row <> COALESCE(v_run.next_row, 0) THEN
         RAISE EXCEPTION 'commit_import_batch: batch must start at row %, got %',
-            v_run.last_committed_row + 1, p_start_row;
+            COALESCE(v_run.next_row, 0), p_start_row;
     END IF;
     IF v_run.total_rows > 0 AND p_end_row > v_run.total_rows THEN
         RAISE EXCEPTION 'commit_import_batch: end row % is past the sheet total %',
@@ -895,8 +898,12 @@ BEGIN
         rows_accepted = rows_accepted + v_rows_stored,
         rows_rejected = rows_rejected + v_rejected,
         rows_unconfirmed = rows_unconfirmed + v_unconfirmed,
+        -- The verdict covers the whole sheet, not the last batch: any row that went to
+        -- review in ANY batch of this run makes it completed_with_errors.
         status = CASE
-            WHEN p_end_row >= total_rows AND v_review > 0 THEN 'completed_with_errors'
+            WHEN p_end_row >= total_rows
+                 AND EXISTS (SELECT 1 FROM exact_sheets.review_queue WHERE run_id = p_sheet_run_id)
+                THEN 'completed_with_errors'
             WHEN p_end_row >= total_rows THEN 'completed'
             ELSE 'processing'
         END,

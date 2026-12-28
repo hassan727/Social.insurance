@@ -211,6 +211,7 @@ export default function SmartImportPage() {
   // One line per committed batch: what the run actually wrote, sheet by sheet.
   const [batchLog, setBatchLog] = useState<Array<{
     sheet: string; start: number; end: number; inserted: number; updated: number; review: number; unconfirmed: number;
+    status: 'committed' | 'replayed' | 'failed'; attempt: number; batchId: string;
   }>>([]);
   // Runs that never finished (closed tab, lost response). Offered, never started silently.
   const [unfinished, setUnfinished] = useState<Array<{
@@ -305,7 +306,11 @@ export default function SmartImportPage() {
    * repeated with the same batch id AND the same rows: the database replays it instead of
    * writing a second batch. A new window always gets a new batch id.
    */
-  const runSheets = async (jobId: string, sheets: Array<{ id: string; sheet_name: string }>, label: string) => {
+  const runSheets = async (
+    jobId: string,
+    sheets: Array<{ id: string; sheet_name: string; next_row?: number }>,
+    label: string,
+  ) => {
     const summary = { inserted: 0, updated: 0, review: 0, success: 0, partial: 0, failed: 0 };
     const batchRows = batchRowsRef.current;
     for (let sIdx = 0; sIdx < sheets.length; sIdx++) {
@@ -324,7 +329,9 @@ export default function SmartImportPage() {
       let done = false;
       let guard = 0;
       let rowsRead = 0;
-      let startRow = 0;
+      // A resumed run continues from the last committed row of THIS sheet run; a fresh one
+      // starts at zero. The database refuses any window that does not start at next_row.
+      let startRow = Number(sheet.next_row ?? 0);
       while (!done && guard < 2000) {
         guard += 1;
         const batchId = crypto.randomUUID();
@@ -349,9 +356,21 @@ export default function SmartImportPage() {
               done = true; ok = true; break;
             }
             lastError = (data as { error?: string }).error || `فشل استيراد ورقة "${displayName}"`;
+            setBatchLog((log) => [...log, {
+              sheet: displayName, start: startRow, end: endRow, inserted: 0, updated: 0, review: 0, unconfirmed: 0,
+              status: 'failed', attempt: attempt + 1, batchId,
+            }]);
             if (res.status < 500) throw new Error(lastError);
           } catch (e) {
             lastError = e instanceof Error ? e.message : String(e);
+            setBatchLog((log) => {
+              const last = log[log.length - 1];
+              if (last && last.batchId === batchId && last.attempt === attempt + 1) return log;
+              return [...log, {
+                sheet: displayName, start: startRow, end: endRow, inserted: 0, updated: 0, review: 0, unconfirmed: 0,
+                status: 'failed', attempt: attempt + 1, batchId,
+              }];
+            });
             if (attempt === 2) throw new Error(lastError || `فشل استيراد ورقة "${displayName}"`);
             await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
           }
@@ -367,7 +386,23 @@ export default function SmartImportPage() {
         summary.inserted += inserted;
         summary.updated += updated;
         summary.review += review;
-        setBatchLog((log) => [...log, { sheet: displayName, start: startRow, end: endRow, inserted, updated, review, unconfirmed }]);
+        const replayed = (data as { replayed?: boolean }).replayed === true;
+        const line = {
+          sheet: displayName, start: startRow, end: endRow, inserted, updated, review, unconfirmed,
+          status: (replayed ? 'replayed' : 'committed') as 'committed' | 'replayed',
+          attempt: 1, batchId,
+        };
+        setBatchLog((log) => {
+          const seen = log.findIndex((x) => x.batchId === batchId && x.status !== 'failed');
+          if (seen >= 0) {
+            const copy = [...log];
+            copy[seen] = { ...copy[seen], status: 'replayed' };
+            return copy;
+          }
+          // A window that failed and then succeeded keeps its failure line above this one:
+          // the log shows the retry instead of hiding it.
+          return [...log, line];
+        });
         const nextRow = Number((data as { next_row?: number }).next_row ?? endRow);
         startRow = nextRow;
         done = (data as { done?: boolean }).done === true;
@@ -396,7 +431,7 @@ export default function SmartImportPage() {
   };
 
   // Offer to finish a run that stopped. Nothing starts without the button.
-  const resumeRun = async (run: { job_id: string; sheets: Array<{ id: string; sheet_name: string }> }) => {
+  const resumeRun = async (run: { job_id: string; sheets: Array<{ id: string; sheet_name: string; next_row: number }> }) => {
     setImporting(true);
     try {
       const out = await runSheets(run.job_id, run.sheets, 'استكمال');
@@ -978,7 +1013,13 @@ export default function SmartImportPage() {
                     <div key={`${b.sheet}-${b.start}-${i}`} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '4px 0', borderTop: i ? '1px solid var(--ink-wash-7)' : 'none' }}>
                       <span>{b.sheet}</span>
                       <span style={{ fontFamily: 'monospace' }}>{b.start}–{b.end - 1}</span>
-                      <span>+{b.inserted} · ~{b.updated} · مراجعة {b.review} · غير مؤكد {b.unconfirmed}</span>
+                      <span style={{ color: b.status === 'failed' ? 'var(--danger, #b91c1c)' : undefined }}>
+                        {b.status === 'failed'
+                          ? `فشلت المحاولة ${b.attempt}`
+                          : b.status === 'replayed'
+                            ? 'أُعيدت بدون كتابة (نتيجة محفوظة)'
+                            : `نجحت · +${b.inserted} · ~${b.updated} · مراجعة ${b.review} · غير مؤكد ${b.unconfirmed}`}
+                      </span>
                     </div>
                   ))}
                 </div>

@@ -221,6 +221,15 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
       headerMap: {},
     });
 
+    // A batch that already exists is a replay: the database returns its committed result
+    // and writes nothing. The screen must say so instead of reporting a second success.
+    const { data: existingBatch } = await supabaseService
+      .from('import_batch_runs')
+      .select('batch_id, status')
+      .eq('batch_id', batchId)
+      .maybeSingle();
+    const replayed = Boolean(existingBatch);
+
     // ---- 5. the only write: one transaction, the whole plan or nothing.
     const rpc = supabaseService.rpc.bind(supabaseService) as unknown as (
       fn: string,
@@ -254,10 +263,12 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     const counts = (batchRow ?? {}) as Record<string, number | null>;
     const done = built.done || (after ? Number(after.last_committed_row) + 1 >= Math.max(total, 1) : false);
 
-    if (done) await advanceJob(jobId);
+    const jobStatusError = done ? await advanceJob(jobId) : null;
 
     return NextResponse.json({
       done,
+      replayed,
+      job_status_error: jobStatusError,
       batch_id: batchId,
       sheet: run.sheet_name,
       account: accountCode,
@@ -328,7 +339,7 @@ async function failBatch(sheetRunId: string, leaseToken: string, message: string
   // The screen reads import_logs, not the sheet run. A failed sheet that leaves its log
   // 'running' is exactly the silent stall this path exists to end (2026-12-28, item 4).
   if (current.import_log_id) {
-    await supabaseService
+    const { error: logError } = await supabaseService
       .from('import_logs')
       .update({
         status: 'failed',
@@ -338,6 +349,14 @@ async function failBatch(sheetRunId: string, leaseToken: string, message: string
         notes: message.slice(0, 900),
       })
       .eq('id', current.import_log_id);
+    // A failure to record the failure is still information: it goes on the sheet run,
+    // never into a silent catch.
+    if (logError) {
+      await supabaseService
+        .from('import_sheet_runs')
+        .update({ errors: [...(current.errors || []), message, `تعذر تحديث سجل الاستيراد: ${logError.message}`].slice(-200) })
+        .eq('id', sheetRunId);
+    }
   }
 }
 
@@ -353,7 +372,7 @@ async function advanceJob(jobId: string) {
   const completedSheets = all.filter((s) => s.status === 'completed' || s.status === 'completed_with_errors');
   const finished = done.length === all.length && all.length > 0;
 
-  await supabaseService
+  const { error } = await supabaseService
     .from('import_jobs')
     .update({
       completed_sheets: completedSheets.length,
@@ -367,4 +386,7 @@ async function advanceJob(jobId: string) {
       updated_at: new Date().toISOString(),
     })
     .eq('id', jobId);
+  // The batch is already committed at this point; a stale job header must be visible,
+  // not silent, so the caller reports it instead of claiming a clean finish.
+  return error ? error.message : null;
 }
