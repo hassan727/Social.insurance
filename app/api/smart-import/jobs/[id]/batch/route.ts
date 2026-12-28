@@ -4,6 +4,7 @@ import { supabaseService } from '@/lib/supabaseServer';
 import { buildImportPlan } from '@/lib/importPlanBuilder';
 import { readImportWorkbook } from '@/lib/workbookRead';
 import { IMPORT_BUCKET, MAX_IMPORT_BYTES } from '@/lib/uploadedFile';
+import { IMPORT_BATCH_ROWS } from '@/lib/importBatch';
 
 export const maxDuration = 300;
 
@@ -25,7 +26,7 @@ export const maxDuration = 300;
  * BATCH_ROWS is deliberately small: the slowest tab measured (Bank ACC., 11 rows/s)
  * needs ~36s for 400 rows, and the workbook is re-read on every request.
  */
-const BATCH_ROWS = Number(process.env.IMPORT_BATCH_ROWS ?? 400);
+const BATCH_ROWS = IMPORT_BATCH_ROWS;
 
 type SheetRun = {
   id: string;
@@ -57,7 +58,12 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
   let claimed = false;
 
   try {
-    const body = (await request.json()) as { sheet_run_id?: string; batch_id?: string };
+    const body = (await request.json()) as {
+      sheet_run_id?: string;
+      batch_id?: string;
+      start_row?: number;
+      end_row?: number;
+    };
     sheetRunId = body.sheet_run_id ?? null;
     if (!sheetRunId) return NextResponse.json({ error: 'sheet_run_id مطلوب' }, { status: 400 });
 
@@ -173,11 +179,26 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
       return NextResponse.json({ error: message }, { status: 409 });
     }
 
-    const startRow = Number(run.next_row) || 0;
-    // A batch may never read past the sheet, and never past its own declared size.
+    // The window is [start, end): the plan reads exactly those rows and the database
+    // stores last_committed_row = end - 1, so the next batch starts at end and no row
+    // can fall between two batches.
+    //
+    // The client names the window it is asking for, so a retry after a lost response
+    // asks for the same rows with the same batch id and the database replays it. A
+    // window the client does not name is derived from the cursor, as before.
     const total = Number(run.total_rows) || 0;
+    const requestedStart = Number.isFinite(body.start_row) ? Number(body.start_row) : null;
+    const requestedEnd = Number.isFinite(body.end_row) ? Number(body.end_row) : null;
+    const startRow = requestedStart !== null && requestedStart >= 0 ? requestedStart : (Number(run.next_row) || 0);
     const hardEnd = total > 0 ? total : startRow + BATCH_ROWS;
-    const endRow = Math.min(startRow + BATCH_ROWS, hardEnd);
+    const endRow = Math.min(
+      requestedEnd !== null && requestedEnd > startRow ? requestedEnd : startRow + BATCH_ROWS,
+      hardEnd,
+    );
+    if (endRow <= startRow && total > 0) {
+      // Nothing left in this sheet: report it as done instead of sending an empty batch.
+      return NextResponse.json({ done: true, next_row: startRow, total_rows: total, rows_inserted: 0, rows_updated: 0, rows_unconfirmed: 0, warnings: [] });
+    }
 
     const { data: accountRow } = await supabaseService
       .from('company_accounts')
@@ -279,10 +300,17 @@ function kindOf(sourceType: string | null, sheetName: string): 'payroll' | 'insu
 async function failBatch(sheetRunId: string, leaseToken: string, message: string) {
   const { data } = await supabaseService
     .from('import_sheet_runs')
-    .select('lease_token, errors')
+    .select('lease_token, errors, import_log_id, rows_read, rows_accepted, rows_rejected')
     .eq('id', sheetRunId)
     .single();
-  const current = data as { lease_token?: string | null; errors?: string[] | null } | null;
+  const current = data as {
+    lease_token?: string | null;
+    errors?: string[] | null;
+    import_log_id?: string | null;
+    rows_read?: number | null;
+    rows_accepted?: number | null;
+    rows_rejected?: number | null;
+  } | null;
   if (!current || current.lease_token !== leaseToken) return;
 
   await supabaseService
@@ -296,6 +324,21 @@ async function failBatch(sheetRunId: string, leaseToken: string, message: string
     })
     .eq('id', sheetRunId)
     .eq('lease_token', leaseToken);
+
+  // The screen reads import_logs, not the sheet run. A failed sheet that leaves its log
+  // 'running' is exactly the silent stall this path exists to end (2026-12-28, item 4).
+  if (current.import_log_id) {
+    await supabaseService
+      .from('import_logs')
+      .update({
+        status: 'failed',
+        total_rows_read: current.rows_read ?? 0,
+        rows_accepted: current.rows_accepted ?? 0,
+        rows_rejected: current.rows_rejected ?? 0,
+        notes: message.slice(0, 900),
+      })
+      .eq('id', current.import_log_id);
+  }
 }
 
 /** A sheet finishing is what advances the job; the job closes when every sheet has. */

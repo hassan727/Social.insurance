@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { IMPORT_BATCH_ROWS } from '@/lib/importBatch';
 import { createHash } from 'crypto';
 import { supabaseService } from '@/lib/supabaseServer';
 import { resolveAccountId } from '@/lib/accountResolver';
@@ -104,9 +105,32 @@ export async function POST(request: Request) {
     }
 
     const sheetRuns: Record<string, unknown>[] = [];
+  // The window size the screen must ask for; one number, read from the same constant
+  // the batch route enforces.
     for (const [index, sheetName] of selectedSheets.entries()) {
       // The tab's own log row, exactly as the old path wrote it, so every existing
       // screen keeps reading the same record.
+      // The exact copy of this tab, as its own immutable version for this run.
+      // The header row and the column count come from the file itself: a sheet we
+      // cannot measure is refused rather than stored with an invented shape.
+      const worksheet = read.workbook.Sheets[sheetName];
+      if (!worksheet) {
+        return NextResponse.json({ error: `الورقة "${sheetName}" غير موجودة في الملف` }, { status: 400 });
+      }
+      const grid = XLSX.utils.sheet_to_json<unknown[]>(worksheet, {
+        header: 1, raw: false, defval: '', blankrows: true,
+      });
+      const headerRow = findHeaderRowIndex(grid);
+      const ncols = grid.reduce((max, row) => Math.max(max, row.length), 0);
+      if (ncols === 0) {
+        await supabaseService.from('import_jobs').update({ status: 'failed', error_message: `الورقة "${sheetName}" ليس فيها أعمدة` }).eq('id', job.id);
+        return NextResponse.json({ error: `الورقة "${sheetName}" ليس فيها أعمدة` }, { status: 400 });
+      }
+      // Every row under the header is a data row the sheet run must account for. Without
+      // this number the first batch looks like the whole sheet and the run is marked
+      // completed at row 400 (2026-12-28 audit, item 1).
+      const totalRows = Math.max(0, grid.length - headerRow - 1);
+
       const { data: log, error: logError } = await supabaseService
         .from('import_logs')
         .insert({
@@ -133,26 +157,13 @@ export async function POST(request: Request) {
           sheet_name: sheetName,
           sheet_index: index,
           status: 'pending',
+          total_rows: totalRows,
         })
         .select('*')
         .single();
       if (runError || !run) {
         return NextResponse.json({ error: `تعذر إنشاء مهمة الورقة: ${runError?.message || ''}` }, { status: 500 });
       }
-      // The exact copy of this tab, as its own immutable version for this run.
-      // The header row and the column count come from the file itself: a sheet we
-      // cannot measure is refused rather than stored with an invented shape.
-      const worksheet = read.workbook.Sheets[sheetName];
-      const grid = XLSX.utils.sheet_to_json<unknown[]>(worksheet, {
-        header: 1, raw: false, defval: '', blankrows: true,
-      });
-      const headerRow = findHeaderRowIndex(grid);
-      const ncols = grid.reduce((max, row) => Math.max(max, row.length), 0);
-      if (ncols === 0) {
-        await supabaseService.from('import_jobs').update({ status: 'failed', error_message: `الورقة "${sheetName}" ليس فيها أعمدة` }).eq('id', job.id);
-        return NextResponse.json({ error: `الورقة "${sheetName}" ليس فيها أعمدة` }, { status: 400 });
-      }
-
       const driveId = `app:${companyAccount}:${fileName}`;
       // exact_sheets is outside the generated types, so the two writes go through a
       // narrowed client instead of a regenerated schema file.
@@ -193,6 +204,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       job,
       company_account: companyAccount,
+      batch_rows: IMPORT_BATCH_ROWS,
       sheets: sheetRuns.map((r) => ({
         id: (r as { id: string }).id,
         sheet_name: (r as { sheet_name: string }).sheet_name,
@@ -211,7 +223,43 @@ export async function POST(request: Request) {
 
 /** Read a job and its sheet runs, so a cut-off run can be resumed or inspected. */
 export async function GET(request: Request) {
-  const jobId = new URL(request.url).searchParams.get('job_id');
+  const params = new URL(request.url).searchParams;
+  // Unfinished work for one company: the screen offers to resume it instead of
+  // starting a second run over the same rows (2026-12-28 audit, item 9).
+  if (params.get('unfinished')) {
+    const accountCode = params.get('company_account');
+    const { data: accounts } = await supabaseService
+      .from('company_accounts')
+      .select('id, account_code');
+    const accountId = (accounts || []).find((a) => (a as { account_code?: string }).account_code === accountCode)?.id ?? null;
+    let jobQuery = supabaseService
+      .from('import_jobs')
+      .select('id, file_name, status, started_at, account_id')
+      .in('status', ['pending', 'processing'])
+      .order('started_at', { ascending: false })
+      .limit(10);
+    if (accountId !== null) jobQuery = jobQuery.eq('account_id', accountId);
+    const { data: jobs } = await jobQuery;
+    const out: Array<{ job_id: string; file_name: string; started_at: string | null; sheets: Array<Record<string, unknown>> }> = [];
+    for (const job of jobs || []) {
+      const { data: sheets } = await supabaseService
+        .from('import_sheet_runs')
+        .select('id, sheet_name, sheet_index, next_row, total_rows, status')
+        .eq('job_id', (job as { id: string }).id)
+        .in('status', ['pending', 'processing', 'ready', 'paused'])
+        .order('sheet_index');
+      if (sheets && sheets.length > 0) {
+        out.push({
+          job_id: (job as { id: string }).id,
+          file_name: (job as { file_name?: string }).file_name ?? '',
+          started_at: (job as { started_at?: string | null }).started_at ?? null,
+          sheets,
+        });
+      }
+    }
+    return NextResponse.json({ jobs: out });
+  }
+  const jobId = params.get('job_id');
   if (!jobId) return NextResponse.json({ error: 'job_id مطلوب' }, { status: 400 });
   const { data: job } = await supabaseService.from('import_jobs').select('*').eq('id', jobId).single();
   if (!job) return NextResponse.json({ error: 'العملية غير موجودة' }, { status: 404 });
@@ -220,5 +268,5 @@ export async function GET(request: Request) {
     .select('*')
     .eq('job_id', jobId)
     .order('sheet_index');
-  return NextResponse.json({ job, sheets: sheets || [] });
+  return NextResponse.json({ job, sheets: sheets || [], batch_rows: IMPORT_BATCH_ROWS });
 }

@@ -297,6 +297,9 @@ export async function buildImportPlan(input: BuildPlanInput): Promise<BuildPlanR
     // tables carry employee_account_id (see 20261228000004_reconcile_employee_accounts_schema).
     if (personRef) base.person_ref = personRef;
     if (accountRef) base.employee_account_ref = accountRef;
+    // The exact source row this record came from, so a monthly record can be traced back
+    // to its row (and the row to the record) without guessing from row numbers.
+    base.source_row_ref = sourceRowRef;
 
     if (input.kind === 'payroll' || input.kind === 'insurance') {
       base.period_year = input.periodYear;
