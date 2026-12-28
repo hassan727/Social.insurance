@@ -288,15 +288,19 @@ export class WritePlanBuilder {
     basis: 'nid_current' | 'nid_history' | 'unified_number';
     nidSeen?: string | null;
     personId?: string | null;
+    personRef?: string | null;
     employeeAccountId?: string | null;
+    employeeAccountRef?: string | null;
   }): void {
     this.push({
       op: 'link.store',
       source_row_ref: input.sourceRowRef,
       basis: input.basis,
       nid_seen: input.nidSeen ?? null,
-      person_id: input.personId ?? null,
-      employee_account_id: input.employeeAccountId ?? null,
+      ...(input.personId ? { person_id: input.personId } : {}),
+      ...(input.personRef ? { person_ref: input.personRef } : {}),
+      ...(input.employeeAccountId ? { employee_account_id: input.employeeAccountId } : {}),
+      ...(input.employeeAccountRef ? { employee_account_ref: input.employeeAccountRef } : {}),
     });
   }
 
@@ -411,7 +415,9 @@ export function validateWritePlan(plan: WritePlan): PlanValidationIssue[] {
 
     if (type in COLUMN_WHITELIST) {
       const allowed = COLUMN_WHITELIST[type as DestinationOp] as readonly string[];
-      const reserved = new Set(['op', 'ref', 'source_row_ref']);
+      // Control keys: refs the database resolves into the id it just created, so a
+      // row can name a person or an account built earlier in the same plan.
+      const reserved = new Set(['op', 'ref', 'source_row_ref', 'person_ref', 'employee_account_ref']);
       for (const key of Object.keys(op)) {
         if (reserved.has(key)) continue;
         if (!allowed.includes(key)) {

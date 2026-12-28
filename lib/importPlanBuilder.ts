@@ -178,7 +178,16 @@ export async function buildImportPlan(input: BuildPlanInput): Promise<BuildPlanR
 
   const builder = new WritePlanBuilder();
   const warnings: string[] = [];
-  const seenNids = new Set<string>();
+  // A duplicate national ID is a property of the whole sheet, not of the window one
+  // batch happens to cover: the first row that carries an ID keeps it and every later
+  // row with the same ID goes to review, even when the two rows fall in different
+  // batches. Reading the whole column once is cheaper than carrying state between
+  // requests and cannot drift from the file.
+  const firstRowByNid = new Map<string, number>();
+  dataRows.forEach((r, i) => {
+    const v = nidDigits(cell(r, columns.national_id));
+    if (typeof v === 'string' && v.length === 14 && !firstRowByNid.has(v)) firstRowByNid.set(v, i);
+  });
 
   windowRows.forEach((row, index) => {
     const rowNumber = headerRowIndex + start + index + 2;
@@ -203,12 +212,12 @@ export async function buildImportPlan(input: BuildPlanInput): Promise<BuildPlanR
       return;
     }
 
-    if (seenNids.has(nid)) {
+    const firstRowIndex = firstRowByNid.get(nid);
+    if (firstRowIndex !== undefined && firstRowIndex < start + index) {
       // The same person twice in one sheet: keep the row, flag it, write no second record.
       builder.reviewEnqueue({ sourceRowRef, reason: 'nid_conflicts_with_master', detail: 'الرقم القومي مكرر داخل نفس الورقة' });
       return;
     }
-    seenNids.add(nid);
 
     const known = people.get(nid);
     let personRef: string | null = null;
@@ -224,7 +233,7 @@ export async function buildImportPlan(input: BuildPlanInput): Promise<BuildPlanR
       employeeAccountId = existingAccount;
       if (!existingAccount) {
         // Known person, first row in this account: the account is created in the plan.
-        accountRef = builder.accountEnsure({ personRef: '', accountId: input.accountId });
+        accountRef = builder.accountEnsure({ personId: known.personId, accountId: input.accountId });
         warnings.push(`صف ${rowNumber}: الشخص موجود لكن حسابه في الشركة غير موجود`);
       }
     } else {
@@ -250,12 +259,18 @@ export async function buildImportPlan(input: BuildPlanInput): Promise<BuildPlanR
         lastImportId: input.importLogId,
         legacyRow: { row_number: rowNumber, code, name },
       });
-      builder.linkStore({ sourceRowRef, basis: 'nid_current', nidSeen: nid });
+      builder.linkStore({
+        sourceRowRef,
+        basis: 'nid_current',
+        nidSeen: nid,
+        personRef,
+        employeeAccountRef: accountRef,
+      });
     }
 
     if (code && codeKey(code) !== '') {
       builder.identifierEnsure({
-        personRef: personRef ?? '',
+        ...(personRef ? { personRef } : { personId }),
         kind: 'employee_code',
         value: code,
         accountId: input.accountId,
@@ -276,6 +291,12 @@ export async function buildImportPlan(input: BuildPlanInput): Promise<BuildPlanR
       source_row: rowNumber,
       source_type: input.sourceType,
     };
+
+    // A person or an account created by this same plan has no id yet, so the row names
+    // the ref and the database resolves it while it executes the plan. Both monthly
+    // tables carry employee_account_id (see 20261228000004_reconcile_employee_accounts_schema).
+    if (personRef) base.person_ref = personRef;
+    if (accountRef) base.employee_account_ref = accountRef;
 
     if (input.kind === 'payroll' || input.kind === 'insurance') {
       base.period_year = input.periodYear;

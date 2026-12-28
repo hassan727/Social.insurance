@@ -63,7 +63,15 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
 
     // The client keeps its batch id across retries, so a retry after a lost
     // response replays instead of writing a second time.
-    const batchId = body.batch_id && /^[0-9a-f-]{36}$/i.test(body.batch_id) ? body.batch_id : randomUUID();
+    // A retry must be the same batch. Minting an id here would silently turn a
+    // retried request into a second batch, so a missing or malformed id is refused.
+    const batchId = typeof body.batch_id === 'string' ? body.batch_id.trim() : '';
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(batchId)) {
+      return NextResponse.json(
+        { error: 'batch_id مطلوب لكل دفعة، ويجب أن يكون UUID صالحًا — لا يُولَّد تلقائيًا حتى تبقى إعادة المحاولة نفس الدفعة' },
+        { status: 400 },
+      );
+    }
 
     // ---- 1. the sheet must belong to this job BEFORE anything is claimed.
     const { data: sheetRow, error: sheetError } = await supabaseService
