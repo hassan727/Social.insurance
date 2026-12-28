@@ -226,6 +226,63 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   // Unfinished work for one company: the screen offers to resume it instead of
   // starting a second run over the same rows (2026-12-28 audit, item 9).
+  // The batch log is a record of what the database did, so the screen reads it back
+  // instead of keeping it in memory (2026-12-28 review, objection 7).
+  if (params.get('batches')) {
+    const accountCode = params.get('company_account');
+    const { data: accounts } = await supabaseService.from('company_accounts').select('id, account_code');
+    const accountId = (accounts || []).find((a) => (a as { account_code?: string }).account_code === accountCode)?.id ?? null;
+    let jobQuery = supabaseService
+      .from('import_jobs')
+      .select('id, file_name, status')
+      .order('started_at', { ascending: false })
+      .limit(1);
+    if (accountId !== null) jobQuery = jobQuery.eq('account_id', accountId);
+    const { data: jobs } = await jobQuery;
+    const job = (jobs || [])[0] as { id: string; file_name: string; status: string } | undefined;
+    if (!job) return NextResponse.json({ job: null, batches: [] });
+    const { data: runs } = await supabaseService
+      .from('import_sheet_runs')
+      .select('id, sheet_name')
+      .eq('job_id', job.id);
+    const names = new Map((runs || []).map((r) => [(r as { id: string }).id, (r as { sheet_name: string }).sheet_name]));
+    // import_batch_runs is not in the generated types yet, so the read goes through a
+    // narrowed client, exactly like the exact_sheets writes above.
+    const batchTable = supabaseService as unknown as {
+      from: (table: string) => {
+        select: (columns: string) => {
+          in: (column: string, values: string[]) => {
+            order: (column: string, options: { ascending: boolean }) => {
+              limit: (count: number) => PromiseLike<{ data: Array<Record<string, unknown>> | null }>;
+            };
+          };
+        };
+      };
+    };
+    const { data: batches } = await batchTable
+      .from('import_batch_runs')
+      .select('batch_id, sheet_run_id, start_row, end_row, status, rows_inserted, rows_updated, rows_review, rows_unconfirmed')
+      .in('sheet_run_id', Array.from(names.keys()))
+      .order('start_row', { ascending: true })
+      .limit(500);
+    return NextResponse.json({
+      job,
+      batches: (batches || []).map((row) => {
+        return {
+          batch_id: row.batch_id,
+          sheet: names.get(String(row.sheet_run_id)) ?? '',
+          start: Number(row.start_row ?? 0),
+          end: Number(row.end_row ?? 0),
+          status: String(row.status ?? ''),
+          inserted: Number(row.rows_inserted ?? 0),
+          updated: Number(row.rows_updated ?? 0),
+          review: Number(row.rows_review ?? 0),
+          unconfirmed: Number(row.rows_unconfirmed ?? 0),
+        };
+      }),
+    });
+  }
+
   if (params.get('unfinished')) {
     const accountCode = params.get('company_account');
     const { data: accounts } = await supabaseService
