@@ -1,4 +1,14 @@
 import { NextResponse } from 'next/server';
+
+/** Mirrors exact_sheets.tab_key_for() in 20261228000005_tab_identity.sql. */
+function tabKeyFor(tabName: string): string {
+  const cleaned = tabName.replace(/[\u200e\u200f\u0640]/g, '');
+  const collapsed = cleaned.replace(/\s+/g, ' ').trim();
+  const canonical = collapsed === cleaned && cleaned === cleaned.toLowerCase();
+  const base = collapsed.toLowerCase();
+  if (canonical) return base;
+  return `${base}#${createHash('sha256').update(tabName, 'utf8').digest('hex').slice(0, 8)}`;
+}
 import { IMPORT_BATCH_ROWS } from '@/lib/importBatch';
 import { createHash } from 'crypto';
 import { supabaseService } from '@/lib/supabaseServer';
@@ -183,11 +193,17 @@ export async function POST(request: Request) {
       if (fileError || !fileRow) {
         return NextResponse.json({ error: `تعذر تسجيل نسخة الملف الحرفية: ${fileError?.message || ''}` }, { status: 500 });
       }
+      // The tab's identity across snapshots: its own name, normalised. A name that is
+      // already canonical keeps the bare key; anything else (case, spacing, bidi marks)
+      // carries a short hash of the raw name, so two different names can never collide
+      // and the key never depends on the order tabs were read in.
+      const tabKey = tabKeyFor(sheetName);
       const { error: tabError } = await exactDb
         .from('exact_sheets.src_tab')
         .insert({
           file_id: (fileRow as { id: number }).id,
           tab_name: sheetName,
+          source_tab_key: tabKey,
           header_row: headerRow + 1,
           group_row: null,
           ncols,

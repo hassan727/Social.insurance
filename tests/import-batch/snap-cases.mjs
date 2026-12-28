@@ -13,7 +13,7 @@ for (const f of readdirSync(dir).filter(f=>f.endsWith('.sql')&&!f.endsWith('.dow
   try{ await ex(readFileSync(dir+f,'utf8')); }catch(e){}
 }
 await ex(readFileSync('/tmp/identity_boot.sql','utf8'));
-for (const f of ['20261227000001_import_lifecycle.sql','20261227000002_commit_import_batch.sql','20261227000003_import_plan_columns.sql','20261227000004_commit_import_batch_v2.sql','20261228000001_import_refs_in_ops.sql','20261228000002_import_batch_semantics.sql','20261228000003_import_snapshot_versions.sql','20261228000004_monthly_record_source_history.sql'])
+for (const f of ['20261227000001_import_lifecycle.sql','20261227000002_commit_import_batch.sql','20261227000003_import_plan_columns.sql','20261227000004_commit_import_batch_v2.sql','20261228000001_import_refs_in_ops.sql','20261228000002_import_batch_semantics.sql','20261228000003_import_snapshot_versions.sql','20261228000004_monthly_record_source_history.sql','20261228000005_tab_identity.sql'])
   await ex(readFileSync(dir+f,'utf8'));
 await ex("insert into public.company_accounts (account_code, account_name) values ('SMOKE','Smoke')");
 const acct=(await q("select id from public.company_accounts limit 1")).rows[0].id;
@@ -24,7 +24,7 @@ async function snapshot(){          // one upload = one job + one fresh tab
   seq++;
   const job=(await q("insert into public.import_jobs (file_name,storage_path,file_sha256,account_id,total_sheets) values ($1,'p',$2,$3,1) returning id",['f'+seq,'a'.repeat(64),acct])).rows[0].id;
   const run=(await q("insert into public.import_sheet_runs (job_id,import_log_id,sheet_name,sheet_index,total_rows) values ($1,$2,'S',0,2) returning *",[job,logId])).rows[0];
-  const tab=(await q("insert into exact_sheets.src_tab (file_id,tab_name,header_row,ncols,sheet_run_id) values ($1,'S',1,3,$2) returning id",[fileId,run.id])).rows[0].id;
+  const tab=(await q("insert into exact_sheets.src_tab (file_id,tab_name,source_tab_key,header_row,ncols,sheet_run_id) values ($1,'S',exact_sheets.tab_key_for('S'),1,3,$2) returning id",[fileId,run.id])).rows[0].id;
   return {job,run,tab};
 }
 // the planner matches a national id before it plans, so a known person is reused
@@ -124,7 +124,14 @@ const F=await snapshot();
 t=crypto.randomUUID(); await claim(F.run.id,t);
 await commit(F.run.id,t,crypto.randomUUID(),0,2,{operations:[
   ...op(F.tab,0,'29001070000001','E-1','اسم أول',k1d).operations,
-  ...op(F.tab,1,'29001070000002','E-2','اسم تاني',await personFor('29001070000002')).operations]});
+  ...op(F.tab,1,'29001070000002','E-2','اسم تاني',await personFor('29001070000002')).operations,
+  // a record born in this case, so its proof does not borrow anything from case 7
+  {op:'source_row.store',ref:'s9',tab_id:F.tab,row_number:4,source_row_index:2,cells:['2','اسم تاسع','29001070000009']},
+  {op:'person.create',ref:'p9'},
+  {op:'identifier.ensure',person_ref:'p9',kind:'national_id',value:'29001070000009',reason:'import'},
+  {op:'account.ensure',ref:'a9',person_ref:'p9',account_id:acct},
+  {op:'payroll.upsert',period_year:2026,period_month:1,account_id:acct,person_ref:'p9',employee_account_ref:'a9',
+   employee_code:'E-9',national_id:'29001070000009',employee_name:'اسم تاسع',source_row:4,source_type:'payroll',source_row_ref:'s9'}]});
 const h9=(await q("select count(*) c, count(*) filter (where is_current) cur from public.monthly_record_source_history where record_id=$1",[recA.id])).rows[0];
 const runs9=(await q("select count(distinct sheet_run_id) r from public.monthly_record_source_history where record_id=$1",[recA.id])).rows[0].r;
 const rec9=(await q("select source_row_id from public.monthly_payroll_records where id=$1",[recA.id])).rows[0];
@@ -135,4 +142,21 @@ const curOld=(await q("select count(*) c from public.monthly_record_source_histo
 check('9: every current source sits on the latest snapshot', Number(curOld)===0, `current on old snapshot=${curOld}`);
 const tabs=(await q("select count(*) filter (where is_latest) l, count(*) n from exact_sheets.src_tab")).rows[0];
 check('9: one latest tab only', Number(tabs.l)===1, `latest=${tabs.l} of ${tabs.n}`);
+
+// the four direct proofs, on a record born in this case
+const born=(await q(`select r.id, r.source_row_id, r.source_tab_key,
+    (select count(*) from exact_sheets.src_row sr where sr.source_row_id = r.source_row_id) row_exists,
+    (select count(*) from exact_sheets.src_row sr join exact_sheets.src_tab tb on tb.id = sr.tab_id
+      where sr.source_row_id = r.source_row_id and tb.is_latest and tb.file_id = $1) on_latest_tab,
+    (select h.sheet_run_id from public.monthly_record_source_history h
+      where h.record_table='monthly_payroll_records' and h.record_id = r.id and h.is_current) current_run,
+    (select h.sheet_run_id from public.monthly_record_source_history h
+      where h.record_id = r.id order by h.linked_at desc limit 1) newest_run,
+    (select count(*) from public.monthly_record_source_history h where h.record_id = r.id) hist,
+    (select count(*) from public.monthly_record_source_history h where h.record_id = r.id and h.is_current) cur
+  from public.monthly_payroll_records r where r.employee_code='E-9'`, [fileId])).rows[0];
+check('9: the current source row really exists', Number(born.row_exists)===1, `rows=${born.row_exists}`);
+check('9: the current source sits on the latest tab of the file', Number(born.on_latest_tab)===1, `on latest=${born.on_latest_tab}`);
+check('9: the current source is the newest link of the record', String(born.current_run)===String(born.newest_run), `current=${born.current_run} newest=${born.newest_run}`);
+check('9: one current source and a complete history for the record', Number(born.cur)===1 && Number(born.hist)>=1, `history=${born.hist} current=${born.cur}`);
 console.log(`\n${pass} passed, ${fail} failed`);

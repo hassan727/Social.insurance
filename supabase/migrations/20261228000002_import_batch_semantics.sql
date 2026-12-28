@@ -126,7 +126,7 @@ DECLARE
         'employee_name','attendance_days','job_title','region','department',
         'sap_code','review_status','note','raw_data','source_row','source_type',
         'identity_key','match_key','match_basis','matched_at','matched_by',
-        'net_salary','current_status','is_archived','archive_reason'
+        'net_salary','current_status','is_archived','archive_reason','source_tab_key'
     ];
     v_cols_insurance text[] := ARRAY[
         'import_id','period_year','period_month','account_id','person_id',
@@ -134,7 +134,7 @@ DECLARE
         'national_id','insurance_number','job_title','region','department',
         'sap_code','raw_data','source_row','source_type','identity_key',
         'match_key','match_basis','matched_at','matched_by','insurance_wage',
-        'is_archived','archive_reason','current_status'
+        'is_archived','archive_reason','current_status','source_tab_key'
     ];
     v_cols_incoming text[] := ARRAY[
         'import_id','person_id','source_row_id','employee_code','employee_name',
@@ -156,6 +156,7 @@ DECLARE
     ];
 
     v_rec_id   uuid;
+    v_tab_key  text;
     v_tbl      text;
     v_whitelist text[];
     v_cols     text;
@@ -594,6 +595,25 @@ BEGIN
                 END IF;
             END IF;
 
+            -- The source row must belong to this run, and the tab identity that goes into
+            -- the monthly row key is read from that row's own tab - never from the caller.
+            IF v_src_row IS NOT NULL THEN
+                IF NOT EXISTS (
+                    SELECT 1 FROM exact_sheets.src_row sr
+                    WHERE sr.source_row_id = v_src_row
+                      AND sr.sheet_run_id = p_sheet_run_id
+                ) THEN
+                    RAISE EXCEPTION 'commit_import_batch: source row % does not belong to this run (op %)', v_src_row, v_i;
+                END IF;
+                SELECT t.source_tab_key INTO v_tab_key
+                FROM exact_sheets.src_row sr
+                JOIN exact_sheets.src_tab t ON t.id = sr.tab_id
+                WHERE sr.source_row_id = v_src_row;
+                IF v_tab_key IS NOT NULL THEN
+                    v_op_eff := jsonb_set(v_op_eff, '{source_tab_key}', to_jsonb(v_tab_key));
+                END IF;
+            END IF;
+
             -- Every data key must be on the whitelist. Control keys are removed
             -- first, so a typo in a column name is refused instead of ignored.
             FOR v_key IN SELECT jsonb_object_keys(v_op_eff) LOOP
@@ -658,13 +678,7 @@ BEGIN
             ELSE
                 -- Monthly rows: a replayed source row updates its own record; a
                 -- new one inserts and may collide on the generated row_key.
-                IF v_src_row IS NOT NULL AND NOT EXISTS (
-                    SELECT 1 FROM exact_sheets.src_row sr
-                    WHERE sr.source_row_id = v_src_row
-                      AND sr.sheet_run_id = p_sheet_run_id
-                ) THEN
-                    RAISE EXCEPTION 'commit_import_batch: source row % does not belong to this run (op %)', v_src_row, v_i;
-                END IF;
+
                 IF v_src_row IS NOT NULL THEN
                     EXECUTE format(
                         'UPDATE public.%I SET %s WHERE source_row_id = $2 RETURNING id',

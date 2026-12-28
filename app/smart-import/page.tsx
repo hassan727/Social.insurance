@@ -209,6 +209,7 @@ export default function SmartImportPage() {
   });
 
   // One line per committed batch: what the run actually wrote, sheet by sheet.
+  const batchLogGeneration = useRef(0);
   const [batchLog, setBatchLog] = useState<Array<{
     sheet: string; start: number; end: number; inserted: number; updated: number; review: number; unconfirmed: number;
     status: 'committed' | 'replayed' | 'failed'; attempt: number; batchId: string;
@@ -447,10 +448,15 @@ export default function SmartImportPage() {
   // The batch log lives in import_batch_runs, so a refresh shows what the database did
   // instead of losing it with the browser state.
   const loadBatchLog = async () => {
-    if (!companyAccount) return;
+    if (!companyAccount) { setBatchLog([]); return; }
+    // A generation tied to the company: a response that arrives after the company changed
+    // belongs to a log that is no longer on screen, so it is dropped instead of written.
+    const generation = batchLogGeneration.current + 1;
+    batchLogGeneration.current = generation;
     try {
       const res = await fetch(`/api/smart-import/jobs?batches=1&company_account=${encodeURIComponent(companyAccount)}`);
       const data = await res.json();
+      if (generation !== batchLogGeneration.current) return;
       if (!Array.isArray(data.batches)) return;
       setBatchLog(data.batches.map((b: Record<string, unknown>) => ({
         sheet: String(b.sheet ?? ''),
@@ -470,6 +476,8 @@ export default function SmartImportPage() {
   };
 
   useEffect(() => {
+    // a new company means a different log: clear it before anything loads
+    setBatchLog([]);
     if (!companyAccount) { setUnfinished([]); return; }
     let alive = true;
     (async () => {
