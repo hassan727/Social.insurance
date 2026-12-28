@@ -40,7 +40,19 @@ check('order: the same tab in a new snapshot gets the same key', Number(second)>
 // changing the key of an existing snapshot is refused by the trigger
 let trigErr='';
 try { await q("update exact_sheets.src_tab set source_tab_key='n:something-else' where id=$1",[t1]); } catch(e){ trigErr=e.message; }
-check('key: an existing snapshot cannot change its key', /refusing/.test(trigErr), trigErr.slice(0,60));
+const t1KeyBefore=(await q("select source_tab_key from exact_sheets.src_tab where id=$1",[t1])).rows[0].source_tab_key;
+check('key: an existing snapshot cannot change its key', /does not match|refusing/.test(trigErr) && t1KeyBefore===kNew, trigErr.slice(0,70));
+
+// the only snapshot of its tab: nothing else exists to compare against
+const solo=(await q("insert into exact_sheets.src_tab (file_id,tab_name,source_tab_key,header_row,ncols) values ($1,'Solo',exact_sheets.tab_key_for('Solo'),1,3) returning id",[fileId])).rows[0].id;
+let soloErr='';
+try { await q("update exact_sheets.src_tab set source_tab_key='n:anything' where id=$1",[solo]); } catch(e){ soloErr=e.message; }
+const soloKey=(await q("select source_tab_key from exact_sheets.src_tab where id=$1",[solo])).rows[0].source_tab_key;
+const soloExpected=await key('Solo');
+check('key: even the only snapshot of a tab cannot change its key', /does not match|refusing/.test(soloErr) && soloKey===soloExpected, `${soloErr.slice(0,60)} | kept=${soloKey===soloExpected}`);
+let wrongErr='';
+try { await q("insert into exact_sheets.src_tab (file_id,tab_name,source_tab_key,header_row,ncols) values ($1,'Another','n:made-up',1,3)",[fileId]); } catch(e){ wrongErr=e.message; }
+check('key: a caller cannot choose a key that its name does not produce', /does not match/.test(wrongErr), wrongErr.slice(0,70));
 
 // --- two tabs, same employee, same month, same row, same source type
 async function runFor(tabId){
@@ -99,4 +111,12 @@ await q("update public.import_sheet_runs set status='failed', retry_count=3 wher
 await q("update public.import_jobs set status='failed' where id=$1",[jobId]);
 const r3=(await q("select * from public.retry_failed_sheets($1,10)",[jobId])).rows;
 check('retry: the cap is three even when the caller asks for ten', r3.length===0, `rows=${r3.length}`);
+
+// a job that may not be reopened: the whole call rolls back, the sheets stay failed
+const closedJob=(await q("insert into public.import_jobs (file_name,storage_path,file_sha256,account_id,total_sheets,status) values ('h','p',$1,$2,1,'completed') returning id",['d'.repeat(64),acct])).rows[0].id;
+await q("insert into public.import_sheet_runs (job_id,import_log_id,sheet_name,sheet_index,total_rows,status) values ($1,$2,'X',0,5,'failed')",[closedJob,logId]);
+let closedErr='';
+try { await q("select * from public.retry_failed_sheets($1,3)",[closedJob]); } catch(e){ closedErr=e.message; }
+const stillFailed=(await q("select status, retry_count from public.import_sheet_runs where job_id=$1",[closedJob])).rows[0];
+check('retry: a job that cannot be reopened rolls the whole call back', /cannot be reopened/.test(closedErr) && stillFailed.status==='failed' && Number(stillFailed.retry_count)===0, `${closedErr.slice(0,50)} | sheet=${stillFailed.status}/${stillFailed.retry_count}`);
 console.log(`\n${pass} passed, ${fail} failed`);

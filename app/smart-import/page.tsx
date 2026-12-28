@@ -477,7 +477,9 @@ export default function SmartImportPage() {
   };
 
   useEffect(() => {
-    // a new company means a different log: clear it before anything loads
+    // a new company means a different log: invalidate anything in flight and clear it
+    // before the early return, so even the move to an empty company closes the race
+    batchLogGeneration.current += 1;
     setBatchLog([]);
     if (!companyAccount) { setUnfinished([]); return; }
     let alive = true;

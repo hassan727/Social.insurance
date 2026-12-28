@@ -53,18 +53,33 @@ RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 DECLARE
-    v_existing text;
+    v_expected text := exact_sheets.tab_key_for(NEW.tab_name);
 BEGIN
-    SELECT source_tab_key INTO v_existing
-    FROM exact_sheets.src_tab
-    WHERE file_id = NEW.file_id
-      AND tab_name = NEW.tab_name
-      AND id <> COALESCE(NEW.id, 0)
-    LIMIT 1;
-    IF v_existing IS NOT NULL AND v_existing <> NEW.source_tab_key THEN
-        RAISE EXCEPTION 'src_tab: tab % already has key %, refusing %',
-            NEW.tab_name, v_existing, NEW.source_tab_key;
+    -- The stored key must be the one the tab's own name produces: the caller cannot pick
+    -- a key, and a key cannot drift from the name it was derived from.
+    IF NEW.source_tab_key IS DISTINCT FROM v_expected THEN
+        RAISE EXCEPTION 'src_tab: key % does not match tab % (expected %)',
+            NEW.source_tab_key, NEW.tab_name, v_expected;
     END IF;
+
+    -- A snapshot that already exists keeps its identity: changing it would rewrite what
+    -- earlier rows mean. This holds for the only snapshot of a tab as well.
+    IF TG_OP = 'UPDATE' AND NEW.source_tab_key IS DISTINCT FROM OLD.source_tab_key THEN
+        RAISE EXCEPTION 'src_tab: tab % is already recorded with key %, refusing to change it to %',
+            OLD.tab_name, OLD.source_tab_key, NEW.source_tab_key;
+    END IF;
+
+    -- And two snapshots of one tab must never disagree.
+    IF EXISTS (
+        SELECT 1 FROM exact_sheets.src_tab o
+        WHERE o.file_id = NEW.file_id
+          AND o.tab_name = NEW.tab_name
+          AND o.id <> COALESCE(NEW.id, 0)
+          AND o.source_tab_key <> NEW.source_tab_key
+    ) THEN
+        RAISE EXCEPTION 'src_tab: tab % already has another key in this file', NEW.tab_name;
+    END IF;
+
     RETURN NEW;
 END;
 $$;
