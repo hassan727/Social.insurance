@@ -20,13 +20,14 @@ const fileId=(await q("insert into exact_sheets.src_file (account_code,workbook_
 
 // --- the key function itself
 const key=async (n)=>(await q("select exact_sheets.tab_key_for($1) k",[n])).rows[0].k;
-check('key: a canonical name keeps the bare key', await key('database')==='database', await key('database'));
-// a trailing space makes the raw name non-canonical, so the key carries a hash: the same
-// sheet always produces the same key, and two spellings never share one
+check('key: a canonical name lands in the n: namespace', await key('database')==='n:database', await key('database'));
+check('key: the same name always gives the same key', await key('HR Letter')===await key('HR Letter'), await key('HR Letter'));
 check('key: a name with a trailing space gets its own stable key', await key('شغل تامينات ')===await key('شغل تامينات ') && await key('شغل تامينات ')!==await key('شغل تامينات'), `${await key('شغل تامينات ')} / ${await key('شغل تامينات')}`);
 const kNew=await key('New'), knew=await key('new');
 check('key: two names that differ only by case never collide', kNew!==knew, `${kNew} vs ${knew}`);
-check('key: the same name always gives the same key', await key('HR Letter')===await key('HR Letter'), await key('HR Letter'));
+const kLook=await key('new#18fdd549');
+check('key: a look-alike name cannot take another tab key', kLook!==kNew && kLook.startsWith('n:'), `${kLook} vs ${kNew}`);
+check('key: the hash is the full sha256, not a prefix', kNew.length==='h:'.length+64, kNew.length+' chars');
 check('key: a capitalised name is stable and never collapses onto the bare key', await key('Medical')===await key('Medical') && await key('Medical')!==await key('medical'), await key('Medical'));
 
 // --- tab creation order must not change identities
@@ -36,6 +37,10 @@ const keys=(await q("select tab_name, source_tab_key from exact_sheets.src_tab w
 check('order: two colliding-by-normalisation tabs keep distinct keys', new Set(keys.map(k=>k.source_tab_key)).size===2, JSON.stringify(keys));
 const second=(await q("insert into exact_sheets.src_tab (file_id,tab_name,source_tab_key,header_row,ncols) values ($1,'New',$2,1,3) returning id",[fileId,kNew])).rows[0].id;
 check('order: the same tab in a new snapshot gets the same key', Number(second)>0, `tab ${second}`);
+// changing the key of an existing snapshot is refused by the trigger
+let trigErr='';
+try { await q("update exact_sheets.src_tab set source_tab_key='n:something-else' where id=$1",[t1]); } catch(e){ trigErr=e.message; }
+check('key: an existing snapshot cannot change its key', /refusing/.test(trigErr), trigErr.slice(0,60));
 
 // --- two tabs, same employee, same month, same row, same source type
 async function runFor(tabId){
@@ -61,20 +66,37 @@ await runFor(t2);
 const recs=(await q("select row_key, source_tab_key from public.monthly_payroll_records order by row_key")).rows;
 check('tabs: two tabs of one file make two independent records', recs.length===2 && new Set(recs.map(r=>r.row_key)).size===2, JSON.stringify(recs.map(r=>r.row_key)));
 check('tabs: the row key carries the tab key', recs.every(r=>r.row_key.includes('|t'+r.source_tab_key)), JSON.stringify(recs.map(r=>r.source_tab_key)));
-// re-import the first tab: a NEW snapshot tab with the same key, as the app does
 const t1b=(await q("insert into exact_sheets.src_tab (file_id,tab_name,source_tab_key,header_row,ncols) values ($1,'New',$2,1,3) returning id",[fileId,kNew])).rows[0].id;
 await runFor(t1b);
 const after=(await q("select count(*) c from public.monthly_payroll_records")).rows[0].c;
 check('tabs: re-importing the same tab updates, never adds', Number(after)===2, `records=${after}`);
 
-// --- the bounded retry transition
-const run=(await q("select id from public.import_sheet_runs order by created_at desc limit 1")).rows[0].id;
-await q("update public.import_sheet_runs set status='failed' where id=$1",[run]);
-const r1=(await q("select * from public.retry_failed_sheet($1,3)",[run])).rows;
-check('retry: a failed sheet becomes ready and counts the attempt', r1.length===1 && r1[0].status==='ready' && Number(r1[0].retry_count)===1, JSON.stringify(r1.map(r=>[r.status,r.retry_count])));
-const r2=(await q("select * from public.retry_failed_sheet($1,3)",[run])).rows;
+// --- a tab id from another run is refused before anything is stored
+const otherJob=(await q("insert into public.import_jobs (file_name,storage_path,file_sha256,account_id,total_sheets) values ('g','p',$1,$2,1) returning id",['c'.repeat(64),acct])).rows[0].id;
+const otherRun=(await q("insert into public.import_sheet_runs (job_id,import_log_id,sheet_name,sheet_index,total_rows) values ($1,$2,'T',0,1) returning *",[otherJob,logId])).rows[0];
+const t=crypto.randomUUID();
+await q("select * from public.claim_import_sheet($1,$2,240)",[otherRun.id,t]);
+let tabErr='';
+try {
+  await q("select * from public.commit_import_batch($1,$2,$3,0,1,$4)",[otherRun.id,t,crypto.randomUUID(),JSON.stringify({operations:[
+    {op:'source_row.store',ref:'s',tab_id:t1,row_number:2,source_row_index:0,cells:['x','اسم','29001090000001']}]})]);
+} catch(e){ tabErr=e.message; }
+const stored=(await q("select count(*) c from exact_sheets.src_row where sheet_run_id=$1",[otherRun.id])).rows[0].c;
+check('run: a tab from another run is refused', /does not belong to sheet run/.test(tabErr), tabErr.slice(0,60));
+check('run: the refused batch stored nothing', Number(stored)===0, `src_rows=${stored}`);
+
+// --- the bounded retry transition, one call for the whole job
+const jobId=(await q("select job_id from public.import_sheet_runs where sheet_name='S' order by created_at desc limit 1")).rows[0].job_id;
+await q("update public.import_sheet_runs set status='failed', retry_count=0 where job_id=$1",[jobId]);
+await q("update public.import_jobs set status='failed' where id=$1",[jobId]);
+const r1=(await q("select * from public.retry_failed_sheets($1,10)",[jobId])).rows;
+check('retry: a failed sheet becomes ready and counts the attempt', r1.length>0 && r1.every(r=>r.status==='ready' && Number(r.retry_count)===1), `rows=${r1.length}`);
+const jobStatus=(await q("select status from public.import_jobs where id=$1",[jobId])).rows[0].status;
+check('retry: the job follows its sheets in the same call', jobStatus==='processing', jobStatus);
+const r2=(await q("select * from public.retry_failed_sheets($1,10)",[jobId])).rows;
 check('retry: a sheet that is not failed is refused', r2.length===0, `rows=${r2.length}`);
-await q("update public.import_sheet_runs set status='failed', retry_count=3 where id=$1",[run]);
-const r3=(await q("select * from public.retry_failed_sheet($1,3)",[run])).rows;
-check('retry: the attempt cap holds', r3.length===0, `rows=${r3.length}`);
+await q("update public.import_sheet_runs set status='failed', retry_count=3 where job_id=$1",[jobId]);
+await q("update public.import_jobs set status='failed' where id=$1",[jobId]);
+const r3=(await q("select * from public.retry_failed_sheets($1,10)",[jobId])).rows;
+check('retry: the cap is three even when the caller asks for ten', r3.length===0, `rows=${r3.length}`);
 console.log(`\n${pass} passed, ${fail} failed`);

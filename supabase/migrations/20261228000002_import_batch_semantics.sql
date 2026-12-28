@@ -608,7 +608,8 @@ BEGIN
                 SELECT t.source_tab_key INTO v_tab_key
                 FROM exact_sheets.src_row sr
                 JOIN exact_sheets.src_tab t ON t.id = sr.tab_id
-                WHERE sr.source_row_id = v_src_row;
+                WHERE sr.source_row_id = v_src_row
+                  AND t.sheet_run_id = p_sheet_run_id;
                 IF v_tab_key IS NOT NULL THEN
                     v_op_eff := jsonb_set(v_op_eff, '{source_tab_key}', to_jsonb(v_tab_key));
                 END IF;
@@ -747,6 +748,16 @@ BEGIN
 
         -- ================================================== exact source rows
         ELSIF v_type = 'source_row.store' THEN
+            -- The tab must be this run's own snapshot. A tab id from another run would put
+            -- the row under the wrong tab, and the monthly key would be built from it.
+            IF NOT EXISTS (
+                SELECT 1 FROM exact_sheets.src_tab t
+                WHERE t.id = (v_op ->> 'tab_id')::integer
+                  AND t.sheet_run_id = p_sheet_run_id
+            ) THEN
+                RAISE EXCEPTION 'commit_import_batch: tab % does not belong to sheet run % (op %)',
+                    v_op ->> 'tab_id', p_sheet_run_id, v_i;
+            END IF;
             IF (v_op ->> 'source_row_index')::integer < p_start_row
                OR (v_op ->> 'source_row_index')::integer > p_end_row THEN
                 RAISE EXCEPTION 'commit_import_batch: source row index % is outside the batch window % .. %',

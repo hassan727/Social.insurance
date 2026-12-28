@@ -22,7 +22,7 @@ async function newRun(total){
   const job=(await db.query("insert into public.import_jobs (file_name,storage_path,file_sha256,account_id,total_sheets) values ($1,'p',$2,$3,1) returning id",['f'+seq,'a'.repeat(64),acct])).rows[0].id;
   const run=(await db.query("insert into public.import_sheet_runs (job_id,import_log_id,sheet_name,sheet_index,total_rows) values ($1,$2,$3,0,$4) returning *",[job,log,'S'+seq,total])).rows[0];
   const file=(await db.query("insert into exact_sheets.src_file (account_code,workbook_name,drive_file_id) values ($1,$2,$3) returning id",['A'+seq,'w'+seq,'app:'+seq])).rows[0].id;
-  const tab=(await db.query("insert into exact_sheets.src_tab (file_id,tab_name,source_tab_key,header_row,ncols) values ($1,$2,exact_sheets.tab_key_for($2),1,3) returning id",[file,'S'+seq])).rows[0].id;
+  const tab=(await db.query("insert into exact_sheets.src_tab (file_id,tab_name,source_tab_key,header_row,ncols,sheet_run_id) values ($1,$2,exact_sheets.tab_key_for($2),1,3,$3) returning id",[file,'S'+seq,run.id])).rows[0].id;
   return {job,run,tab};
 }
 const one=(tab,rn,ri,nid,code,extra)=>({operations:[

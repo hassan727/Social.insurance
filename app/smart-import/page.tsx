@@ -448,11 +448,12 @@ export default function SmartImportPage() {
   // The batch log lives in import_batch_runs, so a refresh shows what the database did
   // instead of losing it with the browser state.
   const loadBatchLog = async () => {
-    if (!companyAccount) { setBatchLog([]); return; }
-    // A generation tied to the company: a response that arrives after the company changed
-    // belongs to a log that is no longer on screen, so it is dropped instead of written.
+    // The generation is bumped on every call, including the one for an empty company: a
+    // response that arrives after the company changed belongs to a log that is no longer
+    // on screen, so it is dropped instead of written.
     const generation = batchLogGeneration.current + 1;
     batchLogGeneration.current = generation;
+    if (!companyAccount) { setBatchLog([]); return; }
     try {
       const res = await fetch(`/api/smart-import/jobs?batches=1&company_account=${encodeURIComponent(companyAccount)}`);
       const data = await res.json();

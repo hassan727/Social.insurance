@@ -1,4 +1,4 @@
-DROP FUNCTION IF EXISTS public.retry_failed_sheet(uuid, integer);
+DROP FUNCTION IF EXISTS public.retry_failed_sheets(uuid, integer);
 ALTER TABLE public.import_sheet_runs DROP COLUMN IF EXISTS retry_count;
 
 DO $m$

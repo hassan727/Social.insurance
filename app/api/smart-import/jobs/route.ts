@@ -5,9 +5,10 @@ function tabKeyFor(tabName: string): string {
   const cleaned = tabName.replace(/[\u200e\u200f\u0640]/g, '');
   const collapsed = cleaned.replace(/\s+/g, ' ').trim();
   const canonical = collapsed === cleaned && cleaned === cleaned.toLowerCase();
-  const base = collapsed.toLowerCase();
-  if (canonical) return base;
-  return `${base}#${createHash('sha256').update(tabName, 'utf8').digest('hex').slice(0, 8)}`;
+  // Two namespaces: a canonical name can never share a key with a hashed one, and the
+  // hash is the full SHA-256, not a prefix.
+  if (canonical) return `n:${collapsed.toLowerCase()}`;
+  return `h:${createHash('sha256').update(tabName, 'utf8').digest('hex')}`;
 }
 import { IMPORT_BATCH_ROWS } from '@/lib/importBatch';
 import { createHash } from 'crypto';

@@ -20,8 +20,13 @@ AS $$
     )
     SELECT CASE
         WHEN p_tab_name IS NULL THEN NULL
-        WHEN collapsed = cleaned AND lower(cleaned) = cleaned THEN lower(collapsed)
-        ELSE lower(collapsed) || '#' || substr(encode(sha256(convert_to(p_tab_name, 'UTF8')), 'hex'), 1, 8)
+        -- Two separate namespaces: 'n:' for a name that is already canonical, and 'h:' for
+        -- every other name, carrying the full SHA-256 of the raw name. A name that happens
+        -- to look like "new#18fdd549" can therefore never take the key of "New": one lands
+        -- in 'h:', the other in 'n:', and no key can exist in both.
+        WHEN collapsed = cleaned AND lower(cleaned) = cleaned
+            THEN 'n:' || lower(collapsed)
+        ELSE 'h:' || encode(sha256(convert_to(p_tab_name, 'UTF8')), 'hex')
     END
     FROM n;
 $$;
@@ -97,26 +102,52 @@ END $m$;
 ALTER TABLE public.import_sheet_runs
     ADD COLUMN IF NOT EXISTS retry_count integer NOT NULL DEFAULT 0;
 
-CREATE OR REPLACE FUNCTION public.retry_failed_sheet(
-    p_sheet_run_id uuid,
+CREATE OR REPLACE FUNCTION public.retry_failed_sheets(
+    p_job_id uuid,
     p_max_attempts integer DEFAULT 3
 )
 RETURNS SETOF public.import_sheet_runs
-LANGUAGE sql
+LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, public
 AS $$
+DECLARE
+    v_cap integer := LEAST(GREATEST(COALESCE(p_max_attempts, 3), 1), 3);
+    v_rows integer;
+BEGIN
+    -- One statement for the sheets: only a failed sheet moves, only while it has attempts
+    -- left, and the attempt is counted in the same statement.
+    RETURN QUERY
     UPDATE public.import_sheet_runs s
     SET status = 'ready',
         lease_token = NULL,
         lease_expires_at = NULL,
         retry_count = s.retry_count + 1,
         updated_at = now()
-    WHERE s.id = p_sheet_run_id
+    WHERE s.job_id = p_job_id
       AND s.status = 'failed'
-      AND s.retry_count < p_max_attempts
+      AND s.retry_count < v_cap
     RETURNING s.*;
+
+    GET DIAGNOSTICS v_rows = ROW_COUNT;
+    IF v_rows = 0 THEN
+        RETURN;
+    END IF;
+
+    -- The job follows its sheets in the same transaction: no state where the sheets are
+    -- ready and the job still says failed.
+    UPDATE public.import_jobs
+    SET status = 'processing',
+        error_message = NULL,
+        completed_at = NULL,
+        updated_at = now()
+    WHERE id = p_job_id
+      AND status IN ('failed', 'completed_with_errors', 'processing');
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'retry_failed_sheets: job % cannot be reopened', p_job_id;
+    END IF;
+END;
 $$;
 
-REVOKE ALL ON FUNCTION public.retry_failed_sheet(uuid, integer) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.retry_failed_sheet(uuid, integer) TO service_role;
+REVOKE ALL ON FUNCTION public.retry_failed_sheets(uuid, integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.retry_failed_sheets(uuid, integer) TO service_role;

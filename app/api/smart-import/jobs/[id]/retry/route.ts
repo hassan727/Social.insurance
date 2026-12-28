@@ -30,56 +30,21 @@ export async function POST(
     .maybeSingle();
   if (jobError || !job) return NextResponse.json({ error: 'المهمة غير موجودة' }, { status: 404 });
 
-  const { data: sheets, error: sheetsError } = await supabaseService
-    .from('import_sheet_runs')
-    .select('id, sheet_name, status, next_row, total_rows, retry_count')
-    .eq('job_id', jobId);
-  if (sheetsError) {
-    return NextResponse.json({ error: `تعذر قراءة أوراق المهمة: ${sheetsError.message}` }, { status: 500 });
-  }
-  const failed = (sheets || []).filter((s) => (s as { status: string }).status === 'failed');
-  if (failed.length === 0) {
-    return NextResponse.json({ error: 'مفيش ورقة فاشلة في المهمة دي' }, { status: 409 });
-  }
-
-  // Each sheet moves with one conditional statement inside the database: only a failed
-  // sheet moves, only while it still has attempts left, and the attempt is counted in the
-  // same statement. Nothing here reads a status and then writes it.
+  // One database call moves every failed sheet of this job and the job itself inside a
+  // single transaction: the sheets cannot be ready while the job still says failed, and no
+  // caller can pass a larger attempt cap than the function's own limit.
   const retryFn = supabaseService as unknown as {
     rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
   };
-  const retried: Array<{ id: string; sheet_name: string; next_row: number; total_rows: number }> = [];
-  const refused: Array<{ id: string; reason: string }> = [];
-  for (const sheet of failed) {
-    const row = sheet as { id: string; sheet_name: string; next_row: number; total_rows: number; retry_count: number };
-    const { data, error } = await retryFn.rpc('retry_failed_sheet', { p_sheet_run_id: row.id, p_max_attempts: MAX_RETRIES });
-    if (error) return NextResponse.json({ error: `تعذر تجهيز الورقة للمحاولة: ${error.message}` }, { status: 500 });
-    const updated = Array.isArray(data) ? data[0] : data;
-    if (!updated) {
-      refused.push({
-        id: row.id,
-        reason: Number(row.retry_count) >= MAX_RETRIES ? 'تجاوزت الورقة حد المحاولات' : 'الورقة مش في حالة فشل',
-      });
-      continue;
-    }
-    retried.push({ id: row.id, sheet_name: row.sheet_name, next_row: row.next_row, total_rows: row.total_rows });
+  const { data, error } = await retryFn.rpc('retry_failed_sheets', { p_job_id: jobId, p_max_attempts: MAX_RETRIES });
+  if (error) return NextResponse.json({ error: `تعذر تجهيز الأوراق للمحاولة: ${error.message}` }, { status: 500 });
+  const rows = (Array.isArray(data) ? data : data ? [data] : []) as Array<{
+    id: string; sheet_name: string; next_row: number; total_rows: number; retry_count: number;
+  }>;
+  if (rows.length === 0) {
+    return NextResponse.json({ error: 'مفيش ورقة فاشلة قابلة لإعادة المحاولة (أو استنفدت محاولاتها)' }, { status: 409 });
   }
-  if (retried.length === 0) {
-    return NextResponse.json({ error: refused[0]?.reason ?? 'مفيش ورقة اتجهزت للمحاولة', refused }, { status: 409 });
-  }
+  const retried = rows.map((r) => ({ id: r.id, sheet_name: r.sheet_name, next_row: r.next_row, total_rows: r.total_rows, attempt: r.retry_count }));
 
-  const { error: jobUpdateError } = await supabaseService
-    .from('import_jobs')
-    .update({ status: 'processing', error_message: null, completed_at: null, updated_at: new Date().toISOString() })
-    .eq('id', jobId);
-  if (jobUpdateError) {
-    // Put the sheets back so the job and its sheets never disagree about their state.
-    await supabaseService
-      .from('import_sheet_runs')
-      .update({ status: 'failed', updated_at: new Date().toISOString() })
-      .in('id', retried.map((r) => r.id));
-    return NextResponse.json({ error: `تعذر تحديث المهمة: ${jobUpdateError.message}` }, { status: 500 });
-  }
-
-  return NextResponse.json({ job_id: jobId, retried, refused });
+  return NextResponse.json({ job_id: jobId, retried });
 }
