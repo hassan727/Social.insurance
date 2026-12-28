@@ -914,6 +914,12 @@ BEGIN
     WHERE id = p_sheet_run_id
     RETURNING * INTO v_run;
 
+    -- The last batch of a sheet is also the moment its snapshot becomes the latest one.
+    -- A run that never reaches this point leaves the previous snapshot in place.
+    IF p_end_row >= v_run.total_rows THEN
+        PERFORM exact_sheets.promote_run_tab(p_sheet_run_id);
+    END IF;
+
     -- -------------------------------------------------------- sheet-level records
     -- import_logs is the record the screens read. Its counters come from the
     -- sheet run, which only ever holds numbers taken from real writes.

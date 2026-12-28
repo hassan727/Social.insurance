@@ -20,7 +20,7 @@ async function init(){
       try{ await ex(readFileSync(dir+f,'utf8')); }catch(e){}
     }
     await ex(readFileSync('/tmp/identity_boot.sql','utf8'));
-    for (const f of ['20261227000001_import_lifecycle.sql','20261227000002_commit_import_batch.sql','20261227000003_import_plan_columns.sql','20261227000004_commit_import_batch_v2.sql','20261228000001_import_refs_in_ops.sql','20261228000002_import_batch_semantics.sql'])
+    for (const f of ['20261227000001_import_lifecycle.sql','20261227000002_commit_import_batch.sql','20261227000003_import_plan_columns.sql','20261227000004_commit_import_batch_v2.sql','20261228000001_import_refs_in_ops.sql','20261228000002_import_batch_semantics.sql','20261228000003_import_snapshot_versions.sql'])
       await ex(readFileSync(dir+f,'utf8'));
     await ex("insert into public.company_accounts (account_code, account_name) values ('GAZ','غاز')");
   }
@@ -56,7 +56,7 @@ async function runTabs(jobIdx, idxs){
   for (const r of (await q("select value, person_id from public.person_identifiers where kind='national_id' and is_current")).rows) personByNid.set(r.value,r.person_id);
   let planned={person:0,identifier:0,account:0,review:0,payroll:0};
   for (const idx of idxs){
-    const s=sheets[idx]; const tabId=st.tabs[s.tab];
+    const s=sheets[idx]; const tabId=(st.jobTabs&&st.jobTabs[jobIdx]&&st.jobTabs[jobIdx][s.tab])||st.tabs[s.tab];
     const run=(await q("select * from public.import_sheet_runs where job_id=$1 and sheet_index=$2",[job,idx])).rows[0];
     // this harness is a single worker: it clears the lease an interrupted attempt left behind,
     // exactly what the reaper does once the lease is dead. A real second worker would wait it out.
@@ -117,8 +117,19 @@ async function runTabs(jobIdx, idxs){
 
 async function mkJob(label){
   const st=state(); const {job,logId}=await newJob(label);
-  st.jobs=st.jobs||[]; st.jobs.push(job); saveState(st);
-  console.log('job', st.jobs.length-1, job);
+  st.jobs=st.jobs||[]; st.jobs.push(job);
+  // every upload reads the workbook again: a fresh src_tab per sheet, never the old one
+  const idx=st.jobs.length-1;
+  const runs=(await q("select id, sheet_name, sheet_index from public.import_sheet_runs where job_id=$1 order by sheet_index",[job])).rows;
+  const tabs={};
+  for (const r of runs){
+    const sheet=sheets[r.sheet_index];
+    const id=(await q("insert into exact_sheets.src_tab (file_id,tab_name,header_row,ncols,sheet_run_id) values ($1,$2,$3,6,$4) returning id",[st.fileId,sheet.tab,sheet.header_row,r.id])).rows[0].id;
+    tabs[sheet.tab]=id;
+  }
+  st.jobTabs=st.jobTabs||{}; st.jobTabs[idx]=tabs;
+  saveState(st);
+  console.log('job', idx, job, 'tabs', Object.keys(tabs).length);
   await db.close();
 }
 
