@@ -444,6 +444,31 @@ export default function SmartImportPage() {
     }
   };
 
+  // The batch log lives in import_batch_runs, so a refresh shows what the database did
+  // instead of losing it with the browser state.
+  const loadBatchLog = async () => {
+    if (!companyAccount) return;
+    try {
+      const res = await fetch(`/api/smart-import/jobs?batches=1&company_account=${encodeURIComponent(companyAccount)}`);
+      const data = await res.json();
+      if (!Array.isArray(data.batches)) return;
+      setBatchLog(data.batches.map((b: Record<string, unknown>) => ({
+        sheet: String(b.sheet ?? ''),
+        start: Number(b.start ?? 0),
+        end: Number(b.end ?? 0),
+        inserted: Number(b.inserted ?? 0),
+        updated: Number(b.updated ?? 0),
+        review: Number(b.review ?? 0),
+        unconfirmed: Number(b.unconfirmed ?? 0),
+        status: (String(b.status) === 'failed' ? 'failed' : String(b.status) === 'replayed' ? 'replayed' : 'committed') as 'committed' | 'replayed' | 'failed',
+        attempt: 1,
+        batchId: String(b.batch_id ?? ''),
+      })));
+    } catch {
+      // the log is context, not a requirement: a failure here changes nothing
+    }
+  };
+
   useEffect(() => {
     if (!companyAccount) { setUnfinished([]); return; }
     let alive = true;
@@ -456,8 +481,29 @@ export default function SmartImportPage() {
         // The banner is an offer, not a requirement: a failure here changes nothing.
       }
     })();
+    void loadBatchLog();
     return () => { alive = false; };
   }, [companyAccount]);
+
+  // Explicit recovery for a run that ended in failed: the API reopens only its failed
+  // sheets, keeps their cursors, and the batches that already committed never run twice.
+  const retryRun = async (run: { job_id: string; sheets: Array<{ id: string; sheet_name: string; next_row: number }> }) => {
+    setImporting(true);
+    try {
+      const res = await fetch(`/api/smart-import/jobs/${run.job_id}/retry`, { method: 'POST' });
+      const data = await res.json().catch(() => ({} as Record<string, unknown>));
+      if (!res.ok) throw new Error((data as { error?: string }).error || 'تعذر تجهيز إعادة المحاولة');
+      const retried = (data as { retried?: Array<{ id: string; sheet_name: string; next_row: number }> }).retried || [];
+      await runSheets(run.job_id, retried, 'إعادة محاولة');
+      toast.success('تمت إعادة المحاولة');
+      setUnfinished((list) => list.filter((r) => r.job_id !== run.job_id));
+      await loadBatchLog();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'تعذر إعادة المحاولة');
+    } finally {
+      setImporting(false);
+    }
+  };
 
   const handleImport = async () => {
     if (!selectedFile || selectedSheets.length === 0) {
@@ -990,6 +1036,15 @@ export default function SmartImportPage() {
                     <span style={{ fontSize: 12, color: 'var(--ink-2)' }}>
                       {run.file_name || 'ملف'} — {run.sheets.length} ورقة، أولها «{run.sheets[0]?.sheet_name}» عند الصف {Number(run.sheets[0]?.next_row ?? 0)}
                     </span>
+                    {run.sheets.some((sh) => sh.status === 'failed') ? (
+                      <button
+                        type="button"
+                        onClick={() => retryRun(run)}
+                        style={{ padding: '6px 14px', borderRadius: 8, border: '1px solid var(--danger, #b91c1c)', background: 'transparent', color: 'var(--danger, #b91c1c)', fontWeight: 800, fontSize: 12, cursor: 'pointer' }}
+                      >
+                        إعادة محاولة الورقة الفاشلة
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       onClick={() => resumeRun(run)}

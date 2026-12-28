@@ -292,7 +292,8 @@ export async function GET(request: Request) {
     let jobQuery = supabaseService
       .from('import_jobs')
       .select('id, file_name, status, started_at, account_id')
-      .in('status', ['pending', 'processing'])
+      // a failed job is offered too: the retry route turns its failed sheets back into work
+      .in('status', ['pending', 'processing', 'failed'])
       .order('started_at', { ascending: false })
       .limit(10);
     if (accountId !== null) jobQuery = jobQuery.eq('account_id', accountId);
@@ -303,7 +304,7 @@ export async function GET(request: Request) {
         .from('import_sheet_runs')
         .select('id, sheet_name, sheet_index, next_row, total_rows, status')
         .eq('job_id', (job as { id: string }).id)
-        .in('status', ['pending', 'processing', 'ready', 'paused'])
+        .in('status', ['pending', 'processing', 'ready', 'paused', 'failed'])
         .order('sheet_index');
       if (sheets && sheets.length > 0) {
         out.push({
