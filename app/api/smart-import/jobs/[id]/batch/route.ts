@@ -4,7 +4,7 @@ import { supabaseService } from '@/lib/supabaseServer';
 import { buildImportPlan } from '@/lib/importPlanBuilder';
 import { readImportWorkbook } from '@/lib/workbookRead';
 import { IMPORT_BUCKET, MAX_IMPORT_BYTES } from '@/lib/uploadedFile';
-import { IMPORT_BATCH_ROWS } from '@/lib/importBatch';
+import { IMPORT_BATCH_ROWS, kindForSheet, resolveWindow, ImportSourceTypeError } from '@/lib/importBatch';
 
 export const maxDuration = 300;
 
@@ -37,6 +37,8 @@ type SheetRun = {
   total_rows: number;
   next_row: number;
   last_committed_row: number;
+  /** The tab's own source type. Null means the job's type governs it. */
+  source_type: string | null;
 };
 
 type ImportJob = {
@@ -48,6 +50,7 @@ type ImportJob = {
   period_year: number | null;
   period_month: number | null;
   approvals: Record<string, number> | null;
+  status: string;
 };
 
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }) {
@@ -103,6 +106,74 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     }
     const job = jobRow as unknown as ImportJob;
 
+    // ---- 2a. a batch id that already committed is answered from the record itself.
+    // This runs BEFORE the lease and before any plan is built: a retry must not reserve
+    // the sheet, must not depend on a plan that has moved on since, and must not need a
+    // lease it would then have to release (2026-12-28 review, m3). The SQL keeps its own
+    // replay guard as a second line of defence.
+    const { data: priorBatchRow } = await supabaseService
+      .from('import_batch_runs')
+      .select('batch_id, sheet_run_id, start_row, end_row, status, rows_read, rows_accepted, rows_inserted, rows_updated, rows_unchanged, rows_review, rows_unconfirmed')
+      .eq('batch_id', batchId)
+      .maybeSingle();
+    if (priorBatchRow) {
+      const prior = priorBatchRow as unknown as {
+        sheet_run_id: string;
+        start_row: number;
+        end_row: number;
+        status: string;
+        rows_read: number | null;
+        rows_accepted: number | null;
+        rows_inserted: number | null;
+        rows_updated: number | null;
+        rows_unchanged: number | null;
+        rows_review: number | null;
+        rows_unconfirmed: number | null;
+      };
+      if (prior.status !== 'committed' || prior.sheet_run_id !== sheetRunId) {
+        return NextResponse.json(
+          { error: 'batch_id مستخدم بالفعل لعملية أو نطاق آخر — لا يُعاد استخدامه' },
+          { status: 409 },
+        );
+      }
+      const { data: runNow } = await supabaseService
+        .from('import_sheet_runs')
+        .select('*')
+        .eq('id', sheetRunId)
+        .single();
+      const current = runNow as unknown as SheetRun | null;
+      const totalNow = Number(current?.total_rows) || 0;
+      const nextRow = Number(current?.next_row) || prior.end_row;
+      return NextResponse.json({
+        done: totalNow > 0 ? nextRow >= totalNow : false,
+        replayed: true,
+        job_status_error: null,
+        batch_id: batchId,
+        sheet: current?.sheet_name ?? sheet.sheet_name,
+        start_row: prior.start_row,
+        end_row: prior.end_row,
+        next_row: nextRow,
+        total_rows: totalNow,
+        rows_read: prior.rows_read ?? 0,
+        rows_accepted: prior.rows_accepted ?? 0,
+        rows_inserted: prior.rows_inserted ?? 0,
+        rows_updated: prior.rows_updated ?? 0,
+        rows_unchanged: prior.rows_unchanged ?? 0,
+        rows_review: prior.rows_review ?? 0,
+        rows_unconfirmed: prior.rows_unconfirmed ?? 0,
+        warnings: [],
+      });
+    }
+
+    // A job that has not finished initialising is not runnable, and a job that was
+    // created half-way is never silently treated as ready (2026-12-28 review, هـ3).
+    if (job.status !== 'processing') {
+      return NextResponse.json(
+        { error: `العملية في حالة "${job.status}" ولا يمكن تشغيل دفعة عليها` },
+        { status: 409 },
+      );
+    }
+
     // ---- 2. the file must be the one this job was created for.
     const { data: blob, error: dlError } = await supabaseService.storage
       .from(IMPORT_BUCKET)
@@ -132,7 +203,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     if (claimError) {
       return NextResponse.json({ error: `تعذر حجز الورقة: ${claimError.message}` }, { status: 500 });
     }
-    const run = (Array.isArray(claimData) ? claimData[0] : claimData) as SheetRun | null;
+    const run = (Array.isArray(claimData) ? claimData[0] : claimData) as unknown as SheetRun | null;
     if (!run) {
       const { data: current } = await supabaseService
         .from('import_sheet_runs')
@@ -190,11 +261,15 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     const requestedStart = Number.isFinite(body.start_row) ? Number(body.start_row) : null;
     const requestedEnd = Number.isFinite(body.end_row) ? Number(body.end_row) : null;
     const startRow = requestedStart !== null && requestedStart >= 0 ? requestedStart : (Number(run.next_row) || 0);
-    const hardEnd = total > 0 ? total : startRow + BATCH_ROWS;
-    const endRow = Math.min(
-      requestedEnd !== null && requestedEnd > startRow ? requestedEnd : startRow + BATCH_ROWS,
-      hardEnd,
-    );
+    // The ceiling is enforced here, not by the screen: a request that asks for the whole
+    // sheet still gets one batch, so the platform timeout can never be reached by asking
+    // for more (2026-12-28 review, m2).
+    const window = resolveWindow(startRow, requestedEnd, total, BATCH_ROWS);
+    const endRow = window.end;
+    if (window.done) {
+      // Nothing left in this sheet: report it as done instead of sending an empty batch.
+      return NextResponse.json({ done: true, next_row: startRow, total_rows: total, rows_inserted: 0, rows_updated: 0, rows_unconfirmed: 0, warnings: [] });
+    }
     if (endRow <= startRow && total > 0) {
       // Nothing left in this sheet: report it as done instead of sending an empty batch.
       return NextResponse.json({ done: true, next_row: startRow, total_rows: total, rows_inserted: 0, rows_updated: 0, rows_unconfirmed: 0, warnings: [] });
@@ -213,12 +288,13 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
       window: { start: startRow, end: endRow },
       accountId: job.account_id,
       importLogId: run.import_log_id,
-      kind: kindOf(job.source_type, run.sheet_name),
+      kind: kindForSheet(sheet.source_type, job.source_type, run.sheet_name),
       periodYear: job.period_year,
       periodMonth: job.period_month,
       sourceType: job.source_type,
       tabId,
       headerMap: {},
+      approvals: job.approvals,
     });
 
     // A batch that already exists is a replay: the database returns its committed result
@@ -276,6 +352,8 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
       end_row: endRow,
       next_row: after ? Number(after.next_row) : endRow,
       total_rows: total,
+      rows_scanned: counts.rows_scanned ?? built.rowsScanned,
+      blank_rows_skipped: counts.blank_rows_skipped ?? built.blankRowsSkipped,
       rows_read: counts.rows_read ?? built.rowsRead,
       rows_accepted: counts.rows_accepted ?? 0,
       rows_inserted: counts.rows_inserted ?? 0,
@@ -295,15 +373,14 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
   }
 }
 
-/** Which destination table this sheet feeds. */
-function kindOf(sourceType: string | null, sheetName: string): 'payroll' | 'insurance' | 'incoming' | 'resignation' {
-  const name = sheetName.toLowerCase();
-  if (sourceType === 'incoming_insurance' || name.includes('وارد')) return 'incoming';
-  if (sourceType === 'resignation' || name.includes('استقال')) return 'resignation';
-  if (sourceType === 'insurance' || name.includes('تأمين')) return 'insurance';
-  return 'payroll';
-}
-
+/**
+ * Which destination table this sheet feeds.
+ *
+ * The sheet's own source type, or the job's, decides this. The tab's name never does:
+ * a name is a label a person can change, and a silent fallback to payroll would write
+ * insurance rows into the payroll table (2026-12-28 review, item 4). A type that is
+ * missing or unknown is refused instead of guessed.
+ */
 /**
  * Marks the batch failed and releases the lease, but only while this request still
  * owns the lease: a request that lost its lease must never clear another's.

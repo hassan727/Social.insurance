@@ -17,7 +17,8 @@ import type * as XLSX from 'xlsx';
 import { supabaseService } from './supabaseServer';
 import { findHeaderRowIndex } from '@/lib/headerRow';
 import { nidDigits, codeKey } from '@/lib/identityMatching';
-import { WritePlanBuilder, assertValidWritePlan, type WritePlan } from './importWritePlan';
+import { destinationColumns } from '@/lib/importBatch';
+import { WritePlanBuilder, assertValidWritePlan, COLUMN_WHITELIST, type WritePlan } from './importWritePlan';
 
 /**
  * The identity tables are not in types/supabase.ts yet, so the two read-only
@@ -39,7 +40,7 @@ export type SheetKind = 'payroll' | 'insurance' | 'incoming' | 'resignation';
 export interface BuildPlanInput {
   workbook: XLSX.WorkBook;
   sheetName: string;
-  /** Inclusive window over data rows (0 = first row after the header). */
+  /** Half-open window over data rows: [start, end), 0 = first row after the header. */
   window: { start: number; end: number };
   accountId: number;
   importLogId: string;
@@ -51,11 +52,23 @@ export interface BuildPlanInput {
   tabId: number;
   /** Header names per destination column, as the sheet actually spells them. */
   headerMap: Record<string, string>;
+  /**
+   * Manual approvals from the screen: national id -> the account the person was
+   * approved into. A row approved for another account is never written here.
+   */
+  approvals?: Record<string, number> | null;
 }
 
 export interface BuildPlanResult {
   plan: WritePlan;
+  /** Rows the window covered, blank ones included. */
+  rowsScanned: number;
+  /** Rows that held nothing: skipped before any operation was built. */
+  blankRowsSkipped: number;
+  /** Non-blank rows the builder analysed. */
   rowsRead: number;
+  /** National ids this batch acted on because a manual approval named this account. */
+  approvalsApplied: string[];
   done: boolean;
   warnings: string[];
 }
@@ -98,7 +111,7 @@ function mapColumns(header: unknown[]): Record<string, number> {
   return out;
 }
 
-type ExistingPerson = { personId: string; personUid: string };
+type ExistingPerson = { personId: string; personUid: string; current: boolean };
 
 /**
  * People already known by the national IDs in this window. Read-only: the plan
@@ -113,18 +126,115 @@ async function findPeopleByNationalId(nids: string[]): Promise<Map<string, Exist
     const slice = nids.slice(i, i + chunkSize);
     const { data, error } = await identityDb
       .from('person_identifiers')
-      .select('value, person_id, persons!inner(person_uid)')
+      .select('value, person_id, is_current, persons!inner(person_uid)')
       .eq('kind', 'national_id')
-      .eq('is_current', true)
       .in('value', slice);
     if (error) throw new Error(`تعذر قراءة الأرقام القومية: ${error.message}`);
     for (const row of (data ?? []) as unknown as Array<{
       value: string;
       person_id: string;
+      is_current: boolean | null;
       persons: { person_uid: string } | { person_uid: string }[];
     }>) {
       const person = Array.isArray(row.persons) ? row.persons[0] : row.persons;
-      out.set(row.value, { personId: row.person_id, personUid: person?.person_uid ?? '' });
+      const found: ExistingPerson = {
+        personId: row.person_id,
+        personUid: person?.person_uid ?? '',
+        current: row.is_current !== false,
+      };
+      // A number that once belonged to a person still identifies them: a historical
+      // identifier is a match, and the link records that it was historical. A current
+      // identifier always wins when both exist for the same number.
+      const previous = out.get(row.value);
+      if (!previous || (!previous.current && found.current)) out.set(row.value, found);
+    }
+  }
+  return out;
+}
+
+/**
+ * National ids that already appear in the monthly records of this account but have no
+ * current person identifier. That is the drift case: the transaction tables know the
+ * number, the identity tables do not. Such a row must go to review — creating a person
+ * for it would duplicate someone who already exists under a different identity, and
+ * linking it automatically would assert an identity the identity tables never recorded.
+ */
+async function findDriftedNationalIds(accountId: number, nids: string[]): Promise<Set<string>> {
+  const out = new Set<string>();
+  if (nids.length === 0) return out;
+  const chunkSize = 500;
+  for (let i = 0; i < nids.length; i += chunkSize) {
+    const slice = nids.slice(i, i + chunkSize);
+    for (const table of ['monthly_payroll_records', 'monthly_insurance_records'] as const) {
+      const { data, error } = await (supabaseService as unknown as {
+        from: (t: string) => {
+          select: (c: string) => {
+            eq: (c: string, v: unknown) => { in: (c: string, v: unknown[]) => QueryResult<{ national_id: string | null }> };
+          };
+        };
+      })
+        .from(table)
+        .select('national_id')
+        .eq('account_id', accountId)
+        .in('national_id', slice);
+      if (error) throw new Error(`تعذر قراءة السجلات الشهرية (${table}): ${error.message}`);
+      for (const row of data ?? []) {
+        if (row.national_id) out.add(row.national_id);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * The mapping and the profile of every account in this window, in one query each.
+ *
+ * The review refused a per-row existence check: 400 rows would mean 400 queries, and the
+ * pre-check could still be stale by the time the plan runs. The batch asks once, and the
+ * SQL still enforces the truth when it executes (unique pair, mapping belongs to account).
+ */
+type AccountState = {
+  legacyEmployeeId: string | null;
+  hasProfile: boolean;
+};
+
+async function findAccountState(accountIds: string[]): Promise<Map<string, AccountState>> {
+  const out = new Map<string, AccountState>();
+  if (accountIds.length === 0) return out;
+
+  const mappingDb = supabaseService as unknown as {
+    from: (t: string) => {
+      select: (c: string) => { in: (c: string, v: unknown[]) => QueryResult<{ legacy_employee_id: string; employee_account_id: string }> };
+    };
+  };
+  const profileDb = supabaseService as unknown as {
+    from: (t: string) => {
+      select: (c: string) => { in: (c: string, v: unknown[]) => QueryResult<{ employee_account_id: string }> };
+    };
+  };
+
+  for (let i = 0; i < accountIds.length; i += 500) {
+    const slice = accountIds.slice(i, i + 500);
+    const { data: mappings, error: mapError } = await mappingDb
+      .from('legacy_employee_mapping')
+      .select('legacy_employee_id, employee_account_id')
+      .in('employee_account_id', slice);
+    if (mapError) throw new Error(`تعذر قراءة روابط الحسابات: ${mapError.message}`);
+    for (const row of mappings ?? []) {
+      const current = out.get(row.employee_account_id) ?? { legacyEmployeeId: null, hasProfile: false };
+      current.legacyEmployeeId = row.legacy_employee_id;
+      out.set(row.employee_account_id, current);
+    }
+
+    const { data: profiles, error: profError } = await profileDb
+      .from('employee_account_profiles')
+      .select('employee_account_id')
+      .in('employee_account_id', slice);
+    if (profError) throw new Error(`تعذر قراءة الملفات التعريفية: ${profError.message}`);
+    for (const row of profiles ?? []) {
+      const current = out.get(row.employee_account_id) ?? { legacyEmployeeId: null, hasProfile: false };
+      current.hasProfile = true;
+      out.set(row.employee_account_id, current);
     }
   }
   return out;
@@ -175,6 +285,11 @@ export async function buildImportPlan(input: BuildPlanInput): Promise<BuildPlanR
     .filter((v): v is string => typeof v === 'string' && v.length === 14);
   const people = await findPeopleByNationalId([...new Set(nids)]);
   const accounts = await findAccountsByPerson(input.accountId, [...new Set([...people.values()].map((p) => p.personId))]);
+  // Numbers the identity tables do not know. Of those, the ones the monthly records
+  // already carry are drifted, not new — they go to review instead of becoming a person.
+  const accountState = await findAccountState([...new Set([...accounts.values()])]);
+  const unknownNids = [...new Set(nids)].filter((v) => !people.has(v));
+  const drifted = await findDriftedNationalIds(input.accountId, unknownNids);
 
   const builder = new WritePlanBuilder();
   const warnings: string[] = [];
@@ -189,8 +304,20 @@ export async function buildImportPlan(input: BuildPlanInput): Promise<BuildPlanR
     if (typeof v === 'string' && v.length === 14 && !firstRowByNid.has(v)) firstRowByNid.set(v, i);
   });
 
+  let blankRowsSkipped = 0;
+  const approvalsApplied: string[] = [];
+
   windowRows.forEach((row, index) => {
     const rowNumber = headerRowIndex + start + index + 2;
+
+    // A row that holds nothing is not a record. It is skipped before any operation is
+    // built, and it never renumbers the rows around it: the cursor stays on the file's
+    // own row numbers, so a resume lands on the same place it would have anyway.
+    if (row.every((c) => String(c ?? '').trim() === '')) {
+      blankRowsSkipped += 1;
+      return;
+    }
+
     const sourceRowRef = builder.sourceRow({
       tabId: input.tabId,
       rowNumber,
@@ -212,6 +339,26 @@ export async function buildImportPlan(input: BuildPlanInput): Promise<BuildPlanR
       return;
     }
 
+    // A manual approval names the account a person belongs to. A row approved for a
+    // different company is never written here: the decision is recorded and the row
+    // goes to review, so an approval can never move data between companies.
+    const approvedAccount = input.approvals ? input.approvals[nid] : undefined;
+    if (typeof approvedAccount === 'number' && approvedAccount !== input.accountId) {
+      // review_queue.reason has a closed set of values, so the approval decision is
+      // recorded in `detail` and the row is queued as an unknown identity for THIS
+      // account — which is exactly what it is here. Widening the constraint would need
+      // its own migration and is not done here.
+      builder.reviewEnqueue({
+        sourceRowRef,
+        reason: 'nid_unknown',
+        detail: `الموافقة اليدوية تحدّد الحساب ${approvedAccount} لا ${input.accountId} — لم تُطبَّق على هذه الشركة`,
+      });
+      return;
+    }
+    if (typeof approvedAccount === 'number' && approvedAccount === input.accountId) {
+      approvalsApplied.push(nid);
+    }
+
     const firstRowIndex = firstRowByNid.get(nid);
     if (firstRowIndex !== undefined && firstRowIndex < start + index) {
       // The same person twice in one sheet: keep the row, flag it, write no second record.
@@ -228,14 +375,82 @@ export async function buildImportPlan(input: BuildPlanInput): Promise<BuildPlanR
 
     if (known) {
       personId = known.personId;
-      builder.linkStore({ sourceRowRef, basis: 'nid_current', nidSeen: nid, personId });
       const existingAccount = accounts.get(known.personId) ?? null;
       employeeAccountId = existingAccount;
-      if (!existingAccount) {
-        // Known person, first row in this account: the account is created in the plan.
+      const basis: 'nid_current' | 'nid_history' = known.current ? 'nid_current' : 'nid_history';
+      if (existingAccount) {
+        // The account exists, but its mapping and profile are not guaranteed to: an
+        // account created by an older path can be missing either. The batch already
+        // knows which of them exist (one query each), so only the missing piece is
+        // written, and a complete account costs no write at all.
+        const state = accountState.get(existingAccount) ?? { legacyEmployeeId: null, hasProfile: false };
+        const mappingRef = state.legacyEmployeeId
+          ? undefined
+          : builder.legacyMappingEnsure({
+              employeeAccountId: existingAccount,
+              personId: known.personId,
+              reason: 'import',
+            });
+        if (!state.hasProfile) {
+          builder.profileUpsert({
+            employeeAccountId: existingAccount,
+            ...(mappingRef ? { legacyRef: mappingRef } : { legacyEmployeeId: state.legacyEmployeeId }),
+            employeeName: name || '(بدون اسم)',
+            employeeCode: code || null,
+            currentJobTitle: String(cell(row, columns.job_title) ?? '') || null,
+            currentRegion: String(cell(row, columns.region) ?? '') || null,
+            currentDepartment: String(cell(row, columns.department) ?? '') || null,
+            insuranceNumber: String(cell(row, columns.insurance_number) ?? '') || null,
+            lastImportId: input.importLogId,
+            legacyRow: { row_number: rowNumber, code, name },
+          });
+        }
+        builder.linkStore({
+          sourceRowRef,
+          basis,
+          nidSeen: nid,
+          personId: known.personId,
+          employeeAccountId: existingAccount,
+        });
+      } else {
+        // Known person, first row in this account. The account alone is not the
+        // relationship: the mapping and the profile hang off the account, and the link
+        // has to name it, or the person ends up with an account no profile can be read
+        // from (2026-12-28 review, m6). No invented legacy id, no invented hire date:
+        // only what the source row actually carries.
         accountRef = builder.accountEnsure({ personId: known.personId, accountId: input.accountId });
-        warnings.push(`صف ${rowNumber}: الشخص موجود لكن حسابه في الشركة غير موجود`);
+        legacyRef = builder.legacyMappingEnsure({ accountRef, personId: known.personId, reason: 'import' });
+        builder.profileUpsert({
+          accountRef,
+          legacyRef,
+          employeeName: name || '(بدون اسم)',
+          employeeCode: code || null,
+          currentJobTitle: String(cell(row, columns.job_title) ?? '') || null,
+          currentRegion: String(cell(row, columns.region) ?? '') || null,
+          currentDepartment: String(cell(row, columns.department) ?? '') || null,
+          insuranceNumber: String(cell(row, columns.insurance_number) ?? '') || null,
+          lastImportId: input.importLogId,
+          legacyRow: { row_number: rowNumber, code, name },
+        });
+        builder.linkStore({
+          sourceRowRef,
+          basis,
+          nidSeen: nid,
+          personId: known.personId,
+          employeeAccountRef: accountRef,
+        });
+        warnings.push(`صف ${rowNumber}: الشخص موجود لكن حسابه في الشركة غير موجود — أُنشئ الحساب والملف التعريفي والربط`);
       }
+    } else if (drifted.has(nid)) {
+      // The number is in this account's monthly records but in no person identifier.
+      // Creating a person here would duplicate an existing one; linking it would assert
+      // an identity nobody recorded. It goes to review with the evidence.
+      builder.reviewEnqueue({
+        sourceRowRef,
+        reason: 'nid_unknown',
+        detail: `الرقم ${nid} موجود في السجلات الشهرية لهذا الحساب بدون person_identifier — يحتاج حسم الهوية`,
+      });
+      return;
     } else {
       personRef = builder.personCreate();
       builder.identifierEnsure({
@@ -324,13 +539,29 @@ export async function buildImportPlan(input: BuildPlanInput): Promise<BuildPlanR
       }
     }
 
-    builder.destination(input.kind === 'payroll' ? 'payroll.upsert' : input.kind === 'insurance' ? 'insurance.upsert' : input.kind === 'incoming' ? 'incoming.upsert' : 'resignation.upsert', base);
+    const destinationOp = input.kind === 'payroll' ? 'payroll.upsert' : input.kind === 'insurance' ? 'insurance.upsert' : input.kind === 'incoming' ? 'incoming.upsert' : 'resignation.upsert';
+    // Each destination table allows a different set of columns, and a key it does not
+    // allow is refused by both the plan validator and the database. The row is built
+    // once, then reduced to what this destination may carry, so an incoming or a
+    // resignation row is runnable instead of being rejected for a payroll column.
+    builder.destination(destinationOp, destinationColumns(COLUMN_WHITELIST[destinationOp], base));
   });
 
-  const plan = builder.toPlan();
+  const plan = builder.toPlan({
+    rows_scanned: windowRows.length,
+    blank_rows_skipped: blankRowsSkipped,
+  });
   assertValidWritePlan(plan);
 
-  return { plan, rowsRead: windowRows.length, done, warnings };
+  return {
+    plan,
+    rowsScanned: windowRows.length,
+    blankRowsSkipped,
+    rowsRead: windowRows.length - blankRowsSkipped,
+    approvalsApplied,
+    done,
+    warnings,
+  };
 }
 
 function cell(row: unknown[], index: number | undefined): unknown {

@@ -94,6 +94,13 @@ export interface PlanOperation {
 export interface WritePlan {
   version: number;
   operations: PlanOperation[];
+  /**
+   * How the window was counted, so the database can store the same numbers the
+   * builder saw instead of deriving them from the range alone (2026-12-28 review):
+   *   rows_scanned       rows the window covered
+   *   blank_rows_skipped rows that held nothing and produced no operation
+   */
+  counts?: { rows_scanned: number; blank_rows_skipped: number };
 }
 
 export interface PlanValidationIssue {
@@ -312,7 +319,8 @@ export class WritePlanBuilder {
       | 'nid_invalid_format'
       | 'nid_unknown'
       | 'nid_conflicts_with_master'
-      | 'blank_row';
+      | 'blank_row'
+      | 'approved_other_account';
     detail?: string | null;
     personId?: string | null;
     employeeAccountId?: string | null;
@@ -331,8 +339,12 @@ export class WritePlanBuilder {
     return this.operations.length;
   }
 
-  toPlan(): WritePlan {
-    return { version: PLAN_VERSION, operations: [...this.operations] };
+  toPlan(counts?: { rows_scanned: number; blank_rows_skipped: number }): WritePlan {
+    return {
+      version: PLAN_VERSION,
+      operations: [...this.operations],
+      ...(counts ? { counts } : {}),
+    };
   }
 }
 
