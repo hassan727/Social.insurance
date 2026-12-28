@@ -107,6 +107,8 @@ export interface ImportResult {
   partial?: boolean;
   /** Padding rows (only blanks or placeholder dashes): ignored, in no count. */
   blank_rows?: number;
+  /** Present on a windowed call: which slice of the sheet this request handled. */
+  window?: { start: number; end: number; done: boolean };
   errors: string[];
   warnings?: string[];
   import_id: string;
@@ -634,6 +636,13 @@ export interface ImportRunOptions {
   /** The declared period of a monthly source. Never defaulted from today's date. */
   periodYear?: number | null;
   periodMonth?: number | null;
+  /**
+   * Process only this window of the sheet's data rows (0-based, end exclusive).
+   * A windowed call keeps the snapshot prune, the sheet statistics and the tab's
+   * final status for the window that reaches the end of the sheet, so a request
+   * that is cut off can never leave a half-pruned snapshot behind.
+   */
+  rowWindow?: { start: number; end: number };
 }
 
 /**
@@ -1024,6 +1033,14 @@ export async function importSheet(
     // employees_master. Any import run would therefore destroy the existing links.
     // The import writes only its own tables; the exact copy is never a side effect.
     const dataRows = rawData.slice(headerRowIndex + 1);
+    // A windowed call (the batch path) owns one slice of the sheet. The request
+    // that reaches the last row also owns the snapshot prune and the final status,
+    // so an interrupted request leaves the sheet's own state untouched.
+    const winStart = Math.max(0, Math.min(options.rowWindow?.start ?? 0, dataRows.length));
+    const winEnd = Math.max(winStart, Math.min(options.rowWindow?.end ?? dataRows.length, dataRows.length));
+    const windowed = options.rowWindow !== undefined;
+    const workRows = windowed ? dataRows.slice(winStart, winEnd) : dataRows;
+    const isLastWindow = !windowed || winEnd >= dataRows.length;
     // Confirmed mixed-source model: a sheet WITH a company column routes each
     // row by its explicit cell; blank/unknown cells are fail-closed review.
     const sheetHasCompanyColumn = rawHeaders.some((h) => h === 'الشركه' || h === 'الشركة');
@@ -1311,9 +1328,9 @@ export async function importSheet(
     const sheetDataToInsert: SheetDataInsert[] = [];
 
     // Process each row in memory (ultra-fast: ~15ms for 3,000 rows)
-    for (let i = 0; i < dataRows.length; i++) {
-      const row = dataRows[i] as unknown[];
-      const rowNumber = headerRowIndex + i + 2; // Excel row number
+    for (let i = 0; i < workRows.length; i++) {
+      const row = workRows[i] as unknown[];
+      const rowNumber = headerRowIndex + winStart + i + 2; // Excel row number
 
       try {
         // Build row data object using direct indices
@@ -2568,7 +2585,26 @@ export async function importSheet(
       // unresolved (accountId null) the flip is skipped rather than guessed.
       // FAIL CLOSED: never prune on a partial/failed/empty sync. A prune is
       // only a verified full snapshot of this (worksheet, account).
-      if (currentSheetId && accountId !== null && processingFailures === 0 && nonEmptyRows > 0 && !incompleteMapping && crossAccountConflicts.length === 0) {
+      // A windowed run only saw its own rows. Before deciding what is absent from
+      // the file, the last window collects the whole sheet's employee set from the
+      // file itself (matching only, no writes) so the prune never treats an earlier
+      // window's people as gone.
+      if (windowed && isLastWindow && currentSheetId && accountId !== null && mapping.national_id !== undefined) {
+        const nidCol = mapping.national_id;
+        for (let i = 0; i < dataRows.length; i++) {
+          const cell = (dataRows[i] as unknown[])[nidCol];
+          const nid = cell === null || cell === undefined ? '' : String(cell).trim();
+          if (!/^\d{14}$/.test(nid)) continue;
+          const emp = byNatIdMap.get(nid);
+          if (!emp) continue;
+          const sid = String(currentSheetId);
+          const set = empIdsBySheet.get(sid) || new Set<string>();
+          set.add(emp.id);
+          empIdsBySheet.set(sid, set);
+        }
+      }
+
+      if (isLastWindow && currentSheetId && accountId !== null && processingFailures === 0 && nonEmptyRows > 0 && !incompleteMapping && crossAccountConflicts.length === 0) {
         // Per-source-worksheet prune across row accounts. Source identity is
         // the (OPERATOR account, worksheet name) stream, grounded in
         // import_logs.account_id (user-confirmed 2026-11-25: one workbook per
@@ -2646,7 +2682,7 @@ export async function importSheet(
       }
 
       // 9. Update sheet statistics
-      if (currentSheetId) {
+      if (currentSheetId && isLastWindow) {
         await db
           .from('dynamic_sheets')
           .update({
@@ -2667,7 +2703,7 @@ export async function importSheet(
           `${unconfirmedRows} صف/صفوف لم تصل نتيجة مؤكدة على كتابتها (انقطاع أو مهلة) — مش محسوبة مرفوضة؛ راجعها قبل إعادة الرفع حتى لا تتكرر.`
         );
       }
-      const outcome = tabOutcome(dataRows.length, skippedRows);
+      const outcome = tabOutcome(windowed ? workRows.length : dataRows.length, skippedRows);
       // The tab's own final state. A run that dies before this line stays 'running',
       // so an interrupted import never reads as completed (تقييم a2085df، البند ٤).
       // A dry run writes nothing and has no verdict: its log stays 'pending' — not
@@ -2679,7 +2715,9 @@ export async function importSheet(
         : outcome.partial ? 'partial'
         : !outcome.success ? 'failed'
         : 'completed';
-      await db.from('import_logs').update({ status: finalStatus }).eq('id', importLogId);
+      if (isLastWindow) {
+        await db.from('import_logs').update({ status: finalStatus }).eq('id', importLogId);
+      }
       if (ignoredRows > 0) {
         warnings.push(
           `اتجاهل ${ignoredRows} صف مش صف موظف (قائمة أكواد ملزوقة تحت الجدول أو سطر الإجمالى) — مش محسوب في القراءة ولا في المراجعة`
@@ -2690,6 +2728,7 @@ export async function importSheet(
         imported_rows: outcome.imported_rows,
         partial: outcome.partial,
         total_rows: dataRows.length,
+        window: windowed ? { start: winStart, end: winEnd, done: isLastWindow } : undefined,
         new_employees: newEmployees,
         updated_employees: updatedEmployees,
         skipped_rows: skippedRows,

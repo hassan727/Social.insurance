@@ -208,6 +208,19 @@ export default function SmartImportPage() {
     message: '',
   });
 
+  // One line per committed batch: what the run actually wrote, sheet by sheet.
+  const batchLogGeneration = useRef(0);
+  const [batchLog, setBatchLog] = useState<Array<{
+    sheet: string; start: number; end: number; inserted: number; updated: number; review: number; unconfirmed: number;
+    status: 'committed' | 'replayed' | 'failed'; attempt: number; batchId: string;
+  }>>([]);
+  // Runs that never finished (closed tab, lost response). Offered, never started silently.
+  const [unfinished, setUnfinished] = useState<Array<{
+    job_id: string; file_name: string; started_at: string | null;
+    sheets: Array<{ id: string; sheet_name: string; next_row: number; total_rows: number; status: string }>;
+  }>>([]);
+  const batchRowsRef = useRef(400);
+
   // Big files go straight to storage (the server rejects request bodies over 4.5 MB).
   const uploadedRef = useRef<{ key: string; path: string } | null>(null);
   const ensureUploaded = async (): Promise<string> => {
@@ -287,6 +300,222 @@ export default function SmartImportPage() {
     }
   };
 
+  /**
+   * Runs every batch of the given sheets, in order, until each one is done.
+   *
+   * The window is chosen here, not by the server, so a request whose response was lost is
+   * repeated with the same batch id AND the same rows: the database replays it instead of
+   * writing a second batch. A new window always gets a new batch id.
+   */
+  const runSheets = async (
+    jobId: string,
+    sheets: Array<{ id: string; sheet_name: string; next_row?: number }>,
+    label: string,
+  ) => {
+    const summary = { inserted: 0, updated: 0, review: 0, success: 0, partial: 0, failed: 0 };
+    const batchRows = batchRowsRef.current;
+    for (let sIdx = 0; sIdx < sheets.length; sIdx++) {
+      const sheet = sheets[sIdx];
+      const sheetInfo = previewData?.available_sheets.find((x) => x.excel_name === sheet.sheet_name);
+      const displayName = sheetInfo?.display_name || sheet.sheet_name;
+      setImportProgress({
+        currentSheet: displayName,
+        currentSheetIndex: sIdx + 1,
+        totalSheets: sheets.length,
+        currentSheetProgress: 10,
+        overallProgress: Math.round((sIdx / sheets.length) * 100),
+        message: `${label}: ${displayName} (${sIdx + 1} من ${sheets.length})...`,
+      });
+
+      let done = false;
+      let guard = 0;
+      let rowsRead = 0;
+      // A resumed run continues from the last committed row of THIS sheet run; a fresh one
+      // starts at zero. The database refuses any window that does not start at next_row.
+      let startRow = Number(sheet.next_row ?? 0);
+      while (!done && guard < 2000) {
+        guard += 1;
+        const batchId = crypto.randomUUID();
+        const endRow = startRow + batchRows;
+        let data: Record<string, unknown> = {};
+        let ok = false;
+        let lastError = '';
+        // Up to three attempts for the SAME window with the SAME batch id. A 5xx may mean
+        // the transaction committed and the response was lost; the database answers the
+        // replay with the committed result, so repeating it cannot write twice.
+        for (let attempt = 0; attempt < 3 && !ok; attempt += 1) {
+          try {
+            const res = await fetch(`/api/smart-import/jobs/${jobId}/batch`, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ sheet_run_id: sheet.id, batch_id: batchId, start_row: startRow, end_row: endRow }),
+            });
+            data = await res.json().catch(() => ({} as Record<string, unknown>));
+            if (res.ok) { ok = true; break; }
+            const current = (data as { sheet?: { status?: string } }).sheet;
+            if (res.status === 409 && current?.status && ['completed', 'completed_with_errors', 'failed'].includes(String(current.status))) {
+              done = true; ok = true; break;
+            }
+            lastError = (data as { error?: string }).error || `فشل استيراد ورقة "${displayName}"`;
+            setBatchLog((log) => [...log, {
+              sheet: displayName, start: startRow, end: endRow, inserted: 0, updated: 0, review: 0, unconfirmed: 0,
+              status: 'failed', attempt: attempt + 1, batchId,
+            }]);
+            if (res.status < 500) throw new Error(lastError);
+          } catch (e) {
+            lastError = e instanceof Error ? e.message : String(e);
+            setBatchLog((log) => {
+              const last = log[log.length - 1];
+              if (last && last.batchId === batchId && last.attempt === attempt + 1) return log;
+              return [...log, {
+                sheet: displayName, start: startRow, end: endRow, inserted: 0, updated: 0, review: 0, unconfirmed: 0,
+                status: 'failed', attempt: attempt + 1, batchId,
+              }];
+            });
+            if (attempt === 2) throw new Error(lastError || `فشل استيراد ورقة "${displayName}"`);
+            await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+          }
+        }
+        if (!ok) throw new Error(lastError || `فشل استيراد ورقة "${displayName}"`);
+        if (done) break;
+
+        rowsRead = Number((data as { total_rows?: number }).total_rows || rowsRead);
+        const inserted = Number((data as { rows_inserted?: number }).rows_inserted || 0);
+        const updated = Number((data as { rows_updated?: number }).rows_updated || 0);
+        const review = Number((data as { rows_review?: number }).rows_review || 0);
+        const unconfirmed = Number((data as { rows_unconfirmed?: number }).rows_unconfirmed || 0);
+        summary.inserted += inserted;
+        summary.updated += updated;
+        summary.review += review;
+        const replayed = (data as { replayed?: boolean }).replayed === true;
+        const line = {
+          sheet: displayName, start: startRow, end: endRow, inserted, updated, review, unconfirmed,
+          status: (replayed ? 'replayed' : 'committed') as 'committed' | 'replayed',
+          attempt: 1, batchId,
+        };
+        setBatchLog((log) => {
+          const seen = log.findIndex((x) => x.batchId === batchId && x.status !== 'failed');
+          if (seen >= 0) {
+            const copy = [...log];
+            copy[seen] = { ...copy[seen], status: 'replayed' };
+            return copy;
+          }
+          // A window that failed and then succeeded keeps its failure line above this one:
+          // the log shows the retry instead of hiding it.
+          return [...log, line];
+        });
+        const nextRow = Number((data as { next_row?: number }).next_row ?? endRow);
+        startRow = nextRow;
+        done = (data as { done?: boolean }).done === true;
+        setImportProgress((prev) => ({
+          ...prev,
+          currentSheetProgress: 100,
+          message: `${label}: ${displayName} — ${nextRow} من ${rowsRead || '؟'}`,
+        }));
+      }
+      if (done) {
+        if (summary.review > 0) summary.partial += 1;
+        else summary.success += 1;
+      } else {
+        summary.failed += 1;
+      }
+      setImportProgress({
+        currentSheet: displayName,
+        currentSheetIndex: sIdx + 1,
+        totalSheets: sheets.length,
+        currentSheetProgress: 100,
+        overallProgress: Math.round(((sIdx + 1) / sheets.length) * 100),
+        message: `تم ${label}: ${displayName} (${sIdx + 1} من ${sheets.length})`,
+      });
+    }
+    return summary;
+  };
+
+  // Offer to finish a run that stopped. Nothing starts without the button.
+  const resumeRun = async (run: { job_id: string; sheets: Array<{ id: string; sheet_name: string; next_row: number }> }) => {
+    setImporting(true);
+    try {
+      const out = await runSheets(run.job_id, run.sheets, 'استكمال');
+      toast.success(`تم الاستكمال: ${out.inserted} جديد · ${out.updated} محدّث`);
+      setUnfinished((list) => list.filter((r) => r.job_id !== run.job_id));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'تعذر استكمال التشغيل');
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  // The batch log lives in import_batch_runs, so a refresh shows what the database did
+  // instead of losing it with the browser state.
+  const loadBatchLog = async () => {
+    // The generation is bumped on every call, including the one for an empty company: a
+    // response that arrives after the company changed belongs to a log that is no longer
+    // on screen, so it is dropped instead of written.
+    const generation = batchLogGeneration.current + 1;
+    batchLogGeneration.current = generation;
+    if (!companyAccount) { setBatchLog([]); return; }
+    try {
+      const res = await fetch(`/api/smart-import/jobs?batches=1&company_account=${encodeURIComponent(companyAccount)}`);
+      const data = await res.json();
+      if (generation !== batchLogGeneration.current) return;
+      if (!Array.isArray(data.batches)) return;
+      setBatchLog(data.batches.map((b: Record<string, unknown>) => ({
+        sheet: String(b.sheet ?? ''),
+        start: Number(b.start ?? 0),
+        end: Number(b.end ?? 0),
+        inserted: Number(b.inserted ?? 0),
+        updated: Number(b.updated ?? 0),
+        review: Number(b.review ?? 0),
+        unconfirmed: Number(b.unconfirmed ?? 0),
+        status: (String(b.status) === 'failed' ? 'failed' : String(b.status) === 'replayed' ? 'replayed' : 'committed') as 'committed' | 'replayed' | 'failed',
+        attempt: 1,
+        batchId: String(b.batch_id ?? ''),
+      })));
+    } catch {
+      // the log is context, not a requirement: a failure here changes nothing
+    }
+  };
+
+  useEffect(() => {
+    // a new company means a different log: invalidate anything in flight and clear it
+    // before the early return, so even the move to an empty company closes the race
+    batchLogGeneration.current += 1;
+    setBatchLog([]);
+    if (!companyAccount) { setUnfinished([]); return; }
+    let alive = true;
+    (async () => {
+      try {
+        const res = await fetch(`/api/smart-import/jobs?unfinished=1&company_account=${encodeURIComponent(companyAccount)}`);
+        const data = await res.json();
+        if (alive) setUnfinished(Array.isArray(data.jobs) ? data.jobs : []);
+      } catch {
+        // The banner is an offer, not a requirement: a failure here changes nothing.
+      }
+    })();
+    void loadBatchLog();
+    return () => { alive = false; };
+  }, [companyAccount]);
+
+  // Explicit recovery for a run that ended in failed: the API reopens only its failed
+  // sheets, keeps their cursors, and the batches that already committed never run twice.
+  const retryRun = async (run: { job_id: string; sheets: Array<{ id: string; sheet_name: string; next_row: number }> }) => {
+    setImporting(true);
+    try {
+      const res = await fetch(`/api/smart-import/jobs/${run.job_id}/retry`, { method: 'POST' });
+      const data = await res.json().catch(() => ({} as Record<string, unknown>));
+      if (!res.ok) throw new Error((data as { error?: string }).error || 'تعذر تجهيز إعادة المحاولة');
+      const retried = (data as { retried?: Array<{ id: string; sheet_name: string; next_row: number }> }).retried || [];
+      await runSheets(run.job_id, retried, 'إعادة محاولة');
+      toast.success('تمت إعادة المحاولة');
+      setUnfinished((list) => list.filter((r) => r.job_id !== run.job_id));
+      await loadBatchLog();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'تعذر إعادة المحاولة');
+    } finally {
+      setImporting(false);
+    }
+  };
+
   const handleImport = async () => {
     if (!selectedFile || selectedSheets.length === 0) {
       toast.error('يرجى اختيار ملف وورقة واحدة على الأقل');
@@ -313,107 +542,35 @@ export default function SmartImportPage() {
     let approvalsRejected: { national_id: string; reason: string }[] = [];
 
     try {
-      for (let sIdx = 0; sIdx < selectedSheets.length; sIdx++) {
-        const sheetName = selectedSheets[sIdx];
-        const sheetInfo = previewData?.available_sheets.find((s) => s.excel_name === sheetName);
-        const displayName = sheetInfo?.display_name || sheetName;
-        const currentPercent = Math.round((sIdx / selectedSheets.length) * 100);
-
-        setImportProgress({
-          currentSheet: displayName,
-          currentSheetIndex: sIdx + 1,
-          totalSheets: selectedSheets.length,
-          currentSheetProgress: 10,
-          overallProgress: currentPercent,
-          message: `جاري استيراد: ${displayName} (${sIdx + 1} من ${selectedSheets.length})...`,
-        });
-
-        const formData = new FormData();
-        formData.append('storage_path', await ensureUploaded());
-        formData.append('file_name', selectedFile.name);
-        formData.append('company_account', companyAccount);
-        formData.append('selected_sheets', JSON.stringify([sheetName]));
-        if (approvals.size > 0) formData.append('account_overrides', JSON.stringify([...approvals].map(([national_id, account_id]) => ({ national_id, account_id, manual: manualNids.has(national_id) }))));
-
-        const res = await fetch('/api/smart-import/execute', {
-          method: 'POST',
-          body: formData,
-        });
-
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || `فشل استيراد ورقة "${displayName}"`);
-        }
-
-        approvalsApplied = Math.max(approvalsApplied, data.approvals_applied || 0);
-        if (Array.isArray(data.approvals_rejected) && data.approvals_rejected.length) approvalsRejected = data.approvals_rejected;
-        // Aggregate summary
-        combinedSummary.total_sheets_imported += 1;
-        if (data.summary) {
-          combinedSummary.total_new_employees += data.summary.total_new_employees || 0;
-          combinedSummary.total_updated_employees += data.summary.total_updated_employees || 0;
-          combinedSummary.total_skipped_rows += data.summary.total_skipped_rows || 0;
-          combinedSummary.total_errors += data.summary.total_errors || 0;
-          combinedSummary.total_cross_account_conflicts += data.summary.total_cross_account_conflicts || 0;
-        }
-        // Distinguish fully successful worksheets from processed-with-issues:
-        // a sheet with errors/conflicts is NOT a full success.
-        const sheetIssues = ((data.summary && data.summary.total_errors) || 0) + ((data.summary && data.summary.total_cross_account_conflicts) || 0);
-        if (data.success === false || (data.summary && data.summary.sheets_failed > 0)) {
-          combinedSummary.sheets_failed += 1;
-        } else if (sheetIssues > 0) {
-          combinedSummary.sheets_partial += 1;
-        } else {
-          combinedSummary.sheets_success += (data.summary && data.summary.sheets_success) || 1;
-        }
-        // Route returns detailed_results; accept sheet_results for safety.
-        const perSheet = data.detailed_results || data.sheet_results;
-        if (perSheet) {
-          Object.assign(combinedSheetResults, perSheet);
-        }
-
-        const nextPercent = Math.round(((sIdx + 1) / selectedSheets.length) * 100);
-        setImportProgress({
-          currentSheet: displayName,
-          currentSheetIndex: sIdx + 1,
-          totalSheets: selectedSheets.length,
-          currentSheetProgress: 100,
-          overallProgress: nextPercent,
-          message: `تم استيراد ${displayName} بنجاح (${sIdx + 1} من ${selectedSheets.length})`,
-        });
+      // One durable job for the whole file, then short batch requests per tab.
+      // No single function call owns a tab any more: the job keeps the cursor, so a
+      // request cut off at the platform ceiling resumes from the last committed row
+      // instead of vanishing and leaving the log 'running' (2026-12-27).
+      const jobForm = new FormData();
+      jobForm.append('storage_path', await ensureUploaded());
+      jobForm.append('file_name', selectedFile.name);
+      jobForm.append('company_account', companyAccount);
+      jobForm.append('selected_sheets', JSON.stringify(selectedSheets));
+      if (approvals.size > 0) {
+        jobForm.append('account_overrides', JSON.stringify([...approvals].map(([national_id, account_id]) => ({ national_id, account_id, manual: manualNids.has(national_id) }))));
       }
 
-      const elapsedTime = ((Date.now() - startTime) / 1000).toFixed(1);
-      const issueCount = (combinedSummary.total_errors || 0) + (combinedSummary.total_cross_account_conflicts || 0);
-      const failedSheets = combinedSummary.sheets_failed || 0;
-      const hasIssues = issueCount > 0 || failedSheets > 0;
-      const finalMessage = failedSheets > 0
-        ? `فشل استيراد ${failedSheets} من ${selectedSheets.length} ورقة — راجع الأخطاء بالأسفل`
-        : hasIssues
-          ? `اكتمل الاستيراد جزئيًا في ${elapsedTime} ثانية: ${issueCount} صف/تعارض يحتاج مراجعة — لم تُعتمد اللقطة كاملة`
-          : `تم استيراد ${selectedSheets.length} ورقة بنجاح في ${elapsedTime} ثانية`;
-      setImportProgress({
-        currentSheet: hasIssues ? 'اكتمل مع مراجعة' : 'اكتمل بنجاح',
-        currentSheetIndex: selectedSheets.length,
-        totalSheets: selectedSheets.length,
-        currentSheetProgress: 100,
-        overallProgress: 100,
-        message: finalMessage,
-      });
+      const jobRes = await fetch('/api/smart-import/jobs', { method: 'POST', body: jobForm });
+      const jobData = await jobRes.json();
+      if (!jobRes.ok || !jobData.job) throw new Error(jobData.error || 'تعذر تجهيز عملية الاستيراد');
+      const jobId = jobData.job.id as string;
+      const jobSheets = (jobData.sheets || []) as { id: string; sheet_name: string; sheet_index: number }[];
+      approvalsApplied = Math.max(approvalsApplied, Number(jobData.approvals_applied || 0));
 
-      setImportResult({
-        success: !hasIssues,
-        message: finalMessage,
-        summary: combinedSummary,
-        approvals_applied: approvalsApplied,
-        approvals_rejected: approvalsRejected,
-        detailed_results: combinedSheetResults,
-      });
-      if (hasIssues) {
-        toast.error(finalMessage);
-      } else {
-        toast.success(finalMessage);
-      }
+      batchRowsRef.current = Number(jobData.batch_rows) || 400;
+      const run = await runSheets(jobId, jobSheets, 'استيراد');
+      combinedSummary.total_new_employees += run.inserted;
+      combinedSummary.total_updated_employees += run.updated;
+      combinedSummary.total_skipped_rows += run.review;
+      combinedSummary.sheets_success += run.success;
+      combinedSummary.sheets_partial += run.partial;
+      combinedSummary.sheets_failed += run.failed;
+
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'حدث خطأ أثناء الاستيراد');
       setImportProgress({
@@ -878,6 +1035,62 @@ export default function SmartImportPage() {
                 </section>
               );
             })()}
+
+            {/* A run that stopped: offered, never resumed on its own. */}
+            {unfinished.length > 0 && !importing && (
+              <div style={{ marginBottom: 24, padding: '16px 20px', borderRadius: 14, background: 'var(--warning-wash, #fff7ed)', border: '1px solid var(--warning-border, #fdba74)' }}>
+                <p style={{ fontSize: 14, fontWeight: 800, color: 'var(--ink-0)', margin: '0 0 6px' }}>
+                  فيه {unfinished.length} استيراد لم يكتمل
+                </p>
+                {unfinished.map((run) => (
+                  <div key={run.job_id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '6px 0', borderTop: '1px solid var(--ink-wash-7)' }}>
+                    <span style={{ fontSize: 12, color: 'var(--ink-2)' }}>
+                      {run.file_name || 'ملف'} — {run.sheets.length} ورقة، أولها «{run.sheets[0]?.sheet_name}» عند الصف {Number(run.sheets[0]?.next_row ?? 0)}
+                    </span>
+                    {run.sheets.some((sh) => sh.status === 'failed') ? (
+                      <button
+                        type="button"
+                        onClick={() => retryRun(run)}
+                        style={{ padding: '6px 14px', borderRadius: 8, border: '1px solid var(--danger, #b91c1c)', background: 'transparent', color: 'var(--danger, #b91c1c)', fontWeight: 800, fontSize: 12, cursor: 'pointer' }}
+                      >
+                        إعادة محاولة الورقة الفاشلة
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => resumeRun(run)}
+                      style={{ padding: '6px 14px', borderRadius: 8, border: '1px solid var(--primary)', background: 'transparent', color: 'var(--primary)', fontWeight: 800, fontSize: 12, cursor: 'pointer' }}
+                    >
+                      استكمال من آخر صف معتمد
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Every committed batch, as it landed. */}
+            {batchLog.length > 0 && (
+              <div style={{ marginBottom: 24, padding: '16px 20px', borderRadius: 14, background: 'var(--surface-1, #fff)', border: '1px solid var(--ink-wash-7)' }}>
+                <p style={{ fontSize: 14, fontWeight: 800, color: 'var(--ink-0)', margin: '0 0 8px' }}>
+                  سجل الدفعات ({batchLog.length})
+                </p>
+                <div style={{ maxHeight: 220, overflow: 'auto', fontSize: 12, color: 'var(--ink-2)' }}>
+                  {batchLog.map((b, i) => (
+                    <div key={`${b.sheet}-${b.start}-${i}`} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '4px 0', borderTop: i ? '1px solid var(--ink-wash-7)' : 'none' }}>
+                      <span>{b.sheet}</span>
+                      <span style={{ fontFamily: 'monospace' }}>{b.start}–{b.end - 1}</span>
+                      <span style={{ color: b.status === 'failed' ? 'var(--danger, #b91c1c)' : undefined }}>
+                        {b.status === 'failed'
+                          ? `فشلت المحاولة ${b.attempt}`
+                          : b.status === 'replayed'
+                            ? 'أُعيدت بدون كتابة (نتيجة محفوظة)'
+                            : `نجحت · +${b.inserted} · ~${b.updated} · مراجعة ${b.review} · غير مؤكد ${b.unconfirmed}`}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Import Progress */}
             {importing && (
