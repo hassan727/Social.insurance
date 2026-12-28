@@ -11,7 +11,7 @@ for (const f of readdirSync(dir).filter(f=>f.endsWith('.sql')&&!f.endsWith('.dow
   try { await q(readFileSync(dir+f,'utf8')); } catch(e){}
 }
 await q(readFileSync('/tmp/identity_boot.sql','utf8'));
-for (const f of ['20261227000001_import_lifecycle.sql','20261227000002_commit_import_batch.sql','20261227000003_import_plan_columns.sql','20261227000004_commit_import_batch_v2.sql','20261228000001_import_refs_in_ops.sql','20261228000002_import_batch_semantics.sql','20261228000003_import_snapshot_versions.sql'])
+for (const f of ['20261227000001_import_lifecycle.sql','20261227000002_commit_import_batch.sql','20261227000003_import_plan_columns.sql','20261227000004_commit_import_batch_v2.sql','20261228000001_import_refs_in_ops.sql','20261228000002_import_batch_semantics.sql','20261228000003_import_snapshot_versions.sql','20261228000004_monthly_record_source_history.sql'])
   await q(readFileSync(dir+f,'utf8'));
 await q("insert into public.company_accounts (account_code, account_name) values ('SMOKE','Smoke')");
 const log=(await db.query("insert into public.import_logs (source_type, file_name) values ('payroll','s.xlsx') returning id")).rows[0].id;

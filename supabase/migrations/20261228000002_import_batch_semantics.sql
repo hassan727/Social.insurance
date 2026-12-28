@@ -155,6 +155,7 @@ DECLARE
         'source_row_id','conflict_type','conflict_data','confidence_score','resolved'
     ];
 
+    v_rec_id   uuid;
     v_tbl      text;
     v_whitelist text[];
     v_cols     text;
@@ -659,9 +660,9 @@ BEGIN
                 -- new one inserts and may collide on the generated row_key.
                 IF v_src_row IS NOT NULL THEN
                     EXECUTE format(
-                        'UPDATE public.%I SET %s WHERE source_row_id = $2',
+                        'UPDATE public.%I SET %s WHERE source_row_id = $2 RETURNING id',
                         v_tbl, v_sets
-                    ) USING v_op_eff, v_src_row;
+                    ) USING v_op_eff, v_src_row INTO v_rec_id;
                     GET DIAGNOSTICS v_rc = ROW_COUNT;
                 ELSE
                     v_rc := 0;
@@ -675,17 +676,43 @@ BEGIN
                     -- A conflict on row_key must update the record only while it still
                     -- belongs to the same source row. Swapping source_row_id would
                     -- silently move another row's identity, so that case is refused.
+                    -- Ownership may move to this row when the record came from an older
+                    -- run (a previous snapshot). Two rows of the SAME run may never fight
+                    -- over one record, and a missing old source row never opens the door.
                     EXECUTE format(
                         'INSERT INTO public.%I (%s) VALUES (%s) ON CONFLICT (row_key) DO UPDATE SET %s '
-                        'WHERE public.%I.source_row_id IS NULL OR public.%I.source_row_id = EXCLUDED.source_row_id '
-                        'RETURNING (xmax = 0)',
-                        v_tbl, v_cols, v_vals, v_sets, v_tbl, v_tbl
-                    ) USING v_op_eff INTO v_ins;
+                        'WHERE public.%I.source_row_id IS NULL '
+                        '   OR public.%I.source_row_id = EXCLUDED.source_row_id '
+                        '   OR EXISTS (SELECT 1 FROM exact_sheets.src_row sr '
+                        '              WHERE sr.source_row_id = public.%I.source_row_id '
+                        '                AND sr.sheet_run_id IS DISTINCT FROM $2) '
+                        'RETURNING id, (xmax = 0)',
+                        v_tbl, v_cols, v_vals, v_sets, v_tbl, v_tbl, v_tbl
+                    ) USING v_op_eff, p_sheet_run_id INTO v_rec_id, v_ins;
                     IF v_ins IS NULL THEN
                         RAISE EXCEPTION 'commit_import_batch: row_key of % belongs to another source row (op %)', v_tbl, v_i;
                     END IF;
                     IF v_ins IS TRUE THEN v_inserted := v_inserted + 1;
                     ELSE v_updated := v_updated + 1;
+                    END IF;
+                END IF;
+
+                -- Keep every source that ever produced this record. The link to the older
+                -- snapshot is never deleted; it stops being the current one.
+                IF v_rec_id IS NOT NULL AND v_src_row IS NOT NULL THEN
+                    IF NOT EXISTS (
+                        SELECT 1 FROM public.monthly_record_source_history h
+                        WHERE h.record_table = v_tbl
+                          AND h.record_id = v_rec_id
+                          AND h.source_row_id = v_src_row
+                          AND h.is_current
+                    ) THEN
+                        UPDATE public.monthly_record_source_history
+                        SET is_current = false
+                        WHERE record_table = v_tbl AND record_id = v_rec_id AND is_current;
+                        INSERT INTO public.monthly_record_source_history
+                            (record_table, record_id, source_row_id, sheet_run_id, batch_id, is_current)
+                        VALUES (v_tbl, v_rec_id, v_src_row, p_sheet_run_id, p_batch_id, true);
                     END IF;
                 END IF;
             END IF;
