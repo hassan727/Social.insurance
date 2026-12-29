@@ -111,11 +111,12 @@ export async function POST(request: Request) {
     // Auto map columns
     const mapping = autoMapColumns(headers, sourceType);
 
-    // Check if a previous import exists for THIS account and period.
-    // Two rules, both learned on 2026-12-07 when the note named his own failed file back
-    // at him: the log has to belong to the operator's account (E.G November was being
-    // matched against M.G's November), and a log that accepted zero rows is not an
-    // import, it is a failed attempt, so it must not raise the note at all.
+    // Check whether rows for THIS account and period exist in the month table itself.
+    // The note must describe what the database holds, not what an old log claims: on
+    // 2026-12-29 a run logged "4719 accepted" while the month table held zero rows, and
+    // the note told the operator his own failed upload was a previous import. Two rules
+    // from 2026-12-07 still hold: the check belongs to the operator's account (E.G was
+    // being matched against M.G's November), and a month with no rows is not an import.
     let existingImport = null;
     const periodYear = yearStr ? parseInt(yearStr, 10) : null;
     const periodMonth = monthStr ? parseInt(monthStr, 10) : null;
@@ -124,19 +125,51 @@ export async function POST(request: Request) {
 
     if (sourceType === 'monthly_payroll' || sourceType === 'monthly_insurance') {
       if (periodYear && periodMonth) {
-        const byPeriod = supabaseService
-          .from('import_logs')
-          .select('id, file_name, created_at, rows_accepted')
-          .eq('source_type', sourceType)
-          .eq('period_year', periodYear)
-          .eq('period_month', periodMonth)
-          .gt('rows_accepted', 0)
-          .order('created_at', { ascending: false })
-          .limit(1);
-        const { data: existing } = await (accountId === null ? byPeriod : byPeriod.eq('account_id', accountId)).maybeSingle();
+        // One request per type: the real row count for the month, plus the newest
+        // row's import_id and created_at, which name the run that actually wrote them.
+        let monthCount = 0;
+        let newestRow: { import_id: string | null; created_at: string } | null = null;
 
-        if (existing) {
-          existingImport = existing;
+        if (sourceType === 'monthly_payroll') {
+          let q = supabaseService
+            .from('monthly_payroll_records')
+            .select('import_id, created_at', { count: 'exact' })
+            .eq('period_year', periodYear)
+            .eq('period_month', periodMonth)
+            .eq('is_archived', false);
+          if (accountId !== null) q = q.eq('account_id', accountId);
+          const { data, count } = await q.order('created_at', { ascending: false }).limit(1);
+          monthCount = count ?? 0;
+          newestRow = data?.[0] ?? null;
+        } else {
+          let q = supabaseService
+            .from('monthly_insurance_records')
+            .select('import_id, created_at', { count: 'exact' })
+            .eq('period_year', periodYear)
+            .eq('period_month', periodMonth)
+            .eq('is_archived', false);
+          if (accountId !== null) q = q.eq('account_id', accountId);
+          const { data, count } = await q.order('created_at', { ascending: false }).limit(1);
+          monthCount = count ?? 0;
+          newestRow = data?.[0] ?? null;
+        }
+
+        if (monthCount > 0) {
+          let fileName: string | null = null;
+          if (newestRow?.import_id) {
+            const { data: log } = await supabaseService
+              .from('import_logs')
+              .select('file_name')
+              .eq('id', newestRow.import_id)
+              .maybeSingle();
+            fileName = log?.file_name ?? null;
+          }
+          existingImport = {
+            id: newestRow?.import_id ?? null,
+            file_name: fileName,
+            created_at: newestRow?.created_at ?? null,
+            rows_accepted: monthCount,
+          };
         }
       }
     } else {
