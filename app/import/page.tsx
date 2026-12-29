@@ -47,6 +47,15 @@ const w = (t: TabReport, table: string) => {
   return c ? (c.insert ?? 0) + (c.update ?? 0) + (c.upsert ?? 0) : 0;
 };
 
+// Rows, not calls. A dry-run UPDATE is counted once per CALL, not per row it would
+// touch, so adding it to a row count mixed two units and could exceed the rows read
+// (4,719 rows + 24 supersede calls = 4,743). This column counts the rows a sheet
+// would hold: inserts and upserts only.
+const wRows = (t: TabReport, table: string) => {
+  const c = t.would_write?.[table];
+  return c ? (c.insert ?? 0) + (c.upsert ?? 0) : 0;
+};
+
 export default function ImportPage() {
   const [sourceType, setSourceType] = useState<SourceType | null>(null);
   const [accounts, setAccounts] = useState<{ id: number; account_code: string; account_name: string }[]>([]);
@@ -339,7 +348,7 @@ export default function ImportPage() {
           )}
           <SheetTable
             title="الورقة المقروءة"
-            caption="ما قرأته الورقة وما سيُحفظ منها — «صفوف مقروءة» كل الصفوف، و«صفوف كُتبت» التي طوبقت أو أُضيفت، و«تُحفظ في الورقة» صفوف البيانات المحفوظة في sheet_data، وتشمل الصفوف التي حلّت محل صف سابق لنفس الموظف في الورقة نفسها"
+            caption="ما قرأته الورقة وما سيُحفظ منها — «صفوف مقروءة» كل الصفوف، و«صفوف كُتبت» التي طوبقت أو أُضيفت، و«تُحفظ في الورقة» صفوف البيانات الجديدة في sheet_data (بلا عدّ نداءات إخفاء النسخة السابقة)"
             nameHeader="الورقة"
             columns={[
               { key: 'read', label: 'صفوف مقروءة' },
@@ -355,7 +364,7 @@ export default function ImportPage() {
               name: t.tab.trim(),
               values: {
                 read: t.rows_read, written: t.new_employees + t.updated_employees,
-                sheet: w(t, 'sheet_data'), incoming: w(t, 'incoming_insurance_records'),
+                sheet: wRows(t, 'sheet_data'), incoming: w(t, 'incoming_insurance_records'),
                 resign: w(t, 'resignation_records'), payroll: w(t, 'monthly_payroll_records'),
                 ins: w(t, 'monthly_insurance_records'), conf: t.conflicts_written,
               },

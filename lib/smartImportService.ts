@@ -17,6 +17,7 @@ import { invalidateReportsCache } from './reportsEngine';
 import { decideIdentity, buildIdentityIndexes, codeKey as identityCodeKey, nidKey } from './identityMatching';
 import { flushEmployeeUpdates } from './employeeUpdateBatch';
 import { writeRowsInBatches } from './importWriteGateway';
+import { isTotalsRow } from './totalsRow';
 import type { Json, Database } from '@/types/supabase';
 import type { SourceType } from './excelParser';
 
@@ -1406,7 +1407,12 @@ export async function importSheet(
           const distinctCodes = [...new Set(rowValues.map((v) => normCode(v)).filter(Boolean))];
           if (distinctCodes.length === 1 && distinctCodes[0] === normCode(rawCode)) { ignoredRows++; continue; }
         }
-        if (!rawCode && !rawName && rowValues.length > 0 && /^(الإجمالى|الاجمالى|الإجمالي|الاجمالي|total)$/i.test(rowValues[0])) {
+        // The totals line is not a person either (Hassan: the totals row at the end of
+        // a payroll sheet exists to check the numbers). It is recognised by its label
+        // anywhere in the row: a totals line usually carries that label in the NAME
+        // column, so requiring the code and name cells to be empty let it through as
+        // a person and sent it to review as a bad national id.
+        if (isTotalsRow(rowValues)) {
           ignoredRows++;
           continue;
         }
@@ -2227,10 +2233,26 @@ export async function importSheet(
         // (تقييم a2085df، البند ١). الصفوف اللي مش موجودة بترجع في missing.
         upsertBatch: async (rows) => {
           const { data, error: upErr } = await rpc('update_employees_batch', { p_rows: rows });
-          if (upErr) return { error: upErr };
-          const result = data as { updated: number; missing: string[] };
+          if (upErr) return { error: upErr, refused: true };
+          // A dry run answers every write with { data: null, error: null } — nothing is
+          // written, so there is no result to read (lib/dryRunClient.ts). That is the
+          // dry-run signature, not a lost answer: the rows are the rows the run WOULD
+          // update, and they are counted as such.
+          if (options.dryRun) return { error: undefined };
+          const result = data as { updated: number; missing: string[] } | null;
+          if (!result) {
+            // No error and no result in a real run: the write got no verdict. It is
+            // never read as a refusal — the rows may well have landed.
+            return {
+              error: { message: 'update_employees_batch رجّع بدون نتيجة — مفيش حكم على الكتابة' },
+              refused: false,
+            };
+          }
           if (result.missing.length > 0) {
-            return { error: { message: `صفوف اتحذفت بين الفحص والكتابة: ${result.missing.join(', ')}` } };
+            return {
+              error: { message: `صفوف اتحذفت بين الفحص والكتابة: ${result.missing.join(', ')}` },
+              refused: true,
+            };
           }
           return { error: undefined };
         },

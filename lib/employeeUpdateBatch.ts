@@ -44,8 +44,13 @@ export interface FlushEmployeeUpdatesDeps {
    * means the check itself failed. An id that is not in the map is absent.
    */
   fetchExistingRows: (ids: string[]) => Promise<{ rows: Map<string, Record<string, unknown>> | null; error?: string }>;
-  /** Write rows whose id is known to exist. Never called with an unknown id. */
-  upsertBatch: (rows: Array<Record<string, unknown> & { id: string }>) => Promise<{ error?: { message: string } }>;
+  /**
+   * Write rows whose id is known to exist. Never called with an unknown id.
+   * `refused: false` means the write got no answer (the rows may have landed); it
+   * stays distinct from a refusal all the way to the gateway, which is the only
+   * place that decides what an unanswered write means.
+   */
+  upsertBatch: (rows: Array<Record<string, unknown> & { id: string }>) => Promise<{ error?: { message: string }; refused?: boolean }>;
   /** The one-row UPDATE, for a row whose id is not in the table. */
   updateOne: (item: EmployeeUpdateItem) => Promise<{ error?: { message: string } }>;
   onUpdated: (count: number) => void;
@@ -116,9 +121,10 @@ export async function flushEmployeeUpdates(
         rows: present,
         batchSize: chunkSize,
         label: 'employees_master (batch)',
-        write: async (batch) => ({
-          error: (await deps.upsertBatch(batch.map((r) => ({ ...found.rows!.get(r.id), ...r.data, id: r.id })))).error?.message ?? null,
-        }),
+        write: async (batch) => {
+          const res = await deps.upsertBatch(batch.map((r) => ({ ...found.rows!.get(r.id), ...r.data, id: r.id })));
+          return { error: res.error?.message ?? null, refused: res.refused };
+        },
         onRowFailed: async (item, message, refused) => deps.onRowFailed(item.id, message, refused),
         onBatchFailed: (n, message) => deps.onBatchFallback?.(n, message),
       });

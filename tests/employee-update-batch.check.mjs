@@ -52,7 +52,7 @@ const { flushEmployeeUpdates, EMPLOYEE_UPDATE_CHUNK } = require(join(out, 'emplo
 
 // A fake table: `existing` is what the id check sees, `upsertFails` makes a
 // batch fail, `rowFails` makes one row's one-row write fail.
-function harness({ existing, upsertFails = () => false, failFirstBatchOfSize = 0, rowFails = () => false, checkFails = false }) {
+function harness({ existing, upsertFails = () => false, failFirstBatchOfSize = 0, rowFails = () => false, checkFails = false, unanswered = () => false }) {
   const calls = { checks: [], upserts: [], single: [], updated: 0, failed: [], fallbacks: [] };
   let transientUsed = false;
   const deps = {
@@ -69,6 +69,9 @@ function harness({ existing, upsertFails = () => false, failFirstBatchOfSize = 0
     },
     upsertBatch: async (rows) => {
       calls.upserts.push(rows.map((r) => ({ ...r })));
+      // No answer at all: the write may or may not have landed (a dry run answers
+      // every write with null, and a dropped connection answers nothing).
+      if (unanswered(rows)) return { error: { message: 'no answer' }, refused: false };
       if (!transientUsed && failFirstBatchOfSize && rows.length === failFirstBatchOfSize) {
         transientUsed = true;
         return { error: { message: 'transient batch failure' } };
@@ -81,7 +84,7 @@ function harness({ existing, upsertFails = () => false, failFirstBatchOfSize = 0
       return rowFails(item) ? { error: { message: 'row failed' } } : {};
     },
     onUpdated: (n) => { calls.updated += n; },
-    onRowFailed: (id, message) => { calls.failed.push({ id, message }); },
+    onRowFailed: (id, message, refused) => { calls.failed.push({ id, message, refused }); },
     onBatchFallback: (count, message) => { calls.fallbacks.push({ count, message }); },
   };
   return { calls, deps };
@@ -210,6 +213,19 @@ const allIds = (n) => new Set(items(n).map((r) => r.id));
   const { calls, deps } = harness({ existing, upsertFails: (r) => r.id === 'id-0500', rowFails: (i) => i.id === 'id-0500' });
   await flushEmployeeUpdates(rows, deps);
   check(calls.updated + calls.failed.length === 1000, 'parity: written + failed = rows', `${calls.updated}+${calls.failed.length}`);
+}
+
+// 9. A write that got no answer is never reported as a refusal: the rows may have
+//    landed, and re-sending them as failed is how a row is written twice. The
+//    distinction has to survive the batch layer, which is where it used to be lost.
+{
+  const rows = items(300);
+  const existing = allIds(300);
+  const { calls, deps } = harness({ existing, unanswered: () => true });
+  await flushEmployeeUpdates(rows, deps);
+  check(calls.failed.length === 300, 'no answer: every row is reported', `got ${calls.failed.length}`);
+  check(calls.failed.every((f) => f.refused === false), 'no answer: reported as unconfirmed, not refused', JSON.stringify(calls.failed[0] ?? {}));
+  check(calls.updated === 0, 'no answer: nothing counted as updated', `got ${calls.updated}`);
 }
 
 console.log(fail === 0 ? `RESULT pass=${pass} fail=0` : `RESULT pass=${pass} fail=${fail}`);
