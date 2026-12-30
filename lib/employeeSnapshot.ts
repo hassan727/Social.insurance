@@ -119,9 +119,12 @@ async function build(): Promise<Snapshot> {
 
     return {
       ...r,
-      current_job_title: resolution.fields.current_job_title,
-      current_region: resolution.fields.current_region,
-      current_department: resolution.fields.current_department,
+      current_job_title:
+        resolution.fields.current_job_title ?? r.current_job_title,
+      current_region:
+        resolution.fields.current_region ?? r.current_region,
+      current_department:
+        resolution.fields.current_department ?? r.current_department,
     };
   });
 
