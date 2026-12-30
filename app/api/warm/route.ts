@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import { getSnapshot } from '@/lib/employeeSnapshot';
-export const maxDuration = 60;
 
 /**
  * GET /api/warm

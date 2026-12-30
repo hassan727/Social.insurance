@@ -1,7 +1,5 @@
-
 import { NextRequest, NextResponse } from 'next/server';
 import { resolveEmployeeState } from '@/lib/employeeReconciliation';
-import { resolveEmployeeProfileFields } from '@/lib/employeeProfileFields';
 import { supabaseService } from '@/lib/supabaseServer';
 import { computeActivity, loadActivityContext, loadActivityContextForPerson } from '@/lib/activityStatus';
 import { getDiscrepancies } from '@/lib/dataQualityEngine';
@@ -86,38 +84,6 @@ export async function GET(
         .map((r) => String(r.raw_data?.['موقع العمل'] ?? '').trim())
         .find((v) => v && !['0', '—', '-'].includes(v));
       if (site) (employee as { current_region?: string | null }).current_region = site;
-    }
-
-    // Resolve the central employee profile using the exact employees_master identity.
-    // The resolver is read-only and returns results keyed by employees_master.id.
-    //
-    // IMPORTANT:
-    // status === 'matched' does NOT guarantee that any field is populated.
-    // Each field must independently fall back to the existing in-memory master value.
-    //
-    // A non-matched result does not remove the employee or interrupt the response.
-    // No writes are performed against employees_master.
-    const profileResolutions = await resolveEmployeeProfileFields([
-      {
-        id: employee.id,
-        account_id: employee.account_id,
-        national_id: employee.national_id,
-      },
-    ]);
-
-    const profileResolution = profileResolutions.get(employee.id);
-
-    if (profileResolution?.status === 'matched') {
-      const profileFields = profileResolution.fields;
-
-      employee.current_job_title =
-        profileFields.current_job_title ?? employee.current_job_title;
-
-      employee.current_region =
-        profileFields.current_region ?? employee.current_region;
-
-      employee.current_department =
-        profileFields.current_department ?? employee.current_department;
     }
 
     // Build per-sheet data map: sheet_name → row_data
