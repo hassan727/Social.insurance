@@ -5,6 +5,7 @@ import { getOfficialPrintDate } from '@/lib/officialPrintRecord';
 import { supabaseService } from '@/lib/supabaseServer';
 import { getSnapshot, type EmpRow } from '@/lib/employeeSnapshot';
 import { loadPhonesForNids } from '@/lib/employeeContacts';
+export const maxDuration = 60;
 
 /**
  * GET /api/employee
