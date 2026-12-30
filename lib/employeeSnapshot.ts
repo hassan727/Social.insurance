@@ -1,10 +1,9 @@
-
 import 'server-only';
 import { supabaseService } from './supabaseServer';
 import { fetchAllRows } from './pagedSelect';
 import { computeActivity, loadActivityContextRecent, type Activity, type ActivityState } from './activityStatus';
 import { isVisibleAccountId, visibleAccountOf } from './visibleAccounts';
-import { resolveEmployeeProfileFields } from './employeeProfileFields';
+import { resolveEmployeeListProfileFields } from './employeeProfileFields';
 
 // One read of the employee table, kept in memory, so a list request costs no database round trips.
 // The data only changes when an import runs, so a 15 minute cache is enough; the refresh button
@@ -95,13 +94,24 @@ async function build(): Promise<Snapshot> {
     (r) => r.account_id === 1
   );
 
-  const profileResolutions = await resolveEmployeeProfileFields(
+  const profileResolutions = await resolveEmployeeListProfileFields(
     accountOneRows.map((r) => ({
       id: r.id,
       account_id: r.account_id,
       national_id: r.national_id,
     }))
   );
+
+  // Completeness invariant: every account-1 master row must have a decision.
+  // Do not rely on Map.size: checking each ID also detects a missing row
+  // if an unexpected duplicate key or mapping issue occurs.
+  for (const row of accountOneRows) {
+    if (!profileResolutions.has(row.id)) {
+      throw new Error(
+        `Employee list profile resolver produced no decision for master row ${row.id}`
+      );
+    }
+  }
 
   // Enrich existing master rows only.
   // A non-matched result never removes an employee and never changes
