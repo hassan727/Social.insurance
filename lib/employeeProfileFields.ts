@@ -5,7 +5,9 @@ import { supabaseService } from './supabaseServer';
 import { nidDigits } from './identityMatching';
 
 const TARGET_ACCOUNT_ID = 1;
-const CHUNK_SIZE = 400;
+// 400 UUIDs exceed the transport URL limit for PostgREST .in() requests.
+// 300 was verified against the same query shape and keeps the request below it.
+const CHUNK_SIZE = 300;
 
 export interface EmployeeMasterIdentity {
   id: string;
