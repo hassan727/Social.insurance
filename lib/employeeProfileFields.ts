@@ -2,12 +2,15 @@
 import 'server-only';
 
 import { supabaseService } from './supabaseServer';
+import { fetchAllRows } from './pagedSelect';
 import { nidDigits } from './identityMatching';
 
 const TARGET_ACCOUNT_ID = 1;
+
 // 400 UUIDs exceed the transport URL limit for PostgREST .in() requests.
-// 300 was verified against the same query shape and keeps the request below it.
+// 300 was verified against the old resolver query shape.
 const CHUNK_SIZE = 300;
+const PAGE_SIZE = 1000;
 
 export interface EmployeeMasterIdentity {
   id: string;
@@ -57,6 +60,29 @@ interface EmployeeProfileRow {
   current_department: string | null;
 }
 
+interface EmbeddedProfileRow {
+  current_job_title: string | null;
+  current_region: string | null;
+  current_department: string | null;
+}
+
+interface EmbeddedAccountRow {
+  id: string;
+  account_id: number;
+  employee_account_profiles: EmbeddedProfileRow | null;
+}
+
+interface EmbeddedPersonRow {
+  employee_accounts: EmbeddedAccountRow[];
+}
+
+interface EmbeddedIdentifierRow {
+  id: string;
+  value: string;
+  person_id: string;
+  persons: EmbeddedPersonRow | null;
+}
+
 type QueryResult<T> = PromiseLike<{
   data: T[] | null;
   error: { message: string } | null;
@@ -74,10 +100,17 @@ type ReadOnlyDatabase = {
 };
 
 /*
- * Narrow read-only interface. This module intentionally has no insert,
- * update, upsert, delete, or RPC capability.
+ * Narrow read-only interface for the original resolver.
+ * This module intentionally has no insert, update, upsert, delete, or RPC
+ * capability through this interface.
  */
 const db = supabaseService as unknown as ReadOnlyDatabase;
+
+/*
+ * The embedded resolver needs PostgREST order/range and nested relationships.
+ * Keep this separate from the narrow interface used by the original resolver.
+ */
+const embeddedDb = supabaseService as any;
 
 const EMPTY_FIELDS: EmployeeProfileFields = {
   current_job_title: null,
@@ -130,6 +163,10 @@ function addToMultiMap(
   }
 }
 
+/*
+ * Original resolver helper.
+ * Kept for resolveEmployeeProfileFields and the employee detail route.
+ */
 async function readCurrentNationalIdOwners(
   nationalIds: string[],
 ): Promise<Map<string, Set<string>>> {
@@ -170,6 +207,10 @@ async function readCurrentNationalIdOwners(
   return owners;
 }
 
+/*
+ * Original resolver helper.
+ * Kept unchanged for resolveEmployeeProfileFields.
+ */
 async function readAccountsForPeople(
   personIds: string[],
 ): Promise<Map<string, Set<string>>> {
@@ -210,6 +251,10 @@ async function readAccountsForPeople(
   return accounts;
 }
 
+/*
+ * Original resolver helper.
+ * Kept unchanged for resolveEmployeeProfileFields.
+ */
 async function readProfiles(
   employeeAccountIds: string[],
 ): Promise<Map<string, EmployeeProfileRow>> {
@@ -248,6 +293,8 @@ async function readProfiles(
 }
 
 /**
+ * ORIGINAL RESOLVER
+ *
  * Resolve the three current display fields for employees_master rows.
  *
  * Identity path:
@@ -262,6 +309,8 @@ async function readProfiles(
  * null fields and a status; it never removes the employee from the result.
  *
  * Read-only: this function performs SELECT operations only.
+ *
+ * Kept for app/api/employee/[id]/route.ts and other existing callers.
  */
 export async function resolveEmployeeProfileFields(
   masterRows: readonly EmployeeMasterIdentity[],
@@ -459,6 +508,340 @@ export async function resolveEmployeeProfileFields(
         ),
       },
     });
+  }
+
+  return results;
+}
+
+/**
+ * LIST RESOLVER
+ *
+ * Uses PostgREST resource embedding to resolve the same fields with
+ * substantially fewer network round trips than the original resolver.
+ *
+ * Identity comparison remains:
+ *
+ *   nidDigits(masterRow.national_id) === person_identifiers.value
+ *
+ * The database value is never normalized in SQL or in this function.
+ *
+ * The master table remains the source of list membership. Every supplied
+ * master row receives a resolution, including rows with no matching
+ * person/account/profile.
+ *
+ * Read-only: SELECT operations only.
+ */
+export async function resolveEmployeeListProfileFields(
+  masterRows: readonly EmployeeMasterIdentity[],
+): Promise<Map<string, EmployeeProfileResolution>> {
+  const results = new Map<string, EmployeeProfileResolution>();
+
+  const eligibleRows: Array<{
+    masterEmployeeId: string;
+    nationalId: string;
+  }> = [];
+
+  for (const row of masterRows) {
+    if (row.account_id !== TARGET_ACCOUNT_ID) {
+      results.set(
+        row.id,
+        emptyResolution(row.id, 'wrong_account'),
+      );
+      continue;
+    }
+
+    // Must match the old resolver's normalization exactly.
+    const nationalId = nidDigits(row.national_id);
+
+    if (
+      typeof nationalId !== 'string' ||
+      nationalId.length !== 14
+    ) {
+      results.set(
+        row.id,
+        emptyResolution(row.id, 'invalid_national_id'),
+      );
+      continue;
+    }
+
+    eligibleRows.push({
+      masterEmployeeId: row.id,
+      nationalId,
+    });
+  }
+
+  if (eligibleRows.length === 0) {
+    return results;
+  }
+
+  /*
+   * Read current national identifiers that have an employee account
+   * on account 1, together with their optional profile.
+   *
+   * The profile relationship is intentionally NOT !inner so that an
+   * employee account without a profile is still returned.
+   *
+   * Ordering is on the top-level person_identifiers.id.
+   */
+  const embeddedRows = await fetchAllRows<EmbeddedIdentifierRow>(
+    (from, to) =>
+      embeddedDb
+        .from('person_identifiers')
+        .select(`
+          id,
+          value,
+          person_id,
+          persons!inner (
+            employee_accounts!inner (
+              id,
+              account_id,
+              employee_account_profiles (
+                current_job_title,
+                current_region,
+                current_department
+              )
+            )
+          )
+        `)
+        .eq('kind', 'national_id')
+        .eq('is_current', true)
+        .eq('persons.employee_accounts.account_id', TARGET_ACCOUNT_ID)
+        .order('id', { ascending: true })
+        .range(from, to),
+    PAGE_SIZE,
+  );
+
+  /*
+   * Index the embedded rows by the exact database identifier value.
+   * Sets below preserve detection of unexpected duplicate owners or
+   * multiple employee accounts instead of silently choosing one.
+   */
+  const embeddedByNid = new Map<
+    string,
+    Array<{
+      personId: string;
+      accounts: EmbeddedAccountRow[];
+    }>
+  >();
+
+  for (const row of embeddedRows) {
+    if (
+      typeof row.value !== 'string' ||
+      typeof row.person_id !== 'string'
+    ) {
+      continue;
+    }
+
+    const accounts = Array.isArray(row.persons?.employee_accounts)
+      ? row.persons.employee_accounts.filter(
+          (account) =>
+            account.account_id === TARGET_ACCOUNT_ID &&
+            typeof account.id === 'string',
+        )
+      : [];
+
+    const existing = embeddedByNid.get(row.value) ?? [];
+
+    existing.push({
+      personId: row.person_id,
+      accounts,
+    });
+
+    embeddedByNid.set(row.value, existing);
+  }
+
+  /*
+   * Valid master NIDs absent from the filtered embedding are checked
+   * separately. This distinguishes person_not_found from
+   * account_not_found without reading all identifiers a second time.
+   */
+  const missingNids = new Set<string>();
+
+  for (const row of eligibleRows) {
+    const matches = embeddedByNid.get(row.nationalId);
+
+    if (!matches || matches.length === 0) {
+      missingNids.add(row.nationalId);
+      continue;
+    }
+
+    const personIds = new Set(
+      matches.map((match) => match.personId),
+    );
+
+    if (personIds.size !== 1) {
+      results.set(
+        row.masterEmployeeId,
+        emptyResolution(
+          row.masterEmployeeId,
+          'ambiguous_person',
+        ),
+      );
+      continue;
+    }
+
+    const personId = [...personIds][0];
+
+    if (!personId) {
+      results.set(
+        row.masterEmployeeId,
+        emptyResolution(
+          row.masterEmployeeId,
+          'person_not_found',
+        ),
+      );
+      continue;
+    }
+
+    const matchingAccounts = matches.flatMap(
+      (match) => match.accounts,
+    );
+
+    const accountIds = new Set(
+      matchingAccounts.map((account) => account.id),
+    );
+
+    if (accountIds.size === 0) {
+      results.set(
+        row.masterEmployeeId,
+        emptyResolution(
+          row.masterEmployeeId,
+          'account_not_found',
+          personId,
+        ),
+      );
+      continue;
+    }
+
+    if (accountIds.size !== 1) {
+      results.set(
+        row.masterEmployeeId,
+        emptyResolution(
+          row.masterEmployeeId,
+          'ambiguous_account',
+          personId,
+        ),
+      );
+      continue;
+    }
+
+    const employeeAccountId = [...accountIds][0];
+
+    if (!employeeAccountId) {
+      results.set(
+        row.masterEmployeeId,
+        emptyResolution(
+          row.masterEmployeeId,
+          'account_not_found',
+          personId,
+        ),
+      );
+      continue;
+    }
+
+    const account = matchingAccounts.find(
+      (candidate) => candidate.id === employeeAccountId,
+    );
+
+    const profile = account?.employee_account_profiles ?? null;
+
+    if (!profile) {
+      results.set(
+        row.masterEmployeeId,
+        emptyResolution(
+          row.masterEmployeeId,
+          'profile_not_found',
+          personId,
+          employeeAccountId,
+        ),
+      );
+      continue;
+    }
+
+    results.set(row.masterEmployeeId, {
+      master_employee_id: row.masterEmployeeId,
+      status: 'matched',
+      person_id: personId,
+      employee_account_id: employeeAccountId,
+      fields: {
+        current_job_title: cleanField(
+          profile.current_job_title,
+        ),
+        current_region: cleanField(
+          profile.current_region,
+        ),
+        current_department: cleanField(
+          profile.current_department,
+        ),
+      },
+    });
+  }
+
+  /*
+   * Fallback for valid master NIDs absent from the account-1 embedding.
+   *
+   * This reads only those missing NIDs and preserves the original
+   * distinction:
+   * - no current identifier -> person_not_found
+   * - identifier exists but no account-1 embedding -> account_not_found
+   */
+  if (missingNids.size > 0) {
+    const owners = await readCurrentNationalIdOwners(
+      [...missingNids],
+    );
+
+    for (const row of eligibleRows) {
+      if (!missingNids.has(row.nationalId)) {
+        continue;
+      }
+
+      const personIds = owners.get(row.nationalId);
+
+      if (!personIds || personIds.size === 0) {
+        results.set(
+          row.masterEmployeeId,
+          emptyResolution(
+            row.masterEmployeeId,
+            'person_not_found',
+          ),
+        );
+        continue;
+      }
+
+      if (personIds.size !== 1) {
+        results.set(
+          row.masterEmployeeId,
+          emptyResolution(
+            row.masterEmployeeId,
+            'ambiguous_person',
+          ),
+        );
+        continue;
+      }
+
+      const personId = [...personIds][0];
+
+      results.set(
+        row.masterEmployeeId,
+        emptyResolution(
+          row.masterEmployeeId,
+          'account_not_found',
+          personId ?? null,
+        ),
+      );
+    }
+  }
+
+  /*
+   * Completeness invariant:
+   * every input master row must have exactly one map entry.
+   */
+  for (const row of masterRows) {
+    if (!results.has(row.id)) {
+      throw new Error(
+        `Employee list profile resolver produced no decision for master row ${row.id}`,
+      );
+    }
   }
 
   return results;
