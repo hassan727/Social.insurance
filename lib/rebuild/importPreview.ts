@@ -72,13 +72,16 @@ export function createImportPreview(
     const reasons = [...row.reasons];
     let finalStatus: ImportPreviewRow['finalStatus'];
 
-    if (bankCompany?.kind === 'review') {
+    if (row.status === 'review') {
+      finalStatus = 'review';
+      if (identity.kind === 'review') reasons.push('identity:' + identity.reason);
+    } else if (bankCompany?.kind === 'review') {
       finalStatus = 'review';
       reasons.push('account:' + bankCompany.reason);
       if (identity.kind === 'review') reasons.push('identity:' + identity.reason);
-    } else if (row.status === 'review' || identity.kind === 'review') {
+    } else if (identity.kind === 'review') {
       finalStatus = 'review';
-      if (identity.kind === 'review') reasons.push('identity:' + identity.reason);
+      reasons.push('identity:' + identity.reason);
     } else if (identity.kind === 'matched') {
       finalStatus = 'ready_existing';
       counts.readyExisting += 1;
