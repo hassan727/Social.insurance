@@ -71,4 +71,12 @@ const existingFromBank = createImportPreview([
 assert.equal(existingFromBank.counts.readyExisting, 1);
 assert.equal(existingFromBank.rows[0].finalStatus, 'ready_existing');
 
+const unknownBankCompany = createImportPreview([
+  ['id', 'Customer name AR', 'Company name'],
+  ['29901011234567', 'موظف موجود', 'شركة غير معروفة'],
+], bankSource, existing);
+assert.equal(unknownBankCompany.counts.readyExisting, 0);
+assert.equal(unknownBankCompany.counts.review, 1);
+assert.ok(unknownBankCompany.rows[0].reasons.includes('account:unknown_company'));
+
 console.log('PASS rebuild import preview');
