@@ -33,6 +33,11 @@ export function normalizeNationalId(value: unknown): string | null {
     .replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
     .replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
   raw = raw.replace(/[\s-]/g, '');
+  if (/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)[eE][+-]?\d+$/.test(raw)) {
+    const numeric = Number(raw);
+    if (!Number.isSafeInteger(numeric)) return null;
+    raw = String(numeric);
+  }
   if (/^\d+\.0+$/.test(raw)) raw = raw.slice(0, raw.indexOf('.'));
   return /^\d{14}$/.test(raw) ? raw : null;
 }
