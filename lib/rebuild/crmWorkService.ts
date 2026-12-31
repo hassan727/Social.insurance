@@ -38,7 +38,7 @@ export async function createCrmWorkItem(input: CreateCrmWorkItemInput) {
     p_due_at: input.dueAt ?? undefined,
   });
   if (error) throw error;
-  const created = data[0];
+  const created = data?.[0];
   if (!created) throw new Error('CRM_WORK_ITEM_CREATE_EMPTY_RESULT');
   return created;
 }
@@ -58,7 +58,7 @@ export async function transitionCrmWorkItem(input: {
     p_reason: input.reason ?? undefined,
   });
   if (error) throw error;
-  const transitioned = data[0];
+  const transitioned = data?.[0];
   if (!transitioned) throw new Error('CRM_WORK_ITEM_TRANSITION_EMPTY_RESULT');
   return transitioned;
 }
