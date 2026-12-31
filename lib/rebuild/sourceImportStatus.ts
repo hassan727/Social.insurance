@@ -38,19 +38,33 @@ export interface SourceImportStatus {
  */
 export async function getSourceImportStatus(): Promise<SourceImportStatus[]> {
   const supabase = getRebuildSupabaseClient();
-  const [sourceResult, batchResult] = await Promise.all([
+  const [sourceResult, batchRows] = await Promise.all([
     supabase.from('source_definitions')
       .select('id,company_code,spreadsheet_key,tab_name,source_kind,authority,is_enabled,description')
       .order('company_code')
       .order('tab_name'),
-    supabase.from('import_batches')
-      .select('id,source_definition_id,file_name,file_sha256,period_start,status,total_rows,ready_rows,review_rows,rejected_rows,created_at,completed_at')
-      .order('created_at', { ascending: false })
-      .limit(5000),
+    (async () => {
+      // PostgREST applies a maximum response size. Read history in stable,
+      // bounded pages so older batches are not silently omitted from counts
+      // or same-period version comparisons.
+      const pageSize = 1000;
+      const rows: ImportBatchHistoryRow[] = [];
+      for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await supabase.from('import_batches')
+          .select('id,source_definition_id,file_name,file_sha256,period_start,status,total_rows,ready_rows,review_rows,rejected_rows,created_at,completed_at')
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false })
+          .range(offset, offset + pageSize - 1);
+        if (error) throw error;
+        const page = (data ?? []) as ImportBatchHistoryRow[];
+        rows.push(...page);
+        if (page.length < pageSize) break;
+      }
+      return rows;
+    })(),
   ]);
 
   if (sourceResult.error) throw sourceResult.error;
-  if (batchResult.error) throw batchResult.error;
 
   const sourceDrift = getSourceRegistryDrift((sourceResult.data ?? []) as PersistedSourceDefinition[]);
   if (sourceDrift.length) {
@@ -58,7 +72,7 @@ export async function getSourceImportStatus(): Promise<SourceImportStatus[]> {
   }
 
   const batchesBySource = new Map<string, ImportBatchHistoryRow[]>();
-  for (const batch of (batchResult.data ?? []) as ImportBatchHistoryRow[]) {
+  for (const batch of batchRows) {
     const history = batchesBySource.get(batch.source_definition_id) ?? [];
     history.push(batch);
     batchesBySource.set(batch.source_definition_id, history);
