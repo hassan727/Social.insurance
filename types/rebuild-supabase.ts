@@ -1,5 +1,3 @@
-// Auto-generated from Supabase project cwahfoeehmlppifffapx after the clean rebuild schema.
-// Regenerate with the Supabase type generator; do not hand-edit table shapes.
 export type Json =
   | string
   | number
@@ -44,6 +42,307 @@ export type Database = {
           id?: string
           is_active?: boolean
           name?: string
+        }
+        Relationships: []
+      }
+      crm_operational_rules: {
+        Row: {
+          config: NonNullable<Json>
+          created_at: string
+          created_by_label: string
+          effective_from: string
+          effective_to: string | null
+          enabled: boolean
+          field_key: string | null
+          kind: string
+          priority: string
+          rule_id: string
+          suggested_action: string
+          title: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          config?: NonNullable<Json>
+          created_at?: string
+          created_by_label: string
+          effective_from?: string
+          effective_to?: string | null
+          enabled?: boolean
+          field_key?: string | null
+          kind: string
+          priority?: string
+          rule_id: string
+          suggested_action: string
+          title: string
+          version: number
+        }
+        Update: {
+          config?: NonNullable<Json>
+          created_at?: string
+          created_by_label?: string
+          effective_from?: string
+          effective_to?: string | null
+          enabled?: boolean
+          field_key?: string | null
+          kind?: string
+          priority?: string
+          rule_id?: string
+          suggested_action?: string
+          title?: string
+          version?: number
+        }
+        Relationships: []
+      }
+      crm_rule_findings: {
+        Row: {
+          detected_at: string
+          employee_account_id: string | null
+          employee_id: string | null
+          evidence: NonNullable<Json>
+          explanation: string
+          fingerprint: string
+          id: string
+          priority: string
+          related_work_item_id: string | null
+          resolution_note: string | null
+          resolved_at: string | null
+          reviewed_by_label: string | null
+          rule_id: string
+          rule_version: number
+          status: string
+          suggested_action: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          detected_at?: string
+          employee_account_id?: string | null
+          employee_id?: string | null
+          evidence?: NonNullable<Json>
+          explanation: string
+          fingerprint: string
+          id?: string
+          priority: string
+          related_work_item_id?: string | null
+          resolution_note?: string | null
+          resolved_at?: string | null
+          reviewed_by_label?: string | null
+          rule_id: string
+          rule_version: number
+          status?: string
+          suggested_action: string
+          title: string
+        }
+        Update: {
+          detected_at?: string
+          employee_account_id?: string | null
+          employee_id?: string | null
+          evidence?: NonNullable<Json>
+          explanation?: string
+          fingerprint?: string
+          id?: string
+          priority?: string
+          related_work_item_id?: string | null
+          resolution_note?: string | null
+          resolved_at?: string | null
+          reviewed_by_label?: string | null
+          rule_id?: string
+          rule_version?: number
+          status?: string
+          suggested_action?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crm_rule_findings_employee_account_id_fkey"
+            columns: ["employee_account_id"]
+            isOneToOne: false
+            referencedRelation: "employee_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "crm_rule_findings_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "crm_rule_findings_related_work_item_id_fkey"
+            columns: ["related_work_item_id"]
+            isOneToOne: false
+            referencedRelation: "crm_work_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "crm_rule_findings_rule_id_rule_version_fkey"
+            columns: ["rule_id", "rule_version"]
+            isOneToOne: false
+            referencedRelation: "crm_operational_rules"
+            referencedColumns: ["rule_id", "version"]
+          },
+        ]
+      }
+      crm_work_item_events: {
+        Row: {
+          actor_label: string
+          event_type: string
+          from_value: string | null
+          id: string
+          occurred_at: string
+          reason: string | null
+          to_value: string | null
+          work_item_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_label: string
+          event_type: string
+          from_value?: string | null
+          id?: string
+          occurred_at?: string
+          reason?: string | null
+          to_value?: string | null
+          work_item_id: string
+        }
+        Update: {
+          actor_label?: string
+          event_type?: string
+          from_value?: string | null
+          id?: string
+          occurred_at?: string
+          reason?: string | null
+          to_value?: string | null
+          work_item_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crm_work_item_events_work_item_id_fkey"
+            columns: ["work_item_id"]
+            isOneToOne: false
+            referencedRelation: "crm_work_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      crm_work_items: {
+        Row: {
+          assigned_to_label: string | null
+          closed_at: string | null
+          created_at: string
+          created_by_label: string
+          description: string | null
+          due_at: string | null
+          employee_account_id: string | null
+          employee_id: string | null
+          id: string
+          kind: string
+          priority: string
+          status: string
+          title: string
+          updated_at: string
+          workflow_id: string
+          workflow_version: number
+        }
+        ComputedFields: never
+        Insert: {
+          assigned_to_label?: string | null
+          closed_at?: string | null
+          created_at?: string
+          created_by_label: string
+          description?: string | null
+          due_at?: string | null
+          employee_account_id?: string | null
+          employee_id?: string | null
+          id?: string
+          kind: string
+          priority?: string
+          status: string
+          title: string
+          updated_at?: string
+          workflow_id: string
+          workflow_version: number
+        }
+        Update: {
+          assigned_to_label?: string | null
+          closed_at?: string | null
+          created_at?: string
+          created_by_label?: string
+          description?: string | null
+          due_at?: string | null
+          employee_account_id?: string | null
+          employee_id?: string | null
+          id?: string
+          kind?: string
+          priority?: string
+          status?: string
+          title?: string
+          updated_at?: string
+          workflow_id?: string
+          workflow_version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crm_work_items_employee_account_id_fkey"
+            columns: ["employee_account_id"]
+            isOneToOne: false
+            referencedRelation: "employee_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "crm_work_items_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "crm_work_items_workflow_id_workflow_version_fkey"
+            columns: ["workflow_id", "workflow_version"]
+            isOneToOne: false
+            referencedRelation: "crm_workflows"
+            referencedColumns: ["workflow_id", "version"]
+          },
+        ]
+      }
+      crm_workflows: {
+        Row: {
+          created_at: string
+          created_by_label: string
+          definition: NonNullable<Json>
+          effective_from: string
+          effective_to: string | null
+          is_active: boolean
+          kind: string
+          title: string
+          version: number
+          workflow_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by_label: string
+          definition: NonNullable<Json>
+          effective_from?: string
+          effective_to?: string | null
+          is_active?: boolean
+          kind: string
+          title: string
+          version: number
+          workflow_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by_label?: string
+          definition?: NonNullable<Json>
+          effective_from?: string
+          effective_to?: string | null
+          is_active?: boolean
+          kind?: string
+          title?: string
+          version?: number
+          workflow_id?: string
         }
         Relationships: []
       }
