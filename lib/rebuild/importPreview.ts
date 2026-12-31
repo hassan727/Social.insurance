@@ -1,6 +1,6 @@
 import { detectHeaderRow, stageSourceRows, type HeaderDetection, type StagedSourceRow } from './staging.ts';
 import { resolveIdentity, type IdentityRecord, type IdentityResolution } from './identity.ts';
-import type { SourceDefinition } from './sourceRegistry.ts';
+import { canCreateEmployeeFromSource, type SourceDefinition } from './sourceRegistry.ts';
 
 export interface ImportPreviewRow {
   sourceRowNumber: number;
@@ -41,7 +41,7 @@ export function createImportPreview(
   // Only an account Database or New sheet may introduce a person. Supporting
   // sources (including BANK/adib) may enrich an already identified person, but
   // must never create a new employee as a side effect of their first appearance.
-  const canCreatePerson = source.kind === 'employee_master' || source.kind === 'new_hires';
+  const canCreatePerson = canCreateEmployeeFromSource(source);
   const rows: ImportPreviewRow[] = staged.rows.map((row) => {
     if (row.status === 'blank' || row.status === 'totals') {
       counts[row.status] += 1;
