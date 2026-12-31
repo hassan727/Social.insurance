@@ -18,6 +18,16 @@ export interface SourceField {
   required?: boolean;
 }
 
+/** Stable JSON representation used to synchronize the typed field catalogue to source_definitions.field_schema. */
+export function serializeSourceFieldSchema(source: Pick<SourceDefinition, 'fields'>): Array<{ key: string; label: string; aliases: string[]; required?: boolean }> {
+  return source.fields.map((field) => ({
+    key: field.key,
+    label: field.label,
+    aliases: [...field.aliases],
+    ...(field.required === undefined ? {} : { required: field.required }),
+  }));
+}
+
 export interface SourceDefinition {
   id: string;
   company: SourceCompany;
