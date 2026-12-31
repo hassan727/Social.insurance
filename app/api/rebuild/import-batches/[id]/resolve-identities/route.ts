@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isReadOnlyRebuildEnvironment } from '@/lib/rebuild/runtimePolicy';
 import { resolveImportBatchIdentities } from '@/lib/rebuild/identityReviewService';
 
 export const dynamic = 'force-dynamic';
@@ -7,6 +8,10 @@ export async function POST(
   _request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
+  if (isReadOnlyRebuildEnvironment()) {
+    return NextResponse.json({ ok: false, error: 'مراجعة الهويات متوقفة في نسخة المعاينة.' }, { status: 403 });
+  }
+
   try {
     const { id } = await context.params;
     const result = await resolveImportBatchIdentities(id);
