@@ -1,6 +1,6 @@
 import type { Json } from '@/types/rebuild-supabase';
 import { getRebuildSupabaseClient } from './supabaseServer.ts';
-import { getSourceDefinition, isSourceAssignmentCompatible } from './sourceRegistry.ts';
+import { getSourceDefinition, validateSourceAssignment } from './sourceRegistry.ts';
 
 export type StagedRowInput = {
   sourceRowNumber: number;
@@ -89,16 +89,6 @@ export async function saveImportBatch(input: SaveImportBatchInput): Promise<Save
   if (sourceResult.error) throw sourceResult.error;
   if (!sourceResult.data) throw new Error('SOURCE_NOT_IMPORTABLE');
 
-  if (
-    sourceResult.data.company_code !== registeredSource.company ||
-    sourceResult.data.spreadsheet_key !== registeredSource.spreadsheet ||
-    sourceResult.data.tab_name !== registeredSource.tab ||
-    sourceResult.data.source_kind !== registeredSource.kind ||
-    sourceResult.data.authority !== registeredSource.authority ||
-    sourceResult.data.is_enabled !== registeredSource.enabled
-  ) {
-    throw new Error('SOURCE_REGISTRY_DATABASE_DRIFT');
-  }
   if (!registeredSource.enabled || registeredSource.authority === 'excluded' ||
       registeredSource.authority === 'incomplete') {
     throw new Error('SOURCE_NOT_IMPORTABLE');
@@ -106,12 +96,13 @@ export async function saveImportBatch(input: SaveImportBatchInput): Promise<Save
   if (!input.sheetName || input.sheetName.length > 120) {
     throw new Error('INVALID_SOURCE_SHEET');
   }
-  if (registeredSource.company !== input.companyCode) {
-    throw new Error('SOURCE_ACCOUNT_MISMATCH');
-  }
-  if (!isSourceAssignmentCompatible(registeredSource, input.companyCode, input.sheetName)) {
-    throw new Error('SOURCE_TAB_MISMATCH');
-  }
+  const assignmentError = validateSourceAssignment(
+    registeredSource,
+    sourceResult.data,
+    input.companyCode,
+    input.sheetName,
+  );
+  if (assignmentError) throw new Error(assignmentError);
 
   const isMonthly = sourceResult.data.source_kind === 'payroll' ||
     sourceResult.data.source_kind === 'insurance_invoice';
