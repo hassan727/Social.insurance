@@ -83,3 +83,17 @@ Every automated finding must carry its rule/version, evidence, source references
 - Modern Gas does not yet have a complete approved current-insurance source.
 - Submitted S1/S6 evidence, termination reason, and actual termination date remain unresolved source decisions.
 - The app remains on the rebuild branch. No production promotion or destructive data operation is authorized by this document.
+
+## Implemented foundation (2026-12-31)
+
+The first operational engine slice is now implemented on the rebuild branch:
+
+- Pure domain engine: workflow validation, safe work-item creation, transition validation, explainable findings for missing fields/conflicting values/deadlines, and deterministic queue ranking.
+- Database: versioned workflow definitions, work items, immutable work-item events, versioned operational rules, and rule findings.
+- Transactional database functions: create work item with its creation event, transition with its status event, and publish a new workflow version while retiring the previous active version.
+- Server service and API routes: work queue, work-item creation, status transitions, workflow discovery, and workflow-version publishing.
+- Generic starter workflows exist for a general case and a general task. They are templates only; they do not represent approved employee-specific business processes.
+- New writes and employee work-queue reads are blocked in preview environments. No login or user/role system was added. Operator labels are explicitly supplied labels, not authenticated identities.
+- The CRM engine tables are RLS-enabled, with direct grants revoked from anon/authenticated and server-role access only. Work-item event rows are protected against update/delete by a database trigger.
+
+This is a foundation, not a completed CRM. The next slices are rule evaluation persistence, automatic creation of actionable cases from approved source findings, manual identity-review workflows, and an operator-facing work center. Do not deploy to the public production domain until the app's perimeter protection is resolved.
