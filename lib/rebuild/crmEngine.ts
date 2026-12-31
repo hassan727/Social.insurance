@@ -60,7 +60,7 @@ function requiredLabel(value: string, code: string): string {
   return normalized;
 }
 
-export function createWorkItem(input: Omit<WorkItem, 'status' | 'workflowVersion' | 'updatedAt'> & {
+export function createWorkItem(input: Omit<WorkItem, 'status' | 'workflowVersion' | 'updatedAt' | 'createdAt'> & {
   workflow: WorkflowDefinition;
   now: string;
   actorLabel: string;
