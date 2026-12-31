@@ -52,6 +52,7 @@ values
   ('eg.contradictions','EG','egypt_gas','شيت المنقاضات','contradictions','supporting',true,'قائمة المناقضات'),
   ('eg.incoming-insurance-excluded','EG','egypt_gas','ارقام وارد التامين','insurance_invoice','excluded',false,'مستبعد بقرار 30-12-2026'),
   ('mg.database','MG','modern_gas','Database','employee_master','primary',true,'السجل الأساسي لموظفي مودرن جاس'),
+  ('mg.new','MG','modern_gas','New','new_hires','supporting',true,'بيانات الموظفين الجدد في ملف مودرن جاس'),
   ('mg.archives','MG','modern_gas','Archives','documents','supporting',true,'جرد مستندات مودرن جاس'),
   ('mg.res','MG','modern_gas','RES.','resignations','supporting',true,'سجلات الخروج والاستقالة'),
   ('mg.social-insurance','MG','modern_gas','Social.insurance','insurance_current','incomplete',false,'تاب غير مكتمل ولا يعتمد كمصدر تأميني كامل'),
