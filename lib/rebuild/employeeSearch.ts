@@ -1,5 +1,9 @@
+import type { Database } from '@/types/rebuild-supabase';
 import { normalizeNationalId } from './identity';
 import { getRebuildSupabaseClient } from './supabaseServer';
+
+type TableRow<T extends keyof Database['public']['Tables']> =
+  Database['public']['Tables'][T]['Row'];
 
 export interface EmployeeAccountSummary {
   id: string;
@@ -18,30 +22,109 @@ export interface EmployeeAccountSummary {
 }
 
 export interface EmployeeSearchResult {
-  employee: {
-    id: string;
-    national_id: string | null;
-    display_name: string | null;
-    identity_status: string;
-  };
+  employee: TableRow<'employees'>;
   accounts: EmployeeAccountSummary[];
+  insurance: TableRow<'employee_insurance_records'>[];
+  payroll: Array<Pick<TableRow<'payroll_entries'>, 'id' | 'account_code' | 'payroll_month' | 'net_transfer' | 'salary_classification'>>;
+  insuranceInvoices: Array<Pick<TableRow<'insurance_invoice_entries'>, 'id' | 'account_code' | 'invoice_month' | 'insurance_number' | 'insured_wage' | 'total_amount' | 'employee_contribution' | 'employer_contribution'>>;
+  resignations: TableRow<'employee_resignations'>[];
+  medical: TableRow<'medical_records'>[];
+  documents: TableRow<'employee_documents'>[];
+  bankAccounts: TableRow<'employee_bank_accounts'>[];
+  requests: TableRow<'employee_requests'>[];
+  deductions: TableRow<'employee_deductions'>[];
+  notes: TableRow<'employee_notes'>[];
+  openContradictions: TableRow<'employee_contradictions'>[];
+  currentFields: TableRow<'employee_field_observations'>[];
 }
 
 async function buildProfile(employeeId: string): Promise<EmployeeSearchResult | null> {
   const supabase = getRebuildSupabaseClient();
-  const [employeeResult, accountResult] = await Promise.all([
+  const [
+    employeeResult, accountResult, insuranceResult, payrollResult, invoiceResult,
+    resignationResult, medicalResult, documentResult, bankResult, requestResult,
+    deductionResult, noteResult, contradictionResult, fieldsResult,
+  ] = await Promise.all([
     supabase.from('employees')
-      .select('id,national_id,display_name,identity_status')
+      .select('id,national_id,display_name,identity_status,created_at,updated_at')
       .eq('id', employeeId)
       .maybeSingle(),
     supabase.from('employee_accounts')
       .select('id,account_code,employee_code,actual_job,region,department,actual_site,work_start_date,interruption_date,phone,raw_work_status,salary_classification')
       .eq('employee_id', employeeId)
       .order('account_code'),
+    supabase.from('employee_insurance_records')
+      .select('*')
+      .eq('employee_id', employeeId)
+      .order('record_date', { ascending: false })
+      .limit(10),
+    supabase.from('payroll_entries')
+      .select('id,account_code,payroll_month,net_transfer,salary_classification')
+      .eq('employee_id', employeeId)
+      .order('payroll_month', { ascending: false })
+      .limit(12),
+    supabase.from('insurance_invoice_entries')
+      .select('id,account_code,invoice_month,insurance_number,insured_wage,total_amount,employee_contribution,employer_contribution')
+      .eq('employee_id', employeeId)
+      .order('invoice_month', { ascending: false })
+      .limit(12),
+    supabase.from('employee_resignations')
+      .select('*')
+      .eq('employee_id', employeeId)
+      .order('resignation_date', { ascending: false })
+      .limit(10),
+    supabase.from('medical_records')
+      .select('*')
+      .eq('employee_id', employeeId)
+      .order('created_at', { ascending: false })
+      .limit(20),
+    supabase.from('employee_documents')
+      .select('*')
+      .eq('employee_id', employeeId)
+      .order('created_at', { ascending: false })
+      .limit(50),
+    supabase.from('employee_bank_accounts')
+      .select('*')
+      .eq('employee_id', employeeId)
+      .order('created_at', { ascending: false })
+      .limit(10),
+    supabase.from('employee_requests')
+      .select('*')
+      .eq('employee_id', employeeId)
+      .order('request_date', { ascending: false })
+      .limit(20),
+    supabase.from('employee_deductions')
+      .select('*')
+      .eq('employee_id', employeeId)
+      .order('created_at', { ascending: false })
+      .limit(20),
+    supabase.from('employee_notes')
+      .select('*')
+      .eq('employee_id', employeeId)
+      .order('created_at', { ascending: false })
+      .limit(50),
+    supabase.from('employee_contradictions')
+      .select('*')
+      .eq('employee_id', employeeId)
+      .eq('status', 'open')
+      .order('created_at', { ascending: false })
+      .limit(50),
+    supabase.from('employee_field_observations')
+      .select('*')
+      .eq('employee_id', employeeId)
+      .eq('review_status', 'approved')
+      .eq('is_current', true)
+      .order('created_at', { ascending: false })
+      .limit(100),
   ]);
 
-  if (employeeResult.error) throw employeeResult.error;
-  if (accountResult.error) throw accountResult.error;
+  const results = [
+    employeeResult, accountResult, insuranceResult, payrollResult, invoiceResult,
+    resignationResult, medicalResult, documentResult, bankResult, requestResult,
+    deductionResult, noteResult, contradictionResult, fieldsResult,
+  ];
+  const error = results.find((item) => item.error)?.error;
+  if (error) throw error;
   if (!employeeResult.data) return null;
 
   const codes = [...new Set(accountResult.data.map((row) => row.account_code))];
@@ -60,6 +143,18 @@ async function buildProfile(employeeId: string): Promise<EmployeeSearchResult | 
       ...row,
       account_name: accountNames.get(row.account_code) ?? null,
     })),
+    insurance: insuranceResult.data,
+    payroll: payrollResult.data,
+    insuranceInvoices: invoiceResult.data,
+    resignations: resignationResult.data,
+    medical: medicalResult.data,
+    documents: documentResult.data,
+    bankAccounts: bankResult.data,
+    requests: requestResult.data,
+    deductions: deductionResult.data,
+    notes: noteResult.data,
+    openContradictions: contradictionResult.data,
+    currentFields: fieldsResult.data,
   };
 }
 
