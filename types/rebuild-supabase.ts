@@ -1608,7 +1608,39 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      crm_create_work_item: {
+        Args: {
+          p_assigned_to_label?: string
+          p_created_by_label: string
+          p_description?: string
+          p_due_at?: string
+          p_employee_account_id?: string
+          p_employee_id?: string
+          p_kind: string
+          p_priority: string
+          p_title: string
+          p_workflow_id: string
+          p_workflow_version: number
+        }
+        Returns: {
+          status: string
+          work_item_id: string
+        }[]
+      }
+      crm_transition_work_item: {
+        Args: {
+          p_actor_label: string
+          p_next_status: string
+          p_reason?: string
+          p_work_item_id: string
+        }
+        Returns: {
+          event_id: string
+          status: string
+          updated_at: string
+          work_item_id: string
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never
