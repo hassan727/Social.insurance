@@ -129,9 +129,24 @@ async function buildProfile(employeeId: string): Promise<EmployeeSearchResult | 
   if (error) throw error;
   if (!employeeResult.data) return null;
 
+  // PostgREST types permit null data even for list queries; normalize lists once.
+  const accounts = accountResult.data ?? [];
+  const insurance = insuranceResult.data ?? [];
+  const payroll = payrollResult.data ?? [];
+  const insuranceInvoices = invoiceResult.data ?? [];
+  const resignations = resignationResult.data ?? [];
+  const medical = medicalResult.data ?? [];
+  const documents = documentResult.data ?? [];
+  const bankAccounts = bankResult.data ?? [];
+  const requests = requestResult.data ?? [];
+  const deductions = deductionResult.data ?? [];
+  const notes = noteResult.data ?? [];
+  const openContradictions = contradictionResult.data ?? [];
+  const currentFields = fieldsResult.data ?? [];
+
   const codes = [...new Set([
-    ...accountResult.data.map((row) => row.account_code),
-    ...payrollResult.data.map((row) => row.account_code),
+    ...accounts.map((row) => row.account_code),
+    ...payroll.map((row) => row.account_code),
   ])];
   const accountNames = new Map<string, string>();
   const latestAvailableByAccount: Record<string, string | null> = {};
@@ -156,7 +171,7 @@ async function buildProfile(employeeId: string): Promise<EmployeeSearchResult | 
 
   const workActivity = deriveAccountWorkActivity(
     codes,
-    payrollResult.data.map((row) => ({
+    payroll.map((row) => ({
       accountCode: row.account_code,
       payrollMonth: row.payroll_month,
     })),
@@ -165,22 +180,22 @@ async function buildProfile(employeeId: string): Promise<EmployeeSearchResult | 
 
   return {
     employee: employeeResult.data,
-    accounts: accountResult.data.map((row) => ({
+    accounts: accounts.map((row) => ({
       ...row,
       account_name: accountNames.get(row.account_code) ?? null,
     })),
-    insurance: insuranceResult.data,
-    payroll: payrollResult.data,
-    insuranceInvoices: invoiceResult.data,
-    resignations: resignationResult.data,
-    medical: medicalResult.data,
-    documents: documentResult.data,
-    bankAccounts: bankResult.data,
-    requests: requestResult.data,
-    deductions: deductionResult.data,
-    notes: noteResult.data,
-    openContradictions: contradictionResult.data,
-    currentFields: fieldsResult.data,
+    insurance,
+    payroll,
+    insuranceInvoices,
+    resignations,
+    medical,
+    documents,
+    bankAccounts,
+    requests,
+    deductions,
+    notes,
+    openContradictions,
+    currentFields,
     workActivity,
   };
 }
