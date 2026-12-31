@@ -1,6 +1,6 @@
 import { getRebuildSupabaseClient } from './supabaseServer';
 
-export async function getImportBatchDetails(batchId: string) {
+export async function getImportBatchDetails(batchId: string, page = 1, pageSize = 100) {
   const supabase = getRebuildSupabaseClient();
   const batchResult = await supabase.from('import_batches')
     .select('*')
@@ -9,15 +9,21 @@ export async function getImportBatchDetails(batchId: string) {
   if (batchResult.error) throw batchResult.error;
   if (!batchResult.data) return null;
 
-  const [sourceResult, rows] = await Promise.all([
+  const [sourceResult, rowsResult] = await Promise.all([
     supabase.from('source_definitions')
       .select('id,company_code,tab_name,source_kind,authority,is_enabled,description')
       .eq('id', batchResult.data.source_definition_id)
       .maybeSingle(),
-    fetchRows(supabase, batchId),
+    supabase.from('import_rows')
+      .select('*', { count: 'exact' })
+      .eq('batch_id', batchId)
+      .order('source_row_number')
+      .range((page - 1) * pageSize, page * pageSize - 1),
   ]);
   if (sourceResult.error) throw sourceResult.error;
+  if (rowsResult.error) throw rowsResult.error;
 
+  const rows = rowsResult.data;
   const candidateIds = [...new Set(rows.flatMap((row) => row.candidate_employee_ids ?? []))];
   const candidateMap = new Map<string, { id: string; national_id: string | null; display_name: string | null }>();
   for (let offset = 0; offset < candidateIds.length; offset += 500) {
@@ -31,6 +37,9 @@ export async function getImportBatchDetails(batchId: string) {
   return {
     batch: batchResult.data,
     source: sourceResult.data,
+    page,
+    pageSize,
+    totalRows: rowsResult.count ?? 0,
     rows: rows.map((row) => ({
       ...row,
       candidates: (row.candidate_employee_ids ?? [])
@@ -38,20 +47,4 @@ export async function getImportBatchDetails(batchId: string) {
         .filter((item): item is NonNullable<typeof item> => Boolean(item)),
     })),
   };
-}
-
-async function fetchRows(supabase: ReturnType<typeof getRebuildSupabaseClient>, batchId: string) {
-  const all = [];
-  const pageSize = 1000;
-  for (let offset = 0; ; offset += pageSize) {
-    const result = await supabase.from('import_rows')
-      .select('*')
-      .eq('batch_id', batchId)
-      .order('source_row_number')
-      .range(offset, offset + pageSize - 1);
-    if (result.error) throw result.error;
-    all.push(...result.data);
-    if (result.data.length < pageSize) break;
-  }
-  return all;
 }
