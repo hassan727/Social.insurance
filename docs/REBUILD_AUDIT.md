@@ -107,3 +107,30 @@
 ## Build and test execution
 - Eight isolated rebuild checks are present and included by `npm test`; `prebuild` runs them before the Next.js build.
 - No test result has been reported as passed yet. The GitHub Actions workflow has not returned a run. Vercel preview builds are queued/starting; inspect their build events before treating the app build or tests as successful.
+
+## Superseding checkpoint — 2026-12-31
+
+The earlier sections above record historical checkpoints from before the CRM migrations and later source-catalogue updates. They must not be read as the current live state. The following read-only verification supersedes those older counts and migration-history statements:
+
+- Live Supabase project `cwahfoeehmlppifffapx` currently has 25 application tables, not 20.
+- Current branch `supabase/schema.sql` declares the same 25 tables. A direct structural comparison found 295 declared columns and 295 live columns, with no table/column name differences.
+- The live migration ledger currently contains seven CRM versions: `20261231134635`, `20261231134726`, `20261231134740`, `20261231134939`, `20261231134943`, `20261231135003`, and `20261231135102`.
+- The live catalogue contains 27 source definitions; `field_schema` is empty for all 27.
+- `employees`, `import_batches`, and `import_rows` each contain zero rows.
+- All 25 application tables have RLS enabled. Direct table grants to `anon` and `authenticated` are zero; `service_role` has the server-side grants. The three CRM RPC functions are executable by `service_role` only.
+- The security advisor reports informational RLS-without-policy findings, consistent with the current server-only access model. Do not create browser policies or introduce login merely to silence these findings.
+- The performance advisor identifies four uncovered CRM foreign keys; index work belongs in a reviewed migration after the migration chain is reproducible.
+
+### Migration chain finding
+
+The current full `supabase/schema.sql` contains the five CRM tables, while the first of the seven applied CRM migrations also creates those tables and depends on core employee/account tables. Therefore, the current full schema cannot simply be installed as the first migration and followed by the existing CRM migrations.
+
+The required clean-install order is a CLI-created core-only baseline (employee, account, source, and import domain; no `crm_*` objects), followed unchanged by the seven existing CRM migrations, followed by separately reviewed field-schema and index migrations. A full-schema catch-up migration placed after the CRM versions is not a valid initial baseline. No baseline has been created or applied yet.
+
+The Supabase CLI v3 documentation was checked. Database commands now target local by default; hosted operations must explicitly specify `--remote=<project-ref>`. The repository config currently says `project_id = "start_date"`, which is not the live project ref and must not be treated as a valid remote link.
+
+### Current repository checkpoint
+
+- Working branch remains `rebuild-from-scratch`.
+- Latest verified commit before this audit documentation update: `c1a27a70556f5d419453b12bf661d69953b6a705`.
+- This documentation-only update is branch-scoped. No merge, deployment, hosted SQL, migration repair, import, or production data change was performed.
