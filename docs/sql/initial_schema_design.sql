@@ -21,6 +21,51 @@ insert into public.company_accounts (code, name, category, aliases) values
   ('INT','عملية داخل المؤسسة العربية','special',array['intern','عملية داخل المؤسسة العربية']),
   ('D05','عمالة الـ5% (ذوي الهمم)','special',array['0.05','005','5%']);
 
+create table public.source_definitions (
+  id text primary key,
+  company_code text not null references public.company_accounts(code),
+  spreadsheet_key text not null,
+  tab_name text not null,
+  source_kind text not null,
+  authority text not null check (authority in ('primary','supporting','incomplete','excluded')),
+  is_enabled boolean not null default true,
+  description text not null default '',
+  field_schema jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now(),
+  check (authority <> 'excluded' or is_enabled = false)
+);
+
+insert into public.source_definitions
+  (id,company_code,spreadsheet_key,tab_name,source_kind,authority,is_enabled,description)
+values
+  ('eg.database','EG','egypt_gas','Database','employee_master','primary',true,'السجل الأساسي لموظفي غاز مصر'),
+  ('eg.archives','EG','egypt_gas','Archives','documents','supporting',true,'جرد المستندات'),
+  ('eg.new','EG','egypt_gas','New','new_hires','supporting',true,'بيانات الموظفين الجدد'),
+  ('eg.res','EG','egypt_gas','RES.','resignations','supporting',true,'سجلات الاستقالة وآخر يوم عمل'),
+  ('eg.requests','EG','egypt_gas','Requests','requests','supporting',true,'طلبات الموظفين'),
+  ('eg.hr-letter','EG','egypt_gas','HR Letter','hr_letter','supporting',true,'بيانات خطاب الموارد البشرية'),
+  ('eg.social-insurance','EG','egypt_gas','Social.insurance','insurance_current','primary',true,'المصدر المعتمد للحالة والوظيفة التأمينية'),
+  ('eg.medical','EG','egypt_gas','Medical','medical','supporting',true,'بيانات 111 والبطاقة العلاجية'),
+  ('eg.bank-accounts','EG','egypt_gas','Bank ACC.','bank_accounts','supporting',true,'وسائل تحويل المرتب'),
+  ('eg.deductions','EG','egypt_gas','Deductions','deductions','supporting',true,'الاستقطاعات'),
+  ('eg.insurance-work','EG','egypt_gas','شغل تامينات','insurance_work','supporting',true,'متابعة شغل التأمينات'),
+  ('eg.contradictions','EG','egypt_gas','شيت المنقاضات','contradictions','supporting',true,'قائمة المناقضات'),
+  ('eg.incoming-insurance-excluded','EG','egypt_gas','ارقام وارد التامين','insurance_invoice','excluded',false,'مستبعد بقرار 30-12-2026'),
+  ('mg.database','MG','modern_gas','Database','employee_master','primary',true,'السجل الأساسي لموظفي مودرن جاس'),
+  ('mg.archives','MG','modern_gas','Archives','documents','supporting',true,'جرد مستندات مودرن جاس'),
+  ('mg.res','MG','modern_gas','RES.','resignations','supporting',true,'سجلات الخروج والاستقالة'),
+  ('mg.social-insurance','MG','modern_gas','Social.insurance','insurance_current','incomplete',true,'تاب غير مكتمل ولا يعتمد كمصدر تأميني كامل'),
+  ('mg.requests','MG','modern_gas','Requests','requests','supporting',true,'طلبات الموظفين'),
+  ('mg.medical','MG','modern_gas','Medical','medical','supporting',true,'بيانات طبية مودرن جاس'),
+  ('mg.deductions','MG','modern_gas','Deductions','deductions','supporting',true,'استقطاعات مودرن جاس'),
+  ('mg.hr-letter','MG','modern_gas','HR Letter','hr_letter','supporting',true,'خطاب الموارد البشرية'),
+  ('mg.received','MG','modern_gas','Received','documents','incomplete',false,'هيدر فقط بلا بيانات'),
+  ('eg.monthly-payroll','EG','uploaded_files','Payroll files','payroll','primary',true,'ملفات مرتبات غاز مصر'),
+  ('mg.monthly-payroll','MG','uploaded_files','Payroll files','payroll','primary',true,'ملفات مرتبات مودرن جاس'),
+  ('eg.monthly-insurance-invoices','EG','uploaded_files','Insurance invoices','insurance_invoice','supporting',true,'فواتير تأمينات تاريخية'),
+  ('bank.adib','BANK','bank','adib','bank_master','supporting',true,'بيانات حسابات البنك');
+
+
 
 create table public.employees (
   id uuid primary key default gen_random_uuid(),
