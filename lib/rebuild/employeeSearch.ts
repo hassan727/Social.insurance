@@ -1,5 +1,6 @@
 import type { Database } from '@/types/rebuild-supabase';
 import { normalizeNationalId } from './identity';
+import { deriveAccountWorkActivity, type AccountWorkActivity } from './workActivity';
 import { getRebuildSupabaseClient } from './supabaseServer';
 
 type TableRow<T extends keyof Database['public']['Tables']> =
@@ -36,6 +37,7 @@ export interface EmployeeSearchResult {
   notes: TableRow<'employee_notes'>[];
   openContradictions: TableRow<'employee_contradictions'>[];
   currentFields: TableRow<'employee_field_observations'>[];
+  workActivity: AccountWorkActivity[];
 }
 
 async function buildProfile(employeeId: string): Promise<EmployeeSearchResult | null> {
@@ -127,15 +129,38 @@ async function buildProfile(employeeId: string): Promise<EmployeeSearchResult | 
   if (error) throw error;
   if (!employeeResult.data) return null;
 
-  const codes = [...new Set(accountResult.data.map((row) => row.account_code))];
+  const codes = [...new Set([
+    ...accountResult.data.map((row) => row.account_code),
+    ...payrollResult.data.map((row) => row.account_code),
+  ])];
   const accountNames = new Map<string, string>();
+  const latestAvailableByAccount: Record<string, string | null> = {};
   if (codes.length) {
-    const namesResult = await supabase.from('company_accounts')
-      .select('code,name')
-      .in('code', codes);
+    const [namesResult, ...latestResults] = await Promise.all([
+      supabase.from('company_accounts').select('code,name').in('code', codes),
+      ...codes.map((accountCode) => supabase.from('payroll_entries')
+        .select('payroll_month')
+        .eq('account_code', accountCode)
+        .order('payroll_month', { ascending: false })
+        .limit(1)
+        .maybeSingle()),
+    ]);
     if (namesResult.error) throw namesResult.error;
     for (const item of namesResult.data) accountNames.set(item.code, item.name);
+    latestResults.forEach((result, index) => {
+      if (result.error) throw result.error;
+      latestAvailableByAccount[codes[index]] = result.data?.payroll_month ?? null;
+    });
   }
+
+  const workActivity = deriveAccountWorkActivity(
+    codes,
+    payrollResult.data.map((row) => ({
+      accountCode: row.account_code,
+      payrollMonth: row.payroll_month,
+    })),
+    latestAvailableByAccount,
+  );
 
   return {
     employee: employeeResult.data,
@@ -155,6 +180,7 @@ async function buildProfile(employeeId: string): Promise<EmployeeSearchResult | 
     notes: noteResult.data,
     openContradictions: contradictionResult.data,
     currentFields: fieldsResult.data,
+    workActivity,
   };
 }
 
