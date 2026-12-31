@@ -4,6 +4,10 @@ import { saveImportBatch, type StagedRowInput } from '@/lib/rebuild/importBatchS
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
+  const contentLength = Number(request.headers.get('content-length') ?? 0);
+  if (contentLength > 4_000_000) {
+    return NextResponse.json({ ok: false, error: 'حجم بيانات المعاينة أكبر من الحد المسموح.' }, { status: 413 });
+  }
   try {
     const body = await request.json() as {
       sourceDefinitionId?: string;
