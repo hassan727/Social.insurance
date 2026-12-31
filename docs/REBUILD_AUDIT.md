@@ -32,16 +32,18 @@
 ## Rebuild modules committed
 - `docs/REBUILD_SPEC.md`: source authority, identity invariants, data rules, unresolved business decisions, delivery sequence.
 - `lib/rebuild/identity.ts`: pure identity resolver; valid 14-digit national ID is the cross-source identity, employee code is account-scoped, no name/insurance-number matching, no automatic merge.
-- `lib/rebuild/sourceRegistry.ts`: 23 canonical source entries for Egypt Gas, Modern Gas, and BANK; marks excluded incoming-insurance source and incomplete Modern Gas insurance tab explicitly.
+- `lib/rebuild/sourceRegistry.ts`: 26 canonical source entries for Egypt Gas, Modern Gas, BANK, monthly payroll files, and Egypt Gas insurance invoices; marks excluded incoming-insurance source and incomplete Modern Gas insurance tab explicitly.
+- `lib/rebuild/accounts.ts`: canonical account codes and exact aliases for EG, MG, GASCO, DMC, UNK, INT, and D05; unknown aliases remain unknown rather than being guessed.
 - `lib/rebuild/headerMapping.ts`: exact Arabic/English alias mapping; exposes unknown, ambiguous, and duplicate columns instead of guessing.
 - `lib/rebuild/staging.ts`: detects a candidate header row and stages rows with original row numbers and raw values; blank and totals rows are classified without writing to a database.
-- Tests: `tests/rebuildIdentity.check.mjs`, `tests/rebuildSourceMapping.check.mjs`, `tests/rebuildStaging.check.mjs`.
+- Tests: `tests/rebuildIdentity.check.mjs`, `tests/rebuildAccounts.check.mjs`, `tests/rebuildSourceMapping.check.mjs`, and `tests/rebuildStaging.check.mjs`.
 - `npm test` now points to the isolated rebuild test runner in `scripts/run-rebuild-tests.mjs`; old migration-specific scripts were removed from the package scripts because their migration files are no longer active.
+- Added `.github/workflows/rebuild-checks.yml` to install dependencies on Node 22 and run the isolated checks on rebuild-branch pushes.
 
 ## Test execution status
-- The new checks are included in the repository test runner.
+- The four new checks are included in the repository test runner.
 - They have not yet been executed in a local Node environment.
-- The repository currently has no `.github/workflows` directory, and no workflow run was returned for the rebuild commits. Do not report tests as passed until they are actually executed.
+- The CI workflow was added, but GitHub returned no workflow run for the workflow-creation commit at the time of this audit. Do not report tests as passed until an actual run is visible.
 
 ## Remaining high-risk legacy areas
 - `middleware.ts` redirects `/` and `/login` to `/lookup`; the legacy login page/API/auth helpers still need a caller-by-caller audit.
