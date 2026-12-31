@@ -12,6 +12,7 @@ assert.equal(getSourceDefinition('mg.monthly-payroll')?.kind, 'payroll');
 assert.equal(getSourceDefinition('eg.monthly-insurance-invoices')?.authority, 'supporting');
 assert.equal(getSourceDefinition('eg.social-insurance')?.authority, 'primary');
 assert.ok(!listEnabledSources().some((source) => source.id === 'eg.incoming-insurance-excluded'));
+assert.ok(!listEnabledSources().some((source) => source.id === 'mg.social-insurance'));
 
 assert.equal(normalizeHeader('الإدارة'), normalizeHeader('الاداره'));
 assert.equal(normalizeHeader('الرقم القومي'), normalizeHeader('الرقم   القومي'));
