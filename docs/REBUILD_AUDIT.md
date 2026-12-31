@@ -2,8 +2,7 @@
 
 ## Current verification checkpoint
 - `master` remains at `7535e55b2debc528107758f10e5367fe9980b99b`; no merge or production promotion has occurred.
-- GitHub Actions run `52969993781` passed: 8/8 rebuild checks, full `tsc --noEmit`, and targeted ESLint.
-- GitHub Actions run `52970165374` is the current full Next.js build verification; do not report it as passed until it completes.
+- GitHub Actions run `52970456102` passed: 8/8 rebuild checks, full `tsc --noEmit`, targeted ESLint, and the full Next.js production build.
 - Recent Vercel Git builds are blocked by the project's build-rate limit. No successful Vercel deployment of the current branch head is verified.
 
 ## Repository and branch
