@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isReadOnlyRebuildEnvironment } from '@/lib/rebuild/runtimePolicy';
 import { getImportBatchDetails } from '@/lib/rebuild/importBatchQuery';
 
 export const dynamic = 'force-dynamic';
@@ -7,6 +8,10 @@ export async function GET(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
+  if (isReadOnlyRebuildEnvironment()) {
+    return NextResponse.json({ ok: false, error: 'قراءة دفعات البيانات متوقفة في نسخة المعاينة.' }, { status: 403 });
+  }
+
   try {
     const { id } = await context.params;
     const page = Math.max(1, Number(request.nextUrl.searchParams.get('page') ?? 1) || 1);
