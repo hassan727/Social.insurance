@@ -2,6 +2,7 @@ import type { Database } from '@/types/rebuild-supabase';
 import { normalizeNationalId, resolveIdentity, type IdentityRecord } from './identity.ts';
 import { getRebuildSupabaseClient } from './supabaseServer.ts';
 import { canCreateEmployeeFromSource } from './sourceRegistry.ts';
+import { resolveBankCompany } from './accounts.ts';
 
 type ImportRow = Database['public']['Tables']['import_rows']['Row'];
 
@@ -143,7 +144,10 @@ export async function resolveImportBatchIdentities(batchId: string): Promise<Res
       continue;
     }
 
-    if (row.row_status === 'review' && row.identity_status === 'pending') {
+    const bankCompany = sourceResult.data.company_code === 'BANK'
+      ? resolveBankCompany(mapped.company_name)
+      : null;
+    if (bankCompany?.kind === 'review') {
       review += 1;
       updates.push({
         id: row.id,
@@ -151,6 +155,29 @@ export async function resolveImportBatchIdentities(batchId: string): Promise<Res
         source_row_number: row.source_row_number,
         raw_values: row.raw_values,
         mapped_values: row.mapped_values,
+        row_status: 'review',
+        reasons: [...row.reasons, 'account:' + bankCompany.reason],
+        identity_status: 'review',
+        identity_reason: 'bank_company_' + bankCompany.reason,
+        candidate_employee_ids: [],
+        resolved_employee_id: null,
+        resolution_method: null,
+      });
+      continue;
+    }
+    const rowAccountId = bankCompany?.kind === 'matched' ? bankCompany.accountCode : accountId;
+    const mappedValues = bankCompany?.kind === 'matched'
+      ? { ...mapped, resolved_account_code: bankCompany.accountCode }
+      : mapped;
+
+    if (row.row_status === 'review' && row.identity_status === 'pending') {
+      review += 1;
+      updates.push({
+        id: row.id,
+        batch_id: row.batch_id,
+        source_row_number: row.source_row_number,
+        raw_values: row.raw_values,
+        mapped_values: mappedValues,
         row_status: 'review',
         reasons: row.reasons,
         identity_status: 'review',
@@ -164,7 +191,7 @@ export async function resolveImportBatchIdentities(batchId: string): Promise<Res
 
     const resolution = resolveIdentity({
       nationalId: mapped.national_id,
-      accountId,
+      accountId: rowAccountId,
       employeeCode: mapped.employee_code,
     }, identityRecords);
 
@@ -175,7 +202,7 @@ export async function resolveImportBatchIdentities(batchId: string): Promise<Res
         batch_id: row.batch_id,
         source_row_number: row.source_row_number,
         raw_values: row.raw_values,
-        mapped_values: row.mapped_values,
+        mapped_values: mappedValues,
         row_status: 'ready',
         reasons: row.reasons,
         identity_status: 'matched',
@@ -194,7 +221,7 @@ export async function resolveImportBatchIdentities(batchId: string): Promise<Res
         batch_id: row.batch_id,
         source_row_number: row.source_row_number,
         raw_values: row.raw_values,
-        mapped_values: row.mapped_values,
+        mapped_values: mappedValues,
         row_status: 'review',
         reasons: row.reasons,
         identity_status: 'new_person',
@@ -216,7 +243,7 @@ export async function resolveImportBatchIdentities(batchId: string): Promise<Res
       batch_id: row.batch_id,
       source_row_number: row.source_row_number,
       raw_values: row.raw_values,
-      mapped_values: row.mapped_values,
+      mapped_values: mappedValues,
       row_status: 'review',
       reasons: [...row.reasons, 'identity:' + reason],
       identity_status: 'review',
