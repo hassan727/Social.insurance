@@ -50,3 +50,44 @@ This is a real migration-history gap, not a reason to replay the schema. A naive
 ## Security advisor interpretation
 
 The current security advisor reports RLS enabled without policies on application tables. This is consistent with the present server-only access design only while direct `anon` and `authenticated` table grants remain revoked and the application accesses the data through its server-side service client. Recheck grants and RLS together; do not add broad browser policies just to silence the informational lint.
+
+## Fresh audit checkpoint — 2026-12-31 (after CRM migration application)
+
+A new read-only audit was performed against project `cwahfoeehmlppifffapx` and the current branch head.
+
+### Verified live schema parity
+
+- The current `supabase/schema.sql` declares 25 public application tables.
+- The live database contains the same 25 public tables: no missing or extra tables.
+- A structural comparison of declared table columns against `information_schema.columns` found 295 columns in each and no missing or extra columns.
+- The live database still has 27 source definitions, with `field_schema` empty on all 27 rows.
+- The live database has 0 employees, 0 import batches, and 0 import rows.
+- All 25 application tables have RLS enabled. There are no table policies.
+- The current table grant audit reports 0 grants to `anon`, 0 grants to `authenticated`, and 175 grants to `service_role`.
+- The three CRM RPC functions are executable by `service_role`; no EXECUTE grants were found for `anon` or `authenticated`.
+- The security advisor's RLS-without-policy INFO findings are consistent with this server-only grant model. Do not add public policies to silence the lint.
+- The performance advisor reports four uncovered foreign keys: `crm_rule_findings.employee_account_id`, `crm_rule_findings.related_work_item_id`, `crm_work_items.employee_account_id`, and the composite `crm_work_items(workflow_id, workflow_version)` reference. These are candidates for a reviewed follow-up migration, not a reason for direct production DDL.
+
+The column comparison deliberately does not claim that defaults, constraints, indexes, triggers, function bodies, or all role attributes have been fully reconciled. Those remain separate verification dimensions before declaring a clean rebuild equivalent.
+
+### Correct clean-rebuild ordering
+
+The current canonical `schema.sql` includes both the core employee/import/source tables and the five CRM tables. The first applied CRM migration also creates those five CRM tables and depends on the core `employees` and `employee_accounts` tables. Therefore, replaying the current full `schema.sql` before the seven CRM migrations would attempt to create CRM objects twice.
+
+The clean sequence must be constructed as follows:
+
+1. Generate a CLI-created initial baseline migration containing only the non-CRM core schema and its canonical account/source seed data. It must create the employee/import/source tables required by CRM, but must not create any `crm_*` tables or CRM RPC functions.
+2. Keep the seven already-applied CRM migration files and their timestamps/content unchanged. They then follow the baseline and create the CRM tables, functions, triggers, grants, and general workflow seed data.
+3. Add subsequent migrations for registry-backed `field_schema` synchronization and reviewed missing FK indexes. These must be generated and tested as normal migrations, not applied as ad-hoc production SQL.
+4. Verify a fresh local reset from an empty database, then compare the resulting catalog to the live schema across tables, columns, constraints, indexes, triggers, functions, grants, and RLS.
+5. Only after clean replay and parity pass, consider any hosted migration action with explicit approval.
+
+Do not use a full-schema `db pull` catch-up migration after the seven CRM versions as the initial baseline: it would be ordered after the CRM dependencies and would not provide a clean first-install chain.
+
+### CLI v3 safety
+
+Supabase CLI v3 changes database commands to local-by-default. Any future hosted command must explicitly name the remote target (for example, `--remote=cwahfoeehmlppifffapx`) and must be reviewed before execution. The CLI v3 confirmation behavior is not a substitute for our own approval boundary. The current project config's `project_id = "start_date"` also does not identify the live project ref; do not infer or silently rewrite linkage from it.
+
+### Preserved state
+
+No SQL was applied during this audit. No migration history, schema object, row, key, project setting, or branch was changed. The live ledger remains the seven CRM versions listed above.
