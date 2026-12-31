@@ -11,6 +11,8 @@ export type StagedRowInput = {
 
 export interface SaveImportBatchInput {
   sourceDefinitionId: string;
+  companyCode: string;
+  sheetName: string;
   fileName: string;
   fileSha256: string;
   periodMonth?: string | null;
@@ -76,7 +78,7 @@ export async function saveImportBatch(input: SaveImportBatchInput): Promise<Save
 
   const supabase = getRebuildSupabaseClient();
   const sourceResult = await supabase.from('source_definitions')
-    .select('id,source_kind,authority,is_enabled')
+    .select('id,company_code,spreadsheet_key,tab_name,source_kind,authority,is_enabled')
     .eq('id', input.sourceDefinitionId)
     .maybeSingle();
 
@@ -84,6 +86,17 @@ export async function saveImportBatch(input: SaveImportBatchInput): Promise<Save
   if (!sourceResult.data || !sourceResult.data.is_enabled ||
       sourceResult.data.authority === 'excluded' || sourceResult.data.authority === 'incomplete') {
     throw new Error('SOURCE_NOT_IMPORTABLE');
+  }
+
+  if (sourceResult.data.company_code !== input.companyCode) {
+    throw new Error('SOURCE_ACCOUNT_MISMATCH');
+  }
+  if (sourceResult.data.spreadsheet_key !== 'uploaded_files' &&
+      sourceResult.data.tab_name !== input.sheetName) {
+    throw new Error('SOURCE_TAB_MISMATCH');
+  }
+  if (!input.sheetName || input.sheetName.length > 120) {
+    throw new Error('INVALID_SOURCE_SHEET');
   }
 
   const isMonthly = sourceResult.data.source_kind === 'payroll' ||
