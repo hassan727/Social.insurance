@@ -70,7 +70,7 @@ values
 create table public.employees (
   id uuid primary key default gen_random_uuid(),
   national_id text,
-  display_name text not null,
+  display_name text,
   identity_status text not null default 'pending'
     check (identity_status in ('pending','verified','review')),
   created_at timestamptz not null default now(),
@@ -165,8 +165,15 @@ create table public.employee_field_observations (
   is_current boolean not null default false,
   reviewed_by text,
   reviewed_at timestamptz,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  check (not is_current or review_status = 'approved')
 );
+create unique index employee_field_observations_current_global
+  on public.employee_field_observations(employee_id, field_key)
+  where is_current and employee_account_id is null;
+create unique index employee_field_observations_current_account
+  on public.employee_field_observations(employee_id, employee_account_id, field_key)
+  where is_current and employee_account_id is not null;
 create index employee_field_observations_lookup_idx
   on public.employee_field_observations(employee_id, field_key, created_at desc);
 
