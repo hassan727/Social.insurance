@@ -4,6 +4,7 @@ import { useMemo, useState, type ChangeEvent } from 'react';
 import {
   getSourceDefinition,
   listEnabledSourcesForCompany,
+  isSourceSheetCompatible,
 } from '@/lib/rebuild/sourceRegistry';
 import { parseWorkbook, type ParsedWorkbook } from '@/lib/rebuild/workbookParser';
 import { detectHeaderRow, stageSourceRows } from '@/lib/rebuild/staging';
@@ -43,9 +44,10 @@ export default function ImportPreviewWorkspace({ readOnly }: { readOnly: boolean
   const accountSources = listEnabledSourcesForCompany(selectedAccountCode);
   const source = getSourceDefinition(selectedSourceId);
   const sheet = workbook?.sheets.find((item) => item.name === selectedSheet) ?? null;
+  const sourceSheetMismatch = Boolean(sheet && source && !isSourceSheetCompatible(source, sheet.name));
 
   const preview = useMemo(() => {
-    if (!sheet || !source) return null;
+    if (!sheet || !source || !isSourceSheetCompatible(source, sheet.name)) return null;
     const detected = detectHeaderRow(sheet.rows, source);
     const chosenIndex = manualHeaderRow === '' ? detected.headerRowIndex : Number(manualHeaderRow);
     if (chosenIndex === null || !Number.isInteger(chosenIndex) || chosenIndex < 0 || chosenIndex >= sheet.rows.length) {
@@ -103,7 +105,7 @@ export default function ImportPreviewWorkspace({ readOnly }: { readOnly: boolean
   }
 
   async function savePreview() {
-    if (!source || !workbook || !fileSha256 || !preview?.staging) return;
+    if (!source || !workbook || !fileSha256 || !selectedSheet || sourceSheetMismatch || !preview?.staging) return;
     if ((source.kind === 'payroll' || source.kind === 'insurance_invoice') && !periodMonth) {
       setSaveMessage('حدد شهر الملف أولًا.');
       return;
@@ -116,6 +118,8 @@ export default function ImportPreviewWorkspace({ readOnly }: { readOnly: boolean
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           sourceDefinitionId: source.id,
+          companyCode: selectedAccountCode,
+          sheetName: selectedSheet,
           fileName: workbook.fileName,
           fileSha256,
           periodMonth: periodMonth || null,
@@ -239,6 +243,11 @@ export default function ImportPreviewWorkspace({ readOnly }: { readOnly: boolean
             {workbook && (
               <span className="text-xs font-normal text-slate-500">
                 {workbook.fileName} — {workbook.sheets.length} ورقة — {workbook.totalRows.toLocaleString('en')} صف مقروء
+              </span>
+            )}
+            {sourceSheetMismatch && source && (
+              <span role="alert" className="text-xs font-bold text-amber-300">
+                الورقة المختارة ({selectedSheet}) لا تطابق ورقة المصدر ({source.tab}). غيّر الورقة أو المصدر قبل المعاينة والحفظ.
               </span>
             )}
           </label>
@@ -395,7 +404,7 @@ export default function ImportPreviewWorkspace({ readOnly }: { readOnly: boolean
                   <button
                     type="button"
                     onClick={savePreview}
-                    disabled={readOnly || saving || !fileSha256 || (Boolean(source && (source.kind === 'payroll' || source.kind === 'insurance_invoice')) && !periodMonth)}
+                    disabled={readOnly || saving || !fileSha256 || !preview?.staging || sourceSheetMismatch || (Boolean(source && (source.kind === 'payroll' || source.kind === 'insurance_invoice')) && !periodMonth)}
                     className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {readOnly ? 'الحفظ متوقف في نسخة التجربة' : saving ? 'جاري حفظ المعاينة...' : 'حفظ الصفوف كدفعة معاينة'}
