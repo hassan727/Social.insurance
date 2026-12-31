@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isReadOnlyRebuildEnvironment } from '@/lib/rebuild/runtimePolicy';
 import {
   searchEmployeeByAccountCode,
   searchEmployeeByNationalId,
@@ -7,6 +8,10 @@ import {
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
+  if (isReadOnlyRebuildEnvironment()) {
+    return NextResponse.json({ ok: false, error: 'البحث ببيانات الموظفين متوقف في نسخة المعاينة.' }, { status: 403 });
+  }
+
   const params = request.nextUrl.searchParams;
   const nationalId = params.get('nationalId');
   const account = params.get('account');
