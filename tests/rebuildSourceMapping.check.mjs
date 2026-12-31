@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import { SOURCE_REGISTRY, getSourceDefinition, listEnabledSources } from '../lib/rebuild/sourceRegistry.ts';
+import { mapHeaders, normalizeHeader } from '../lib/rebuild/headerMapping.ts';
+
+assert.equal(SOURCE_REGISTRY.length, 23);
+assert.equal(getSourceDefinition('eg.incoming-insurance-excluded')?.enabled, false);
+assert.equal(getSourceDefinition('eg.incoming-insurance-excluded')?.authority, 'excluded');
+assert.equal(getSourceDefinition('mg.social-insurance')?.authority, 'incomplete');
+assert.equal(getSourceDefinition('eg.social-insurance')?.authority, 'primary');
+assert.ok(!listEnabledSources().some((source) => source.id === 'eg.incoming-insurance-excluded'));
+
+assert.equal(normalizeHeader('الإدارة'), normalizeHeader('الاداره'));
+assert.equal(normalizeHeader('الرقم القومي'), normalizeHeader('الرقم   القومي'));
+
+const database = getSourceDefinition('eg.database');
+assert.ok(database);
+const mapped = mapHeaders(
+  ['الكود', 'الاسم', 'الرقم القومي', 'الوظيفة', 'المنطقة', 'الإدارة', 'تاريخ استلام العمل', 'عنوان غير معروف'],
+  database,
+);
+assert.equal(mapped.ready, true);
+assert.deepEqual(mapped.matches.map((m) => m.fieldKey), [
+  'employee_code', 'employee_name', 'national_id', 'actual_job', 'region', 'department', 'work_start_date',
+]);
+assert.equal(mapped.unmapped.length, 1);
+
+const social = getSourceDefinition('eg.social-insurance');
+assert.ok(social);
+const socialMap = mapHeaders(
+  ['الكود', 'الاسم', 'القومي', 'الحالة التأمينية', 'الرقم التأميني', 'الأجر التأميني', 'الوظيفة في التأمينات'],
+  social,
+);
+assert.ok(socialMap.matches.some((m) => m.fieldKey === 'insurance_number'));
+assert.ok(socialMap.matches.some((m) => m.fieldKey === 'insured_job'));
+
+const repeated = mapHeaders(['الاسم', 'الاسم'], database);
+assert.equal(repeated.ready, false);
+assert.equal(repeated.duplicateFields.length, 1);
+assert.deepEqual(repeated.duplicateFields[0].columnIndexes, [0, 1]);
+
+const ambiguousSource = {
+  fields: [
+    { key: 'field_a', label: 'الحالة', aliases: ['الحالة'] },
+    { key: 'field_b', label: 'حالة', aliases: ['الحالة'] },
+  ],
+};
+const ambiguous = mapHeaders(['الحالة'], ambiguousSource);
+assert.equal(ambiguous.ready, false);
+assert.equal(ambiguous.ambiguities.length, 1);
+
+console.log('PASS rebuild source registry and header mapping');
