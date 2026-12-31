@@ -1,9 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isReadOnlyRebuildEnvironment } from '@/lib/rebuild/runtimePolicy';
 import { saveImportBatch, type StagedRowInput } from '@/lib/rebuild/importBatchService';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
+  if (isReadOnlyRebuildEnvironment()) {
+    return NextResponse.json({ ok: false, error: 'حفظ البيانات متوقف في نسخة المعاينة.' }, { status: 403 });
+  }
+
   const contentLength = Number(request.headers.get('content-length') ?? 0);
   if (contentLength > 4_000_000) {
     return NextResponse.json({ ok: false, error: 'حجم بيانات المعاينة أكبر من الحد المسموح.' }, { status: 413 });
