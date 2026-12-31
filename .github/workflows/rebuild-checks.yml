@@ -6,6 +6,11 @@ on:
       - rebuild-from-scratch
     paths:
       - 'lib/rebuild/**'
+      - 'app/api/rebuild/**'
+      - 'app/rebuild/**'
+      - 'types/rebuild-supabase.ts'
+      - 'supabase/schema.sql'
+      - 'tsconfig.json'
       - 'tests/rebuild*.check.mjs'
       - 'scripts/run-rebuild-tests.mjs'
       - 'package.json'
