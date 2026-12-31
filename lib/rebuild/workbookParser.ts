@@ -63,6 +63,10 @@ export function parseWorkbook(
     throw new Error('invalid_workbook');
   }
 
+  if (!Array.isArray(workbook.SheetNames) || workbook.SheetNames.length === 0) {
+    throw new Error('invalid_workbook');
+  }
+
   const sheets = workbook.SheetNames.map((name, index) => {
     const sheet = workbook.Sheets[name];
     const range = sheet?.['!ref'] ?? null;
