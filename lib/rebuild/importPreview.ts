@@ -1,6 +1,6 @@
-import { detectHeaderRow, stageSourceRows, type HeaderDetection, type StagedSourceRow } from './staging';
-import { resolveIdentity, type IdentityRecord, type IdentityResolution } from './identity';
-import type { SourceDefinition } from './sourceRegistry';
+import { detectHeaderRow, stageSourceRows, type HeaderDetection, type StagedSourceRow } from './staging.ts';
+import { resolveIdentity, type IdentityRecord, type IdentityResolution } from './identity.ts';
+import type { SourceDefinition } from './sourceRegistry.ts';
 
 export interface ImportPreviewRow {
   sourceRowNumber: number;
