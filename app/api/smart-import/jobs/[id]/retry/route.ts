@@ -4,11 +4,16 @@ import { createClient } from '@supabase/supabase-js';
 /** A sheet may be retried a bounded number of times; the database enforces the same cap. */
 const MAX_RETRIES = 3;
 
-const supabaseService = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!,
-  { auth: { persistSession: false } },
-);
+function getSupabaseServiceClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !serviceRoleKey) {
+    throw new Error('SUPABASE_SERVER_CONFIGURATION_MISSING');
+  }
+  return createClient(url, serviceRoleKey, {
+    auth: { persistSession: false },
+  });
+}
 
 /**
  * Explicit recovery for a run that ended in `failed`.
@@ -23,6 +28,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id: jobId } = await params;
+  const supabaseService = getSupabaseServiceClient();
   const { data: job, error: jobError } = await supabaseService
     .from('import_jobs')
     .select('id, status')
