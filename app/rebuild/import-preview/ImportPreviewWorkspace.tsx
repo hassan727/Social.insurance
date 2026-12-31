@@ -17,7 +17,7 @@ const labels: Record<string, string> = {
   BANK: 'البنك',
 };
 
-export default function ImportPreviewWorkspace() {
+export default function ImportPreviewWorkspace({ readOnly }: { readOnly: boolean }) {
   const [workbook, setWorkbook] = useState<ParsedWorkbook | null>(null);
   const [selectedSheet, setSelectedSheet] = useState('');
   const [selectedSourceId, setSelectedSourceId] = useState('eg.database');
@@ -352,15 +352,15 @@ export default function ImportPreviewWorkspace() {
 
                 <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-slate-900/70 p-4">
                   <div className="max-w-3xl text-xs leading-6 text-slate-400">
-                    الحفظ ينقل الصفوف الخام إلى جدول المعاينة فقط. لا ينشئ موظفين، ولا يعتمد الهوية، ولا يحدّث أي ملف موظف.
+                    {readOnly ? 'نسخة التجربة للقراءة فقط لأنها متصلة بقاعدة البيانات الحية. فحص الملف محلي، وحفظ أي صفوف أو تعديلها متوقف هنا.' : 'الحفظ ينقل الصفوف الخام إلى جدول المعاينة فقط. لا ينشئ موظفين، ولا يعتمد الهوية، ولا يحدّث أي ملف موظف.'}
                   </div>
                   <button
                     type="button"
                     onClick={savePreview}
-                    disabled={saving || !fileSha256 || (Boolean(source && (source.kind === 'payroll' || source.kind === 'insurance_invoice')) && !periodMonth)}
+                    disabled={readOnly || saving || !fileSha256 || (Boolean(source && (source.kind === 'payroll' || source.kind === 'insurance_invoice')) && !periodMonth)}
                     className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {saving ? 'جاري حفظ المعاينة...' : 'حفظ الصفوف كدفعة معاينة'}
+                    {readOnly ? 'الحفظ متوقف في نسخة التجربة' : saving ? 'جاري حفظ المعاينة...' : 'حفظ الصفوف كدفعة معاينة'}
                   </button>
                   {saveMessage && <p role="status" className="w-full text-sm text-emerald-200">{saveMessage}</p>}
                   {savedBatchId && <a href={'/rebuild/import-batches/' + savedBatchId} className="w-full text-sm font-bold text-indigo-300 underline">فتح صفحة مراجعة الدفعة</a>}
