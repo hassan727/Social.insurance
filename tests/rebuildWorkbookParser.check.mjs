@@ -40,6 +40,7 @@ assert.equal(offsetParsed.sheets[0].rows[3][1], '100');
 assert.throws(() => parseWorkbook('employees.pdf', new Uint8Array(bytes)), /unsupported_file_type/);
 assert.throws(() => parseWorkbook('empty.xlsx', new Uint8Array()), /empty_file/);
 assert.throws(() => parseWorkbook('large.xlsx', new Uint8Array(bytes), { maxBytes: 1 }), /file_too_large/);
-assert.throws(() => parseWorkbook('broken.xlsx', new Uint8Array([1, 2, 3])), /invalid_workbook/);\nassert.throws(() => parseWorkbook('broken.xls', new Uint8Array([1, 2, 3])), /invalid_workbook/);
+assert.throws(() => parseWorkbook('broken.xlsx', new Uint8Array([1, 2, 3])), /invalid_workbook/);
+assert.throws(() => parseWorkbook('broken.xls', new Uint8Array([1, 2, 3])), /invalid_workbook/);
 
 console.log('PASS rebuild workbook parser');
