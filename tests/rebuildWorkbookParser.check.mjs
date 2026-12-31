@@ -21,6 +21,20 @@ assert.equal(parsed.sheets[0].rows[3][1], 'أحمد');
 assert.equal(parsed.sheets[0].rowCount, 5);
 assert.equal(parsed.sheets[0].columnCount, 3);
 
+const offsetSheet = XLSX.utils.aoa_to_sheet([
+  [null, null],
+  [null, 'عنوان'],
+  [null, 'الكود'],
+  [null, '100'],
+]);
+const offsetBook = XLSX.utils.book_new();
+XLSX.utils.book_append_sheet(offsetBook, offsetSheet, 'Offset');
+const offsetBytes = XLSX.write(offsetBook, { type: 'buffer', bookType: 'xlsx' });
+const offsetParsed = parseWorkbook('offset.xlsx', new Uint8Array(offsetBytes));
+assert.equal(offsetParsed.sheets[0].rows[1][1], 'عنوان');
+assert.equal(offsetParsed.sheets[0].rows[2][1], 'الكود');
+assert.equal(offsetParsed.sheets[0].rows[3][1], '100');
+
 assert.throws(() => parseWorkbook('employees.pdf', new Uint8Array(bytes)), /unsupported_file_type/);
 assert.throws(() => parseWorkbook('empty.xlsx', new Uint8Array()), /empty_file/);
 assert.throws(() => parseWorkbook('large.xlsx', new Uint8Array(bytes), { maxBytes: 1 }), /file_too_large/);
