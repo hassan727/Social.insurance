@@ -1,4 +1,4 @@
-import type { SourceDefinition, SourceField } from './sourceRegistry';
+import type { SourceDefinition, SourceField } from './sourceRegistry.ts';
 
 export interface HeaderMatch {
   columnIndex: number;
@@ -30,7 +30,7 @@ export function normalizeHeader(value: unknown): string {
     .replace(/ى/g, 'ي')
     .replace(/ة/g, 'ه')
     .toLocaleLowerCase('en')
-    .replace(/[^\\p{L}\\p{N}]+/gu, '');
+    .replace(/[^\p{L}\p{N}]+/gu, '');
 }
 
 function buildAliasIndex(fields: readonly SourceField[]): Map<string, string[]> {
