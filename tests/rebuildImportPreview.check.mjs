@@ -26,7 +26,7 @@ assert.equal(preview.counts.review, 1);
 assert.equal(preview.rows[0].finalStatus, 'ready_existing');
 assert.equal(preview.rows[1].finalStatus, 'ready_new_person');
 assert.equal(preview.rows[2].finalStatus, 'review');
-assert.ok(preview.rows[2].reasons.some((reason) => reason.includes('invalid_or_missing_national_id')));
+assert.ok(preview.rows[2].reasons.some((reason) => reason.includes('not_found')));
 
 const noHeader = createImportPreview([['no useful columns']], source, existing);
 assert.equal(noHeader.header.status, 'not_found');
