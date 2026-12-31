@@ -179,6 +179,14 @@ const NAV_GROUPS: NavGroup[] = [
         badge: 'تجريبي',
         badgeColor: 'var(--info)',
       },
+      {
+        href: '/rebuild/search',
+        label: 'بحث الموظف الجديد',
+        desc: 'بحث بالرقم القومي أو بالشركة والكود، وعرض ملف الموظف من قاعدة إعادة البناء.',
+        icon: Search,
+        badge: 'جديد',
+        badgeColor: 'var(--primary)',
+      },
     ],
   },
   {
