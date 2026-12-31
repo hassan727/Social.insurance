@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { SOURCE_REGISTRY, getSourceDefinition, listEnabledSources } from '../lib/rebuild/sourceRegistry.ts';
+import { SOURCE_REGISTRY, getSourceDefinition, listEnabledSources, canCreateEmployeeFromSource } from '../lib/rebuild/sourceRegistry.ts';
 import { mapHeaders, normalizeHeader } from '../lib/rebuild/headerMapping.ts';
 
 assert.equal(SOURCE_REGISTRY.length, 26);
@@ -10,6 +10,11 @@ assert.equal(getSourceDefinition('mg.social-insurance')?.enabled, false);
 assert.equal(getSourceDefinition('eg.monthly-payroll')?.kind, 'payroll');
 assert.equal(getSourceDefinition('mg.monthly-payroll')?.kind, 'payroll');
 assert.equal(getSourceDefinition('eg.monthly-insurance-invoices')?.authority, 'supporting');
+assert.equal(canCreateEmployeeFromSource(getSourceDefinition('eg.database')), true);
+assert.equal(canCreateEmployeeFromSource(getSourceDefinition('eg.new')), true);
+assert.equal(canCreateEmployeeFromSource(getSourceDefinition('eg.archives')), false);
+assert.equal(canCreateEmployeeFromSource(getSourceDefinition('eg.monthly-payroll')), false);
+assert.equal(canCreateEmployeeFromSource(getSourceDefinition('bank.adib')), false);
 assert.equal(getSourceDefinition('eg.social-insurance')?.authority, 'primary');
 assert.ok(!listEnabledSources().some((source) => source.id === 'eg.incoming-insurance-excluded'));
 assert.ok(!listEnabledSources().some((source) => source.id === 'mg.social-insurance'));
