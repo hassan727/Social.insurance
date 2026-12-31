@@ -17,7 +17,7 @@ const created = createWorkItem({
 assert.equal(created.item.status, 'open');
 assert.equal(created.event.eventType, 'created');
 assert.throws(() => transitionWorkItem({
-  item: created.item, workflow, nextStatus: 'resolved', actorLabel: 'المشغل',
+  item: created.item, workflow, nextStatus: 'dismissed', actorLabel: 'المشغل',
   now: '2026-12-31T11:00:00Z',
 }), /TRANSITION_REASON_REQUIRED/);
 const transitioned = transitionWorkItem({
