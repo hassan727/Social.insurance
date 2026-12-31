@@ -43,4 +43,32 @@ assert.equal(codeOnlyPayroll.counts.review, 1);
 assert.equal(codeOnlyPayroll.rows[0].finalStatus, 'review');
 assert.ok(codeOnlyPayroll.rows[0].reasons.some((reason) => reason.includes('identity:')));
 
+const archiveSource = getSourceDefinition('eg.archives');
+assert.ok(archiveSource);
+const newIdFromArchive = createImportPreview([
+  ['الكود', 'الاسم', 'الرقم القومي'],
+  ['300', 'ظهور أول في الأرشيف', '30201011234567'],
+], archiveSource, existing);
+assert.equal(newIdFromArchive.counts.readyNewPerson, 0);
+assert.equal(newIdFromArchive.counts.review, 1);
+assert.equal(newIdFromArchive.rows[0].finalStatus, 'review');
+assert.ok(newIdFromArchive.rows[0].reasons.includes('identity:new_person_not_allowed_from_source'));
+
+const bankSource = getSourceDefinition('bank.adib');
+assert.ok(bankSource);
+const newIdFromBank = createImportPreview([
+  ['id', 'Customer name AR', 'Company name'],
+  ['30301011234567', 'اسم جديد', 'شركة غاز مصر'],
+], bankSource, existing);
+assert.equal(newIdFromBank.counts.readyNewPerson, 0);
+assert.equal(newIdFromBank.counts.review, 1);
+assert.equal(newIdFromBank.rows[0].finalStatus, 'review');
+
+const existingFromBank = createImportPreview([
+  ['id', 'Customer name AR', 'Company name'],
+  ['29901011234567', 'موظف موجود', 'شركة غاز مصر'],
+], bankSource, existing);
+assert.equal(existingFromBank.counts.readyExisting, 1);
+assert.equal(existingFromBank.rows[0].finalStatus, 'ready_existing');
+
 console.log('PASS rebuild import preview');
