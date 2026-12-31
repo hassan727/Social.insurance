@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {
-  createWorkItem, transitionWorkItem, evaluateOperationalRules, rankWorkQueue,
+  createWorkItem, transitionWorkItem, evaluateOperationalRules, rankWorkQueue, validateWorkflowDefinition,
 } from '../lib/rebuild/crmEngine.ts';
 
 const workflow = {
@@ -17,6 +17,14 @@ const workflow = {
   transitions: { open: ['in_progress', 'dismissed'], in_progress: ['waiting', 'resolved'], waiting: ['in_progress', 'resolved'] },
   reasonRequiredFor: ['resolved', 'dismissed'],
 };
+assert.deepEqual(validateWorkflowDefinition(workflow), []);
+const invalidWorkflow = {
+  ...workflow,
+  transitions: { ...workflow.transitions, resolved: ['open'], open: ['unknown'] },
+};
+assert.ok(validateWorkflowDefinition(invalidWorkflow).some((error) => error.startsWith('WORKFLOW_TERMINAL_HAS_TRANSITIONS')));
+assert.ok(validateWorkflowDefinition(invalidWorkflow).some((error) => error.startsWith('WORKFLOW_TRANSITION_TARGET_UNKNOWN')));
+
 const created = createWorkItem({
   id: 'case-1', kind: 'case', workflow, title: 'استكمال مستند',
   priority: 'high', employeeId: 'employee-1',
