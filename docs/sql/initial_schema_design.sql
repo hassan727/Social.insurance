@@ -2,8 +2,6 @@
 -- Tables are planned for public schema with RLS enabled and direct anon/authenticated grants revoked.
 -- Server-side service-role access only; never expose service-role credentials to a browser.
 
-create extension if not exists pgcrypto;
-
 create table public.company_accounts (
   id uuid primary key default gen_random_uuid(),
   code text not null unique,
@@ -14,19 +12,15 @@ create table public.company_accounts (
   created_at timestamptz not null default now()
 );
 
-create table public.source_definitions (
-  id text primary key,
-  company_code text not null references public.company_accounts(code),
-  spreadsheet_key text not null,
-  tab_name text not null,
-  source_kind text not null,
-  authority text not null check (authority in ('primary','supporting','incomplete','excluded')),
-  is_enabled boolean not null default true,
-  description text not null default '',
-  field_schema jsonb not null default '[]'::jsonb,
-  created_at timestamptz not null default now(),
-  check (authority <> 'excluded' or is_enabled = false)
-);
+insert into public.company_accounts (code, name, category, aliases) values
+  ('EG','شركة غاز مصر','company',array['E.G','e.g','eg','غاز مصر','مصر للغاز','EGYPT GAS']),
+  ('MG','شركة مودرن جاس','company',array['M.G','m.g','mg','مودرن','مودرن جاس','modern gas']),
+  ('GASCO','GASCO','company',array['gasco']),
+  ('DMC','DMC','company',array['dmc']),
+  ('UNK','مجهول الحساب','special',array['unknown','غير محدد','مجهول']),
+  ('INT','عملية داخل المؤسسة العربية','special',array['intern','عملية داخل المؤسسة العربية']),
+  ('D05','عمالة الـ5% (ذوي الهمم)','special',array['0.05','005','5%']);
+
 
 create table public.employees (
   id uuid primary key default gen_random_uuid(),
@@ -63,6 +57,7 @@ create table public.employee_accounts (
 create unique index employee_accounts_code_unique
   on public.employee_accounts(account_code, employee_code)
   where employee_code is not null and btrim(employee_code) <> '';
+create unique index employee_accounts_person_account_unique on public.employee_accounts(employee_id, account_code);
 create index employee_accounts_employee_idx on public.employee_accounts(employee_id);
 
 create table public.import_batches (
