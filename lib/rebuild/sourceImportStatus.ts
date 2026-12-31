@@ -1,4 +1,5 @@
 import { getRebuildSupabaseClient } from './supabaseServer.ts';
+import { getSourceRegistryDrift, type PersistedSourceDefinition } from './sourceRegistry.ts';
 import { summarizeSourceBatchHistory, type ImportBatchHistoryRow } from './sourceBatchHistory.ts';
 
 export interface SourceImportStatus {
@@ -50,6 +51,11 @@ export async function getSourceImportStatus(): Promise<SourceImportStatus[]> {
 
   if (sourceResult.error) throw sourceResult.error;
   if (batchResult.error) throw batchResult.error;
+
+  const sourceDrift = getSourceRegistryDrift((sourceResult.data ?? []) as PersistedSourceDefinition[]);
+  if (sourceDrift.length) {
+    throw new Error(`SOURCE_REGISTRY_DATABASE_DRIFT:${sourceDrift.join(',')}`);
+  }
 
   const batchesBySource = new Map<string, ImportBatchHistoryRow[]>();
   for (const batch of (batchResult.data ?? []) as ImportBatchHistoryRow[]) {
