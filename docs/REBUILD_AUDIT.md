@@ -64,7 +64,7 @@
 6. Run the isolated tests, typecheck, lint, and build in a real Node environment before any deployment.
 
 ## Database design draft
-- Added `docs/DATABASE_MODEL.md` and `docs/sql/initial_schema_design.sql` as design-only artifacts. The SQL draft contains 17 application tables, seven account seeds, and 26 source definitions.
+- Added `docs/DATABASE_MODEL.md` and `docs/sql/initial_schema_design.sql` as design-only artifacts. The SQL draft contains 20 application tables, seven account seeds, and 26 source definitions.
 - The draft enables RLS and revokes direct table access from `anon` and `authenticated`, granting server-side `service_role` access only.
 - No SQL from the draft has been applied. A public Next.js API using service-role credentials would still be callable unless the Vercel deployment is protected at the platform/network layer. Employee data must not be exposed until that gate is addressed.
 - The SQL file is a draft, not a CLI-generated migration. It must be validated and converted into a migration using the Supabase CLI workflow before application.
