@@ -185,6 +185,11 @@ export const SOURCE_REGISTRY: readonly SourceDefinition[] = [
   source('bank.adib', 'BANK', 'bank', 'adib', 'bank_master', 'supporting', 'بيانات الحساب البنكي؛ الرقم القومي مفتاح الربط عند توفره.', bankFields),
 ] as const;
 
+/** Only the account's Database and New sheets may introduce a person. */
+export function canCreateEmployeeFromSource(source: Pick<SourceDefinition, 'kind'>): boolean {
+  return source.kind === 'employee_master' || source.kind === 'new_hires';
+}
+
 export function getSourceDefinition(sourceId: string): SourceDefinition | undefined {
   return SOURCE_REGISTRY.find((item) => item.id === sourceId);
 }
