@@ -1,7 +1,6 @@
 # Baseline and rebuild audit — 2026-12-31
 
 ## Current verification checkpoint
-- Current rebuild branch head: `5035c76260b643af8ea0fe3e2ff5c416a722ec79`.
 - `master` remains at `7535e55b2debc528107758f10e5367fe9980b99b`; no merge or production promotion has occurred.
 - GitHub Actions run `52969993781` passed: 8/8 rebuild checks, full `tsc --noEmit`, and targeted ESLint.
 - GitHub Actions run `52970165374` is the current full Next.js build verification; do not report it as passed until it completes.
@@ -55,7 +54,7 @@
 - GitHub Actions run `52968858587` completed successfully: all 8/8 isolated rebuild checks passed.
 - A full `npx tsc --noEmit --pretty false` check passed in run `52969993781` after normalizing nullable PostgREST list results and matching JSON input shapes to the generated database contract.
 - Targeted ESLint for rebuild APIs, pages, domain modules, and rebuild checks also passed in run `52969993781` after removing a synchronous state update from the import review effect.
-- The first full Next.js build (run `52970165374`) exposed a legacy smart-import route that initialized Supabase at module load and failed without CI environment variables. Its client is now initialized inside the request handler; the full build is being rerun in run `52970456102`. No Vercel build of the latest branch head has been verified because of the Vercel build-rate limit.
+- The first full Next.js build exposed a legacy smart-import route that initialized Supabase at module load. Its client now initializes inside the request handler. GitHub Actions run `52970456102` then passed the full Next.js build. Vercel still has not produced a deployment for the latest branch head because of its build-rate limit.
 
 ## Remaining high-risk legacy areas
 - `middleware.ts` redirects `/` and `/login` to `/lookup`; the legacy login page/API/auth helpers still need a caller-by-caller audit.
