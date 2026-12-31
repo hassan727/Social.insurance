@@ -1,40 +1,58 @@
-# Baseline audit — 2026-12-31
+# Baseline and rebuild audit — 2026-12-31
 
-## Repository snapshot
-- Repository: `hassan727/Social.insurance`
-- Working branch: `rebuild-from-scratch`
-- Branch baseline before rebuild commits: `7535e55b2debc528107758f10e5367fe9980b99b`
-- Framework: Next.js 16.4.2, React 19.3.0, TypeScript 5.
-- The branch is an existing application, not an empty scaffold: 490 tracked files, 60 API route files, 139 SQL migration files, and 27 static check files at audit time.
-- Existing code includes substantial import, matching, reporting, identity, and employee-profile functionality. It must be audited and selectively reused; wholesale deletion would discard useful behavior and tests.
+## Repository and branch
+- Repository: `hassan727/Social.insurance`.
+- Active development branch: `rebuild-from-scratch`.
+- `master` remains unchanged at `7535e55b2debc528107758f10e5367fe9980b99b`.
+- The repository began as a substantial legacy Next.js application, not an empty scaffold.
+- The rebuild is being developed as isolated modules first; legacy routes and UI have not yet been rewired or removed.
 
-## Supabase snapshot
+## Supabase reset state
 - Project ref: `cwahfoeehmlppifffapx`.
-- No application tables were returned in `public` or `exact_sheets`.
-- Platform schemas such as `auth`, `storage`, `realtime`, and `vault` exist; these are Supabase-managed and are not application tables.
-- `supabase_migrations.schema_migrations` contains 10 applied application migration records, ending at `20261122000002_search_history_dedup_and_crud`.
-- The repository contains additional migration files after that point. The migration history and current schema are therefore not aligned with the repository's full migration directory.
-- No schema migration has been applied as part of this rebuild.
+- The application tables were not present in `public` or `exact_sheets` during the schema audit.
+- The 10 old rows in `supabase_migrations.schema_migrations` were cleared after the owner explicitly requested a clean migration history.
+- A subsequent verification query returned `remaining_applied_migrations = 0`.
+- The Supabase project, URL, API keys, platform schemas, and project settings were not deleted or recreated.
+- No new schema migration has been applied. The database is intentionally waiting for the new baseline schema.
 
-## Confirmed product constraint
-The owner explicitly does not want an application login, user-management, or role-management system. Supabase is the database host only. Existing login page/API/auth helpers are legacy remnants to be audited and removed or disconnected safely; do not add authentication.
+## Legacy migration chain removed from the active branch tree
+- The active branch originally contained 139 SQL files in `supabase/migrations`.
+- All 139 were removed from the current tree of `rebuild-from-scratch` in commit `9da88248b51d8a1ec942bce80fb1aa01489ddb9b`.
+- A fresh request for `supabase/migrations` on the active branch now returns not found, so the old migration chain cannot be replayed by a normal Supabase CLI migration run from this branch.
+- This was a branch-only change. `master` was not changed.
+- Historical Git commits still retain their old contents; Git history was not rewritten. The active branch tree is clean of the old migration files.
+- The new baseline migration must be designed and reviewed before the first schema push.
 
-## High-risk legacy areas found
-- `middleware.ts` already describes public access and redirects `/` to `/lookup`, while a legacy `/login` page and `/api/auth/login` route still exist.
-- `.env.example` still lists admin username/password/JWT variables that do not belong in the intended product.
-- `SUPABASE_GUIDE.md` contains stale login and user-policy examples and needs correction before future database work.
-- `lib/supabaseServer.ts` documents a session gate even though the current middleware is public. Its comments and actual authorization model need reconciliation.
-- The old migration `20261125000007_lockdown_direct_db_access.sql` establishes server-only service-role access. This is a security boundary and must be preserved deliberately; do not expose the service key or grant direct browser table access.
-- Existing identity code has overlapping implementations. The new rebuild identity module is isolated and tested separately; it is not yet wired into old import routes.
+## Product boundary
+- No application login, user-management, or role-management workflow.
+- Supabase is used as the database host only.
+- Existing legacy auth/login code remains under audit; it has not yet been deleted or disconnected because all callers and server-side database access paths must be checked first.
+- Preserve the server-side credential boundary. Never expose the service-role key or grant browser access merely to remove login.
 
-## Rebuild commits created
-- `docs/REBUILD_SPEC.md`: product rules, source authority, unresolved decisions, delivery order, safety boundary.
-- `lib/rebuild/identity.ts`: pure identity resolver enforcing 14-digit national ID matching, account-scoped employee codes, duplicate review, and no name/insurance-number matching.
-- `tests/rebuildIdentity.check.mjs`: static checks for the identity rules. The repository test runner auto-discovers `*.check.mjs` files under `tests/`.
+## Rebuild modules committed
+- `docs/REBUILD_SPEC.md`: source authority, identity invariants, data rules, unresolved business decisions, delivery sequence.
+- `lib/rebuild/identity.ts`: pure identity resolver; valid 14-digit national ID is the cross-source identity, employee code is account-scoped, no name/insurance-number matching, no automatic merge.
+- `lib/rebuild/sourceRegistry.ts`: 23 canonical source entries for Egypt Gas, Modern Gas, and BANK; marks excluded incoming-insurance source and incomplete Modern Gas insurance tab explicitly.
+- `lib/rebuild/headerMapping.ts`: exact Arabic/English alias mapping; exposes unknown, ambiguous, and duplicate columns instead of guessing.
+- `lib/rebuild/staging.ts`: detects a candidate header row and stages rows with original row numbers and raw values; blank and totals rows are classified without writing to a database.
+- Tests: `tests/rebuildIdentity.check.mjs`, `tests/rebuildSourceMapping.check.mjs`, `tests/rebuildStaging.check.mjs`.
+- `npm test` now points to the isolated rebuild test runner in `scripts/run-rebuild-tests.mjs`; old migration-specific scripts were removed from the package scripts because their migration files are no longer active.
 
-## Next safe steps
-1. Inspect all old code paths that depend on legacy auth and matching; document their callers.
-2. Align the app's public/no-login behavior and remove only dead login remnants.
-3. Audit the current schema, all migration files, and rollback scripts; produce a clean, consistent migration plan.
-4. Implement the new domain model and import staging in isolated modules, with tests before wiring routes.
-5. Do not write to production Supabase until the migration sequence is reconciled and reviewed.
+## Test execution status
+- The new checks are included in the repository test runner.
+- They have not yet been executed in a local Node environment.
+- The repository currently has no `.github/workflows` directory, and no workflow run was returned for the rebuild commits. Do not report tests as passed until they are actually executed.
+
+## Remaining high-risk legacy areas
+- `middleware.ts` redirects `/` and `/login` to `/lookup`; the legacy login page/API/auth helpers still need a caller-by-caller audit.
+- `.env.example` and `SUPABASE_GUIDE.md` contain obsolete admin/JWT/login guidance.
+- `lib/supabaseServer.ts` and its callers need a consistent server-only access design for the no-login product.
+- Old API routes, old generated database types, and old UI still refer to legacy tables. They are not part of the new domain modules yet.
+
+## Next steps
+1. Inspect and map all old auth, database, import, and API callers before disconnecting legacy code.
+2. Finalize the new relational model from the approved source catalogue and business rules.
+3. Create one clean baseline migration under a new migration sequence; review SQL and rollback strategy before applying it.
+4. Add import parsing, validation, preview, approval, idempotency, and provenance persistence.
+5. Wire the new APIs and UI only after the domain and database contracts are stable.
+6. Run the isolated tests, typecheck, lint, and build in a real Node environment before any deployment.
