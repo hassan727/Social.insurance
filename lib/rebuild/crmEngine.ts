@@ -6,6 +6,7 @@ export interface WorkflowDefinition {
   version: number;
   kind: WorkItemKind;
   initialStatus: string;
+  statuses: readonly { key: string; label: string; terminal?: boolean }[];
   terminalStatuses: readonly string[];
   transitions: Readonly<Record<string, readonly string[]>>;
   reasonRequiredFor: readonly string[];
@@ -34,6 +35,44 @@ export interface WorkItemEvent {
   reason?: string | null;
   actorLabel: string;
   occurredAt: string;
+}
+
+
+export function validateWorkflowDefinition(workflow: WorkflowDefinition): string[] {
+  const errors: string[] = [];
+  if (!workflow.id.trim()) errors.push('WORKFLOW_ID_REQUIRED');
+  if (!Number.isInteger(workflow.version) || workflow.version < 1) errors.push('WORKFLOW_VERSION_INVALID');
+  if (!workflow.title?.trim()) errors.push('WORKFLOW_TITLE_REQUIRED');
+  const statusKeys = workflow.statuses.map((status) => status.key);
+  const uniqueKeys = new Set(statusKeys);
+  if (statusKeys.length === 0) errors.push('WORKFLOW_STATUSES_REQUIRED');
+  if (uniqueKeys.size !== statusKeys.length) errors.push('WORKFLOW_STATUS_KEYS_DUPLICATED');
+  if (statusKeys.some((key) => !key.trim())) errors.push('WORKFLOW_STATUS_KEY_EMPTY');
+  if (workflow.statuses.some((status) => !status.label.trim())) errors.push('WORKFLOW_STATUS_LABEL_REQUIRED');
+  if (!uniqueKeys.has(workflow.initialStatus)) errors.push('WORKFLOW_INITIAL_STATUS_UNKNOWN');
+
+  const declaredTerminal = new Set(
+    workflow.statuses.filter((status) => status.terminal).map((status) => status.key),
+  );
+  const configuredTerminal = new Set(workflow.terminalStatuses);
+  if (declaredTerminal.size !== configuredTerminal.size ||
+      [...declaredTerminal].some((status) => !configuredTerminal.has(status)) ||
+      [...configuredTerminal].some((status) => !uniqueKeys.has(status))) {
+    errors.push('WORKFLOW_TERMINAL_STATUSES_MISMATCH');
+  }
+
+  for (const [from, targets] of Object.entries(workflow.transitions)) {
+    if (!uniqueKeys.has(from)) errors.push('WORKFLOW_TRANSITION_SOURCE_UNKNOWN:' + from);
+    if (configuredTerminal.has(from) && targets.length) errors.push('WORKFLOW_TERMINAL_HAS_TRANSITIONS:' + from);
+    for (const target of targets) {
+      if (!uniqueKeys.has(target)) errors.push('WORKFLOW_TRANSITION_TARGET_UNKNOWN:' + target);
+      if (target === from) errors.push('WORKFLOW_SELF_TRANSITION:' + from);
+    }
+  }
+  for (const requiredStatus of workflow.reasonRequiredFor) {
+    if (!uniqueKeys.has(requiredStatus)) errors.push('WORKFLOW_REASON_STATUS_UNKNOWN:' + requiredStatus);
+  }
+  return [...new Set(errors)];
 }
 
 export interface TransitionResult {
