@@ -1,0 +1,2 @@
+-- Intentionally empty.
+-- The rebuild starts with schema migrations only; no employee or production data is seeded.
