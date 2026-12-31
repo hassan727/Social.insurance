@@ -43,3 +43,5 @@ jobs:
         run: npx tsc --noEmit --pretty false
       - name: Lint rebuild modules and routes
         run: npx eslint app/api/rebuild app/rebuild lib/rebuild tests/rebuild*.check.mjs
+      - name: Build Next.js application
+        run: npx next build --webpack
