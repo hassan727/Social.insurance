@@ -95,7 +95,7 @@ jobs:
 
           while IFS='|' read -r old_file new_name; do
             sleep 1
-            supabase migration new "$new_name"
+            supabase migration new "$new_name" </dev/null
             generated="$(find supabase/migrations -maxdepth 1 -type f -name "*_${new_name}.sql" -print -quit)"
             [[ -n "$generated" && "$(basename "$generated")" =~ ^[0-9]{14}_.*\.sql$ ]]
             cp "$RUNNER_TEMP/original-crm-migrations/$old_file" "$generated"
@@ -113,7 +113,6 @@ jobs:
 
           generated_count="$(find supabase/migrations -maxdepth 1 -type f -name '*.sql' | wc -l)"
           [[ "$generated_count" -eq 8 ]]
-          cp "$RUNNER_TEMP/candidate-migrations/"*.sql "$RUNNER_TEMP/candidate-migrations/" 2>/dev/null || true
           {
             echo "CLI version: $(supabase --version)"
             echo "Generated migration files:"
