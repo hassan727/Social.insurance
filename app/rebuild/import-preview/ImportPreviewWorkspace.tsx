@@ -21,6 +21,7 @@ export default function ImportPreviewWorkspace() {
   const [workbook, setWorkbook] = useState<ParsedWorkbook | null>(null);
   const [selectedSheet, setSelectedSheet] = useState('');
   const [selectedSourceId, setSelectedSourceId] = useState('eg.database');
+  const [manualHeaderRow, setManualHeaderRow] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -29,14 +30,22 @@ export default function ImportPreviewWorkspace() {
 
   const preview = useMemo(() => {
     if (!sheet || !source) return null;
-    const header = detectHeaderRow(sheet.rows, source);
-    if (header.status !== 'found' || header.headerRowIndex === null) {
-      return { header, mapping: null, staging: null };
+    const detected = detectHeaderRow(sheet.rows, source);
+    const chosenIndex = manualHeaderRow === '' ? detected.headerRowIndex : Number(manualHeaderRow);
+    if (chosenIndex === null || !Number.isInteger(chosenIndex) || chosenIndex < 0 || chosenIndex >= sheet.rows.length) {
+      return { header: detected, mapping: null, staging: null };
     }
-    const mapping = mapHeaders(sheet.rows[header.headerRowIndex], source);
-    const staging = stageSourceRows(sheet.rows, header.headerRowIndex, source);
+    const mapping = mapHeaders(sheet.rows[chosenIndex], source);
+    const header = {
+      ...detected,
+      status: 'found' as const,
+      headerRowIndex: chosenIndex,
+      score: mapping.matches.length,
+      alternatives: [{ rowIndex: chosenIndex, score: mapping.matches.length }],
+    };
+    const staging = stageSourceRows(sheet.rows, chosenIndex, source);
     return { header, mapping, staging };
-  }, [sheet, source]);
+  }, [sheet, source, manualHeaderRow]);
 
   async function onFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -48,6 +57,7 @@ export default function ImportPreviewWorkspace() {
       const parsed = parseWorkbook(file.name, bytes);
       if (!parsed.sheets.length) throw new Error('الملف لا يحتوي على أوراق قابلة للقراءة.');
       setWorkbook(parsed);
+      setManualHeaderRow('');
       const preferred = parsed.sheets.find((item) => item.name === source?.tab);
       setSelectedSheet((preferred ?? parsed.sheets[0]).name);
     } catch (cause) {
@@ -63,6 +73,7 @@ export default function ImportPreviewWorkspace() {
   function clearFile() {
     setWorkbook(null);
     setSelectedSheet('');
+    setManualHeaderRow('');
     setError('');
   }
 
@@ -77,7 +88,7 @@ export default function ImportPreviewWorkspace() {
           </p>
         </header>
 
-        <section className="grid gap-4 rounded-2xl border border-white/10 bg-slate-900/70 p-4 md:grid-cols-3">
+        <section className="grid gap-4 rounded-2xl border border-white/10 bg-slate-900/70 p-4 md:grid-cols-4">
           <label className="flex flex-col gap-2 text-sm font-bold">
             <span>ملف Excel أو CSV</span>
             <input
@@ -94,7 +105,7 @@ export default function ImportPreviewWorkspace() {
             <span>نوع المصدر</span>
             <select
               value={selectedSourceId}
-              onChange={(event) => setSelectedSourceId(event.target.value)}
+              onChange={(event) => { setSelectedSourceId(event.target.value); setManualHeaderRow(''); }}
               className="rounded-xl border border-white/10 bg-slate-950 p-3 text-sm text-white"
             >
               {SOURCES.map((item) => (
@@ -110,7 +121,7 @@ export default function ImportPreviewWorkspace() {
             <span>الورقة داخل الملف</span>
             <select
               value={selectedSheet}
-              onChange={(event) => setSelectedSheet(event.target.value)}
+              onChange={(event) => { setSelectedSheet(event.target.value); setManualHeaderRow(''); }}
               disabled={!workbook}
               className="rounded-xl border border-white/10 bg-slate-950 p-3 text-sm text-white disabled:opacity-40"
             >
@@ -124,6 +135,21 @@ export default function ImportPreviewWorkspace() {
                 {workbook.fileName} — {workbook.sheets.length} ورقة — {workbook.totalRows.toLocaleString('en')} صف مقروء
               </span>
             )}
+          </label>
+          <label className="flex flex-col gap-2 text-sm font-bold">
+            <span>صف العناوين</span>
+            <select
+              value={manualHeaderRow}
+              onChange={(event) => setManualHeaderRow(event.target.value)}
+              disabled={!sheet}
+              className="rounded-xl border border-white/10 bg-slate-950 p-3 text-sm text-white disabled:opacity-40"
+            >
+              <option value="">اكتشاف تلقائي</option>
+              {sheet?.rows.slice(0, 25).map((_, index) => (
+                <option key={index} value={String(index)}>الصف {index + 1}</option>
+              ))}
+            </select>
+            <span className="text-xs font-normal text-slate-500">تقدر تختار صف العناوين بنفسك لو الاكتشاف التلقائي لم يحدده بدقة.</span>
           </label>
         </section>
 
@@ -152,13 +178,13 @@ export default function ImportPreviewWorkspace() {
 
             {preview.header.status === 'ambiguous' && (
               <div className="rounded-xl border border-amber-400/20 bg-amber-500/10 p-4 text-sm text-amber-200">
-                فيه أكتر من صف مرشح ليكون صف العناوين. مش هنختار واحد تلقائيًا؛ لازم يتحدد يدويًا قبل الاستيراد.
+فيه أكتر من صف مرشح ليكون صف العناوين. اختار الصف الصحيح من قائمة «صف العناوين» قبل متابعة الفحص.
                 <div className="mt-2 text-xs">{preview.header.alternatives.map((item) => 'صف ' + (item.rowIndex + 1) + ' (' + item.score + ' أعمدة)').join(' — ')}</div>
               </div>
             )}
             {preview.header.status === 'not_found' && (
               <div className="rounded-xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-200">
-                لم أجد صف عناوين فيه عدد كافٍ من الأعمدة المعروفة لهذا المصدر.
+لم أجد صف عناوين تلقائيًا. تقدر تختار الصف الصحيح يدويًا من قائمة «صف العناوين».
               </div>
             )}
 
