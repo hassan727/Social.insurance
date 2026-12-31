@@ -22,6 +22,10 @@ export default function ImportPreviewWorkspace() {
   const [selectedSheet, setSelectedSheet] = useState('');
   const [selectedSourceId, setSelectedSourceId] = useState('eg.database');
   const [manualHeaderRow, setManualHeaderRow] = useState('');
+  const [fileSha256, setFileSha256] = useState('');
+  const [periodMonth, setPeriodMonth] = useState('');
+  const [saveMessage, setSaveMessage] = useState('');
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -51,10 +55,15 @@ export default function ImportPreviewWorkspace() {
     const file = event.target.files?.[0];
     if (!file) return;
     setError('');
+    setSaveMessage('');
     setLoading(true);
     try {
       if (file.size > 25 * 1024 * 1024) throw new Error('file_too_large');
       const bytes = await file.arrayBuffer();
+      const digest = await crypto.subtle.digest('SHA-256', bytes);
+      const hash = Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, '0')).join('');
+      setFileSha256(hash);
+      setSaveMessage('');
       const parsed = parseWorkbook(file.name, bytes);
       if (!parsed.sheets.length) throw new Error('الملف لا يحتوي على أوراق قابلة للقراءة.');
       setWorkbook(parsed);
@@ -64,6 +73,7 @@ export default function ImportPreviewWorkspace() {
     } catch (cause) {
       setWorkbook(null);
       setSelectedSheet('');
+      setFileSha256('');
       const code = cause instanceof Error ? cause.message : '';
       const messages: Record<string, string> = {
         unsupported_file_type: 'نوع الملف غير مدعوم. استخدم XLSX أو XLS أو CSV.',
@@ -78,10 +88,54 @@ export default function ImportPreviewWorkspace() {
     }
   }
 
+  async function savePreview() {
+    if (!source || !workbook || !fileSha256 || !preview?.staging) return;
+    if ((source.kind === 'payroll' || source.kind === 'insurance_invoice') && !periodMonth) {
+      setSaveMessage('حدد شهر الملف أولًا.');
+      return;
+    }
+    setSaving(true);
+    setSaveMessage('');
+    try {
+      const response = await fetch('/api/rebuild/import-batches', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sourceDefinitionId: source.id,
+          fileName: workbook.fileName,
+          fileSha256,
+          periodMonth: periodMonth || null,
+          rows: preview.staging.rows.map((row) => ({
+            sourceRowNumber: row.sourceRowNumber,
+            rawValues: row.rawValues,
+            values: row.values,
+            status: row.status,
+            reasons: row.reasons,
+          })),
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) {
+        setSaveMessage(result.error || 'تعذر حفظ المعاينة.');
+      } else if (result.data.duplicate) {
+        setSaveMessage('الملف محفوظ من قبل بنفس البصمة. رقم الدفعة: ' + result.data.batchId);
+      } else {
+        setSaveMessage('تم حفظ ' + result.data.insertedRows + ' صف في دفعة معاينة غير معتمدة. رقم الدفعة: ' + result.data.batchId);
+      }
+    } catch {
+      setSaveMessage('تعذر الاتصال بخدمة حفظ المعاينة.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
   function clearFile() {
     setWorkbook(null);
     setSelectedSheet('');
     setManualHeaderRow('');
+    setFileSha256('');
+    setPeriodMonth('');
+    setSaveMessage('');
     setError('');
   }
 
@@ -92,11 +146,11 @@ export default function ImportPreviewWorkspace() {
           <div className="text-xs font-bold tracking-widest text-indigo-300">REBUILD WORKSPACE / SOURCES</div>
           <h1 className="text-2xl font-black md:text-3xl">معاينة ملفات المصادر</h1>
           <p className="max-w-3xl text-sm leading-7 text-slate-400">
-            ارفع نسخة Excel أو CSV، واختر مصدرها والتاب المطلوب. الفحص هنا محلي داخل الصفحة فقط؛ لا يرفع الملف إلى الخادم ولا يكتب أي بيانات في قاعدة البيانات.
+            ارفع نسخة Excel أو CSV، واختر مصدرها والتاب المطلوب. الملف نفسه لا يُرفع؛ ويمكنك حفظ الصفوف الخام كدفعة معاينة غير معتمدة دون إنشاء موظفين أو تعديل ملفاتهم.
           </p>
         </header>
 
-        <section className="grid gap-4 rounded-2xl border border-white/10 bg-slate-900/70 p-4 md:grid-cols-4">
+        <section className="grid gap-4 rounded-2xl border border-white/10 bg-slate-900/70 p-4 md:grid-cols-2 xl:grid-cols-5">
           <label className="flex flex-col gap-2 text-sm font-bold">
             <span>ملف Excel أو CSV</span>
             <input
@@ -113,7 +167,7 @@ export default function ImportPreviewWorkspace() {
             <span>نوع المصدر</span>
             <select
               value={selectedSourceId}
-              onChange={(event) => { setSelectedSourceId(event.target.value); setManualHeaderRow(''); }}
+              onChange={(event) => { setSelectedSourceId(event.target.value); setManualHeaderRow(''); setSaveMessage(''); setPeriodMonth(''); }}
               className="rounded-xl border border-white/10 bg-slate-950 p-3 text-sm text-white"
             >
               {SOURCES.map((item) => (
@@ -129,7 +183,7 @@ export default function ImportPreviewWorkspace() {
             <span>الورقة داخل الملف</span>
             <select
               value={selectedSheet}
-              onChange={(event) => { setSelectedSheet(event.target.value); setManualHeaderRow(''); }}
+              onChange={(event) => { setSelectedSheet(event.target.value); setManualHeaderRow(''); setSaveMessage(''); }}
               disabled={!workbook}
               className="rounded-xl border border-white/10 bg-slate-950 p-3 text-sm text-white disabled:opacity-40"
             >
@@ -159,6 +213,18 @@ export default function ImportPreviewWorkspace() {
             </select>
             <span className="text-xs font-normal text-slate-500">تقدر تختار صف العناوين بنفسك لو الاكتشاف التلقائي لم يحدده بدقة.</span>
           </label>
+          {source && (source.kind === 'payroll' || source.kind === 'insurance_invoice') && (
+            <label className="flex flex-col gap-2 text-sm font-bold">
+              <span>شهر الملف (مطلوب)</span>
+              <input
+                type="month"
+                value={periodMonth}
+                onChange={(event) => { setPeriodMonth(event.target.value); setSaveMessage(''); }}
+                className="rounded-xl border border-white/10 bg-slate-950 p-3 text-sm text-white"
+              />
+              <span className="text-xs font-normal text-slate-500">لن نستنتج الشهر من اسم الملف؛ حدده بنفسك.</span>
+            </label>
+          )}
         </section>
 
         {loading && <div className="rounded-xl border border-indigo-400/20 bg-indigo-500/10 p-4 text-sm text-indigo-200">جاري قراءة الملف محليًا...</div>}
@@ -252,7 +318,7 @@ export default function ImportPreviewWorkspace() {
                 <section className="rounded-2xl border border-white/10 bg-slate-900/70 p-4">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <h2 className="text-base font-extrabold">عينة من الصفوف الأصلية</h2>
-                    <span className="text-xs text-slate-500">عرض أول 20 صفًا فقط — لا يوجد استيراد أو حفظ</span>
+                    <span className="text-xs text-slate-500">عرض أول 20 صفًا فقط</span>
                   </div>
                   <div className="overflow-x-auto">
                     <table className="w-full min-w-[560px] text-right text-xs">
@@ -277,13 +343,28 @@ export default function ImportPreviewWorkspace() {
                     </table>
                   </div>
                 </section>
+
+                <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-slate-900/70 p-4">
+                  <div className="max-w-3xl text-xs leading-6 text-slate-400">
+                    الحفظ ينقل الصفوف الخام إلى جدول المعاينة فقط. لا ينشئ موظفين، ولا يعتمد الهوية، ولا يحدّث أي ملف موظف.
+                  </div>
+                  <button
+                    type="button"
+                    onClick={savePreview}
+                    disabled={saving || !fileSha256 || (Boolean(source && (source.kind === 'payroll' || source.kind === 'insurance_invoice')) && !periodMonth)}
+                    className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {saving ? 'جاري حفظ المعاينة...' : 'حفظ الصفوف كدفعة معاينة'}
+                  </button>
+                  {saveMessage && <p role="status" className="w-full text-sm text-emerald-200">{saveMessage}</p>}
+                </section>
               </>
             )}
           </>
         )}
 
         <footer className="rounded-xl border border-amber-400/20 bg-amber-500/5 p-4 text-xs leading-6 text-amber-100/80">
-          <strong className="text-amber-200">تنبيه مهم:</strong> نجاح مطابقة العناوين لا يعني اعتماد هوية الموظف أو الموافقة على الاستيراد. الرقم القومي المفقود، وتعارض الأكواد، وتكرار الهوية تظل حالات مراجعة. الملف لا يغادر المتصفح في هذه المرحلة.
+          <strong className="text-amber-200">تنبيه مهم:</strong> نجاح مطابقة العناوين لا يعني اعتماد هوية الموظف أو الموافقة على الاستيراد. حفظ المعاينة يخزن الصفوف الخام كدفعة غير معتمدة فقط؛ لا ينشئ موظفين ولا يحدّث ملفاتهم.
         </footer>
       </div>
     </div>
