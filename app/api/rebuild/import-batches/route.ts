@@ -49,6 +49,12 @@ export async function POST(request: NextRequest) {
       'PERIOD_MONTH_REQUIRED','SOURCE_NOT_IMPORTABLE','SOURCE_ACCOUNT_MISMATCH',
       'SOURCE_TAB_MISMATCH','INVALID_SOURCE_SHEET',
     ]);
+    if (code === 'SOURCE_REGISTRY_DATABASE_DRIFT') {
+      return NextResponse.json(
+        { ok: false, error: 'تعريف المصدر في البرنامج لا يطابق سجل قاعدة البيانات. تم إيقاف الحفظ لحماية البيانات.' },
+        { status: 503 },
+      );
+    }
     if (badRequest.has(code)) {
       const messages: Record<string, string> = {
         INVALID_PERIOD_MONTH: 'صيغة الشهر غير صحيحة.',
