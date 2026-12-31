@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { SOURCE_REGISTRY, getSourceDefinition, listEnabledSources, canCreateEmployeeFromSource, getSourceRegistryDrift, listEnabledSourcesForCompany, isSourceSheetCompatible } from '../lib/rebuild/sourceRegistry.ts';
+import { SOURCE_REGISTRY, getSourceDefinition, listEnabledSources, canCreateEmployeeFromSource, getSourceRegistryDrift, listEnabledSourcesForCompany, isSourceSheetCompatible, isSourceAssignmentCompatible } from '../lib/rebuild/sourceRegistry.ts';
 import { mapHeaders, normalizeHeader } from '../lib/rebuild/headerMapping.ts';
 
 assert.equal(SOURCE_REGISTRY.length, 27);
@@ -53,6 +53,11 @@ assert.equal(isSourceSheetCompatible(getSourceDefinition('eg.new'), 'Database'),
 assert.equal(isSourceSheetCompatible(getSourceDefinition('mg.new'), 'New'), true);
 assert.equal(isSourceSheetCompatible(getSourceDefinition('mg.new'), 'Archives'), false);
 assert.equal(isSourceSheetCompatible(getSourceDefinition('mg.monthly-payroll'), 'Payroll January'), true);
+assert.equal(isSourceAssignmentCompatible(getSourceDefinition('eg.new'), 'EG', 'New'), true);
+assert.equal(isSourceAssignmentCompatible(getSourceDefinition('eg.new'), 'MG', 'New'), false);
+assert.equal(isSourceAssignmentCompatible(getSourceDefinition('mg.new'), 'MG', 'Database'), false);
+assert.equal(isSourceAssignmentCompatible(getSourceDefinition('mg.monthly-payroll'), 'MG', 'Payroll January'), true);
+assert.equal(isSourceAssignmentCompatible(getSourceDefinition('mg.new'), 'MG', ''), false);
 assert.equal(canCreateEmployeeFromSource(getSourceDefinition('mg.new')), true);
 assert.equal(canCreateEmployeeFromSource(getSourceDefinition('eg.archives')), false);
 assert.equal(canCreateEmployeeFromSource(getSourceDefinition('eg.monthly-payroll')), false);
