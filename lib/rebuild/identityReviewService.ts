@@ -170,11 +170,6 @@ export async function resolveImportBatchIdentities(batchId: string): Promise<Res
       ? { ...mapped, resolved_account_code: bankCompany.accountCode }
       : mapped) as ImportRow['mapped_values'];
 
-    const rowAccountId = bankCompany?.kind === 'matched' ? bankCompany.accountCode : accountId;
-    const mappedValues = (bankCompany?.kind === 'matched'
-      ? { ...mapped, resolved_account_code: bankCompany.accountCode }
-      : mapped) as ImportRow['mapped_values'];
-
     if (row.row_status === 'review' && row.identity_status === 'pending') {
       review += 1;
       updates.push({
