@@ -13,7 +13,7 @@
 - The 10 old rows in `supabase_migrations.schema_migrations` were cleared after the owner explicitly requested a clean migration history.
 - A subsequent verification query returned `remaining_applied_migrations = 0`.
 - The Supabase project, URL, API keys, platform schemas, and project settings were not deleted or recreated.
-- No new schema migration has been applied. The database is intentionally waiting for the new baseline schema.
+- The canonical baseline in `supabase/schema.sql` has now been applied directly to the project. It is not yet represented by a timestamped Supabase CLI migration; that reproducibility step remains open.
 
 ## Legacy migration chain removed from the active branch tree
 - The active branch originally contained 139 SQL files in `supabase/migrations`.
@@ -39,15 +39,15 @@
 - `lib/rebuild/importPreview.ts`: combines header detection, row staging, and identity resolution into a dry-run preview; code-only rows remain in review.
 - `lib/rebuild/workbookParser.ts`: parses uploaded XLSX/XLS/CSV files in memory, preserving blank rows and original row/column offsets; no upload or database write.
 - `lib/rebuild/amounts.ts`: parses money conservatively, including Arabic digits/separators; ambiguous comma formats go to review instead of guessing.
-- `app/rebuild/import-preview`: a new local-only workbook inspection page. It selects source/sheet, detects or manually selects the header row, shows column mappings and sample row numbers, and never uploads or writes the file.
-- Tests: `tests/rebuildIdentity.check.mjs`, `tests/rebuildAccounts.check.mjs`, `tests/rebuildSourceMapping.check.mjs`, `tests/rebuildStaging.check.mjs`, `tests/rebuildImportPreview.check.mjs`, `tests/rebuildWorkbookParser.check.mjs`, and `tests/rebuildAmounts.check.mjs`.
+- `app/rebuild/import-preview`: workbook inspection for XLSX/XLS/CSV. It selects source/sheet, detects or manually selects the header row, shows column mappings and sample row numbers. The file bytes remain in the browser; saving stores only raw/mapped rows as an unapproved preview batch.
+- Tests: eight checks cover accounts, amount parsing, identity, import preview, source/header mapping, staging, payroll-derived work activity, and workbook parsing.
 - `npm test` now points to the isolated rebuild test runner in `scripts/run-rebuild-tests.mjs`; `prebuild` runs those checks before each Next.js build. Old migration-specific scripts were removed from the package scripts because their migration files are no longer active.
 - Added `.github/workflows/rebuild-checks.yml` to install dependencies on Node 22 and run the isolated checks on rebuild-branch pushes.
 
 ## Test execution status
-- The seven new checks are included in the repository test runner.
-- They have not yet been executed in a local Node environment.
-- The CI workflow was added, but GitHub returned no workflow run for the workflow-creation commit at the time of this audit. Do not report tests as passed until an actual run is visible.
+- GitHub Actions run `52968858587` completed successfully: all 8/8 isolated rebuild checks passed.
+- A full `npx tsc --noEmit --pretty false` check was added to CI. The first run exposed nullable PostgREST list results and JSON input typing; the list handling has been corrected, and the remaining JSON shape correction is being rechecked in run `52969601317`.
+- Do not report the full type-check or Vercel build as passed until their current runs complete.
 
 ## Remaining high-risk legacy areas
 - `middleware.ts` redirects `/` and `/login` to `/lookup`; the legacy login page/API/auth helpers still need a caller-by-caller audit.
@@ -61,18 +61,18 @@
 3. Create one clean baseline migration under a new migration sequence; review SQL and rollback strategy before applying it.
 4. Add import parsing, validation, preview, approval, idempotency, and provenance persistence.
 5. Wire the new APIs and UI only after the domain and database contracts are stable.
-6. Run the isolated tests, typecheck, lint, and build in a real Node environment before any deployment.
+6. Complete the isolated tests and full TypeScript check, then run lint and a successful Vercel build before any deployment.
 
 ## Database design draft
 - Added `docs/DATABASE_MODEL.md` and `docs/sql/initial_schema_design.sql` as design-only artifacts. The SQL draft contains 20 application tables, seven account seeds, and 26 source definitions.
 - The draft enables RLS and revokes direct table access from `anon` and `authenticated`, granting server-side `service_role` access only.
 - No SQL from the draft has been applied. A public Next.js API using service-role credentials would still be callable unless the Vercel deployment is protected at the platform/network layer. Employee data must not be exposed until that gate is addressed.
-- The SQL file is a draft, not a CLI-generated migration. It must be validated and converted into a migration using the Supabase CLI workflow before application.
+- The SQL file is a draft, not a CLI-generated migration. The applied canonical schema is `supabase/schema.sql`; create and review a reproducible timestamped migration with the Supabase CLI before promotion.
 
 ## Vercel access and preview status
 - Project `social-insurance` has Vercel SSO protection enabled for deployment URLs except custom domains.
 - The custom project domain `social-insurance-three.vercel.app` is excluded by that protection setting. Do not assume it is private.
-- A Git-triggered preview for branch `rebuild-from-scratch` was created automatically by the Vercel Git integration; the observed deployment was `QUEUED` at audit time, with a branch-specific deployment alias. No production promotion was requested or performed.
+- Git-triggered preview deployments for `rebuild-from-scratch` were created automatically. Recent Vercel builds reported a build-rate-limit error, so no successful deployment of the latest branch head has been verified. Preview data APIs are now blocked by code. No production promotion was requested or performed.
 - Do not promote this branch to the unprotected custom domain. The database design remains unapplied until the data-access path and deployment protection are safe.
 
 ## Database baseline applied
@@ -81,7 +81,7 @@
 - Verified direct SELECT privilege counts: `anon = 0`, `authenticated = 0`, `service_role = 20`.
 - Seeded seven canonical company/special accounts and 26 source definitions.
 - Verified the excluded EG incoming-insurance tab is disabled, and the incomplete MG Social.insurance / Received tabs are disabled.
-- All 20 application tables are empty; a transaction-only smoke test verified employee/account/import-row/source-record/field-observation relationships and was rolled back.
+- The two reference tables contain the seven account seeds and 26 source definitions; employee, import, payroll, insurance, and profile data tables remain empty. A transaction-only smoke test verified employee/account/import-row/source-record/field-observation relationships and was rolled back.
 - Supabase migration history remains at zero. The schema was applied with direct SQL while iterating; a timestamped CLI-generated migration still needs to be created before treating this as a reproducible migration chain.
 - Supabase security advisor reports the expected INFO lint for RLS-enabled tables with no policies. This is intentional: direct browser-role table grants are revoked and only the server-side service role has table access.
 - Performance advisor no longer reports unindexed foreign keys after adding covering indexes. Remaining unused-index INFO findings are expected while all new tables are empty.
@@ -93,7 +93,9 @@
 - `lib/rebuild/workActivity.ts`: derives work activity relative to the latest payroll month actually loaded for each account; raw Database status and Salary 8/9 are not treated as employment status.
 - `app/rebuild/search`: new employee search/profile screen.
 - `lib/rebuild/importBatchService.ts` and `app/api/rebuild/import-batches/route.ts`: idempotent staging of raw source rows in batches, requiring an explicit month for payroll/invoice files. It does not create employees or accepted source records.
-- `app/rebuild/import-preview`: local workbook preview with manual header selection and optional save of the preview rows as a non-approved batch. The workbook bytes are not uploaded.
+- `app/rebuild/import-preview`: browser-side workbook preview with manual header selection and optional save of preview rows as a non-approved batch. The workbook bytes are not uploaded.
+- `lib/rebuild/runtimePolicy.ts`: one preview read-only policy shared by pages and APIs.
+- Preview API routes block employee search, batch reads, batch writes, and identity review while the deployment is a Vercel preview or `PREVIEW_READ_ONLY=1`; the UI reflects this restriction.
 - The import batch API rejects disabled/excluded/incomplete sources and caps request payload size.
 
 ## Build and test execution
