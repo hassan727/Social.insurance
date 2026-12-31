@@ -30,6 +30,9 @@ Status: design draft for review. This file is not a migration and has not been a
 | employee_resignations | Resignation/death/exit facts and last actual workday |
 | payroll_entries | Monthly salary facts; net transfer is the net salary source |
 | insurance_invoice_entries | Historical monthly insurance invoice facts |
+| employee_insurance_records | Current and historical insurance facts from approved insurance sources |
+| employee_bank_accounts | Bank account details from Bank ACC. and BANK/adib |
+| insurance_form_movements | S1/S6 required/submitted movement tracking, without inventing missing historical evidence |
 | medical_records | Form 111, medical card, renewals, private medical and related fields |
 | employee_requests | Requests, statuses, dates, recipients, notes |
 | employee_deductions | Deductions, amount, beneficiary |
