@@ -16,6 +16,8 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json() as {
       sourceDefinitionId?: string;
+      companyCode?: string;
+      sheetName?: string;
       fileName?: string;
       fileSha256?: string;
       periodMonth?: string | null;
@@ -28,6 +30,8 @@ export async function POST(request: NextRequest) {
 
     const result = await saveImportBatch({
       sourceDefinitionId: body.sourceDefinitionId ?? '',
+      companyCode: body.companyCode ?? '',
+      sheetName: body.sheetName ?? '',
       fileName: body.fileName ?? '',
       fileSha256: body.fileSha256 ?? '',
       periodMonth: body.periodMonth ?? null,
@@ -42,13 +46,17 @@ export async function POST(request: NextRequest) {
       'NO_IMPORT_ROWS','TOO_MANY_IMPORT_ROWS','INVALID_SOURCE_ROW_NUMBER',
       'DUPLICATE_SOURCE_ROW_NUMBER','INVALID_RAW_ROW','INVALID_MAPPED_ROW',
       'INVALID_ROW_STATUS','INVALID_ROW_REASONS','INVALID_PERIOD_MONTH',
-      'PERIOD_MONTH_REQUIRED','SOURCE_NOT_IMPORTABLE',
+      'PERIOD_MONTH_REQUIRED','SOURCE_NOT_IMPORTABLE','SOURCE_ACCOUNT_MISMATCH',
+      'SOURCE_TAB_MISMATCH','INVALID_SOURCE_SHEET',
     ]);
     if (badRequest.has(code)) {
       const messages: Record<string, string> = {
         INVALID_PERIOD_MONTH: 'صيغة الشهر غير صحيحة.',
         PERIOD_MONTH_REQUIRED: 'حدد شهر الملف قبل حفظ المعاينة.',
         SOURCE_NOT_IMPORTABLE: 'هذا المصدر مستبعد أو غير مفعّل للاستيراد.',
+        SOURCE_ACCOUNT_MISMATCH: 'الحساب المختار لا يطابق الحساب المسجل لهذا المصدر.',
+        SOURCE_TAB_MISMATCH: 'الورقة المختارة لا تطابق ورقة المصدر المحددة.',
+        INVALID_SOURCE_SHEET: 'اسم ورقة المصدر غير صحيح.',
         NO_IMPORT_ROWS: 'لا توجد صفوف لحفظها.',
         TOO_MANY_IMPORT_ROWS: 'عدد الصفوف أكبر من الحد المسموح به في عملية واحدة.',
       };
