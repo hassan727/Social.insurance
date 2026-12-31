@@ -46,6 +46,8 @@ export function parseDecimalAmount(input: unknown): AmountParseResult {
   } else if (value.includes(',')) {
     if (/^-?\d{1,3}(?:,\d{3})+$/.test(value)) {
       value = value.replace(/,/g, '');
+    } else if ((value.match(/,/g) ?? []).length > 1) {
+      return { kind: 'invalid', raw };
     } else {
       return { kind: 'ambiguous', raw, reason: 'comma_decimal_or_grouping' };
     }
