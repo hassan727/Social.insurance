@@ -38,12 +38,13 @@
 - `lib/rebuild/staging.ts`: detects a candidate header row and stages rows with original row numbers and raw values; blank and totals rows are classified without writing to a database.
 - `lib/rebuild/importPreview.ts`: combines header detection, row staging, and identity resolution into a dry-run preview; code-only rows remain in review.
 - `lib/rebuild/workbookParser.ts`: parses uploaded XLSX/XLS/CSV files in memory, preserving blank rows and original row/column offsets; no upload or database write.
-- Tests: `tests/rebuildIdentity.check.mjs`, `tests/rebuildAccounts.check.mjs`, `tests/rebuildSourceMapping.check.mjs`, `tests/rebuildStaging.check.mjs`, `tests/rebuildImportPreview.check.mjs`, and `tests/rebuildWorkbookParser.check.mjs`.
+- `lib/rebuild/amounts.ts`: parses money conservatively, including Arabic digits/separators; ambiguous comma formats go to review instead of guessing.
+- Tests: `tests/rebuildIdentity.check.mjs`, `tests/rebuildAccounts.check.mjs`, `tests/rebuildSourceMapping.check.mjs`, `tests/rebuildStaging.check.mjs`, `tests/rebuildImportPreview.check.mjs`, `tests/rebuildWorkbookParser.check.mjs`, and `tests/rebuildAmounts.check.mjs`.
 - `npm test` now points to the isolated rebuild test runner in `scripts/run-rebuild-tests.mjs`; old migration-specific scripts were removed from the package scripts because their migration files are no longer active.
 - Added `.github/workflows/rebuild-checks.yml` to install dependencies on Node 22 and run the isolated checks on rebuild-branch pushes.
 
 ## Test execution status
-- The six new checks are included in the repository test runner.
+- The seven new checks are included in the repository test runner.
 - They have not yet been executed in a local Node environment.
 - The CI workflow was added, but GitHub returned no workflow run for the workflow-creation commit at the time of this audit. Do not report tests as passed until an actual run is visible.
 
