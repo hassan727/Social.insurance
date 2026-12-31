@@ -4,8 +4,16 @@ import {
 } from '../lib/rebuild/crmEngine.ts';
 
 const workflow = {
-  id: 'employee-document-followup', version: 1, kind: 'case',
-  initialStatus: 'open', terminalStatuses: ['resolved', 'dismissed'],
+  id: 'employee-document-followup', version: 1, kind: 'case', title: 'متابعة مستند',
+  initialStatus: 'open',
+  statuses: [
+    { key: 'open', label: 'مفتوح' },
+    { key: 'in_progress', label: 'قيد التنفيذ' },
+    { key: 'waiting', label: 'بانتظار' },
+    { key: 'resolved', label: 'تم الحل', terminal: true },
+    { key: 'dismissed', label: 'مستبعد', terminal: true },
+  ],
+  terminalStatuses: ['resolved', 'dismissed'],
   transitions: { open: ['in_progress', 'dismissed'], in_progress: ['waiting', 'resolved'], waiting: ['in_progress', 'resolved'] },
   reasonRequiredFor: ['resolved', 'dismissed'],
 };
