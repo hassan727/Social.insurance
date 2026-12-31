@@ -24,6 +24,20 @@ export interface WorkbookParseOptions {
 const DEFAULT_MAX_BYTES = 25 * 1024 * 1024;
 const DEFAULT_EXTENSIONS = ['xlsx', 'xls', 'csv'] as const;
 
+function hasExpectedBinarySignature(extension: string, bytes: Uint8Array): boolean {
+  if (extension === 'xlsx') {
+    return bytes.length >= 4 &&
+      bytes[0] === 0x50 && bytes[1] === 0x4b &&
+      bytes[2] === 0x03 && bytes[3] === 0x04;
+  }
+  if (extension === 'xls') {
+    const signature = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
+    return bytes.length >= signature.length &&
+      signature.every((value, index) => bytes[index] === value);
+  }
+  return true;
+}
+
 function extensionOf(fileName: string): string {
   const index = fileName.lastIndexOf('.');
   return index < 0 ? '' : fileName.slice(index + 1).toLocaleLowerCase('en');
@@ -48,6 +62,11 @@ export function parseWorkbook(
   }
   if (bytes === 0) throw new Error('empty_file');
   if (bytes > maxBytes) throw new Error('file_too_large');
+
+  const byteView = input instanceof Uint8Array ? input : new Uint8Array(input);
+  if (!hasExpectedBinarySignature(extension, byteView)) {
+    throw new Error('invalid_workbook');
+  }
 
   let workbook: XLSX.WorkBook;
   try {
