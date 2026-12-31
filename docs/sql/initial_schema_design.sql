@@ -54,7 +54,7 @@ values
   ('mg.database','MG','modern_gas','Database','employee_master','primary',true,'السجل الأساسي لموظفي مودرن جاس'),
   ('mg.archives','MG','modern_gas','Archives','documents','supporting',true,'جرد مستندات مودرن جاس'),
   ('mg.res','MG','modern_gas','RES.','resignations','supporting',true,'سجلات الخروج والاستقالة'),
-  ('mg.social-insurance','MG','modern_gas','Social.insurance','insurance_current','incomplete',true,'تاب غير مكتمل ولا يعتمد كمصدر تأميني كامل'),
+  ('mg.social-insurance','MG','modern_gas','Social.insurance','insurance_current','incomplete',false,'تاب غير مكتمل ولا يعتمد كمصدر تأميني كامل'),
   ('mg.requests','MG','modern_gas','Requests','requests','supporting',true,'طلبات الموظفين'),
   ('mg.medical','MG','modern_gas','Medical','medical','supporting',true,'بيانات طبية مودرن جاس'),
   ('mg.deductions','MG','modern_gas','Deductions','deductions','supporting',true,'استقطاعات مودرن جاس'),
