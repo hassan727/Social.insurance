@@ -144,6 +144,25 @@ export async function resolveImportBatchIdentities(batchId: string): Promise<Res
       continue;
     }
 
+    if (row.row_status === 'review' && row.identity_status === 'pending') {
+      review += 1;
+      updates.push({
+        id: row.id,
+        batch_id: row.batch_id,
+        source_row_number: row.source_row_number,
+        raw_values: row.raw_values,
+        mapped_values: row.mapped_values,
+        row_status: 'review',
+        reasons: row.reasons,
+        identity_status: 'review',
+        identity_reason: 'header_mapping_review',
+        candidate_employee_ids: [],
+        resolved_employee_id: null,
+        resolution_method: null,
+      });
+      continue;
+    }
+
     const bankCompany = sourceResult.data.company_code === 'BANK'
       ? resolveBankCompany(mapped.company_name)
       : null;
@@ -169,25 +188,6 @@ export async function resolveImportBatchIdentities(batchId: string): Promise<Res
     const mappedValues = (bankCompany?.kind === 'matched'
       ? { ...mapped, resolved_account_code: bankCompany.accountCode }
       : mapped) as ImportRow['mapped_values'];
-
-    if (row.row_status === 'review' && row.identity_status === 'pending') {
-      review += 1;
-      updates.push({
-        id: row.id,
-        batch_id: row.batch_id,
-        source_row_number: row.source_row_number,
-        raw_values: row.raw_values,
-        mapped_values: mappedValues,
-        row_status: 'review',
-        reasons: row.reasons,
-        identity_status: 'review',
-        identity_reason: 'header_mapping_review',
-        candidate_employee_ids: [],
-        resolved_employee_id: null,
-        resolution_method: null,
-      });
-      continue;
-    }
 
     const resolution = resolveIdentity({
       nationalId: mapped.national_id,
