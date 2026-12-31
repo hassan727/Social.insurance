@@ -204,6 +204,11 @@ export function listEnabledSourcesForCompany(companyCode: string): SourceDefinit
   return listEnabledSources().filter((item) => item.company === companyCode);
 }
 
+/** Fixed Google workbook tabs must match their registered source; uploaded monthly files may use any tab name. */
+export function isSourceSheetCompatible(source: Pick<SourceDefinition, 'spreadsheet' | 'tab'>, sheetName: string): boolean {
+  return source.spreadsheet === 'uploaded_files' || source.tab === sheetName;
+}
+
 
 export interface PersistedSourceDefinition {
   id: string;
