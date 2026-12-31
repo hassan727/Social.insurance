@@ -1,0 +1,1 @@
+-- Reversal: restore previous function from 20261125 migrations; stale codes would need manual re-activation.
