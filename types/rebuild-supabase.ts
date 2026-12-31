@@ -829,8 +829,11 @@ export type Database = {
       import_rows: {
         Row: {
           batch_id: string
+          candidate_employee_ids: string[]
           created_at: string
           id: string
+          identity_reason: string | null
+          identity_status: string
           mapped_values: NonNullable<Json>
           raw_values: NonNullable<Json>
           reasons: string[]
@@ -842,8 +845,11 @@ export type Database = {
         ComputedFields: never
         Insert: {
           batch_id: string
+          candidate_employee_ids?: string[]
           created_at?: string
           id?: string
+          identity_reason?: string | null
+          identity_status?: string
           mapped_values?: NonNullable<Json>
           raw_values: NonNullable<Json>
           reasons?: string[]
@@ -854,8 +860,11 @@ export type Database = {
         }
         Update: {
           batch_id?: string
+          candidate_employee_ids?: string[]
           created_at?: string
           id?: string
+          identity_reason?: string | null
+          identity_status?: string
           mapped_values?: NonNullable<Json>
           raw_values?: NonNullable<Json>
           reasons?: string[]
