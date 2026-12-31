@@ -53,6 +53,7 @@ export default function ImportPreviewWorkspace() {
     setError('');
     setLoading(true);
     try {
+      if (file.size > 25 * 1024 * 1024) throw new Error('file_too_large');
       const bytes = await file.arrayBuffer();
       const parsed = parseWorkbook(file.name, bytes);
       if (!parsed.sheets.length) throw new Error('الملف لا يحتوي على أوراق قابلة للقراءة.');
@@ -63,7 +64,14 @@ export default function ImportPreviewWorkspace() {
     } catch (cause) {
       setWorkbook(null);
       setSelectedSheet('');
-      setError(cause instanceof Error ? cause.message : 'تعذر قراءة الملف.');
+      const code = cause instanceof Error ? cause.message : '';
+      const messages: Record<string, string> = {
+        unsupported_file_type: 'نوع الملف غير مدعوم. استخدم XLSX أو XLS أو CSV.',
+        empty_file: 'الملف فارغ.',
+        file_too_large: 'حجم الملف أكبر من 25 ميجابايت.',
+        invalid_workbook: 'الملف تالف أو غير قابل للقراءة كجدول بيانات.',
+      };
+      setError(messages[code] ?? 'تعذر قراءة الملف.');
     } finally {
       setLoading(false);
       event.target.value = '';
