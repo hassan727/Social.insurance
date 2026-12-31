@@ -42,7 +42,7 @@
 - Added `.github/workflows/rebuild-checks.yml` to install dependencies on Node 22 and run the isolated checks on rebuild-branch pushes.
 
 ## Test execution status
-- The four new checks are included in the repository test runner.
+- The five new checks are included in the repository test runner.
 - They have not yet been executed in a local Node environment.
 - The CI workflow was added, but GitHub returned no workflow run for the workflow-creation commit at the time of this audit. Do not report tests as passed until an actual run is visible.
 
