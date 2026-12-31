@@ -32,4 +32,15 @@ const noHeader = createImportPreview([['no useful columns']], source, existing);
 assert.equal(noHeader.header.status, 'not_found');
 assert.equal(noHeader.rows.length, 0);
 
+const payrollSource = getSourceDefinition('eg.monthly-payroll');
+assert.ok(payrollSource);
+const codeOnlyPayroll = createImportPreview([
+  ['الكود', 'الاسم', 'صافى التحويل'],
+  ['200', 'موظف من ملف المرتبات', '12500'],
+], payrollSource, existing);
+assert.equal(codeOnlyPayroll.header.status, 'found');
+assert.equal(codeOnlyPayroll.counts.review, 1);
+assert.equal(codeOnlyPayroll.rows[0].finalStatus, 'review');
+assert.ok(codeOnlyPayroll.rows[0].reasons.some((reason) => reason.includes('identity:')));
+
 console.log('PASS rebuild import preview');
