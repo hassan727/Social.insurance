@@ -38,6 +38,10 @@ export function createImportPreview(
   }
 
   const staged = stageSourceRows(matrix, header.headerRowIndex, source);
+  // Only an account Database or New sheet may introduce a person. Supporting
+  // sources (including BANK/adib) may enrich an already identified person, but
+  // must never create a new employee as a side effect of their first appearance.
+  const canCreatePerson = source.kind === 'employee_master' || source.kind === 'new_hires';
   const rows: ImportPreviewRow[] = staged.rows.map((row) => {
     if (row.status === 'blank' || row.status === 'totals') {
       counts[row.status] += 1;
@@ -68,9 +72,15 @@ export function createImportPreview(
     } else if (identity.kind === 'matched') {
       finalStatus = 'ready_existing';
       counts.readyExisting += 1;
-    } else {
+    } else if (identity.kind === 'new_person' && canCreatePerson) {
       finalStatus = 'ready_new_person';
       counts.readyNewPerson += 1;
+    } else {
+      finalStatus = 'review';
+      reasons.push(identity.kind === 'new_person'
+        ? 'identity:new_person_not_allowed_from_source'
+        : 'identity:' + identity.reason);
+      counts.review += 1;
     }
 
     if (finalStatus === 'review') counts.review += 1;
