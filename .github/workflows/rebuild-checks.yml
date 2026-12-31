@@ -10,7 +10,7 @@ on:
       - 'app/api/smart-import/**'
       - 'app/rebuild/**'
       - 'types/rebuild-supabase.ts'
-      - 'supabase/schema.sql'
+      - 'supabase/**'
       - 'tsconfig.json'
       - 'tests/rebuild*.check.mjs'
       - 'scripts/run-rebuild-tests.mjs'
