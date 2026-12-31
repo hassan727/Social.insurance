@@ -1,4 +1,4 @@
-import { getRebuildSupabaseClient } from './supabaseServer';
+import { getRebuildSupabaseClient } from './supabaseServer.ts';
 
 export type StagedRowInput = {
   sourceRowNumber: number;
