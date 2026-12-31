@@ -1,4 +1,4 @@
-import { getRebuildSupabaseClient } from './supabaseServer';
+import { getRebuildSupabaseClient } from './supabaseServer.ts';
 
 export async function getImportBatchDetails(batchId: string, page = 1, pageSize = 100) {
   const supabase = getRebuildSupabaseClient();
