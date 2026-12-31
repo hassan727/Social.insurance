@@ -1,9 +1,10 @@
+import type { Json } from '@/types/rebuild-supabase';
 import { getRebuildSupabaseClient } from './supabaseServer.ts';
 
 export type StagedRowInput = {
   sourceRowNumber: number;
-  rawValues: unknown[];
-  values: Record<string, unknown>;
+  rawValues: Json;
+  values: Json;
   status: 'ready' | 'review' | 'blank' | 'totals';
   reasons: string[];
 };
