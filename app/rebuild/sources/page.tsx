@@ -42,7 +42,9 @@ export default async function RebuildSourcesPage() {
       loadError = true;
     }
   }
-  const groups = ['EG', 'MG', 'BANK', 'GASCO', 'DMC', 'UNK', 'INT', 'D05'];
+  // Derive visible account groups from the persisted, registry-validated catalogue.
+  // A newly registered account appears automatically without editing this page.
+  const groups = [...new Set(sources.map((source) => source.companyCode))];
   const importedCount = sources.filter((source) => source.importCount > 0).length;
 
   return (
