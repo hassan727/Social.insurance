@@ -125,13 +125,14 @@ export default function ImportBatchReview({ batchId, readOnly }: { batchId: stri
                 <span className="text-xs text-slate-400">صفحة {page} من {totalPages} — {details.totalRows} صف</span>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[950px] text-right text-xs">
+                <table className="w-full min-w-[1080px] text-right text-xs">
                   <thead className="text-slate-400">
                     <tr className="border-b border-white/10">
                       <th className="p-3">صف المصدر</th>
                       <th className="p-3">الاسم</th>
                       <th className="p-3">الرقم القومي</th>
                       <th className="p-3">الكود</th>
+                      <th className="p-3">الشركة / الحساب المستنتج</th>
                       <th className="p-3">حالة الصف</th>
                       <th className="p-3">نتيجة الهوية</th>
                       <th className="p-3">سبب المراجعة / المرشح</th>
@@ -144,6 +145,11 @@ export default function ImportBatchReview({ batchId, readOnly }: { batchId: stri
                         <td className="p-3">{String(row.mapped_values.employee_name ?? '—')}</td>
                         <td className="p-3 font-mono">{String(row.mapped_values.national_id ?? '—')}</td>
                         <td className="p-3 font-mono">{String(row.mapped_values.employee_code ?? '—')}</td>
+                        <td className="p-3">
+                          {row.mapped_values.resolved_account_code
+                            ? accountLabel(String(row.mapped_values.resolved_account_code)) + ' (' + String(row.mapped_values.resolved_account_code) + ')'
+                            : String(row.mapped_values.company_name ?? '—')}
+                        </td>
                         <td className="p-3">{rowStatusLabel(row.row_status)}</td>
                         <td className="p-3">{identityStatusLabel(row.identity_status)}</td>
                         <td className="max-w-sm p-3 text-amber-200">
@@ -169,6 +175,13 @@ export default function ImportBatchReview({ batchId, readOnly }: { batchId: stri
       </div>
     </div>
   );
+}
+
+function accountLabel(code: string) {
+  const labels: Record<string, string> = {
+    EG: 'غاز مصر', MG: 'مودرن جاس', GASCO: 'GASCO', DMC: 'DMC',
+  };
+  return labels[code] ?? code;
 }
 
 function rowStatusLabel(status: string) {
