@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createCrmWorkItem, listCrmWorkQueue } from '@/lib/rebuild/crmWorkService';
+import { isReadOnlyRebuildEnvironment } from '@/lib/rebuild/runtimePolicy';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
+  if (isReadOnlyRebuildEnvironment()) {
+    return NextResponse.json({ ok: false, error: 'قائمة العمل متوقفة في نسخة المعاينة.' }, { status: 403 });
+  }
   try {
     const limit = Number(request.nextUrl.searchParams.get('limit') ?? 200);
     const data = await listCrmWorkQueue({ limit });
