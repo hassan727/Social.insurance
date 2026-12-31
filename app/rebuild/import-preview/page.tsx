@@ -1,4 +1,5 @@
 import ImportPreviewWorkspace from './ImportPreviewWorkspace';
+import { isReadOnlyRebuildEnvironment } from '@/lib/rebuild/runtimePolicy';
 
 export const metadata = {
   title: 'معاينة استيراد المصادر | إعادة البناء',
@@ -6,6 +7,6 @@ export const metadata = {
 };
 
 export default function RebuildImportPreviewPage() {
-  const readOnly = process.env.VERCEL_ENV === 'preview' || process.env.PREVIEW_READ_ONLY === '1';
+  const readOnly = isReadOnlyRebuildEnvironment();
   return <ImportPreviewWorkspace readOnly={readOnly} />;
 }
