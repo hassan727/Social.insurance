@@ -102,7 +102,6 @@ create table public.employee_accounts (
 create unique index employee_accounts_code_unique
   on public.employee_accounts(account_code, employee_code)
   where employee_code is not null and btrim(employee_code) <> '';
-create unique index employee_accounts_person_account_unique on public.employee_accounts(employee_id, account_code);
 create index employee_accounts_employee_idx on public.employee_accounts(employee_id);
 
 create table public.import_batches (
