@@ -130,6 +130,10 @@ create table public.import_rows (
   mapped_values jsonb not null default '{}'::jsonb,
   row_status text not null default 'pending'
     check (row_status in ('pending','ready','review','blank','totals','rejected','approved','imported')),
+  identity_status text not null default 'pending'
+    check (identity_status in ('pending','matched','new_person','review')),
+  identity_reason text,
+  candidate_employee_ids uuid[] not null default '{}',
   reasons text[] not null default '{}',
   resolved_employee_id uuid references public.employees(id),
   resolution_method text check (resolution_method in ('national_id','account_and_code','manual')),
