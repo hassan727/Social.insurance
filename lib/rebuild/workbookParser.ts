@@ -69,6 +69,7 @@ export function parseWorkbook(
     const rows = sheet
       ? XLSX.utils.sheet_to_json<unknown[]>(sheet, {
           header: 1,
+          range: range ? { s: { r: 0, c: 0 }, e: XLSX.utils.decode_range(range).e } : undefined,
           raw: true,
           defval: null,
           blankrows: true,
