@@ -1,6 +1,6 @@
 import type { Database } from '@/types/rebuild-supabase';
-import { normalizeNationalId, resolveIdentity, type IdentityRecord } from './identity';
-import { getRebuildSupabaseClient } from './supabaseServer';
+import { normalizeNationalId, resolveIdentity, type IdentityRecord } from './identity.ts';
+import { getRebuildSupabaseClient } from './supabaseServer.ts';
 
 type ImportRow = Database['public']['Tables']['import_rows']['Row'];
 
