@@ -368,6 +368,47 @@ create table public.employee_notes (
   created_at timestamptz not null default now()
 );
 
+-- Cover every single-column foreign key for efficient joins and deletes.
+create index if not exists employee_bank_accounts_employee_account_idx on public.employee_bank_accounts(employee_account_id);
+create index if not exists employee_contradictions_current_observation_idx on public.employee_contradictions(current_observation_id);
+create index if not exists employee_contradictions_employee_account_idx on public.employee_contradictions(employee_account_id);
+create index if not exists employee_contradictions_employee_idx on public.employee_contradictions(employee_id);
+create index if not exists employee_contradictions_proposed_observation_idx on public.employee_contradictions(proposed_observation_id);
+create index if not exists employee_contradictions_resolution_observation_idx on public.employee_contradictions(resolution_observation_id);
+create index if not exists employee_deductions_employee_account_idx on public.employee_deductions(employee_account_id);
+create index if not exists employee_deductions_employee_idx on public.employee_deductions(employee_id);
+create index if not exists employee_deductions_source_record_idx on public.employee_deductions(source_record_id);
+create index if not exists employee_documents_employee_account_idx on public.employee_documents(employee_account_id);
+create index if not exists employee_documents_employee_idx on public.employee_documents(employee_id);
+create index if not exists employee_documents_source_record_idx on public.employee_documents(source_record_id);
+create index if not exists employee_field_observations_employee_account_idx on public.employee_field_observations(employee_account_id);
+create index if not exists employee_field_observations_source_record_idx on public.employee_field_observations(source_record_id);
+create index if not exists employee_insurance_records_account_idx on public.employee_insurance_records(account_code);
+create index if not exists employee_insurance_records_employee_account_idx on public.employee_insurance_records(employee_account_id);
+create index if not exists employee_notes_employee_account_idx on public.employee_notes(employee_account_id);
+create index if not exists employee_notes_employee_idx on public.employee_notes(employee_id);
+create index if not exists employee_notes_source_record_idx on public.employee_notes(source_record_id);
+create index if not exists employee_requests_employee_account_idx on public.employee_requests(employee_account_id);
+create index if not exists employee_requests_employee_idx on public.employee_requests(employee_id);
+create index if not exists employee_requests_source_record_idx on public.employee_requests(source_record_id);
+create index if not exists employee_resignations_employee_account_idx on public.employee_resignations(employee_account_id);
+create index if not exists employee_resignations_employee_idx on public.employee_resignations(employee_id);
+create index if not exists employee_resignations_source_record_idx on public.employee_resignations(source_record_id);
+create index if not exists import_rows_resolved_employee_idx on public.import_rows(resolved_employee_id);
+create index if not exists insurance_form_movements_employee_account_idx on public.insurance_form_movements(employee_account_id);
+create index if not exists insurance_form_movements_source_record_idx on public.insurance_form_movements(source_record_id);
+create index if not exists insurance_invoice_entries_account_idx on public.insurance_invoice_entries(account_code);
+create index if not exists insurance_invoice_entries_employee_account_idx on public.insurance_invoice_entries(employee_account_id);
+create index if not exists insurance_invoice_entries_employee_idx on public.insurance_invoice_entries(employee_id);
+create index if not exists medical_records_employee_account_idx on public.medical_records(employee_account_id);
+create index if not exists medical_records_employee_idx on public.medical_records(employee_id);
+create index if not exists medical_records_source_record_idx on public.medical_records(source_record_id);
+create index if not exists payroll_entries_account_idx on public.payroll_entries(account_code);
+create index if not exists payroll_entries_employee_account_idx on public.payroll_entries(employee_account_id);
+create index if not exists source_records_account_idx on public.source_records(account_code);
+create index if not exists source_records_import_batch_idx on public.source_records(import_batch_id);
+create index if not exists source_records_source_definition_idx on public.source_records(source_definition_id);
+
 -- Defense in depth: no direct browser-role table access. Server-only service role is required.
 do $$
 declare t record;
