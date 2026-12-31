@@ -55,7 +55,7 @@
 - GitHub Actions run `52968858587` completed successfully: all 8/8 isolated rebuild checks passed.
 - A full `npx tsc --noEmit --pretty false` check passed in run `52969993781` after normalizing nullable PostgREST list results and matching JSON input shapes to the generated database contract.
 - Targeted ESLint for rebuild APIs, pages, domain modules, and rebuild checks also passed in run `52969993781` after removing a synchronous state update from the import review effect.
-- A full Next.js build check is running as run `52970165374`; no Vercel build of the latest branch head has been verified because of the Vercel build-rate limit.
+- The first full Next.js build (run `52970165374`) exposed a legacy smart-import route that initialized Supabase at module load and failed without CI environment variables. Its client is now initialized inside the request handler; the full build is being rerun in run `52970456102`. No Vercel build of the latest branch head has been verified because of the Vercel build-rate limit.
 
 ## Remaining high-risk legacy areas
 - `middleware.ts` redirects `/` and `/login` to `/lookup`; the legacy login page/API/auth helpers still need a caller-by-caller audit.
