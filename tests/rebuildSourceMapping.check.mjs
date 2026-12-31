@@ -3,6 +3,15 @@ import { SOURCE_REGISTRY, getSourceDefinition, listEnabledSources, canCreateEmpl
 import { mapHeaders, normalizeHeader } from '../lib/rebuild/headerMapping.ts';
 
 assert.equal(SOURCE_REGISTRY.length, 27);
+for (const source of listEnabledSources()) {
+  assert.ok(source.fields.length > 0, `enabled source ${source.id} must define fields`);
+  const keys = source.fields.map((field) => field.key);
+  assert.equal(new Set(keys).size, keys.length, `source ${source.id} has duplicate field keys`);
+  for (const field of source.fields) {
+    assert.ok(field.aliases.includes(field.label), `field ${source.id}.${field.key} must include its label alias`);
+    assert.ok(field.aliases.every((alias) => typeof alias === 'string' && alias.trim().length > 0));
+  }
+}
 const persistedRegistry = SOURCE_REGISTRY.map((source) => ({
   id: source.id,
   company_code: source.company,
