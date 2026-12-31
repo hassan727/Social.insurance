@@ -25,6 +25,7 @@ export default function ImportPreviewWorkspace() {
   const [fileSha256, setFileSha256] = useState('');
   const [periodMonth, setPeriodMonth] = useState('');
   const [saveMessage, setSaveMessage] = useState('');
+  const [savedBatchId, setSavedBatchId] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -64,6 +65,8 @@ export default function ImportPreviewWorkspace() {
       const hash = Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, '0')).join('');
       setFileSha256(hash);
       setSaveMessage('');
+      setSavedBatchId('');
+      setPeriodMonth('');
       const parsed = parseWorkbook(file.name, bytes);
       if (!parsed.sheets.length) throw new Error('الملف لا يحتوي على أوراق قابلة للقراءة.');
       setWorkbook(parsed);
@@ -118,8 +121,10 @@ export default function ImportPreviewWorkspace() {
       if (!response.ok || !result.ok) {
         setSaveMessage(result.error || 'تعذر حفظ المعاينة.');
       } else if (result.data.duplicate) {
+        setSavedBatchId(result.data.batchId);
         setSaveMessage('الملف محفوظ من قبل بنفس البصمة. رقم الدفعة: ' + result.data.batchId);
       } else {
+        setSavedBatchId(result.data.batchId);
         setSaveMessage('تم حفظ ' + result.data.insertedRows + ' صف في دفعة معاينة غير معتمدة. رقم الدفعة: ' + result.data.batchId);
       }
     } catch {
@@ -136,6 +141,7 @@ export default function ImportPreviewWorkspace() {
     setFileSha256('');
     setPeriodMonth('');
     setSaveMessage('');
+    setSavedBatchId('');
     setError('');
   }
 
@@ -167,7 +173,7 @@ export default function ImportPreviewWorkspace() {
             <span>نوع المصدر</span>
             <select
               value={selectedSourceId}
-              onChange={(event) => { setSelectedSourceId(event.target.value); setManualHeaderRow(''); setSaveMessage(''); setPeriodMonth(''); }}
+              onChange={(event) => { setSelectedSourceId(event.target.value); setManualHeaderRow(''); setSaveMessage(''); setSavedBatchId(''); setPeriodMonth(''); }}
               className="rounded-xl border border-white/10 bg-slate-950 p-3 text-sm text-white"
             >
               {SOURCES.map((item) => (
@@ -183,7 +189,7 @@ export default function ImportPreviewWorkspace() {
             <span>الورقة داخل الملف</span>
             <select
               value={selectedSheet}
-              onChange={(event) => { setSelectedSheet(event.target.value); setManualHeaderRow(''); setSaveMessage(''); }}
+              onChange={(event) => { setSelectedSheet(event.target.value); setManualHeaderRow(''); setSaveMessage(''); setSavedBatchId(''); }}
               disabled={!workbook}
               className="rounded-xl border border-white/10 bg-slate-950 p-3 text-sm text-white disabled:opacity-40"
             >
@@ -357,6 +363,7 @@ export default function ImportPreviewWorkspace() {
                     {saving ? 'جاري حفظ المعاينة...' : 'حفظ الصفوف كدفعة معاينة'}
                   </button>
                   {saveMessage && <p role="status" className="w-full text-sm text-emerald-200">{saveMessage}</p>}
+                  {savedBatchId && <a href={'/rebuild/import-batches/' + savedBatchId} className="w-full text-sm font-bold text-indigo-300 underline">فتح صفحة مراجعة الدفعة</a>}
                 </section>
               </>
             )}
