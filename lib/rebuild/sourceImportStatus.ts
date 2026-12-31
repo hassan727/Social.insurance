@@ -1,4 +1,5 @@
 import { getRebuildSupabaseClient } from './supabaseServer.ts';
+import { summarizeSourceBatchHistory, type ImportBatchHistoryRow } from './sourceBatchHistory.ts';
 
 export interface SourceImportStatus {
   id: string;
@@ -20,11 +21,18 @@ export interface SourceImportStatus {
     rejectedRows: number;
     createdAt: string;
     completedAt: string | null;
+    samePeriodVersionCount: number;
+    previousVersion: null | {
+      fileName: string;
+      createdAt: string;
+      status: string;
+      fileSha256: string | null;
+    };
   };
 }
 
 /**
- * Returns catalogue metadata and the actual persisted import-batch history.
+ * Returns catalogue metadata and persisted import-batch history.
  * A saved preview is deliberately not described as an approved data import.
  */
 export async function getSourceImportStatus(): Promise<SourceImportStatus[]> {
@@ -35,7 +43,7 @@ export async function getSourceImportStatus(): Promise<SourceImportStatus[]> {
       .order('company_code')
       .order('tab_name'),
     supabase.from('import_batches')
-      .select('source_definition_id,file_name,period_start,status,total_rows,ready_rows,review_rows,rejected_rows,created_at,completed_at')
+      .select('id,source_definition_id,file_name,file_sha256,period_start,status,total_rows,ready_rows,review_rows,rejected_rows,created_at,completed_at')
       .order('created_at', { ascending: false })
       .limit(5000),
   ]);
@@ -43,16 +51,16 @@ export async function getSourceImportStatus(): Promise<SourceImportStatus[]> {
   if (sourceResult.error) throw sourceResult.error;
   if (batchResult.error) throw batchResult.error;
 
-  const batchesBySource = new Map<string, typeof batchResult.data>();
-  for (const batch of batchResult.data ?? []) {
+  const batchesBySource = new Map<string, ImportBatchHistoryRow[]>();
+  for (const batch of (batchResult.data ?? []) as ImportBatchHistoryRow[]) {
     const history = batchesBySource.get(batch.source_definition_id) ?? [];
     history.push(batch);
     batchesBySource.set(batch.source_definition_id, history);
   }
 
   return (sourceResult.data ?? []).map((source) => {
-    const history = batchesBySource.get(source.id) ?? [];
-    const latest = history[0];
+    const history = summarizeSourceBatchHistory(batchesBySource.get(source.id) ?? []);
+    const latest = history.latest;
     return {
       id: source.id,
       companyCode: source.company_code,
@@ -62,7 +70,7 @@ export async function getSourceImportStatus(): Promise<SourceImportStatus[]> {
       authority: source.authority,
       enabled: source.is_enabled,
       description: source.description,
-      importCount: history.length,
+      importCount: history.importCount,
       latestBatch: latest ? {
         fileName: latest.file_name,
         periodStart: latest.period_start,
@@ -73,6 +81,13 @@ export async function getSourceImportStatus(): Promise<SourceImportStatus[]> {
         rejectedRows: latest.rejected_rows,
         createdAt: latest.created_at,
         completedAt: latest.completed_at,
+        samePeriodVersionCount: history.samePeriodVersionCount,
+        previousVersion: history.previousSamePeriod ? {
+          fileName: history.previousSamePeriod.file_name,
+          createdAt: history.previousSamePeriod.created_at,
+          status: history.previousSamePeriod.status,
+          fileSha256: history.previousSamePeriod.file_sha256,
+        } : null,
       } : null,
     };
   });
