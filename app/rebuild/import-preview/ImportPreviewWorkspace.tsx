@@ -14,12 +14,24 @@ const SOURCES = listEnabledSources();
 const labels: Record<string, string> = {
   EG: 'غاز مصر',
   MG: 'مودرن جاس',
-  BANK: 'البنك',
+  BANK: 'البنك المشترك',
+};
+
+const accountLabels: Record<string, string> = {
+  EG: 'شركة غاز مصر',
+  MG: 'شركة مودرن جاس',
+  GASCO: 'GASCO',
+  DMC: 'DMC',
+  UNK: 'مجهول الحساب',
+  INT: 'عمليات داخل المؤسسة',
+  D05: 'عمالة الـ5%',
+  BANK: 'مصدر البنك المشترك',
 };
 
 export default function ImportPreviewWorkspace({ readOnly }: { readOnly: boolean }) {
   const [workbook, setWorkbook] = useState<ParsedWorkbook | null>(null);
   const [selectedSheet, setSelectedSheet] = useState('');
+  const [selectedAccountCode, setSelectedAccountCode] = useState('EG');
   const [selectedSourceId, setSelectedSourceId] = useState('eg.database');
   const [manualHeaderRow, setManualHeaderRow] = useState('');
   const [fileSha256, setFileSha256] = useState('');
@@ -30,6 +42,7 @@ export default function ImportPreviewWorkspace({ readOnly }: { readOnly: boolean
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  const accountSources = SOURCES.filter((item) => item.company === selectedAccountCode);
   const source = getSourceDefinition(selectedSourceId);
   const sheet = workbook?.sheets.find((item) => item.name === selectedSheet) ?? null;
 
@@ -156,7 +169,7 @@ export default function ImportPreviewWorkspace({ readOnly }: { readOnly: boolean
           </p>
         </header>
 
-        <section className="grid gap-4 rounded-2xl border border-white/10 bg-slate-900/70 p-4 md:grid-cols-2 xl:grid-cols-5">
+        <section className="grid gap-4 rounded-2xl border border-white/10 bg-slate-900/70 p-4 md:grid-cols-2 xl:grid-cols-6">
           <label className="flex flex-col gap-2 text-sm font-bold">
             <span>ملف Excel أو CSV</span>
             <input
@@ -170,19 +183,46 @@ export default function ImportPreviewWorkspace({ readOnly }: { readOnly: boolean
           </label>
 
           <label className="flex flex-col gap-2 text-sm font-bold">
+            <span>الحساب أولًا</span>
+            <select
+              value={selectedAccountCode}
+              onChange={(event) => {
+                const nextCode = event.target.value;
+                const nextSources = SOURCES.filter((item) => item.company === nextCode);
+                setSelectedAccountCode(nextCode);
+                setSelectedSourceId(nextSources[0]?.id ?? '');
+                setSelectedSheet('');
+                setManualHeaderRow('');
+                setSaveMessage('');
+                setSavedBatchId('');
+                setPeriodMonth('');
+              }}
+              className="rounded-xl border border-white/10 bg-slate-950 p-3 text-sm text-white"
+            >
+              {Object.entries(accountLabels).map(([code, label]) => (
+                <option key={code} value={code}>{label}</option>
+              ))}
+            </select>
+            <span className="text-xs font-normal text-slate-500">اختيار الحساب يحدد المصادر المسموح بها لهذا الحساب.</span>
+          </label>
+
+          <label className="flex flex-col gap-2 text-sm font-bold">
             <span>نوع المصدر</span>
             <select
               value={selectedSourceId}
+              disabled={accountSources.length === 0}
               onChange={(event) => { setSelectedSourceId(event.target.value); setManualHeaderRow(''); setSaveMessage(''); setSavedBatchId(''); setPeriodMonth(''); }}
-              className="rounded-xl border border-white/10 bg-slate-950 p-3 text-sm text-white"
+              className="rounded-xl border border-white/10 bg-slate-950 p-3 text-sm text-white disabled:opacity-40"
             >
-              {SOURCES.map((item) => (
+              {accountSources.length === 0 && <option value="">لا توجد مصادر مهيأة لهذا الحساب</option>}
+              {accountSources.map((item) => (
                 <option key={item.id} value={item.id}>
                   {labels[item.company]} — {item.tab} ({item.id})
                 </option>
               ))}
             </select>
             {source && <span className="text-xs font-normal text-slate-500">{source.description}</span>}
+            {accountSources.length === 0 && <span className="text-xs font-normal text-amber-300">لا يمكن استيراد هذا الحساب قبل تعريف مصادره واعتماد خرائط أعمدته.</span>}
           </label>
 
           <label className="flex flex-col gap-2 text-sm font-bold">
