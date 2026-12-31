@@ -74,3 +74,28 @@
 - The custom project domain `social-insurance-three.vercel.app` is excluded by that protection setting. Do not assume it is private.
 - A Git-triggered preview for branch `rebuild-from-scratch` was created automatically by the Vercel Git integration; the observed deployment was `QUEUED` at audit time, with a branch-specific deployment alias. No production promotion was requested or performed.
 - Do not promote this branch to the unprotected custom domain. The database design remains unapplied until the data-access path and deployment protection are safe.
+
+## Database baseline applied
+- The canonical schema is stored at `supabase/schema.sql`. It was syntax-checked inside a transaction that was rolled back, then applied to project `cwahfoeehmlppifffapx`.
+- Verified 20 application tables exist in `public`; all 20 have RLS enabled.
+- Verified direct SELECT privilege counts: `anon = 0`, `authenticated = 0`, `service_role = 20`.
+- Seeded seven canonical company/special accounts and 26 source definitions.
+- Verified the excluded EG incoming-insurance tab is disabled, and the incomplete MG Social.insurance / Received tabs are disabled.
+- All 20 application tables are empty; a transaction-only smoke test verified employee/account/import-row/source-record/field-observation relationships and was rolled back.
+- Supabase migration history remains at zero. The schema was applied with direct SQL while iterating; a timestamped CLI-generated migration still needs to be created before treating this as a reproducible migration chain.
+- Supabase security advisor reports the expected INFO lint for RLS-enabled tables with no policies. This is intentional: direct browser-role table grants are revoked and only the server-side service role has table access.
+- Performance advisor no longer reports unindexed foreign keys after adding covering indexes. Remaining unused-index INFO findings are expected while all new tables are empty.
+
+## New server-side data path and screens
+- `types/rebuild-supabase.ts`: generated database types for the clean 20-table schema.
+- `lib/rebuild/supabaseServer.ts`: server-only typed Supabase client using the service-role credential; never import it into a client component.
+- `lib/rebuild/employeeSearch.ts` and `app/api/rebuild/employee-search/route.ts`: exact national-ID or account-scoped code search; profile query includes insurance, payroll, invoices, resignations, medical, bank, documents, requests, deductions, notes, contradictions, and approved current field observations.
+- `lib/rebuild/workActivity.ts`: derives work activity relative to the latest payroll month actually loaded for each account; raw Database status and Salary 8/9 are not treated as employment status.
+- `app/rebuild/search`: new employee search/profile screen.
+- `lib/rebuild/importBatchService.ts` and `app/api/rebuild/import-batches/route.ts`: idempotent staging of raw source rows in batches, requiring an explicit month for payroll/invoice files. It does not create employees or accepted source records.
+- `app/rebuild/import-preview`: local workbook preview with manual header selection and optional save of the preview rows as a non-approved batch. The workbook bytes are not uploaded.
+- The import batch API rejects disabled/excluded/incomplete sources and caps request payload size.
+
+## Build and test execution
+- Eight isolated rebuild checks are present and included by `npm test`; `prebuild` runs them before the Next.js build.
+- No test result has been reported as passed yet. The GitHub Actions workflow has not returned a run. Vercel preview builds are queued/starting; inspect their build events before treating the app build or tests as successful.
