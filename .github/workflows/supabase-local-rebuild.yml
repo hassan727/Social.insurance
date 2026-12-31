@@ -153,16 +153,74 @@ jobs:
             exit 1
           fi
           sql="
+          WITH expected_tables(name) AS (
+            VALUES
+              ('company_accounts'),('source_definitions'),('employees'),('employee_accounts'),
+              ('import_batches'),('import_rows'),('source_records'),('employee_field_observations'),
+              ('employee_contradictions'),('employee_documents'),('employee_resignations'),
+              ('payroll_entries'),('insurance_invoice_entries'),('employee_insurance_records'),
+              ('employee_bank_accounts'),('insurance_form_movements'),('medical_records'),
+              ('employee_requests'),('employee_deductions'),('employee_notes'),
+              ('crm_workflows'),('crm_work_items'),('crm_work_item_events'),
+              ('crm_operational_rules'),('crm_rule_findings')
+          ),
+          empty_data_tables(name) AS (
+            VALUES
+              ('employees'),('employee_accounts'),('import_batches'),('import_rows'),
+              ('source_records'),('employee_field_observations'),('employee_contradictions'),
+              ('employee_documents'),('employee_resignations'),('payroll_entries'),
+              ('insurance_invoice_entries'),('employee_insurance_records'),
+              ('employee_bank_accounts'),('insurance_form_movements'),('medical_records'),
+              ('employee_requests'),('employee_deductions'),('employee_notes')
+          )
           SELECT
             (SELECT count(*) FROM pg_tables WHERE schemaname = 'public') = 25
-            AND (SELECT count(*) FROM pg_tables t JOIN pg_class c ON c.relname = t.tablename JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public' WHERE t.schemaname = 'public' AND c.relrowsecurity) = 25
+            AND NOT EXISTS (
+              SELECT name FROM expected_tables
+              EXCEPT SELECT tablename FROM pg_tables WHERE schemaname = 'public'
+            )
+            AND NOT EXISTS (
+              SELECT tablename FROM pg_tables WHERE schemaname = 'public'
+              EXCEPT SELECT name FROM expected_tables
+            )
+            AND (SELECT count(*) FROM pg_tables t
+                 JOIN pg_class c ON c.relname = t.tablename
+                 JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
+                 WHERE t.schemaname = 'public' AND c.relrowsecurity) = 25
             AND (SELECT count(*) FROM public.company_accounts) = 7
             AND (SELECT count(*) FROM public.source_definitions) = 27
-            AND (SELECT count(*) FROM public.employees) = 0
-            AND (SELECT count(*) FROM public.import_batches) = 0
-            AND (SELECT count(*) FROM public.import_rows) = 0
+            AND (SELECT count(*) FROM empty_data_tables e
+                 CROSS JOIN LATERAL (SELECT count(*) AS row_count
+                   FROM information_schema.tables it
+                   WHERE it.table_schema = 'public' AND it.table_name = e.name) t
+                 WHERE t.row_count <> 1) = 0
+            AND (SELECT sum(row_count) FROM (
+                 SELECT count(*) AS row_count FROM public.employees
+                 UNION ALL SELECT count(*) FROM public.employee_accounts
+                 UNION ALL SELECT count(*) FROM public.import_batches
+                 UNION ALL SELECT count(*) FROM public.import_rows
+                 UNION ALL SELECT count(*) FROM public.source_records
+                 UNION ALL SELECT count(*) FROM public.employee_field_observations
+                 UNION ALL SELECT count(*) FROM public.employee_contradictions
+                 UNION ALL SELECT count(*) FROM public.employee_documents
+                 UNION ALL SELECT count(*) FROM public.employee_resignations
+                 UNION ALL SELECT count(*) FROM public.payroll_entries
+                 UNION ALL SELECT count(*) FROM public.insurance_invoice_entries
+                 UNION ALL SELECT count(*) FROM public.employee_insurance_records
+                 UNION ALL SELECT count(*) FROM public.employee_bank_accounts
+                 UNION ALL SELECT count(*) FROM public.insurance_form_movements
+                 UNION ALL SELECT count(*) FROM public.medical_records
+                 UNION ALL SELECT count(*) FROM public.employee_requests
+                 UNION ALL SELECT count(*) FROM public.employee_deductions
+                 UNION ALL SELECT count(*) FROM public.employee_notes
+            ) empty_rows) = 0
             AND (SELECT count(*) FROM public.crm_workflows) = 2
-            AND (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname IN ('crm_create_work_item','crm_transition_work_item','crm_publish_workflow_version')) = 3;
+            AND (SELECT count(DISTINCT p.proname) FROM pg_proc p
+                 JOIN pg_namespace n ON n.oid = p.pronamespace
+                 WHERE n.nspname = 'public'
+                 AND p.proname IN ('crm_create_work_item','crm_transition_work_item','crm_publish_workflow_version')) = 3
+            AND EXISTS (SELECT 1 FROM pg_trigger
+                        WHERE tgname = 'crm_work_item_events_immutable' AND NOT tgisinternal);
           "
           result="$(docker exec "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -Atc "$sql")"
           echo "Schema invariant result: $result"
