@@ -7,5 +7,6 @@ export const metadata = {
 
 export default async function ImportBatchReviewPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return <ImportBatchReview batchId={id} />;
+  const readOnly = process.env.VERCEL_ENV === 'preview' || process.env.PREVIEW_READ_ONLY === '1';
+  return <ImportBatchReview batchId={id} readOnly={readOnly} />;
 }
