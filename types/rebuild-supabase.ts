@@ -1627,6 +1627,21 @@ export type Database = {
           work_item_id: string
         }[]
       }
+      crm_publish_workflow_version: {
+        Args: {
+          p_actor_label: string
+          p_definition: Json
+          p_kind: string
+          p_title: string
+          p_workflow_id: string
+        }
+        Returns: {
+          is_active: boolean
+          kind: string
+          version: number
+          workflow_id: string
+        }[]
+      }
       crm_transition_work_item: {
         Args: {
           p_actor_label: string
