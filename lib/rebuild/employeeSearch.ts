@@ -136,14 +136,15 @@ async function buildProfile(employeeId: string): Promise<EmployeeSearchResult | 
   const accountNames = new Map<string, string>();
   const latestAvailableByAccount: Record<string, string | null> = {};
   if (codes.length) {
-    const [namesResult, ...latestResults] = await Promise.all([
+    const latestPeriodQueries = codes.map((accountCode) => supabase.from('payroll_entries')
+      .select('payroll_month')
+      .eq('account_code', accountCode)
+      .order('payroll_month', { ascending: false })
+      .limit(1)
+      .maybeSingle());
+    const [namesResult, latestResults] = await Promise.all([
       supabase.from('company_accounts').select('code,name').in('code', codes),
-      ...codes.map((accountCode) => supabase.from('payroll_entries')
-        .select('payroll_month')
-        .eq('account_code', accountCode)
-        .order('payroll_month', { ascending: false })
-        .limit(1)
-        .maybeSingle()),
+      Promise.all(latestPeriodQueries),
     ]);
     if (namesResult.error) throw namesResult.error;
     for (const item of namesResult.data) accountNames.set(item.code, item.name);
