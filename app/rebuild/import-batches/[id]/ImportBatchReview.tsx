@@ -49,7 +49,6 @@ export default function ImportBatchReview({ batchId, readOnly }: { batchId: stri
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
     fetch('/api/rebuild/import-batches/' + encodeURIComponent(batchId) + '?page=' + page, { cache: 'no-store' })
       .then(async (response) => {
         const result = await response.json();
@@ -79,6 +78,7 @@ export default function ImportBatchReview({ batchId, readOnly }: { batchId: stri
         '، مراجعة: ' + counts.review +
         '، صفوف مستبعدة من المطابقة: ' + counts.skipped
       );
+      setLoading(true);
       setRefreshKey((value) => value + 1);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'تعذر فحص الهوية.');
@@ -160,8 +160,8 @@ export default function ImportBatchReview({ batchId, readOnly }: { batchId: stri
                 </table>
               </div>
               <div className="mt-4 flex items-center justify-between">
-                <button type="button" onClick={() => setPage((value) => Math.max(1, value - 1))} disabled={page <= 1 || loading} className="rounded-lg border border-white/10 px-4 py-2 text-xs disabled:opacity-30">السابق</button>
-                <button type="button" onClick={() => setPage((value) => Math.min(totalPages, value + 1))} disabled={page >= totalPages || loading} className="rounded-lg border border-white/10 px-4 py-2 text-xs disabled:opacity-30">التالي</button>
+                <button type="button" onClick={() => { setLoading(true); setPage((value) => Math.max(1, value - 1)); }} disabled={page <= 1 || loading} className="rounded-lg border border-white/10 px-4 py-2 text-xs disabled:opacity-30">السابق</button>
+                <button type="button" onClick={() => { setLoading(true); setPage((value) => Math.min(totalPages, value + 1)); }} disabled={page >= totalPages || loading} className="rounded-lg border border-white/10 px-4 py-2 text-xs disabled:opacity-30">التالي</button>
               </div>
             </section>
           </>
