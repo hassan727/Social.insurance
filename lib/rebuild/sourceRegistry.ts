@@ -199,6 +199,11 @@ export function listEnabledSources(): SourceDefinition[] {
   return SOURCE_REGISTRY.filter((item) => item.enabled && item.authority !== 'excluded');
 }
 
+/** Returns only importable sources belonging to the account selected by the operator. */
+export function listEnabledSourcesForCompany(companyCode: string): SourceDefinition[] {
+  return listEnabledSources().filter((item) => item.company === companyCode);
+}
+
 
 export interface PersistedSourceDefinition {
   id: string;
