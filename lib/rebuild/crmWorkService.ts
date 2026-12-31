@@ -1,7 +1,7 @@
 import 'server-only';
 
 import type { Database } from '@/types/rebuild-supabase';
-import { rankWorkQueue, type WorkItem } from './crmEngine.ts';
+import { rankWorkQueue, validateWorkflowDefinition, type WorkItem, type WorkflowDefinition } from './crmEngine.ts';
 import { isReadOnlyRebuildEnvironment } from './runtimePolicy.ts';
 import { getRebuildSupabaseClient } from './supabaseServer.ts';
 
@@ -106,4 +106,46 @@ export async function listCrmWorkQueue(input: {
     .filter((row) => !terminalStatuses.get(row.workflow_id + ':' + row.workflow_version)?.has(row.status))
     .map(toDomainWorkItem);
   return rankWorkQueue(active, input.now ?? new Date().toISOString());
+}
+
+export async function listCrmWorkflows() {
+  const supabase = getRebuildSupabaseClient();
+  const { data, error } = await supabase.from('crm_workflows')
+    .select('*')
+    .eq('is_active', true)
+    .order('workflow_id')
+    .order('version', { ascending: false });
+  if (error) throw error;
+  return data;
+}
+
+export async function publishCrmWorkflow(input: {
+  workflowId: string;
+  kind: 'case' | 'task';
+  title: string;
+  definition: Omit<WorkflowDefinition, 'id' | 'version' | 'kind' | 'title'>;
+  actorLabel: string;
+}) {
+  if (isReadOnlyRebuildEnvironment()) throw new Error('CRM_PREVIEW_READ_ONLY');
+  const workflow: WorkflowDefinition = {
+    ...input.definition,
+    id: input.workflowId,
+    version: 1,
+    kind: input.kind,
+    title: input.title,
+  };
+  const errors = validateWorkflowDefinition(workflow);
+  if (errors.length) throw new Error('WORKFLOW_DEFINITION_INVALID:' + errors.join(','));
+  const supabase = getRebuildSupabaseClient();
+  const { data, error } = await supabase.rpc('crm_publish_workflow_version', {
+    p_workflow_id: input.workflowId,
+    p_kind: input.kind,
+    p_title: input.title,
+    p_definition: input.definition as unknown as Database['public']['Tables']['crm_workflows']['Insert']['definition'],
+    p_actor_label: input.actorLabel,
+  });
+  if (error) throw error;
+  const published = data?.[0];
+  if (!published) throw new Error('CRM_WORKFLOW_PUBLISH_EMPTY_RESULT');
+  return published;
 }
