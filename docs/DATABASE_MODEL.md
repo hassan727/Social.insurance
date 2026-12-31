@@ -71,9 +71,9 @@ The intended app has no in-app login. Supabase Data API must not grant anon or a
 This does not, by itself, protect public Next.js API routes that use the service role. Because the database contains national IDs, payroll, bank, and medical/document data, Vercel deployment must be restricted at the network/platform layer before employee data is exposed. Do not deploy a publicly accessible unprotected API. This is a deployment gate, not an application login feature.
 
 ## Deliberately not included yet
-- No database migration has been applied.
+- No timestamped Supabase CLI migration has been generated yet. The 20-table baseline in supabase/schema.sql was applied directly during schema iteration; migration history remains empty until the CLI-generated migration is committed.
 - No source sheet has been connected or modified.
-- No employee rows have been imported.
+- No employee rows have been imported. Only source/account catalog seed rows exist.
 - No current value is auto-selected from conflicting observations.
 - No S1/S6 form submission evidence is invented.
 - No complete Modern Gas insurance source is assumed.
