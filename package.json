@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "node --experimental-strip-types scripts/run-rebuild-tests.mjs",
+    "generate:source-field-schema": "node --experimental-strip-types scripts/generate-source-field-schema-sync.mjs",
     "prebuild": "npm test"
   },
   "dependencies": {
