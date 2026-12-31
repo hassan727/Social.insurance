@@ -1,0 +1,191 @@
+/**
+ * Canonical, read-only source catalogue for the rebuild.
+ * This file describes known source locations and their authority; it does not
+ * connect to Google Sheets, read files, or write to Supabase.
+ */
+
+export type SourceCompany = 'EG' | 'MG' | 'BANK';
+export type SourceKind =
+  | 'employee_master' | 'documents' | 'new_hires' | 'resignations'
+  | 'requests' | 'hr_letter' | 'insurance_current' | 'medical'
+  | 'bank_accounts' | 'deductions' | 'insurance_work' | 'contradictions'
+  | 'payroll' | 'insurance_invoice' | 'bank_master';
+
+export interface SourceField {
+  key: string;
+  label: string;
+  aliases: string[];
+  required?: boolean;
+}
+
+export interface SourceDefinition {
+  id: string;
+  company: SourceCompany;
+  spreadsheet: 'egypt_gas' | 'modern_gas' | 'bank';
+  tab: string;
+  kind: SourceKind;
+  enabled: boolean;
+  authority: 'primary' | 'supporting' | 'incomplete' | 'excluded';
+  description: string;
+  fields: SourceField[];
+}
+
+const f = (key: string, label: string, aliases: string[] = [], required = false): SourceField =>
+  ({ key, label, aliases: [label, ...aliases], required });
+
+const commonEmployee = [
+  f('employee_code', 'الكود', ['كود', 'كود الموظف', 'كود الأداء', 'رقم العامل']),
+  f('employee_name', 'الاسم', ['اسم الموظف', 'اسم العامل', 'اسم']),
+  f('national_id', 'الرقم القومي', ['القومي', 'رقم قومي', 'بطاقة الرقم القومي', 'id', 'national id']),
+];
+
+const employeeDatabaseFields = [
+  ...commonEmployee,
+  f('actual_job', 'الوظيفة', ['المهنة', 'الوظيفة الفعلية']),
+  f('region', 'المنطقة', ['القطاع']),
+  f('department', 'الإدارة', ['الادارة']),
+  f('work_start_date', 'تاريخ استلام العمل', ['تاريخ التعيين', 'تاريخ بدء العمل']),
+  f('address', 'العنوان', ['محل الإقامة']),
+  f('phone', 'الهاتف', ['رقم الهاتف', 'الموبايل', 'تليفون']),
+  f('work_status_raw', 'الحالة', ['حالة الموظف']),
+  f('notes', 'NOTE', ['ملاحظات', 'ملحوظة']),
+];
+
+const archiveFields = [
+  ...commonEmployee,
+  f('contract', 'العقد', ['صورة العقد']),
+  f('national_id_document', 'صورة بطاقة', ['البطاقة', 'صورة الرقم القومي']),
+  f('qualification', 'المؤهل', ['المؤهل الدراسي']),
+  f('military_status', 'الجيش', ['الموقف من التجنيد']),
+  f('birth_certificate', 'شهادة ميلاد', ['شهادة الميلاد']),
+  f('work_clearing', 'كعب عمل', ['كعب العمل']),
+  f('supply_status', 'حالة التوريد', ['حالة توريد الأوراق']),
+  f('supply_date', 'تاريخ التوريد', ['تاريخ تسليم الأوراق']),
+  f('criminal_record', 'فيش', ['الفيش']),
+  f('personal_photos', 'صور شخصية', ['صور']),
+  f('skill_measurement', 'قياس مهارة', ['قياس المهارة']),
+  f('scan', 'scan', ['سكان', 'مسح ضوئي']),
+];
+
+const resignationFields = [
+  ...commonEmployee,
+  f('resignation_date', 'تاريخ الاستقالة', ['تاريخ الخروج']),
+  f('last_work_day', 'آخر يوم عمل', ['اخر يوم عمل', 'تاريخ آخر يوم عمل']),
+  f('resignation_type', 'نوع الاستقالة', ['سبب الاستقالة']),
+  f('insurance_supply_type', 'نوع توريد التأمينات', ['نوع التوريد']),
+  f('insurance_supply_date', 'تاريخ التوريد'),
+  f('insurance_status_raw', 'الحالة التأمينية', ['حالة التأمين']),
+];
+
+const requestFields = [
+  ...commonEmployee,
+  f('request_type', 'الطلب', ['نوع الطلب']),
+  f('request_status', 'الحالة', ['حالة الطلب']),
+  f('request_date', 'التاريخ', ['تاريخ الطلب']),
+  f('received_by', 'المستلم', ['استلم بواسطة']),
+  f('notes', 'ملاحظات', ['NOTE', 'ملحوظات']),
+];
+
+const socialInsuranceFields = [
+  ...commonEmployee,
+  f('insurance_status', 'الحالة التأمينية', ['حالة تأمينية']),
+  f('insurance_number', 'الرقم التأميني', ['رقم التأمين', 'التأميني']),
+  f('insured_wage', 'الأجر التأميني', ['اجر تأميني']),
+  f('insured_job', 'الوظيفة في التأمينات', ['الوظيفة التأمينية', 'المهنة في التأمينات']),
+  f('insurance_start_date', 'تاريخ بداية الاشتراك', ['بداية الاشتراك', 'تاريخ الاشتراك']),
+  f('supply_method', 'طريقة التوريد', ['طريقة توريد التأمينات']),
+  f('crm', 'CRM'),
+  f('record_date', 'التاريخ', ['تاريخ التسجيل']),
+  f('notes', 'note', ['ملاحظات', 'NOTE']),
+];
+
+const medicalFields = [
+  f('employee_name', 'الاسم', ['اسم الموظف']),
+  f('national_id', 'القومي', ['الرقم القومي', 'رقم قومي']),
+  f('actual_job', 'الوظيفة', ['المهنة']),
+  f('department', 'الإدارة', ['الادارة']),
+  f('form_111', '111', ['نموذج 111', 'نموذج111']),
+  f('medical_card', 'بطاقة علاجية', ['الكارت العلاجي', 'كارت علاجي']),
+  f('received_date', 'تاريخ الاستلام'),
+  f('issue_date', 'تاريخ الإصدار', ['تاريخ الاصدار']),
+  f('renewal_1', 'التجديد الأول', ['التجديد الاول']),
+  f('renewal_2', 'التجديد التانى', ['التجديد الثاني', 'التجديد التاني']),
+  f('private_medical', 'برايفت ميديكال', ['private medical', 'ميديكال خاص']),
+  f('batch', 'الدفعه', ['الدفعة']),
+  f('sent_date', 'تاريخ الارسال', ['تاريخ الإرسال']),
+];
+
+const deductionFields = [
+  ...commonEmployee,
+  f('actual_job', 'الوظيفة', ['المهنة']),
+  f('department', 'الإدارة', ['الادارة']),
+  f('deduction_type', 'نوع الاستقطاع', ['الاستقطاع']),
+  f('amount', 'المبلغ', ['قيمة الاستقطاع']),
+  f('beneficiary', 'المستفيد'),
+];
+
+const hrLetterFields = [
+  ...commonEmployee,
+  f('insured_job', 'الوظيفة في التأمينات', ['الوظيفة التأمينية']),
+  f('insurance_start_date', 'تاريخ بداية الاشتراك', ['بداية الاشتراك']),
+  f('insured_wage', 'الأجر التأميني', ['اجر تأميني']),
+  f('last_month_wage', 'أجر آخر شهر', ['اجر اخر شهر']),
+  f('q1_average', 'Q1', ['متوسط Q1']),
+  f('q2_average', 'Q2', ['متوسط Q2']),
+  f('q3_average', 'Q3', ['متوسط Q3']),
+  f('q4_average', 'Q4', ['متوسط Q4']),
+];
+
+const bankFields = [
+  f('account_opening_date', 'account opening date', ['تاريخ فتح الحساب']),
+  f('customer_name_en', 'Customer name EN', ['customer name en']),
+  f('customer_name_ar', 'Customer name AR', ['customer name ar']),
+  f('iban', 'IBAN'),
+  f('rim', 'RIM'),
+  f('bank_account_number', 'Account number', ['رقم الحساب']),
+  f('national_id', 'id', ['الرقم القومي', 'national id']),
+  f('mobile', 'Mobile no', ['mobile number', 'رقم الهاتف']),
+  f('company_name', 'Company name', ['الشركة']),
+];
+
+const source = (
+  id: string, company: SourceCompany, spreadsheet: SourceDefinition['spreadsheet'],
+  tab: string, kind: SourceKind, authority: SourceDefinition['authority'],
+  description: string, fields: SourceField[], enabled = true,
+): SourceDefinition => ({ id, company, spreadsheet, tab, kind, authority, description, fields, enabled });
+
+export const SOURCE_REGISTRY: readonly SourceDefinition[] = [
+  source('eg.database', 'EG', 'egypt_gas', 'Database', 'employee_master', 'primary', 'السجل الأساسي لموظفي غاز مصر؛ مصدر بيانات الموظف التشغيلية.', employeeDatabaseFields),
+  source('eg.archives', 'EG', 'egypt_gas', 'Archives', 'documents', 'supporting', 'جرد مستندات؛ ليس قائمة موظفين مستقلة.', archiveFields),
+  source('eg.new', 'EG', 'egypt_gas', 'New', 'new_hires', 'supporting', 'بيانات الموظفين الجدد.', [...commonEmployee, f('insurance_number', 'التأميني', ['رقم التأمين']), f('phone', 'الهاتف'), f('actual_job', 'الوظيفة'), f('signature_date', 'تاريخ الإمضاء'), f('address', 'العنوان')]),
+  source('eg.res', 'EG', 'egypt_gas', 'RES.', 'resignations', 'supporting', 'سجلات الاستقالة وآخر يوم عمل؛ لا تحذف الموظف.', resignationFields),
+  source('eg.requests', 'EG', 'egypt_gas', 'Requests', 'requests', 'supporting', 'طلبات الموظفين وحالتها.', requestFields),
+  source('eg.hr-letter', 'EG', 'egypt_gas', 'HR Letter', 'hr_letter', 'supporting', 'بيانات خطاب الموارد البشرية؛ الوظيفة التأمينية منفصلة عن الفعلية.', hrLetterFields),
+  source('eg.social-insurance', 'EG', 'egypt_gas', 'Social.insurance', 'insurance_current', 'primary', 'المصدر المعتمد للحالة والوظيفة التأمينية والرقم التأميني.', socialInsuranceFields),
+  source('eg.medical', 'EG', 'egypt_gas', 'Medical', 'medical', 'supporting', 'بيانات 111 والبطاقة العلاجية والتغطية الطبية.', medicalFields),
+  source('eg.bank-accounts', 'EG', 'egypt_gas', 'Bank ACC.', 'bank_accounts', 'supporting', 'وسائل تحويل المرتب المسجلة للموظف.', [...commonEmployee, f('saib', 'SAIB'), f('cib', 'CIB'), f('adib', 'ADIB'), f('dopay', 'DOPAY'), f('bank_transfer', 'Bank Transfer')]),
+  source('eg.deductions', 'EG', 'egypt_gas', 'Deductions', 'deductions', 'supporting', 'الاستقطاعات والمستفيدون.', deductionFields),
+  source('eg.insurance-work', 'EG', 'egypt_gas', 'شغل تامينات', 'insurance_work', 'supporting', 'تفاصيل متابعة شغل التأمينات؛ لا تستبدل Social.insurance.', [...commonEmployee, f('insurance_status', 'الحالة التأمينية'), f('insurance_number', 'الرقم التأميني'), f('actual_job', 'الوظيفة'), f('insured_job', 'الوظيفة في التأمينات'), f('month_5', 'شهر5'), f('month_6', 'شهر6'), f('month_7', 'شهر7'), f('worked_months', 'عدد أشهر العمل'), f('gross_wage', 'الأجر الشامل'), f('insured_wage', 'الأجر التأميني'), f('notes', 'note', ['ملاحظات'])]),
+  source('eg.contradictions', 'EG', 'egypt_gas', 'شيت المنقاضات', 'contradictions', 'supporting', 'قائمة المناقضات والنواقص المطلوب استيفاؤها.', [...commonEmployee, f('actual_job', 'الوظيفة'), f('region', 'المنطقة'), f('actual_site', 'الموقع الفعلي'), f('work_start_date', 'تاريخ استلام العمل'), f('phone', 'الهاتف'), f('work_status_raw', 'الحالة'), f('notes', 'NOTE', ['ملاحظات'])]),
+  source('eg.incoming-insurance-excluded', 'EG', 'egypt_gas', 'ارقام وارد التامين', 'insurance_invoice', 'excluded', 'مستبعد بقرار 30-12-2026؛ لا يستخدم لأي حقل أو مطابقة.', [], false),
+
+  source('mg.database', 'MG', 'modern_gas', 'Database', 'employee_master', 'primary', 'السجل الأساسي لموظفي مودرن جاس؛ يتضمن الموقع وتاريخ الانقطاع.', [...commonEmployee, f('actual_job', 'الوظيفة'), f('region', 'المنطقة'), f('actual_site', 'الموقع الفعلي'), f('work_start_date', 'تاريخ استلام العمل'), f('interruption_date', 'تاريخ انقطاع'), f('phone', 'الهاتف'), f('work_status_raw', 'الحالة'), f('notes', 'NOTE', ['ملاحظات'])]),
+  source('mg.archives', 'MG', 'modern_gas', 'Archives', 'documents', 'supporting', 'جرد مستندات مودرن جاس، ويشمل بيانات النقابة والرخصة.', [...archiveFields, f('union_card', 'النقابة', ['كارنيه النقابة']), f('license', 'الرخصة'), f('form_111', '111', ['نموذج 111']), f('box_number', 'رقم البوكس')]),
+  source('mg.res', 'MG', 'modern_gas', 'RES.', 'resignations', 'supporting', 'سجلات الخروج والاستقالة؛ الوفاة تعامل كخروج في منطق س6.', resignationFields),
+  source('mg.social-insurance', 'MG', 'modern_gas', 'Social.insurance', 'insurance_current', 'incomplete', 'تاب غير مكتمل (صف بيانات واحد)؛ لا يعتمد كمصدر تأميني فعلي مكتمل.', socialInsuranceFields),
+  source('mg.requests', 'MG', 'modern_gas', 'Requests', 'requests', 'supporting', 'طلبات الموظفين وحالتها.', requestFields),
+  source('mg.medical', 'MG', 'modern_gas', 'Medical', 'medical', 'supporting', 'بيانات طبية إضافية تشمل موقع الموظف وكارنيه الزوجة.', [...medicalFields, f('actual_site', 'الموقع الفعلي'), f('wife_card', 'كارنيه الزوجة'), f('notes', 'ملاحظات')]),
+  source('mg.deductions', 'MG', 'modern_gas', 'Deductions', 'deductions', 'supporting', 'الاستقطاعات والمستفيدون.', deductionFields),
+  source('mg.hr-letter', 'MG', 'modern_gas', 'HR Letter', 'hr_letter', 'supporting', 'خطاب الموارد البشرية ومؤشرات الأجر.', hrLetterFields),
+  source('mg.received', 'MG', 'modern_gas', 'Received', 'documents', 'incomplete', 'هيدر فقط بلا بيانات؛ محفوظ في الكتالوج دون اعتباره مصدرًا محملًا.', [], false),
+
+  source('bank.adib', 'BANK', 'bank', 'adib', 'bank_master', 'supporting', 'بيانات الحساب البنكي؛ الرقم القومي مفتاح الربط عند توفره.', bankFields),
+] as const;
+
+export function getSourceDefinition(sourceId: string): SourceDefinition | undefined {
+  return SOURCE_REGISTRY.find((item) => item.id === sourceId);
+}
+
+export function listEnabledSources(): SourceDefinition[] {
+  return SOURCE_REGISTRY.filter((item) => item.enabled && item.authority !== 'excluded');
+}
