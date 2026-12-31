@@ -3,13 +3,11 @@
 import { useMemo, useState, type ChangeEvent } from 'react';
 import {
   getSourceDefinition,
-  listEnabledSources,
+  listEnabledSourcesForCompany,
 } from '@/lib/rebuild/sourceRegistry';
 import { parseWorkbook, type ParsedWorkbook } from '@/lib/rebuild/workbookParser';
 import { detectHeaderRow, stageSourceRows } from '@/lib/rebuild/staging';
 import { mapHeaders } from '@/lib/rebuild/headerMapping';
-
-const SOURCES = listEnabledSources();
 
 const labels: Record<string, string> = {
   EG: 'غاز مصر',
@@ -42,7 +40,7 @@ export default function ImportPreviewWorkspace({ readOnly }: { readOnly: boolean
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const accountSources = SOURCES.filter((item) => item.company === selectedAccountCode);
+  const accountSources = listEnabledSourcesForCompany(selectedAccountCode);
   const source = getSourceDefinition(selectedSourceId);
   const sheet = workbook?.sheets.find((item) => item.name === selectedSheet) ?? null;
 
@@ -188,7 +186,7 @@ export default function ImportPreviewWorkspace({ readOnly }: { readOnly: boolean
               value={selectedAccountCode}
               onChange={(event) => {
                 const nextCode = event.target.value;
-                const nextSources = SOURCES.filter((item) => item.company === nextCode);
+                const nextSources = listEnabledSourcesForCompany(nextCode);
                 setSelectedAccountCode(nextCode);
                 setSelectedSourceId(nextSources[0]?.id ?? '');
                 setSelectedSheet('');
