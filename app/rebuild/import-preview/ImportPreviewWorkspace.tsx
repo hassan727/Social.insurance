@@ -1,0 +1,266 @@
+'use client';
+
+import { useMemo, useState, type ChangeEvent } from 'react';
+import {
+  getSourceDefinition,
+  listEnabledSources,
+} from '@/lib/rebuild/sourceRegistry';
+import { parseWorkbook, type ParsedWorkbook } from '@/lib/rebuild/workbookParser';
+import { detectHeaderRow, stageSourceRows } from '@/lib/rebuild/staging';
+import { mapHeaders } from '@/lib/rebuild/headerMapping';
+
+const SOURCES = listEnabledSources();
+
+const labels: Record<string, string> = {
+  EG: 'غاز مصر',
+  MG: 'مودرن جاس',
+  BANK: 'البنك',
+};
+
+export default function ImportPreviewWorkspace() {
+  const [workbook, setWorkbook] = useState<ParsedWorkbook | null>(null);
+  const [selectedSheet, setSelectedSheet] = useState('');
+  const [selectedSourceId, setSelectedSourceId] = useState('eg.database');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const source = getSourceDefinition(selectedSourceId);
+  const sheet = workbook?.sheets.find((item) => item.name === selectedSheet) ?? null;
+
+  const preview = useMemo(() => {
+    if (!sheet || !source) return null;
+    const header = detectHeaderRow(sheet.rows, source);
+    if (header.status !== 'found' || header.headerRowIndex === null) {
+      return { header, mapping: null, staging: null };
+    }
+    const mapping = mapHeaders(sheet.rows[header.headerRowIndex], source);
+    const staging = stageSourceRows(sheet.rows, header.headerRowIndex, source);
+    return { header, mapping, staging };
+  }, [sheet, source]);
+
+  async function onFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setError('');
+    setLoading(true);
+    try {
+      const bytes = await file.arrayBuffer();
+      const parsed = parseWorkbook(file.name, bytes);
+      if (!parsed.sheets.length) throw new Error('الملف لا يحتوي على أوراق قابلة للقراءة.');
+      setWorkbook(parsed);
+      const preferred = parsed.sheets.find((item) => item.name === source?.tab);
+      setSelectedSheet((preferred ?? parsed.sheets[0]).name);
+    } catch (cause) {
+      setWorkbook(null);
+      setSelectedSheet('');
+      setError(cause instanceof Error ? cause.message : 'تعذر قراءة الملف.');
+    } finally {
+      setLoading(false);
+      event.target.value = '';
+    }
+  }
+
+  function clearFile() {
+    setWorkbook(null);
+    setSelectedSheet('');
+    setError('');
+  }
+
+  return (
+    <div dir="rtl" className="min-h-screen px-4 py-8 md:px-8" style={{ background: 'var(--ink-tone-2)', color: 'var(--text-on-dark)' }}>
+      <div className="mx-auto flex max-w-7xl flex-col gap-6">
+        <header className="flex flex-col gap-2">
+          <div className="text-xs font-bold tracking-widest text-indigo-300">REBUILD WORKSPACE / SOURCES</div>
+          <h1 className="text-2xl font-black md:text-3xl">معاينة ملفات المصادر</h1>
+          <p className="max-w-3xl text-sm leading-7 text-slate-400">
+            ارفع نسخة Excel أو CSV، واختر مصدرها والتاب المطلوب. الفحص هنا محلي داخل الصفحة فقط؛ لا يرفع الملف إلى الخادم ولا يكتب أي بيانات في قاعدة البيانات.
+          </p>
+        </header>
+
+        <section className="grid gap-4 rounded-2xl border border-white/10 bg-slate-900/70 p-4 md:grid-cols-3">
+          <label className="flex flex-col gap-2 text-sm font-bold">
+            <span>ملف Excel أو CSV</span>
+            <input
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              onChange={onFileChange}
+              disabled={loading}
+              className="block w-full rounded-xl border border-white/10 bg-slate-950 p-3 text-xs text-slate-300 file:ml-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:px-3 file:py-2 file:font-bold file:text-white"
+            />
+            <span className="text-xs font-normal text-slate-500">الحد الأقصى 25 ميجابايت. الأنواع المدعومة: XLSX / XLS / CSV.</span>
+          </label>
+
+          <label className="flex flex-col gap-2 text-sm font-bold">
+            <span>نوع المصدر</span>
+            <select
+              value={selectedSourceId}
+              onChange={(event) => setSelectedSourceId(event.target.value)}
+              className="rounded-xl border border-white/10 bg-slate-950 p-3 text-sm text-white"
+            >
+              {SOURCES.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {labels[item.company]} — {item.tab} ({item.id})
+                </option>
+              ))}
+            </select>
+            {source && <span className="text-xs font-normal text-slate-500">{source.description}</span>}
+          </label>
+
+          <label className="flex flex-col gap-2 text-sm font-bold">
+            <span>الورقة داخل الملف</span>
+            <select
+              value={selectedSheet}
+              onChange={(event) => setSelectedSheet(event.target.value)}
+              disabled={!workbook}
+              className="rounded-xl border border-white/10 bg-slate-950 p-3 text-sm text-white disabled:opacity-40"
+            >
+              {!workbook && <option value="">ارفع ملفًا أولًا</option>}
+              {workbook?.sheets.map((item) => (
+                <option key={item.name} value={item.name}>{item.name}</option>
+              ))}
+            </select>
+            {workbook && (
+              <span className="text-xs font-normal text-slate-500">
+                {workbook.fileName} — {workbook.sheets.length} ورقة — {workbook.totalRows.toLocaleString('en')} صف مقروء
+              </span>
+            )}
+          </label>
+        </section>
+
+        {loading && <div className="rounded-xl border border-indigo-400/20 bg-indigo-500/10 p-4 text-sm text-indigo-200">جاري قراءة الملف محليًا...</div>}
+        {error && <div role="alert" className="rounded-xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-200">{error}</div>}
+
+        {workbook && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-slate-900/60 px-4 py-3">
+            <div className="text-sm text-slate-300">
+              الملف الحالي: <span className="font-bold text-white">{workbook.fileName}</span>
+            </div>
+            <button type="button" onClick={clearFile} className="rounded-lg border border-white/10 px-3 py-2 text-xs font-bold text-slate-300 hover:bg-white/5">
+              إزالة الملف من المعاينة
+            </button>
+          </div>
+        )}
+
+        {preview && (
+          <>
+            <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Metric label="حالة اكتشاف العناوين" value={preview.header.status === 'found' ? 'تم العثور' : preview.header.status === 'ambiguous' ? 'أكثر من احتمال' : 'لم يتم العثور'} />
+              <Metric label="صف العناوين الأصلي" value={preview.header.headerRowIndex === null ? '—' : String(preview.header.headerRowIndex + 1)} />
+              <Metric label="درجة التطابق" value={String(preview.header.score)} />
+              <Metric label="أعمدة غير معروفة" value={String(preview.mapping?.unmapped.length ?? 0)} />
+            </section>
+
+            {preview.header.status === 'ambiguous' && (
+              <div className="rounded-xl border border-amber-400/20 bg-amber-500/10 p-4 text-sm text-amber-200">
+                فيه أكتر من صف مرشح ليكون صف العناوين. مش هنختار واحد تلقائيًا؛ لازم يتحدد يدويًا قبل الاستيراد.
+                <div className="mt-2 text-xs">{preview.header.alternatives.map((item) => 'صف ' + (item.rowIndex + 1) + ' (' + item.score + ' أعمدة)').join(' — ')}</div>
+              </div>
+            )}
+            {preview.header.status === 'not_found' && (
+              <div className="rounded-xl border border-rose-400/20 bg-rose-500/10 p-4 text-sm text-rose-200">
+                لم أجد صف عناوين فيه عدد كافٍ من الأعمدة المعروفة لهذا المصدر.
+              </div>
+            )}
+
+            {preview.mapping && preview.staging && (
+              <>
+                <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <Metric label="صفوف البيانات" value={preview.staging.rows.length.toLocaleString('en')} />
+                  <Metric label="مطابقة أعمدة سليمة" value={preview.staging.counts.ready.toLocaleString('en')} />
+                  <Metric label="تحتاج مراجعة أعمدة" value={preview.staging.counts.review.toLocaleString('en')} />
+                  <Metric label="فارغ / إجمالي" value={preview.staging.counts.blank + ' / ' + preview.staging.counts.totals} />
+                </section>
+
+                <section className="rounded-2xl border border-white/10 bg-slate-900/70 p-4">
+                  <h2 className="mb-3 text-base font-extrabold">نتيجة مطابقة العناوين</h2>
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[620px] text-right text-xs">
+                      <thead className="text-slate-400">
+                        <tr className="border-b border-white/10">
+                          <th className="p-3">العمود الأصلي</th>
+                          <th className="p-3">الحقل المقابل</th>
+                          <th className="p-3">النتيجة</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {preview.mapping.matches.map((item) => (
+                          <tr key={item.columnIndex + '-' + item.fieldKey} className="border-b border-white/5">
+                            <td className="p-3 font-bold text-white">{item.rawHeader || '—'}</td>
+                            <td className="p-3 font-mono text-indigo-200" dir="ltr">{item.fieldKey}</td>
+                            <td className="p-3 text-emerald-300">مطابق</td>
+                          </tr>
+                        ))}
+                        {preview.mapping.unmapped.map((item) => (
+                          <tr key={'unmapped-' + item.columnIndex} className="border-b border-white/5">
+                            <td className="p-3 font-bold text-white">{item.rawHeader || '(فارغ)'}</td>
+                            <td className="p-3 text-slate-500">—</td>
+                            <td className="p-3 text-amber-300">غير مربوط</td>
+                          </tr>
+                        ))}
+                        {preview.mapping.ambiguities.map((item) => (
+                          <tr key={'ambiguous-' + item.columnIndex} className="border-b border-white/5">
+                            <td className="p-3 font-bold text-white">{item.rawHeader}</td>
+                            <td className="p-3 font-mono text-amber-200" dir="ltr">{item.candidateFieldKeys.join(' / ')}</td>
+                            <td className="p-3 text-amber-300">ملتبس — مراجعة</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {(preview.mapping.duplicateFields.length > 0 || preview.mapping.missingRequired.length > 0) && (
+                    <div className="mt-4 space-y-1 text-xs text-rose-200">
+                      {preview.mapping.duplicateFields.map((item) => <p key={item.fieldKey}>عمود مكرر للحقل {item.fieldKey}: {item.columnIndexes.map((i) => i + 1).join('، ')}</p>)}
+                      {preview.mapping.missingRequired.map((key) => <p key={key}>عمود أساسي غير موجود: {key}</p>)}
+                    </div>
+                  )}
+                </section>
+
+                <section className="rounded-2xl border border-white/10 bg-slate-900/70 p-4">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-base font-extrabold">عينة من الصفوف الأصلية</h2>
+                    <span className="text-xs text-slate-500">عرض أول 20 صفًا فقط — لا يوجد استيراد أو حفظ</span>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[560px] text-right text-xs">
+                      <thead className="text-slate-400">
+                        <tr className="border-b border-white/10">
+                          <th className="p-3">رقم الصف</th>
+                          <th className="p-3">حالة الصف</th>
+                          <th className="p-3">عدد الحقول المطابقة</th>
+                          <th className="p-3">ملاحظات الفحص</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {preview.staging.rows.slice(0, 20).map((row) => (
+                          <tr key={row.sourceRowNumber} className="border-b border-white/5">
+                            <td className="p-3 font-mono text-white">{row.sourceRowNumber}</td>
+                            <td className="p-3">{row.status === 'ready' ? 'مطابقة أعمدة' : row.status === 'review' ? 'مراجعة' : row.status === 'blank' ? 'فارغ' : 'إجمالي'}</td>
+                            <td className="p-3">{Object.keys(row.values).length}</td>
+                            <td className="p-3 text-amber-200">{row.reasons.join('، ') || '—'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              </>
+            )}
+          </>
+        )}
+
+        <footer className="rounded-xl border border-amber-400/20 bg-amber-500/5 p-4 text-xs leading-6 text-amber-100/80">
+          <strong className="text-amber-200">تنبيه مهم:</strong> نجاح مطابقة العناوين لا يعني اعتماد هوية الموظف أو الموافقة على الاستيراد. الرقم القومي المفقود، وتعارض الأكواد، وتكرار الهوية تظل حالات مراجعة. الملف لا يغادر المتصفح في هذه المرحلة.
+        </footer>
+      </div>
+    </div>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl border border-white/10 bg-slate-900/70 p-4">
+      <div className="text-xs text-slate-400">{label}</div>
+      <div className="mt-2 text-xl font-black text-white">{value}</div>
+    </div>
+  );
+}
