@@ -209,6 +209,17 @@ export function isSourceSheetCompatible(source: Pick<SourceDefinition, 'spreadsh
   return source.spreadsheet === 'uploaded_files' || source.tab === sheetName;
 }
 
+/** Validates the selected account and worksheet against the registered source. */
+export function isSourceAssignmentCompatible(
+  source: { company: string; spreadsheet: string; tab: string },
+  selectedCompanyCode: string,
+  selectedSheetName: string,
+): boolean {
+  return Boolean(selectedSheetName.trim()) &&
+    source.company === selectedCompanyCode &&
+    (source.spreadsheet === 'uploaded_files' || source.tab === selectedSheetName);
+}
+
 
 export interface PersistedSourceDefinition {
   id: string;
