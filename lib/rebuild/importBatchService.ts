@@ -80,7 +80,8 @@ export async function saveImportBatch(input: SaveImportBatchInput): Promise<Save
     .maybeSingle();
 
   if (sourceResult.error) throw sourceResult.error;
-  if (!sourceResult.data || !sourceResult.data.is_enabled || sourceResult.data.authority === 'excluded') {
+  if (!sourceResult.data || !sourceResult.data.is_enabled ||
+      sourceResult.data.authority === 'excluded' || sourceResult.data.authority === 'incomplete') {
     throw new Error('SOURCE_NOT_IMPORTABLE');
   }
 
