@@ -26,4 +26,31 @@ assert.equal(resolveIdentity({ nationalId: '30101011234567' }, [eg, mg]).kind, '
 
 const duplicate = [eg, { ...eg, id: 'p-eg-duplicate' }];
 assert.equal(resolveIdentity({ nationalId: eg.nationalId }, duplicate).kind, 'review');
+
+const samePersonAcrossAccounts = resolveIdentity(
+  { nationalId: '29901011234567', accountId: 'MG', employeeCode: 'MG-1' },
+  [
+    { id: 'person-1', nationalId: '29901011234567', accountId: 'EG', employeeCode: 'EG-1' },
+    { id: 'person-1', nationalId: '29901011234567', accountId: 'MG', employeeCode: 'MG-1' },
+  ],
+);
+assert.equal(samePersonAcrossAccounts.kind, 'matched');
+
+const nidCodeConflict = resolveIdentity(
+  { nationalId: '29901011234567', accountId: 'EG', employeeCode: '100' },
+  [
+    { id: 'person-1', nationalId: '29901011234567', accountId: 'MG', employeeCode: '200' },
+    { id: 'person-2', nationalId: '30101011234567', accountId: 'EG', employeeCode: '100' },
+  ],
+);
+assert.equal(nidCodeConflict.kind, 'review');
+assert.equal(nidCodeConflict.reason, 'code_conflict');
+assert.deepEqual(nidCodeConflict.candidates.map((item) => item.id), ['person-1', 'person-2']);
+
+const samePersonCode = resolveIdentity(
+  { nationalId: '29901011234567', accountId: 'EG', employeeCode: '100' },
+  [{ id: 'person-1', nationalId: '29901011234567', accountId: 'EG', employeeCode: '100' }],
+);
+assert.equal(samePersonCode.kind, 'matched');
+
 console.log('PASS rebuild identity invariants');
