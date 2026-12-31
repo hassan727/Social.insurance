@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { SOURCE_REGISTRY, getSourceDefinition, listEnabledSources } from '../lib/rebuild/sourceRegistry.ts';
 import { mapHeaders, normalizeHeader } from '../lib/rebuild/headerMapping.ts';
 
-assert.equal(SOURCE_REGISTRY.length, 23);
+assert.equal(SOURCE_REGISTRY.length, 26);
 assert.equal(getSourceDefinition('eg.incoming-insurance-excluded')?.enabled, false);
 assert.equal(getSourceDefinition('eg.incoming-insurance-excluded')?.authority, 'excluded');
 assert.equal(getSourceDefinition('mg.social-insurance')?.authority, 'incomplete');
