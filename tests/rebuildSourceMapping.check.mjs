@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { SOURCE_REGISTRY, getSourceDefinition, listEnabledSources, canCreateEmployeeFromSource, getSourceRegistryDrift, listEnabledSourcesForCompany, isSourceSheetCompatible, isSourceAssignmentCompatible } from '../lib/rebuild/sourceRegistry.ts';
 import { mapHeaders, normalizeHeader } from '../lib/rebuild/headerMapping.ts';
+import { validateSourceAssignment } from '../lib/rebuild/sourceRegistry.ts';
 
 assert.equal(SOURCE_REGISTRY.length, 27);
 for (const source of listEnabledSources()) {
@@ -58,6 +59,36 @@ assert.equal(isSourceAssignmentCompatible(getSourceDefinition('eg.new'), 'MG', '
 assert.equal(isSourceAssignmentCompatible(getSourceDefinition('mg.new'), 'MG', 'Database'), false);
 assert.equal(isSourceAssignmentCompatible(getSourceDefinition('mg.monthly-payroll'), 'MG', 'Payroll January'), true);
 assert.equal(isSourceAssignmentCompatible(getSourceDefinition('mg.new'), 'MG', ''), false);
+const registeredEgNew = getSourceDefinition('eg.new');
+assert.ok(registeredEgNew);
+const persistedEgNew = {
+  id: registeredEgNew.id,
+  company_code: registeredEgNew.company,
+  spreadsheet_key: registeredEgNew.spreadsheet,
+  tab_name: registeredEgNew.tab,
+  source_kind: registeredEgNew.kind,
+  authority: registeredEgNew.authority,
+  is_enabled: registeredEgNew.enabled,
+};
+assert.equal(validateSourceAssignment(registeredEgNew, persistedEgNew, 'EG', 'New'), null);
+assert.equal(validateSourceAssignment(registeredEgNew, persistedEgNew, 'MG', 'New'), 'SOURCE_ACCOUNT_MISMATCH');
+assert.equal(validateSourceAssignment(registeredEgNew, persistedEgNew, 'EG', 'Archives'), 'SOURCE_TAB_MISMATCH');
+assert.equal(validateSourceAssignment(registeredEgNew, { ...persistedEgNew, tab_name: 'Archives' }, 'EG', 'New'), 'SOURCE_REGISTRY_DATABASE_DRIFT');
+assert.equal(validateSourceAssignment(registeredEgNew, { ...persistedEgNew, authority: 'excluded' }, 'EG', 'New'), 'SOURCE_REGISTRY_DATABASE_DRIFT');
+assert.equal(validateSourceAssignment(registeredEgNew, { ...persistedEgNew, is_enabled: false }, 'EG', 'New'), 'SOURCE_REGISTRY_DATABASE_DRIFT');
+const registeredPayroll = getSourceDefinition('mg.monthly-payroll');
+assert.ok(registeredPayroll);
+const persistedPayroll = {
+  id: registeredPayroll.id,
+  company_code: registeredPayroll.company,
+  spreadsheet_key: registeredPayroll.spreadsheet,
+  tab_name: registeredPayroll.tab,
+  source_kind: registeredPayroll.kind,
+  authority: registeredPayroll.authority,
+  is_enabled: registeredPayroll.enabled,
+};
+assert.equal(validateSourceAssignment(registeredPayroll, persistedPayroll, 'MG', 'Payroll December'), null);
+
 assert.equal(canCreateEmployeeFromSource(getSourceDefinition('mg.new')), true);
 assert.equal(canCreateEmployeeFromSource(getSourceDefinition('eg.archives')), false);
 assert.equal(canCreateEmployeeFromSource(getSourceDefinition('eg.monthly-payroll')), false);
