@@ -1,7 +1,7 @@
 import type { Database } from '@/types/rebuild-supabase';
-import { normalizeNationalId } from './identity';
-import { deriveAccountWorkActivity, type AccountWorkActivity } from './workActivity';
-import { getRebuildSupabaseClient } from './supabaseServer';
+import { normalizeNationalId } from './identity.ts';
+import { deriveAccountWorkActivity, type AccountWorkActivity } from './workActivity.ts';
+import { getRebuildSupabaseClient } from './supabaseServer.ts';
 
 type TableRow<T extends keyof Database['public']['Tables']> =
   Database['public']['Tables'][T]['Row'];
