@@ -1,5 +1,6 @@
 import type { Json } from '@/types/rebuild-supabase';
 import { getRebuildSupabaseClient } from './supabaseServer.ts';
+import { isSourceAssignmentCompatible } from './sourceRegistry.ts';
 
 export type StagedRowInput = {
   sourceRowNumber: number;
@@ -88,15 +89,18 @@ export async function saveImportBatch(input: SaveImportBatchInput): Promise<Save
     throw new Error('SOURCE_NOT_IMPORTABLE');
   }
 
+  if (!input.sheetName || input.sheetName.length > 120) {
+    throw new Error('INVALID_SOURCE_SHEET');
+  }
   if (sourceResult.data.company_code !== input.companyCode) {
     throw new Error('SOURCE_ACCOUNT_MISMATCH');
   }
-  if (sourceResult.data.spreadsheet_key !== 'uploaded_files' &&
-      sourceResult.data.tab_name !== input.sheetName) {
+  if (!isSourceAssignmentCompatible({
+    company: sourceResult.data.company_code,
+    spreadsheet: sourceResult.data.spreadsheet_key,
+    tab: sourceResult.data.tab_name,
+  }, input.companyCode, input.sheetName)) {
     throw new Error('SOURCE_TAB_MISMATCH');
-  }
-  if (!input.sheetName || input.sheetName.length > 120) {
-    throw new Error('INVALID_SOURCE_SHEET');
   }
 
   const isMonthly = sourceResult.data.source_kind === 'payroll' ||
