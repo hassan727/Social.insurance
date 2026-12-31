@@ -39,7 +39,7 @@ type BatchDetails = {
   rows: BatchRow[];
 };
 
-export default function ImportBatchReview({ batchId }: { batchId: string }) {
+export default function ImportBatchReview({ batchId, readOnly }: { batchId: string; readOnly: boolean }) {
   const [details, setDetails] = useState<BatchDetails | null>(null);
   const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -113,9 +113,10 @@ export default function ImportBatchReview({ batchId }: { batchId: string }) {
                 <div>تحتاج مراجعة: <b className="text-white">{details.batch.review_rows}</b></div>
                 {details.batch.period_start && <div>الفترة: <b className="text-white">{details.batch.period_start} إلى {details.batch.period_end}</b></div>}
               </div>
-              <button type="button" onClick={resolveIdentities} disabled={resolving} className="mt-5 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-extrabold text-white disabled:opacity-50">
-                {resolving ? 'جاري فحص الهوية...' : 'فحص وربط الهويات'}
+              <button type="button" onClick={resolveIdentities} disabled={readOnly || resolving} className="mt-5 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-extrabold text-white disabled:opacity-50">
+                {readOnly ? 'فحص الهوية متوقف في نسخة التجربة' : resolving ? 'جاري فحص الهوية...' : 'فحص وربط الهويات'}
               </button>
+              {readOnly && <p className="mt-3 text-xs text-amber-200">نسخة التجربة للقراءة فقط؛ لا يتم تشغيل عمليات فحص أو كتابة على قاعدة البيانات الحية.</p>}
             </section>
 
             <section className="rounded-2xl border border-white/10 bg-slate-900/70 p-4">
