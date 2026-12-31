@@ -1,7 +1,7 @@
 # Rebuild specification
 
 ## Product boundary
-The application is an internal employee/social-insurance workspace for the Arab Supply Corporation and its accounts. The first release has three primary areas: employee search, the employee profile, and source/import management. Reporting is built on the same profile and source records.
+The application is an operational CRM for employee/social-insurance work at the Arab Supply Corporation and its accounts. Employee search, the employee profile, and source/import management are entry points into operational workflows—not standalone read-only screens. The system must create traceable work from exceptions and business events, manage cases and next actions, preserve decisions, and provide configurable work queues. See `docs/CRM_OPERATING_MODEL.md` for the domain model and automation boundaries.
 
 No login, user-management, or role-management workflow is part of the product. Supabase is used as the database host only. The deployment is therefore an intentionally public application unless network-level protection is separately configured; no claim of private access is made.
 
@@ -64,13 +64,14 @@ The canonical accounts include EG, MG, GASCO, DMC, UNK, INT, and D05. Aliases ar
 
 ## Delivery order
 1. Audit the current code, schema, migrations, deployment settings, and existing tests.
-2. Freeze the canonical domain model and identity invariants.
+2. Freeze the canonical person/account/source model and identity invariants.
 3. Build source registry, header mapping, parsing, and import preview/staging.
-4. Build the identity resolution and review queue.
-5. Build employee profile and provenance display.
-6. Build business rules for activity/insurance axes and S1/S6.
-7. Build search, import management, and reports.
-8. Run unit, migration, integration, and end-to-end checks before promotion to master.
+4. Build identity resolution as an actionable review queue with explicit manual decisions.
+5. Add CRM case/task/activity primitives and configurable workflow definitions.
+6. Build the work center and employee operational workspace with provenance and next actions.
+7. Connect source-specific imports and explainable business rules to cases, facts, deadlines, and draft outputs.
+8. Build dynamic search, saved views, import management, and reports from operational records.
+9. Run unit, migration, integration, and end-to-end checks before promotion to master.
 
 ## Safety boundary
 Development work stays on `rebuild-from-scratch`. Do not delete production data, apply destructive migrations, expose service credentials, or promote to `master` without a reviewed change set and explicit approval.
