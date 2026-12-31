@@ -1,5 +1,12 @@
 # Baseline and rebuild audit — 2026-12-31
 
+## Current verification checkpoint
+- Current rebuild branch head: `5035c76260b643af8ea0fe3e2ff5c416a722ec79`.
+- `master` remains at `7535e55b2debc528107758f10e5367fe9980b99b`; no merge or production promotion has occurred.
+- GitHub Actions run `52969993781` passed: 8/8 rebuild checks, full `tsc --noEmit`, and targeted ESLint.
+- GitHub Actions run `52970165374` is the current full Next.js build verification; do not report it as passed until it completes.
+- Recent Vercel Git builds are blocked by the project's build-rate limit. No successful Vercel deployment of the current branch head is verified.
+
 ## Repository and branch
 - Repository: `hassan727/Social.insurance`.
 - Active development branch: `rebuild-from-scratch`.
@@ -46,8 +53,9 @@
 
 ## Test execution status
 - GitHub Actions run `52968858587` completed successfully: all 8/8 isolated rebuild checks passed.
-- A full `npx tsc --noEmit --pretty false` check was added to CI. The first run exposed nullable PostgREST list results and JSON input typing; the list handling has been corrected, and the remaining JSON shape correction is being rechecked in run `52969601317`.
-- Do not report the full type-check or Vercel build as passed until their current runs complete.
+- A full `npx tsc --noEmit --pretty false` check passed in run `52969993781` after normalizing nullable PostgREST list results and matching JSON input shapes to the generated database contract.
+- Targeted ESLint for rebuild APIs, pages, domain modules, and rebuild checks also passed in run `52969993781` after removing a synchronous state update from the import review effect.
+- A full Next.js build check is running as run `52970165374`; no Vercel build of the latest branch head has been verified because of the Vercel build-rate limit.
 
 ## Remaining high-risk legacy areas
 - `middleware.ts` redirects `/` and `/login` to `/lookup`; the legacy login page/API/auth helpers still need a caller-by-caller audit.
