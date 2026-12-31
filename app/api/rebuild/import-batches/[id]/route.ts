@@ -4,7 +4,7 @@ import { getImportBatchDetails } from '@/lib/rebuild/importBatchQuery';
 export const dynamic = 'force-dynamic';
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
   try {
