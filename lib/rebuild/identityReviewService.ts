@@ -1,6 +1,7 @@
 import type { Database } from '@/types/rebuild-supabase';
 import { normalizeNationalId, resolveIdentity, type IdentityRecord } from './identity.ts';
 import { getRebuildSupabaseClient } from './supabaseServer.ts';
+import { canCreateEmployeeFromSource } from './sourceRegistry.ts';
 
 type ImportRow = Database['public']['Tables']['import_rows']['Row'];
 
@@ -113,8 +114,7 @@ export async function resolveImportBatchIdentities(batchId: string): Promise<Res
     })),
   ];
 
-  const canCreatePerson = sourceResult.data.source_kind === 'employee_master' ||
-    sourceResult.data.source_kind === 'new_hires';
+  const canCreatePerson = canCreateEmployeeFromSource({ kind: sourceResult.data.source_kind as import('./sourceRegistry.ts').SourceKind });
 
   let matched = 0;
   let newPeople = 0;
