@@ -23,7 +23,7 @@ insert into public.company_accounts (code, name, category, aliases) values
 
 create table public.source_definitions (
   id text primary key,
-  company_code text not null references public.company_accounts(code),
+  company_code text not null,
   spreadsheet_key text not null,
   tab_name text not null,
   source_kind text not null,
