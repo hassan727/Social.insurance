@@ -79,4 +79,12 @@ assert.equal(unknownBankCompany.counts.readyExisting, 0);
 assert.equal(unknownBankCompany.counts.review, 1);
 assert.ok(unknownBankCompany.rows[0].reasons.includes('account:unknown_company'));
 
+const ambiguousBankHeader = createImportPreview([
+  ['id', 'Customer name AR', 'Company name', 'Company name'],
+  ['29901011234567', 'موظف موجود', 'شركة غاز مصر', 'شركة غاز مصر'],
+], bankSource, existing);
+assert.equal(ambiguousBankHeader.rows[0].finalStatus, 'review');
+assert.ok(ambiguousBankHeader.rows[0].reasons.includes('duplicate_source_columns'));
+assert.ok(!ambiguousBankHeader.rows[0].reasons.includes('account:unknown_company'));
+
 console.log('PASS rebuild import preview');
