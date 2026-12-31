@@ -34,6 +34,26 @@ export function normalizeAccountAlias(value: unknown): string {
     .replace(/[^\p{L}\p{N}]+/gu, '');
 }
 
+export type BankCompanyResolution =
+  | { kind: 'matched'; accountCode: AccountCode }
+  | { kind: 'review'; reason: 'unknown_company' | 'ambiguous_company'; rawValue: string };
+
+/** BANK/adib is shared: derive its employee account only from the explicit company column. */
+export function resolveBankCompany(value: unknown): BankCompanyResolution {
+  const resolution = resolveAccountAlias(value);
+  if (resolution.kind === 'matched') {
+    if (resolution.account.category !== 'company') {
+      return { kind: 'review', reason: 'unknown_company', rawValue: String(value ?? '').trim() };
+    }
+    return { kind: 'matched', accountCode: resolution.account.code };
+  }
+  return {
+    kind: 'review',
+    reason: resolution.kind === 'ambiguous' ? 'ambiguous_company' : 'unknown_company',
+    rawValue: resolution.rawValue,
+  };
+}
+
 export function resolveAccountAlias(value: unknown): AccountResolution {
   const rawValue = String(value ?? '').trim();
   const normalized = normalizeAccountAlias(rawValue);
