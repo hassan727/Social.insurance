@@ -27,7 +27,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
   const THEMED_ROUTES = [
     '/lookup', '/employee', '/employees', '/import', '/reports',
     '/report-builder', '/data-quality', '/conflict-review',
-    '/matching-review', '/smart-import', '/hr-letter', '/history',
+    '/matching-review', '/smart-import', '/hr-letter', '/history', '/rebuild',
   ];
   const isThemed = THEMED_ROUTES.some(
     (r) => pathname === r || (pathname?.startsWith(r + '/') ?? false)
