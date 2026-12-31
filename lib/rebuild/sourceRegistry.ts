@@ -231,6 +231,30 @@ export interface PersistedSourceDefinition {
   is_enabled: boolean;
 }
 
+/** Validates persisted source identity and the operator's account/tab assignment. */
+export function validateSourceAssignment(
+  registered: SourceDefinition,
+  persisted: PersistedSourceDefinition,
+  selectedCompanyCode: string,
+  selectedSheetName: string,
+): 'SOURCE_REGISTRY_DATABASE_DRIFT' | 'SOURCE_ACCOUNT_MISMATCH' | 'SOURCE_TAB_MISMATCH' | null {
+  if (
+    persisted.id !== registered.id ||
+    persisted.company_code !== registered.company ||
+    persisted.spreadsheet_key !== registered.spreadsheet ||
+    persisted.tab_name !== registered.tab ||
+    persisted.source_kind !== registered.kind ||
+    persisted.authority !== registered.authority ||
+    persisted.is_enabled !== registered.enabled
+  ) return 'SOURCE_REGISTRY_DATABASE_DRIFT';
+
+  if (registered.company !== selectedCompanyCode) return 'SOURCE_ACCOUNT_MISMATCH';
+  if (!isSourceAssignmentCompatible(registered, selectedCompanyCode, selectedSheetName)) {
+    return 'SOURCE_TAB_MISMATCH';
+  }
+  return null;
+}
+
 /** Detects metadata drift between the typed registry and persisted source catalogue. */
 export function getSourceRegistryDrift(
   persisted: readonly PersistedSourceDefinition[],
