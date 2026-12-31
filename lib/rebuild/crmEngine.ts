@@ -5,6 +5,7 @@ export interface WorkflowDefinition {
   id: string;
   version: number;
   kind: WorkItemKind;
+  title: string;
   initialStatus: string;
   statuses: readonly { key: string; label: string; terminal?: boolean }[];
   terminalStatuses: readonly string[];
@@ -105,6 +106,8 @@ export function createWorkItem(input: Omit<WorkItem, 'status' | 'workflowVersion
   actorLabel: string;
 }): { item: WorkItem; event: WorkItemEvent } {
   const actorLabel = requiredLabel(input.actorLabel, 'ACTOR_LABEL_REQUIRED');
+  const workflowErrors = validateWorkflowDefinition(input.workflow);
+  if (workflowErrors.length) throw new Error(workflowErrors[0]);
   if (input.kind !== input.workflow.kind) throw new Error('WORKFLOW_KIND_MISMATCH');
   if (!input.workflow.initialStatus) throw new Error('WORKFLOW_INITIAL_STATUS_REQUIRED');
   const now = new Date(validDate(input.now, 'now')).toISOString();
@@ -144,6 +147,8 @@ export function transitionWorkItem(input: {
   now: string;
 }): TransitionResult {
   const actorLabel = requiredLabel(input.actorLabel, 'ACTOR_LABEL_REQUIRED');
+  const workflowErrors = validateWorkflowDefinition(input.workflow);
+  if (workflowErrors.length) throw new Error(workflowErrors[0]);
   const reason = input.reason?.trim() ?? '';
   if (input.item.workflowId !== input.workflow.id ||
       input.item.workflowVersion !== input.workflow.version ||
