@@ -1,4 +1,5 @@
 import RebuildSearchWorkspace from './RebuildSearchWorkspace';
+import { isReadOnlyRebuildEnvironment } from '@/lib/rebuild/runtimePolicy';
 
 export const metadata = {
   title: 'بحث الموظفين | إعادة البناء',
@@ -6,5 +7,5 @@ export const metadata = {
 };
 
 export default function RebuildSearchPage() {
-  return <RebuildSearchWorkspace />;
+  return <RebuildSearchWorkspace readOnly={isReadOnlyRebuildEnvironment()} />;
 }
