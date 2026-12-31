@@ -111,6 +111,7 @@ export function transitionWorkItem(input: {
       input.item.kind !== input.workflow.kind) {
     throw new Error('WORKFLOW_VERSION_MISMATCH');
   }
+  if (input.workflow.terminalStatuses.includes(input.item.status)) throw new Error('WORKFLOW_ALREADY_TERMINAL');
   if (input.item.status === input.nextStatus) throw new Error('STATUS_UNCHANGED');
   const allowed = input.workflow.transitions[input.item.status] ?? [];
   if (!allowed.includes(input.nextStatus)) throw new Error('TRANSITION_NOT_ALLOWED');
