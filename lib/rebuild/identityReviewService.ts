@@ -1,5 +1,5 @@
 import type { Database } from '@/types/rebuild-supabase';
-import { normalizeEmployeeCode, normalizeNationalId, resolveIdentity, type IdentityRecord } from './identity';
+import { normalizeNationalId, resolveIdentity, type IdentityRecord } from './identity';
 import { getRebuildSupabaseClient } from './supabaseServer';
 
 type ImportRow = Database['public']['Tables']['import_rows']['Row'];
@@ -143,7 +143,7 @@ export async function resolveImportBatchIdentities(batchId: string): Promise<Res
       continue;
     }
 
-    if (row.row_status === 'review') {
+    if (row.row_status === 'review' && row.identity_status === 'pending') {
       review += 1;
       updates.push({
         id: row.id,
