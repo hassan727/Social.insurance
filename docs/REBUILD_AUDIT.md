@@ -66,3 +66,9 @@
 - The draft enables RLS and revokes direct table access from `anon` and `authenticated`, granting server-side `service_role` access only.
 - No SQL from the draft has been applied. A public Next.js API using service-role credentials would still be callable unless the Vercel deployment is protected at the platform/network layer. Employee data must not be exposed until that gate is addressed.
 - The SQL file is a draft, not a CLI-generated migration. It must be validated and converted into a migration using the Supabase CLI workflow before application.
+
+## Vercel access and preview status
+- Project `social-insurance` has Vercel SSO protection enabled for deployment URLs except custom domains.
+- The custom project domain `social-insurance-three.vercel.app` is excluded by that protection setting. Do not assume it is private.
+- A Git-triggered preview for branch `rebuild-from-scratch` was created automatically by the Vercel Git integration; the observed deployment was `QUEUED` at audit time, with a branch-specific deployment alias. No production promotion was requested or performed.
+- Do not promote this branch to the unprotected custom domain. The database design remains unapplied until the data-access path and deployment protection are safe.
