@@ -80,7 +80,6 @@ export function createImportPreview(
       reasons.push(identity.kind === 'new_person'
         ? 'identity:new_person_not_allowed_from_source'
         : 'identity:' + identity.reason);
-      counts.review += 1;
     }
 
     if (finalStatus === 'review') counts.review += 1;
