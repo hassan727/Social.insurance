@@ -39,8 +39,9 @@
 - `lib/rebuild/importPreview.ts`: combines header detection, row staging, and identity resolution into a dry-run preview; code-only rows remain in review.
 - `lib/rebuild/workbookParser.ts`: parses uploaded XLSX/XLS/CSV files in memory, preserving blank rows and original row/column offsets; no upload or database write.
 - `lib/rebuild/amounts.ts`: parses money conservatively, including Arabic digits/separators; ambiguous comma formats go to review instead of guessing.
+- `app/rebuild/import-preview`: a new local-only workbook inspection page. It selects source/sheet, detects or manually selects the header row, shows column mappings and sample row numbers, and never uploads or writes the file.
 - Tests: `tests/rebuildIdentity.check.mjs`, `tests/rebuildAccounts.check.mjs`, `tests/rebuildSourceMapping.check.mjs`, `tests/rebuildStaging.check.mjs`, `tests/rebuildImportPreview.check.mjs`, `tests/rebuildWorkbookParser.check.mjs`, and `tests/rebuildAmounts.check.mjs`.
-- `npm test` now points to the isolated rebuild test runner in `scripts/run-rebuild-tests.mjs`; old migration-specific scripts were removed from the package scripts because their migration files are no longer active.
+- `npm test` now points to the isolated rebuild test runner in `scripts/run-rebuild-tests.mjs`; `prebuild` runs those checks before each Next.js build. Old migration-specific scripts were removed from the package scripts because their migration files are no longer active.
 - Added `.github/workflows/rebuild-checks.yml` to install dependencies on Node 22 and run the isolated checks on rebuild-branch pushes.
 
 ## Test execution status
