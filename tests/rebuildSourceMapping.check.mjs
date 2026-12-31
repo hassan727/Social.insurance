@@ -6,6 +6,7 @@ assert.equal(SOURCE_REGISTRY.length, 26);
 assert.equal(getSourceDefinition('eg.incoming-insurance-excluded')?.enabled, false);
 assert.equal(getSourceDefinition('eg.incoming-insurance-excluded')?.authority, 'excluded');
 assert.equal(getSourceDefinition('mg.social-insurance')?.authority, 'incomplete');
+assert.equal(getSourceDefinition('mg.social-insurance')?.enabled, false);
 assert.equal(getSourceDefinition('eg.monthly-payroll')?.kind, 'payroll');
 assert.equal(getSourceDefinition('mg.monthly-payroll')?.kind, 'payroll');
 assert.equal(getSourceDefinition('eg.monthly-insurance-invoices')?.authority, 'supporting');
