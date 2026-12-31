@@ -36,7 +36,8 @@
 - `lib/rebuild/accounts.ts`: canonical account codes and exact aliases for EG, MG, GASCO, DMC, UNK, INT, and D05; unknown aliases remain unknown rather than being guessed.
 - `lib/rebuild/headerMapping.ts`: exact Arabic/English alias mapping; exposes unknown, ambiguous, and duplicate columns instead of guessing.
 - `lib/rebuild/staging.ts`: detects a candidate header row and stages rows with original row numbers and raw values; blank and totals rows are classified without writing to a database.
-- Tests: `tests/rebuildIdentity.check.mjs`, `tests/rebuildAccounts.check.mjs`, `tests/rebuildSourceMapping.check.mjs`, and `tests/rebuildStaging.check.mjs`.
+- `lib/rebuild/importPreview.ts`: combines header detection, row staging, and identity resolution into a dry-run preview; code-only rows remain in review.
+- Tests: `tests/rebuildIdentity.check.mjs`, `tests/rebuildAccounts.check.mjs`, `tests/rebuildSourceMapping.check.mjs`, `tests/rebuildStaging.check.mjs`, and `tests/rebuildImportPreview.check.mjs`.
 - `npm test` now points to the isolated rebuild test runner in `scripts/run-rebuild-tests.mjs`; old migration-specific scripts were removed from the package scripts because their migration files are no longer active.
 - Added `.github/workflows/rebuild-checks.yml` to install dependencies on Node 22 and run the isolated checks on rebuild-branch pushes.
 
@@ -58,3 +59,9 @@
 4. Add import parsing, validation, preview, approval, idempotency, and provenance persistence.
 5. Wire the new APIs and UI only after the domain and database contracts are stable.
 6. Run the isolated tests, typecheck, lint, and build in a real Node environment before any deployment.
+
+## Database design draft
+- Added `docs/DATABASE_MODEL.md` and `docs/sql/initial_schema_design.sql` as design-only artifacts. The SQL draft contains 17 application tables, seven account seeds, and 26 source definitions.
+- The draft enables RLS and revokes direct table access from `anon` and `authenticated`, granting server-side `service_role` access only.
+- No SQL from the draft has been applied. A public Next.js API using service-role credentials would still be callable unless the Vercel deployment is protected at the platform/network layer. Employee data must not be exposed until that gate is addressed.
+- The SQL file is a draft, not a CLI-generated migration. It must be validated and converted into a migration using the Supabase CLI workflow before application.
