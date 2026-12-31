@@ -34,9 +34,9 @@ const f = (key: string, label: string, aliases: string[] = [], required = false)
   ({ key, label, aliases: [label, ...aliases], required });
 
 const commonEmployee = [
-  f('employee_code', 'الكود', ['كود', 'كود الموظف', 'كود الأداء', 'رقم العامل'], true),
-  f('employee_name', 'الاسم', ['اسم الموظف', 'اسم العامل', 'اسم'], true),
-  f('national_id', 'الرقم القومي', ['القومي', 'رقم قومي', 'بطاقة الرقم القومي', 'id', 'national id'], true),
+  f('employee_code', 'الكود', ['كود', 'كود الموظف', 'كود الأداء', 'رقم العامل']),
+  f('employee_name', 'الاسم', ['اسم الموظف', 'اسم العامل', 'اسم']),
+  f('national_id', 'الرقم القومي', ['القومي', 'رقم قومي', 'بطاقة الرقم القومي', 'id', 'national id']),
 ];
 
 const employeeDatabaseFields = [
