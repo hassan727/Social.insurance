@@ -1,8 +1,27 @@
 import assert from 'node:assert/strict';
-import { SOURCE_REGISTRY, getSourceDefinition, listEnabledSources, canCreateEmployeeFromSource } from '../lib/rebuild/sourceRegistry.ts';
+import { SOURCE_REGISTRY, getSourceDefinition, listEnabledSources, canCreateEmployeeFromSource, getSourceRegistryDrift } from '../lib/rebuild/sourceRegistry.ts';
 import { mapHeaders, normalizeHeader } from '../lib/rebuild/headerMapping.ts';
 
 assert.equal(SOURCE_REGISTRY.length, 27);
+const persistedRegistry = SOURCE_REGISTRY.map((source) => ({
+  id: source.id,
+  company_code: source.company,
+  spreadsheet_key: source.spreadsheet,
+  tab_name: source.tab,
+  source_kind: source.kind,
+  authority: source.authority,
+  is_enabled: source.enabled,
+}));
+assert.deepEqual(getSourceRegistryDrift(persistedRegistry), []);
+assert.ok(getSourceRegistryDrift(persistedRegistry.filter((source) => source.id !== 'mg.new'))
+  .includes('missing_database_source:mg.new'));
+assert.ok(getSourceRegistryDrift(persistedRegistry.map((source) => source.id === 'mg.new'
+  ? { ...source, company_code: 'EG' }
+  : source)).includes('source_metadata_mismatch:mg.new:company_code'));
+assert.ok(getSourceRegistryDrift([...persistedRegistry, {
+  id: 'unexpected.source', company_code: 'MG', spreadsheet_key: 'modern_gas',
+  tab_name: 'Unexpected', source_kind: 'documents', authority: 'supporting', is_enabled: true,
+}]).includes('unregistered_database_source:unexpected.source'));
 assert.equal(getSourceDefinition('eg.incoming-insurance-excluded')?.enabled, false);
 assert.equal(getSourceDefinition('eg.incoming-insurance-excluded')?.authority, 'excluded');
 assert.equal(getSourceDefinition('mg.social-insurance')?.authority, 'incomplete');
