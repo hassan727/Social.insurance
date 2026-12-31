@@ -62,6 +62,13 @@ type Profile = {
   notes: Array<Record<string, unknown>>;
   openContradictions: Array<Record<string, unknown>>;
   currentFields: Array<Record<string, unknown>>;
+  workActivity: Array<{
+    accountCode: string;
+    status: 'active' | 'inactive' | 'unknown';
+    latestAvailableMonth: string | null;
+    employeePayrollMonth: string | null;
+    reason: string;
+  }>;
 };
 
 const accounts = [
@@ -178,6 +185,7 @@ export default function RebuildSearchWorkspace() {
             </section>
 
             <DataTable title="بيانات الشركة والعمل" empty="لا توجد حسابات شركات مرتبطة." columns={['الشركة', 'الكود', 'الوظيفة الفعلية', 'الإدارة', 'المنطقة', 'تاريخ استلام العمل', 'الحالة الخام']} rows={profile.accounts.map((item) => [item.account_name || item.account_code, item.employee_code, item.actual_job, item.department, item.region, item.work_start_date, item.raw_work_status])} />
+            <DataTable title="حالة العمل حسب آخر مرتبات مستوردة" empty="لا توجد فترات مرتبات محملة لهذه الشركات." columns={['الشركة', 'آخر شهر مرتبات محمل', 'آخر شهر ظهر فيه الموظف', 'حالة العمل']} rows={profile.workActivity.map((item) => [item.accountCode, item.latestAvailableMonth, item.employeePayrollMonth, activityLabel(item.status)])} />
             <DataTable title="بيانات التأمينات" empty="لا توجد سجلات تأمينية معتمدة." columns={['الشركة', 'الحالة التأمينية', 'الرقم التأميني', 'الوظيفة التأمينية', 'الأجر التأميني', 'بداية الاشتراك']} rows={profile.insurance.map((item) => [item.account_code, item.insurance_status_raw, item.insurance_number, item.insured_job, amount(item.insured_wage), item.insurance_start_date])} />
             <DataTable title="المرتبات الشهرية" empty="لا توجد مرتبات مستوردة." columns={['الشركة', 'الشهر', 'صافي التحويل', 'تصنيف المرتب']} rows={profile.payroll.map((item) => [item.account_code, item.payroll_month, amount(item.net_transfer), item.salary_classification])} />
             <DataTable title="فواتير التأمينات التاريخية" empty="لا توجد فواتير تأمينات مستوردة." columns={['الشركة', 'الشهر', 'الرقم التأميني', 'الأجر التأميني', 'الإجمالي', 'حصة العامل', 'حصة الشركة']} rows={profile.insuranceInvoices.map((item) => [item.account_code, item.invoice_month, item.insurance_number, amount(item.insured_wage), amount(item.total_amount), amount(item.employee_contribution), amount(item.employer_contribution)])} />
@@ -201,6 +209,12 @@ export default function RebuildSearchWorkspace() {
       </div>
     </div>
   );
+}
+
+function activityLabel(status: 'active' | 'inactive' | 'unknown'): string {
+  if (status === 'active') return 'يعمل حسب سجل المرتبات';
+  if (status === 'inactive') return 'لا يظهر في آخر شهرين محملين';
+  return 'غير محدد — لا توجد فترة مرتبات';
 }
 
 function amount(value: number | null): string {
