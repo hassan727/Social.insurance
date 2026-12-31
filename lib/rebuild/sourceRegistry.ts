@@ -34,9 +34,9 @@ const f = (key: string, label: string, aliases: string[] = [], required = false)
   ({ key, label, aliases: [label, ...aliases], required });
 
 const commonEmployee = [
-  f('employee_code', 'الكود', ['كود', 'كود الموظف', 'كود الأداء', 'رقم العامل']),
-  f('employee_name', 'الاسم', ['اسم الموظف', 'اسم العامل', 'اسم']),
-  f('national_id', 'الرقم القومي', ['القومي', 'رقم قومي', 'بطاقة الرقم القومي', 'id', 'national id']),
+  f('employee_code', 'الكود', ['كود', 'كود الموظف', 'كود الأداء', 'رقم العامل'], true),
+  f('employee_name', 'الاسم', ['اسم الموظف', 'اسم العامل', 'اسم'], true),
+  f('national_id', 'الرقم القومي', ['القومي', 'رقم قومي', 'بطاقة الرقم القومي', 'id', 'national id'], true),
 ];
 
 const employeeDatabaseFields = [
@@ -143,7 +143,7 @@ const bankFields = [
   f('iban', 'IBAN'),
   f('rim', 'RIM'),
   f('bank_account_number', 'Account number', ['رقم الحساب']),
-  f('national_id', 'id', ['الرقم القومي', 'national id']),
+  f('national_id', 'id', ['الرقم القومي', 'national id'], true),
   f('mobile', 'Mobile no', ['mobile number', 'رقم الهاتف']),
   f('company_name', 'Company name', ['الشركة']),
 ];
@@ -179,7 +179,7 @@ export const SOURCE_REGISTRY: readonly SourceDefinition[] = [
   source('mg.hr-letter', 'MG', 'modern_gas', 'HR Letter', 'hr_letter', 'supporting', 'خطاب الموارد البشرية ومؤشرات الأجر.', hrLetterFields),
   source('mg.received', 'MG', 'modern_gas', 'Received', 'documents', 'incomplete', 'هيدر فقط بلا بيانات؛ محفوظ في الكتالوج دون اعتباره مصدرًا محملًا.', [], false),
 
-  source('eg.monthly-payroll', 'EG', 'uploaded_files', 'Payroll files', 'payroll', 'primary', 'ملفات المرتبات الشهرية؛ صافي التحويل هو مصدر صافي المرتب، ورؤوس الأعمدة تختلف بين الشهور.', [...commonEmployee, f('net_transfer', 'صافى التحويل', ['صافي التحويل']), f('salary_classification', 'تصنيف المرتب', ['Salary 8', 'Salary 9']), f('cib', 'CIB'), f('saib', 'SAIB'), f('adib', 'ADIB'), f('dopay', 'DOPAY'), f('bank_transfer', 'Bank Transfer')]),
+  source('eg.monthly-payroll', 'EG', 'uploaded_files', 'Payroll files', 'payroll', 'primary', 'ملفات المرتبات الشهرية؛ صافي التحويل هو مصدر صافي المرتب، ورؤوس الأعمدة تختلف بين الشهور.', [...commonEmployee, f('net_transfer', 'صافى التحويل', ['صافي التحويل'], true), f('salary_classification', 'تصنيف المرتب', ['Salary 8', 'Salary 9']), f('cib', 'CIB'), f('saib', 'SAIB'), f('adib', 'ADIB'), f('dopay', 'DOPAY'), f('bank_transfer', 'Bank Transfer')]),
   source('mg.monthly-payroll', 'MG', 'uploaded_files', 'Payroll files', 'payroll', 'primary', 'ملفات مرتبات مودرن جاس الشهرية؛ قد تختلف أسماء الأعمدة وترتيبها عن غاز مصر.', [...commonEmployee, f('net_transfer', 'صافى التحويل', ['صافي التحويل']), f('salary_classification', 'تصنيف المرتب', ['Salary 9']), f('cib', 'CIB-P', ['CIB']), f('saib', 'Saib-P', ['SAIB']), f('adib', 'ADIB-P', ['ADIB']), f('notes', 'Note-P', ['ملاحظات'])]),
   source('eg.monthly-insurance-invoices', 'EG', 'uploaded_files', 'Insurance invoices', 'insurance_invoice', 'supporting', 'فواتير التأمينات الشهرية التاريخية؛ لا تستخدم كمصدر للحالة التأمينية الحالية.', [...commonEmployee, f('total', 'الإجمالي', ['اجمالي']), f('employee_contribution', 'حصة العامل'), f('employer_contribution', 'حصة صاحب العمل'), f('insured_wage', 'الأجر التأميني'), f('insurance_number', 'الرقم التأميني')]),
   source('bank.adib', 'BANK', 'bank', 'adib', 'bank_master', 'supporting', 'بيانات الحساب البنكي؛ الرقم القومي مفتاح الربط عند توفره.', bankFields),
