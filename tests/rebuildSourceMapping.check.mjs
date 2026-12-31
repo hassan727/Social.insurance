@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { SOURCE_REGISTRY, getSourceDefinition, listEnabledSources, canCreateEmployeeFromSource, getSourceRegistryDrift } from '../lib/rebuild/sourceRegistry.ts';
+import { SOURCE_REGISTRY, getSourceDefinition, listEnabledSources, canCreateEmployeeFromSource, getSourceRegistryDrift, listEnabledSourcesForCompany } from '../lib/rebuild/sourceRegistry.ts';
 import { mapHeaders, normalizeHeader } from '../lib/rebuild/headerMapping.ts';
 
 assert.equal(SOURCE_REGISTRY.length, 27);
@@ -35,6 +35,10 @@ assert.equal(getSourceDefinition('mg.new')?.company, 'MG');
 assert.equal(getSourceDefinition('mg.new')?.spreadsheet, 'modern_gas');
 assert.equal(getSourceDefinition('mg.new')?.tab, 'New');
 assert.equal(getSourceDefinition('mg.new')?.kind, 'new_hires');
+assert.ok(listEnabledSourcesForCompany('MG').some((source) => source.id === 'mg.new'));
+assert.ok(listEnabledSourcesForCompany('EG').some((source) => source.id === 'eg.new'));
+assert.ok(!listEnabledSourcesForCompany('EG').some((source) => source.id === 'mg.new'));
+assert.ok(!listEnabledSourcesForCompany('MG').some((source) => source.id === 'eg.new'));
 assert.equal(canCreateEmployeeFromSource(getSourceDefinition('mg.new')), true);
 assert.equal(canCreateEmployeeFromSource(getSourceDefinition('eg.archives')), false);
 assert.equal(canCreateEmployeeFromSource(getSourceDefinition('eg.monthly-payroll')), false);
