@@ -24,6 +24,7 @@ const invalidWorkflow = {
 };
 assert.ok(validateWorkflowDefinition(invalidWorkflow).some((error) => error.startsWith('WORKFLOW_TERMINAL_HAS_TRANSITIONS')));
 assert.ok(validateWorkflowDefinition(invalidWorkflow).some((error) => error.startsWith('WORKFLOW_TRANSITION_TARGET_UNKNOWN')));
+assert.ok(validateWorkflowDefinition({ ...workflow, statuses: [null] }).includes('WORKFLOW_STATUS_SHAPE_INVALID'));
 
 const created = createWorkItem({
   id: 'case-1', kind: 'case', workflow, title: 'استكمال مستند',
