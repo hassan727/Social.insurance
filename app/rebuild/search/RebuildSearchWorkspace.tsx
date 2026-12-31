@@ -76,7 +76,7 @@ const accounts = [
   ['DMC', 'DMC'], ['UNK', 'مجهول الحساب'], ['INT', 'داخل المؤسسة'], ['D05', 'عمالة 5%'],
 ];
 
-export default function RebuildSearchWorkspace() {
+export default function RebuildSearchWorkspace({ readOnly }: { readOnly: boolean }) {
   const [mode, setMode] = useState<'nationalId' | 'code'>('nationalId');
   const [nationalId, setNationalId] = useState('');
   const [account, setAccount] = useState('EG');
@@ -127,12 +127,14 @@ export default function RebuildSearchWorkspace() {
           </p>
         </header>
 
+        {readOnly && <div role="status" className="rounded-xl border border-amber-400/20 bg-amber-500/10 p-4 text-sm text-amber-100">البحث ببيانات الموظفين متوقف في نسخة المعاينة لحماية بيانات قاعدة الإنتاج. شاشة البحث هتشتغل في بيئة الإنتاج بعد اعتماد النشر وإعداد الحماية.</div>}
+
         <form onSubmit={search} className="rounded-2xl border border-white/10 bg-slate-900/70 p-4 md:p-6">
           <div className="mb-4 flex flex-wrap gap-2">
-            <button type="button" onClick={() => { setMode('nationalId'); setMessage(''); setProfile(null); }} className={'rounded-lg px-4 py-2 text-sm font-bold ' + (mode === 'nationalId' ? 'bg-indigo-600 text-white' : 'border border-white/10 text-slate-300')}>
+            <button type="button" onClick={() => { setMode('nationalId'); setMessage(''); setProfile(null); }} disabled={readOnly} className={'rounded-lg px-4 py-2 text-sm font-bold ' + (mode === 'nationalId' ? 'bg-indigo-600 text-white' : 'border border-white/10 text-slate-300')}>
               الرقم القومي
             </button>
-            <button type="button" onClick={() => { setMode('code'); setMessage(''); setProfile(null); }} className={'rounded-lg px-4 py-2 text-sm font-bold ' + (mode === 'code' ? 'bg-indigo-600 text-white' : 'border border-white/10 text-slate-300')}>
+            <button type="button" onClick={() => { setMode('code'); setMessage(''); setProfile(null); }} disabled={readOnly} className={'rounded-lg px-4 py-2 text-sm font-bold ' + (mode === 'code' ? 'bg-indigo-600 text-white' : 'border border-white/10 text-slate-300')}>
               الشركة والكود
             </button>
           </div>
@@ -142,6 +144,7 @@ export default function RebuildSearchWorkspace() {
               الرقم القومي
               <input
                 value={nationalId}
+                disabled={readOnly}
                 onChange={(event) => setNationalId(event.target.value)}
                 inputMode="numeric"
                 autoComplete="off"
@@ -154,18 +157,18 @@ export default function RebuildSearchWorkspace() {
             <div className="grid max-w-2xl gap-3 sm:grid-cols-2">
               <label className="text-sm font-bold">
                 الشركة
-                <select value={account} onChange={(event) => setAccount(event.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-slate-950 p-4 text-white">
+                <select disabled={readOnly} value={account} onChange={(event) => setAccount(event.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-slate-950 p-4 text-white">
                   {accounts.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select>
               </label>
               <label className="text-sm font-bold">
                 كود الموظف
-                <input value={employeeCode} onChange={(event) => setEmployeeCode(event.target.value)} autoComplete="off" className="mt-2 w-full rounded-xl border border-white/10 bg-slate-950 p-4 text-white outline-none focus:border-indigo-400" />
+                <input disabled={readOnly} value={employeeCode} onChange={(event) => setEmployeeCode(event.target.value)} autoComplete="off" className="mt-2 w-full rounded-xl border border-white/10 bg-slate-950 p-4 text-white outline-none focus:border-indigo-400" />
               </label>
             </div>
           )}
 
-          <button type="submit" disabled={loading || (mode === 'nationalId' ? !nationalId.trim() : !employeeCode.trim())} className="mt-4 rounded-xl bg-indigo-600 px-6 py-3 text-sm font-extrabold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50">
+          <button type="submit" disabled={readOnly || loading || (mode === 'nationalId' ? !nationalId.trim() : !employeeCode.trim())} className="mt-4 rounded-xl bg-indigo-600 px-6 py-3 text-sm font-extrabold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50">
             {loading ? 'جاري البحث...' : 'ابحث عن الموظف'}
           </button>
         </form>
