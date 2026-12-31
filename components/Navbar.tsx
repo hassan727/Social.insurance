@@ -166,6 +166,22 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    id: 'rebuild-sources',
+    label: 'إعادة البناء',
+    icon: Database,
+    color: 'var(--primary)',
+    items: [
+      {
+        href: '/rebuild/import-preview',
+        label: 'معاينة المصادر الجديدة',
+        desc: 'فحص ملفات Excel وCSV ومطابقة عناوين الأعمدة محليًا دون استيراد أو تعديل البيانات.',
+        icon: FileUp,
+        badge: 'تجريبي',
+        badgeColor: 'var(--info)',
+      },
+    ],
+  },
+  {
     id: 'person-search',
     label: 'بحث الأشخاص',
     icon: Search,
