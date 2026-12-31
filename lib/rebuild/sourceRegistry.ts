@@ -198,3 +198,49 @@ export function getSourceDefinition(sourceId: string): SourceDefinition | undefi
 export function listEnabledSources(): SourceDefinition[] {
   return SOURCE_REGISTRY.filter((item) => item.enabled && item.authority !== 'excluded');
 }
+
+
+export interface PersistedSourceDefinition {
+  id: string;
+  company_code: string;
+  spreadsheet_key: string;
+  tab_name: string;
+  source_kind: string;
+  authority: string;
+  is_enabled: boolean;
+}
+
+/** Detects metadata drift between the typed registry and persisted source catalogue. */
+export function getSourceRegistryDrift(
+  persisted: readonly PersistedSourceDefinition[],
+): string[] {
+  const issues: string[] = [];
+  const persistedById = new Map(persisted.map((item) => [item.id, item]));
+  const registryIds = new Set(SOURCE_REGISTRY.map((item) => item.id));
+
+  for (const definition of SOURCE_REGISTRY) {
+    const row = persistedById.get(definition.id);
+    if (!row) {
+      issues.push(`missing_database_source:${definition.id}`);
+      continue;
+    }
+    const expected = {
+      company_code: definition.company,
+      spreadsheet_key: definition.spreadsheet,
+      tab_name: definition.tab,
+      source_kind: definition.kind,
+      authority: definition.authority,
+      is_enabled: definition.enabled,
+    };
+    for (const [field, value] of Object.entries(expected)) {
+      if (row[field as keyof PersistedSourceDefinition] !== value) {
+        issues.push(`source_metadata_mismatch:${definition.id}:${field}`);
+      }
+    }
+  }
+
+  for (const row of persisted) {
+    if (!registryIds.has(row.id)) issues.push(`unregistered_database_source:${row.id}`);
+  }
+  return issues;
+}
