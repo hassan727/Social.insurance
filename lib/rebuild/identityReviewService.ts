@@ -1,0 +1,247 @@
+import type { Database } from '@/types/rebuild-supabase';
+import { normalizeEmployeeCode, normalizeNationalId, resolveIdentity, type IdentityRecord } from './identity';
+import { getRebuildSupabaseClient } from './supabaseServer';
+
+type ImportRow = Database['public']['Tables']['import_rows']['Row'];
+
+export interface ResolveImportBatchResult {
+  batchId: string;
+  matched: number;
+  newPeople: number;
+  review: number;
+  skipped: number;
+}
+
+async function fetchAllRows(batchId: string): Promise<ImportRow[]> {
+  const supabase = getRebuildSupabaseClient();
+  const all: ImportRow[] = [];
+  const pageSize = 1000;
+  for (let offset = 0; ; offset += pageSize) {
+    const result = await supabase.from('import_rows')
+      .select('*')
+      .eq('batch_id', batchId)
+      .order('source_row_number')
+      .range(offset, offset + pageSize - 1);
+    if (result.error) throw result.error;
+    all.push(...result.data);
+    if (result.data.length < pageSize) break;
+  }
+  return all;
+}
+
+async function fetchEmployeesByIds(ids: string[]) {
+  const supabase = getRebuildSupabaseClient();
+  const found: Array<{ id: string; national_id: string | null }> = [];
+  for (let offset = 0; offset < ids.length; offset += 500) {
+    const result = await supabase.from('employees')
+      .select('id,national_id')
+      .in('id', ids.slice(offset, offset + 500));
+    if (result.error) throw result.error;
+    found.push(...result.data);
+  }
+  return found;
+}
+
+export async function resolveImportBatchIdentities(batchId: string): Promise<ResolveImportBatchResult> {
+  const supabase = getRebuildSupabaseClient();
+  const batchResult = await supabase.from('import_batches')
+    .select('id,source_definition_id,status')
+    .eq('id', batchId)
+    .maybeSingle();
+  if (batchResult.error) throw batchResult.error;
+  if (!batchResult.data) throw new Error('IMPORT_BATCH_NOT_FOUND');
+  if (!['preview', 'awaiting_review'].includes(batchResult.data.status)) {
+    throw new Error('IMPORT_BATCH_NOT_REVIEWABLE');
+  }
+
+  const sourceResult = await supabase.from('source_definitions')
+    .select('company_code,source_kind,is_enabled,authority')
+    .eq('id', batchResult.data.source_definition_id)
+    .maybeSingle();
+  if (sourceResult.error) throw sourceResult.error;
+  if (!sourceResult.data || !sourceResult.data.is_enabled ||
+      sourceResult.data.authority === 'excluded' || sourceResult.data.authority === 'incomplete') {
+    throw new Error('SOURCE_NOT_IMPORTABLE');
+  }
+
+  const rows = await fetchAllRows(batchId);
+  if (!rows.length) throw new Error('IMPORT_BATCH_EMPTY');
+
+  const accountId = sourceResult.data.company_code === 'BANK' ? null : sourceResult.data.company_code;
+  const nationalIds = [...new Set(rows
+    .map((row) => normalizeNationalId((row.mapped_values as Record<string, unknown>)?.national_id))
+    .filter((value): value is string => value !== null))];
+  const employeeCodes = [...new Set(rows
+    .map((row) => String((row.mapped_values as Record<string, unknown>)?.employee_code ?? '').trim())
+    .filter((value) => value.length > 0))];
+
+  const employeesByNationalId: Array<{ id: string; national_id: string | null }> = [];
+  for (let offset = 0; offset < nationalIds.length; offset += 500) {
+    const result = await supabase.from('employees')
+      .select('id,national_id')
+      .in('national_id', nationalIds.slice(offset, offset + 500));
+    if (result.error) throw result.error;
+    employeesByNationalId.push(...result.data);
+  }
+
+  const accountRows: Array<{ employee_id: string; account_code: string; employee_code: string | null }> = [];
+  if (accountId && employeeCodes.length) {
+    for (let offset = 0; offset < employeeCodes.length; offset += 500) {
+      const result = await supabase.from('employee_accounts')
+        .select('employee_id,account_code,employee_code')
+        .eq('account_code', accountId)
+        .in('employee_code', employeeCodes.slice(offset, offset + 500));
+      if (result.error) throw result.error;
+      accountRows.push(...result.data);
+    }
+  }
+
+  const employeeIds = [...new Set([
+    ...employeesByNationalId.map((item) => item.id),
+    ...accountRows.map((item) => item.employee_id),
+  ])];
+  const employeeDetails = await fetchEmployeesByIds(employeeIds);
+  const employeesById = new Map(employeeDetails.map((item) => [item.id, item]));
+
+  const identityRecords: IdentityRecord[] = [
+    ...employeeDetails.map((item) => ({ id: item.id, nationalId: item.national_id })),
+    ...accountRows.map((item) => ({
+      id: item.employee_id,
+      nationalId: employeesById.get(item.employee_id)?.national_id,
+      accountId: item.account_code,
+      employeeCode: item.employee_code,
+    })),
+  ];
+
+  const canCreatePerson = sourceResult.data.source_kind === 'employee_master' ||
+    sourceResult.data.source_kind === 'new_hires';
+
+  let matched = 0;
+  let newPeople = 0;
+  let review = 0;
+  let skipped = 0;
+  const updates: Array<Database['public']['Tables']['import_rows']['Insert']> = [];
+
+  for (const row of rows) {
+    const mapped = row.mapped_values as Record<string, unknown>;
+    if (row.row_status === 'blank' || row.row_status === 'totals') {
+      skipped += 1;
+      updates.push({
+        id: row.id,
+        batch_id: row.batch_id,
+        source_row_number: row.source_row_number,
+        raw_values: row.raw_values,
+        mapped_values: row.mapped_values,
+        row_status: row.row_status,
+        reasons: row.reasons,
+        identity_status: 'pending',
+        identity_reason: null,
+        candidate_employee_ids: [],
+        resolved_employee_id: null,
+        resolution_method: null,
+      });
+      continue;
+    }
+
+    if (row.row_status === 'review') {
+      review += 1;
+      updates.push({
+        id: row.id,
+        batch_id: row.batch_id,
+        source_row_number: row.source_row_number,
+        raw_values: row.raw_values,
+        mapped_values: row.mapped_values,
+        row_status: 'review',
+        reasons: row.reasons,
+        identity_status: 'review',
+        identity_reason: 'header_mapping_review',
+        candidate_employee_ids: [],
+        resolved_employee_id: null,
+        resolution_method: null,
+      });
+      continue;
+    }
+
+    const resolution = resolveIdentity({
+      nationalId: mapped.national_id,
+      accountId,
+      employeeCode: mapped.employee_code,
+    }, identityRecords);
+
+    if (resolution.kind === 'matched') {
+      matched += 1;
+      updates.push({
+        id: row.id,
+        batch_id: row.batch_id,
+        source_row_number: row.source_row_number,
+        raw_values: row.raw_values,
+        mapped_values: row.mapped_values,
+        row_status: 'ready',
+        reasons: row.reasons,
+        identity_status: 'matched',
+        identity_reason: null,
+        candidate_employee_ids: [resolution.person.id],
+        resolved_employee_id: resolution.person.id,
+        resolution_method: resolution.matchedBy,
+      });
+      continue;
+    }
+
+    if (resolution.kind === 'new_person' && canCreatePerson) {
+      newPeople += 1;
+      updates.push({
+        id: row.id,
+        batch_id: row.batch_id,
+        source_row_number: row.source_row_number,
+        raw_values: row.raw_values,
+        mapped_values: row.mapped_values,
+        row_status: 'review',
+        reasons: row.reasons,
+        identity_status: 'new_person',
+        identity_reason: null,
+        candidate_employee_ids: [],
+        resolved_employee_id: null,
+        resolution_method: null,
+      });
+      continue;
+    }
+
+    const reason = resolution.kind === 'new_person' ? 'not_found' : resolution.reason;
+    const candidates = resolution.kind === 'review'
+      ? [...new Set(resolution.candidates.map((item) => item.id))]
+      : [];
+    review += 1;
+    updates.push({
+      id: row.id,
+      batch_id: row.batch_id,
+      source_row_number: row.source_row_number,
+      raw_values: row.raw_values,
+      mapped_values: row.mapped_values,
+      row_status: 'review',
+      reasons: [...row.reasons, 'identity:' + reason],
+      identity_status: 'review',
+      identity_reason: reason,
+      candidate_employee_ids: candidates,
+      resolved_employee_id: null,
+      resolution_method: null,
+    });
+  }
+
+  const chunkSize = 500;
+  for (let offset = 0; offset < updates.length; offset += chunkSize) {
+    const result = await supabase.from('import_rows')
+      .upsert(updates.slice(offset, offset + chunkSize), { onConflict: 'id' });
+    if (result.error) throw result.error;
+  }
+
+  const batchUpdate = await supabase.from('import_batches')
+    .update({
+      status: 'awaiting_review',
+      ready_rows: matched,
+      review_rows: review + newPeople,
+    })
+    .eq('id', batchId);
+  if (batchUpdate.error) throw batchUpdate.error;
+
+  return { batchId, matched, newPeople, review, skipped };
+}
