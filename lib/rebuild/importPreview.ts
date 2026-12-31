@@ -1,6 +1,7 @@
 import { detectHeaderRow, stageSourceRows, type HeaderDetection, type StagedSourceRow } from './staging.ts';
 import { resolveIdentity, type IdentityRecord, type IdentityResolution } from './identity.ts';
 import { canCreateEmployeeFromSource, type SourceDefinition } from './sourceRegistry.ts';
+import { resolveBankCompany } from './accounts.ts';
 
 export interface ImportPreviewRow {
   sourceRowNumber: number;
@@ -56,7 +57,12 @@ export function createImportPreview(
       };
     }
 
-    const accountId = source.company === 'BANK' ? null : source.company;
+    const bankCompany = source.company === 'BANK'
+      ? resolveBankCompany(row.values.company_name)
+      : null;
+    const accountId = bankCompany?.kind === 'matched'
+      ? bankCompany.accountCode
+      : source.company === 'BANK' ? null : source.company;
     const identity = resolveIdentity({
       nationalId: row.values.national_id,
       accountId,
@@ -66,7 +72,11 @@ export function createImportPreview(
     const reasons = [...row.reasons];
     let finalStatus: ImportPreviewRow['finalStatus'];
 
-    if (row.status === 'review' || identity.kind === 'review') {
+    if (bankCompany?.kind === 'review') {
+      finalStatus = 'review';
+      reasons.push('account:' + bankCompany.reason);
+      if (identity.kind === 'review') reasons.push('identity:' + identity.reason);
+    } else if (row.status === 'review' || identity.kind === 'review') {
       finalStatus = 'review';
       if (identity.kind === 'review') reasons.push('identity:' + identity.reason);
     } else if (identity.kind === 'matched') {
