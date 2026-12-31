@@ -10,7 +10,9 @@ const data = [
   ['100', 'أحمد', '29901011234567'],
   [null, null, null],
 ];
-XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(data), 'Database');
+const databaseSheet = XLSX.utils.aoa_to_sheet(data);
+databaseSheet['!ref'] = 'A1:C5';
+XLSX.utils.book_append_sheet(workbook, databaseSheet, 'Database');
 const bytes = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
 
 const parsed = parseWorkbook('employees.xlsx', new Uint8Array(bytes));
