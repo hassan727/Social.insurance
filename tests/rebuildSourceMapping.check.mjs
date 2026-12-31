@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict';
 import { SOURCE_REGISTRY, getSourceDefinition, listEnabledSources, canCreateEmployeeFromSource, getSourceRegistryDrift, listEnabledSourcesForCompany, isSourceSheetCompatible, isSourceAssignmentCompatible } from '../lib/rebuild/sourceRegistry.ts';
 import { mapHeaders, normalizeHeader } from '../lib/rebuild/headerMapping.ts';
-import { validateSourceAssignment } from '../lib/rebuild/sourceRegistry.ts';
+import { validateSourceAssignment, serializeSourceFieldSchema } from '../lib/rebuild/sourceRegistry.ts';
 
 assert.equal(SOURCE_REGISTRY.length, 27);
+for (const source of SOURCE_REGISTRY) {
+  const serialized = serializeSourceFieldSchema(source);
+  assert.deepEqual(serialized, source.fields.map((field) => ({
+    key: field.key, label: field.label, aliases: [...field.aliases],
+    ...(field.required === undefined ? {} : { required: field.required }),
+  })), `field schema serialization must preserve every definition for ${source.id}`);
+}
 for (const source of listEnabledSources()) {
   assert.ok(source.fields.length > 0, `enabled source ${source.id} must define fields`);
   const keys = source.fields.map((field) => field.key);
