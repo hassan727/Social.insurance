@@ -63,12 +63,25 @@ export function resolveIdentity(
   const code = normalizeEmployeeCode(input.employeeCode);
 
   if (nationalId) {
-    const matches = records.filter(r => normalizeNationalId(r.nationalId) === nationalId);
-    if (matches.length === 1) {
-      return { kind: 'matched', person: matches[0], matchedBy: 'national_id' };
-    }
+    const matchingRows = records.filter(r => normalizeNationalId(r.nationalId) === nationalId);
+    const matches = [...new Map(matchingRows.map((record) => [record.id, record])).values()];
     if (matches.length > 1) {
       return { kind: 'review', reason: 'duplicate_national_id', candidates: matches };
+    }
+
+    if (matches.length === 1) {
+      const person = matches[0];
+      if (code && account) {
+        const conflictingHolders = records.filter(r =>
+          r.id !== person.id &&
+          normalizeAccount(r.accountId) === account &&
+          normalizeEmployeeCode(r.employeeCode) === code
+        );
+        if (conflictingHolders.length) {
+          return { kind: 'review', reason: 'code_conflict', candidates: [person, ...conflictingHolders] };
+        }
+      }
+      return { kind: 'matched', person, matchedBy: 'national_id' };
     }
 
     if (code && account) {
