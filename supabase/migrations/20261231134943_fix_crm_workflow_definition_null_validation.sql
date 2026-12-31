@@ -1,19 +1,13 @@
 
 create or replace function public.crm_publish_workflow_version(
-  p_workflow_id text,
-  p_kind text,
-  p_title text,
-  p_definition jsonb,
-  p_actor_label text
+  p_workflow_id text, p_kind text, p_title text, p_definition jsonb, p_actor_label text
 )
 returns table (workflow_id text, version integer, kind text, is_active boolean)
 language plpgsql
 security invoker
 set search_path = ''
 as $$
-declare
-  v_version integer;
-  v_actor text;
+declare v_version integer; v_actor text;
 begin
   v_actor := btrim(coalesce(p_actor_label, ''));
   if v_actor = '' then raise exception 'ACTOR_LABEL_REQUIRED'; end if;
@@ -30,15 +24,13 @@ begin
   end if;
   perform pg_advisory_xact_lock(hashtext(p_workflow_id));
   select coalesce(max(w.version),0) + 1 into v_version
-  from public.crm_workflows w where w.workflow_id = p_workflow_id;
-  update public.crm_workflows
+  from public.crm_workflows as w where w.workflow_id = p_workflow_id;
+  update public.crm_workflows as w
   set is_active = false, effective_to = now()
-  where workflow_id = p_workflow_id and is_active;
+  where w.workflow_id = p_workflow_id and w.is_active;
   insert into public.crm_workflows(
     workflow_id,version,kind,title,definition,is_active,effective_from,created_by_label
-  ) values (
-    p_workflow_id,v_version,p_kind,btrim(p_title),p_definition,true,now(),v_actor
-  );
+  ) values (p_workflow_id,v_version,p_kind,btrim(p_title),p_definition,true,now(),v_actor);
   return query select p_workflow_id,v_version,p_kind,true;
 end;
 $$;
