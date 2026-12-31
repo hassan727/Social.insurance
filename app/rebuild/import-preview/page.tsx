@@ -6,5 +6,6 @@ export const metadata = {
 };
 
 export default function RebuildImportPreviewPage() {
-  return <ImportPreviewWorkspace />;
+  const readOnly = process.env.VERCEL_ENV === 'preview' || process.env.PREVIEW_READ_ONLY === '1';
+  return <ImportPreviewWorkspace readOnly={readOnly} />;
 }
