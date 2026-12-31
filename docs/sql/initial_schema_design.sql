@@ -256,6 +256,62 @@ create table public.insurance_invoice_entries (
   unique (source_record_id)
 );
 
+create table public.employee_insurance_records (
+  id uuid primary key default gen_random_uuid(),
+  employee_id uuid references public.employees(id),
+  employee_account_id uuid references public.employee_accounts(id),
+  account_code text not null references public.company_accounts(code),
+  insurance_status_raw text,
+  insurance_number text,
+  insured_wage numeric(14,2),
+  insured_job text,
+  insurance_start_date date,
+  supply_method text,
+  crm text,
+  record_date date,
+  notes text,
+  source_record_id uuid not null unique references public.source_records(id),
+  created_at timestamptz not null default now()
+);
+create index employee_insurance_records_employee_idx
+  on public.employee_insurance_records(employee_id, record_date desc);
+
+create table public.employee_bank_accounts (
+  id uuid primary key default gen_random_uuid(),
+  employee_id uuid references public.employees(id),
+  employee_account_id uuid references public.employee_accounts(id),
+  bank_code text not null,
+  account_opening_date date,
+  customer_name_en text,
+  customer_name_ar text,
+  iban text,
+  rim text,
+  bank_account_number text,
+  mobile text,
+  company_name text,
+  source_record_id uuid not null unique references public.source_records(id),
+  created_at timestamptz not null default now()
+);
+create index employee_bank_accounts_employee_idx on public.employee_bank_accounts(employee_id);
+
+create table public.insurance_form_movements (
+  id uuid primary key default gen_random_uuid(),
+  employee_id uuid not null references public.employees(id),
+  employee_account_id uuid references public.employee_accounts(id),
+  form_type text not null check (form_type in ('S1','S6')),
+  required_date date,
+  submitted_date date,
+  movement_status text not null default 'needs_review'
+    check (movement_status in ('needs_review','not_submitted','submitted','cancelled')),
+  exit_reason text,
+  notes text,
+  source_record_id uuid references public.source_records(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index insurance_form_movements_employee_idx
+  on public.insurance_form_movements(employee_id, required_date desc);
+
 create table public.medical_records (
   id uuid primary key default gen_random_uuid(),
   employee_id uuid references public.employees(id),
@@ -322,7 +378,8 @@ begin
         'company_accounts','source_definitions','employees','employee_accounts',
         'import_batches','import_rows','source_records','employee_field_observations',
         'employee_contradictions','employee_documents','employee_resignations',
-        'payroll_entries','insurance_invoice_entries','medical_records',
+        'payroll_entries','insurance_invoice_entries','employee_insurance_records',
+        'employee_bank_accounts','insurance_form_movements','medical_records',
         'employee_requests','employee_deductions','employee_notes'
       )
   loop
