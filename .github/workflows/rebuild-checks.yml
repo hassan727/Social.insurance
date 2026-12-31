@@ -41,3 +41,5 @@ jobs:
         run: npm test
       - name: Type-check the application
         run: npx tsc --noEmit --pretty false
+      - name: Lint rebuild modules and routes
+        run: npx eslint app/api/rebuild app/rebuild lib/rebuild tests
