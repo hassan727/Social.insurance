@@ -87,9 +87,7 @@ export function createImportPreview(
       counts.readyNewPerson += 1;
     } else {
       finalStatus = 'review';
-      reasons.push(identity.kind === 'new_person'
-        ? 'identity:new_person_not_allowed_from_source'
-        : 'identity:' + identity.reason);
+      reasons.push('identity:new_person_not_allowed_from_source');
     }
 
     if (finalStatus === 'review') counts.review += 1;
