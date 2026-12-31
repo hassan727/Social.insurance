@@ -1,5 +1,5 @@
-import { mapHeaders, type HeaderMappingResult } from './headerMapping';
-import type { SourceDefinition } from './sourceRegistry';
+import { mapHeaders, type HeaderMappingResult } from './headerMapping.ts';
+import type { SourceDefinition } from './sourceRegistry.ts';
 
 export interface HeaderDetection {
   status: 'found' | 'not_found' | 'ambiguous';
