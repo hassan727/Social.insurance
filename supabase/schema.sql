@@ -855,9 +855,9 @@ select * from public.crm_publish_workflow_version(
   }'::jsonb,'system bootstrap'
 );
  then raise exception 'INVALID_FILE_HASH'; end if;
-  if p_period_start is null <> (p_period_end is null) then raise exception 'INVALID_PERIOD_RANGE'; end if;
+  if (p_period_start is null) <> (p_period_end is null) then raise exception 'INVALID_PERIOD_RANGE'; end if;
   if p_period_start is not null and p_period_end < p_period_start then raise exception 'INVALID_PERIOD_RANGE'; end if;
-  if jsonb_typeof(p_rows) <> 'array' then raise exception 'INVALID_IMPORT_ROWS'; end if;
+  if jsonb_typeof(p_rows) is distinct from 'array' then raise exception 'INVALID_IMPORT_ROWS'; end if;
 
   v_row_count := jsonb_array_length(p_rows);
   if v_row_count < 1 then raise exception 'NO_IMPORT_ROWS'; end if;
@@ -875,8 +875,8 @@ select * from public.crm_publish_workflow_version(
 
   if exists (
     select 1 from jsonb_array_elements(p_rows) as item(value)
-    where jsonb_typeof(item.value) <> 'object'
-      or jsonb_typeof(item.value -> 'sourceRowNumber') <> 'number'
+    where jsonb_typeof(item.value) is distinct from 'object'
+      or jsonb_typeof(item.value -> 'sourceRowNumber') is distinct from 'number'
       or (item.value ->> 'sourceRowNumber') !~ '^[1-9][0-9]*
 create table public.crm_workflows (
   workflow_id text not null,
@@ -1263,16 +1263,16 @@ select * from public.crm_publish_workflow_version(
   }'::jsonb,'system bootstrap'
 );
 
-      or jsonb_typeof(item.value -> 'rawValues') <> 'array'
+      or jsonb_typeof(item.value -> 'rawValues') is distinct from 'array'
       or jsonb_array_length(item.value -> 'rawValues') > 200
-      or jsonb_typeof(item.value -> 'values') <> 'object'
-      or jsonb_typeof(item.value -> 'status') <> 'string'
+      or jsonb_typeof(item.value -> 'values') is distinct from 'object'
+      or jsonb_typeof(item.value -> 'status') is distinct from 'string'
       or item.value ->> 'status' not in ('ready','review','blank','totals')
-      or jsonb_typeof(item.value -> 'reasons') <> 'array'
+      or jsonb_typeof(item.value -> 'reasons') is distinct from 'array'
       or jsonb_array_length(item.value -> 'reasons') > 20
       or exists (
         select 1 from jsonb_array_elements(item.value -> 'reasons') as reason(value)
-        where jsonb_typeof(reason.value) <> 'string'
+        where jsonb_typeof(reason.value) is distinct from 'string'
           or length(reason.value #>> '{}') > 120
       )
   ) then
