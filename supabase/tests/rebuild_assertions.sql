@@ -64,22 +64,22 @@ BEGIN
   IF actual_count <> 0 THEN RAISE EXCEPTION 'REBUILD_IMPORT_ROWS_NOT_EMPTY: %', actual_count; END IF;
 
   SELECT count(*) INTO actual_count FROM supabase_migrations.schema_migrations;
-  IF actual_count <> 9 THEN RAISE EXCEPTION 'REBUILD_MIGRATION_HISTORY_MISMATCH: %', actual_count; END IF;
+  IF actual_count <> 10 THEN RAISE EXCEPTION 'REBUILD_MIGRATION_HISTORY_MISMATCH: %', actual_count; END IF;
 
   SELECT count(DISTINCT p.proname)
     INTO actual_count
     FROM pg_proc p
     JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public'
-     AND p.proname IN ('crm_create_work_item','crm_transition_work_item','crm_publish_workflow_version','save_import_batch_preview');
-  IF actual_count <> 4 THEN RAISE EXCEPTION 'REBUILD_RPC_SET_MISMATCH: %', actual_count; END IF;
+     AND p.proname IN ('crm_create_work_item','crm_transition_work_item','crm_publish_workflow_version','save_import_batch_preview','apply_import_identity_resolution');
+  IF actual_count <> 5 THEN RAISE EXCEPTION 'REBUILD_RPC_SET_MISMATCH: %', actual_count; END IF;
 
   SELECT count(*)
     INTO actual_count
     FROM pg_proc p
     JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public'
-     AND p.proname IN ('crm_create_work_item','crm_transition_work_item','crm_publish_workflow_version','save_import_batch_preview')
+     AND p.proname IN ('crm_create_work_item','crm_transition_work_item','crm_publish_workflow_version','save_import_batch_preview','apply_import_identity_resolution')
      AND (
        has_function_privilege('anon', p.oid, 'EXECUTE')
        OR has_function_privilege('authenticated', p.oid, 'EXECUTE')
@@ -92,6 +92,14 @@ BEGIN
     'EXECUTE'
   ) THEN
     RAISE EXCEPTION 'REBUILD_IMPORT_RPC_SERVICE_ROLE_GRANT_MISSING';
+  END IF;
+
+  IF NOT has_function_privilege(
+    'service_role',
+    'public.apply_import_identity_resolution(uuid,jsonb)',
+    'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'REBUILD_IDENTITY_RPC_SERVICE_ROLE_GRANT_MISSING';
   END IF;
 END
 $$;
@@ -237,6 +245,67 @@ BEGIN
 
   IF EXISTS (SELECT 1 FROM public.employees) THEN
     RAISE EXCEPTION 'REBUILD_SYNTHETIC_IMPORT_CREATED_EMPLOYEES';
+  END IF;
+
+  -- First prove a constraint failure rolls back every row in the RPC call.
+  SELECT jsonb_agg(jsonb_build_object(
+    'id', r.id,
+    'row_status', 'review',
+    'identity_status', 'review',
+    'identity_reason', 'atomicity_test',
+    'resolution_method', CASE WHEN r.source_row_number = 101 THEN 'invalid_method' ELSE null END,
+    'resolved_employee_id', null,
+    'mapped_values', r.mapped_values,
+    'candidate_employee_ids', '[]'::jsonb,
+    'reasons', '[]'::jsonb
+  ) ORDER BY r.source_row_number)
+  INTO v_rows
+  FROM public.import_rows r
+  WHERE r.batch_id = v_batch_id;
+
+  BEGIN
+    PERFORM public.apply_import_identity_resolution(v_batch_id, v_rows);
+    RAISE EXCEPTION 'REBUILD_IDENTITY_RPC_EXPECTED_FAILURE_NOT_RAISED';
+  EXCEPTION
+    WHEN check_violation THEN NULL;
+  END;
+
+  SELECT count(*) INTO v_count
+    FROM public.import_rows
+   WHERE batch_id = v_batch_id AND row_status = 'ready';
+  IF v_count <> 100 THEN
+    RAISE EXCEPTION 'REBUILD_IDENTITY_RPC_PARTIAL_WRITE_DETECTED: %', v_count;
+  END IF;
+
+  -- Then apply a valid complete set and verify batch counters are committed together.
+  SELECT jsonb_agg(jsonb_build_object(
+    'id', r.id,
+    'row_status', 'review',
+    'identity_status', 'review',
+    'identity_reason', 'synthetic_review',
+    'resolution_method', null,
+    'resolved_employee_id', null,
+    'mapped_values', r.mapped_values,
+    'candidate_employee_ids', '[]'::jsonb,
+    'reasons', '[]'::jsonb
+  ) ORDER BY r.source_row_number)
+  INTO v_rows
+  FROM public.import_rows r
+  WHERE r.batch_id = v_batch_id;
+
+  v_result := public.apply_import_identity_resolution(v_batch_id, v_rows);
+  IF (v_result->>'updated')::integer <> 100
+     OR (v_result->>'review')::integer <> 100
+     OR (v_result->>'matched')::integer <> 0 THEN
+    RAISE EXCEPTION 'REBUILD_IDENTITY_RPC_RESULT_INVALID: %', v_result;
+  END IF;
+
+  SELECT count(*) INTO v_count
+    FROM public.import_rows
+   WHERE batch_id = v_batch_id AND row_status = 'review'
+     AND identity_status = 'review';
+  IF v_count <> 100 THEN
+    RAISE EXCEPTION 'REBUILD_IDENTITY_RPC_VALID_WRITE_FAILED: %', v_count;
   END IF;
 
   DELETE FROM public.import_batches WHERE id = v_batch_id;
