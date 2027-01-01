@@ -173,6 +173,7 @@ A review decision records the competing values, their sources, the chosen outcom
 - Payroll presence is the stated basis for recent work activity; raw Database status is evidence, not a final verdict. No sufficiently recent payroll row does not automatically mean resignation or inactive.
 - RES. is a durable resignation/exit source in both accounts. A resignation does not delete the person or their history.
 - Some RES. rows have name `-` and national ID only and are absent from Database; they must remain visible and searchable by national ID.
+- If a valid 14-digit national ID has no existing person match, the RES row may introduce a **minimal pending identity** with no invented display name and an account relationship with a null employee code. It must remain pending explicit review; it must not be auto-merged or treated as a fully verified employee. Keep the raw `-` value in source provenance.
 - Last actual workday, not resignation date, is used for S6 calculation.
 - Modern Gas `وفاه` is an exit event for S6 workflow, not an insurance status.
 - S1 applies to new hires only. Its calculated date uses the first month with both payroll and insurance presence and the documented attendance-day calculation. Do not recalculate S1 from scratch for old employees.
