@@ -100,7 +100,7 @@ $$;
 create or replace function public._test_fail_import_row()
 returns trigger language plpgsql
 set search_path = ''
-as $
+as $$
 begin
   if new.source_row_number = 50 then
     raise exception 'TEST_FORCED_IMPORT_ROW_FAILURE';
