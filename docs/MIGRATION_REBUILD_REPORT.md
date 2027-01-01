@@ -72,3 +72,5 @@ The disposable local-stack assertion suite exercises 100 synthetic rows, includi
 The disposable Supabase runner uses a dedicated local port range to avoid collisions with other GitHub-hosted services. Local rebuild jobs are serialized so two stacks cannot compete for the same runner ports.
 
 The migration promotion step rebases its generated candidate commit onto the latest branch head before pushing, so parallel documentation or CI workflow updates do not cause a stale-ref rejection.
+
+Generated migration candidates and runner-only port overrides are stashed before rebasing, then restored before the validated migration files are committed.
