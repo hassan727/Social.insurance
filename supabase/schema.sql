@@ -459,7 +459,7 @@ returns jsonb
 language plpgsql
 security invoker
 set search_path = ''
-as $
+as $$
 declare
   v_source public.source_definitions%rowtype;
   v_batch_id uuid;
@@ -1338,7 +1338,7 @@ select * from public.crm_publish_workflow_version(
     'periodEnd', p_period_end
   );
 end;
-$;
+$$;
 
 revoke all on function public.save_import_batch_preview(text,text,text,text,text,date,date,jsonb) from public, anon, authenticated;
 grant execute on function public.save_import_batch_preview(text,text,text,text,text,date,date,jsonb) to service_role;
