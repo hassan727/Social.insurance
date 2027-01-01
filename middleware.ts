@@ -1,47 +1,40 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
-// Public access — the owner approved opening the app with no login page
-// (2026-11-25, explicit WhatsApp confirmation after disclosure that anyone
-// with the URL can read/write employee data). Direct database access stays
-// closed at the database (migration 20261125000007); every read/write still
-// flows through the server-only service credential.
-
-// Preview safety: preview builds share the live database, so every request
-// that is not a plain read is refused server-side. Only a short list of
-// read-only POST endpoints (report queries) is let through.
-const PREVIEW_READ_ONLY_POSTS = [
-  '/api/reports/query',
-  '/api/dynamic-reports/query',
-  // Arabic assistant: reads through a SELECT-only database function and only
-  // writes its own question log, never employee data.
-  '/api/assistant',
-];
-
-function isPreviewEnvironment() {
-  return (
-    process.env.VERCEL_ENV === 'preview' ||
-    process.env.PREVIEW_READ_ONLY === '1'
-  );
+/**
+ * Preview isolation is intentionally fail-closed.
+ * Until the rebuild branch has its own verified staging credentials, preview
+ * requests must not reach ANY API route or legacy page that could read/write
+ * the production Supabase project.
+ */
+function isPreviewEnvironment(): boolean {
+  return process.env.VERCEL_ENV === 'preview' || process.env.PREVIEW_READ_ONLY === '1';
 }
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
   if (isPreviewEnvironment()) {
-    const method = request.method.toUpperCase();
-    const isRead = method === 'GET' || method === 'HEAD' || method === 'OPTIONS';
-    if (!isRead && !PREVIEW_READ_ONLY_POSTS.includes(pathname)) {
+    // The rebuild UI is the only page surface allowed in preview.
+    if (pathname === '/' || pathname === '/login') {
+      return NextResponse.redirect(new URL('/rebuild/search', request.url));
+    }
+    if (pathname.startsWith('/api/')) {
       return NextResponse.json(
         {
-          success: false,
-          error:
-            'نسخة التجربة للقراءة فقط. الرفع والتعديل والحذف ممنوع هنا.',
-          code: 'PREVIEW_READ_ONLY',
+          ok: false,
+          error: 'قاعدة التجربة لم تُربط بعد. تم إيقاف واجهات API لمنع الوصول إلى قاعدة الإنتاج.',
+          code: 'STAGING_DATABASE_NOT_CONFIGURED',
         },
-        { status: 403 }
+        { status: 503 },
       );
     }
+    if (!pathname.startsWith('/rebuild')) {
+      return NextResponse.redirect(new URL('/rebuild/search', request.url));
+    }
+    return NextResponse.next();
   }
+
   if (pathname === '/' || pathname === '/login') {
     return NextResponse.redirect(new URL('/lookup', request.url));
   }
