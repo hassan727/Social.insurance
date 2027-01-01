@@ -12,7 +12,7 @@ No login, user-management, or role-management workflow is part of the product. S
 4. Name is descriptive evidence only, never an identity key.
 5. Duplicate national IDs, conflicting code holders, and incomplete identity go to review. Never pick the first row.
 6. Never merge people automatically.
-7. A new person can be created only when a valid national ID is present and there is no conflicting account-scoped code holder.
+7. A new person can be introduced only with a valid national ID and no conflicting account-scoped code holder. Database/New are normal identity sources; RES has a narrow exception for resignation-only people with a valid national ID: create a minimal pending identity with null display name and an account relationship, preserve the raw `-` name in provenance, and require explicit review before approval.
 8. Keep the employee's actual job and insured job as separate fields.
 9. Keep employment/activity status separate from insurance status.
 10. Preserve raw source values and provenance: source file, tab, row, and import batch.
@@ -42,7 +42,7 @@ The canonical accounts include EG, MG, GASCO, DMC, UNK, INT, and D05. Aliases ar
 - Missing source data is not equivalent to a negative fact (e.g. missing insurance row does not mean uninsured).
 
 ## Status and job axes
-- Work/activity is derived from recent payroll presence according to the supplied policy.
+- Work/activity is derived from recent payroll presence according to the supplied policy. Presence in the latest or previous loaded payroll month supports `active`; absence from both yields `unknown`, not `inactive` or resignation. A missing payroll period also yields `unknown`.
 - Insurance status is sourced from Social.insurance.
 - Actual job comes from payroll; insured job comes from Social.insurance. They are distinct facts, not a conflict.
 - Salary 8 / Salary 9 are salary classifications, not employment statuses.
