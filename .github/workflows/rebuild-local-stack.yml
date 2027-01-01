@@ -33,6 +33,18 @@ jobs:
         with:
           version: 3.4.0
 
+      - name: Install project dependencies
+        run: npm ci
+
+      - name: Run rebuild regression tests
+        run: npm test
+
+      - name: Type-check application
+        run: npx tsc --noEmit
+
+      - name: Lint application
+        run: npx eslint .
+
       - name: Verify local-only toolchain
         run: |
           supabase --version
