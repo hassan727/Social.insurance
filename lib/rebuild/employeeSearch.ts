@@ -73,7 +73,7 @@ async function buildProfile(employeeId: string): Promise<EmployeeSearchResult | 
     supabase.from('employee_resignations')
       .select('*')
       .eq('employee_id', employeeId)
-      .order('last_work_day', { ascending: false, nullsFirst: false),
+      .order('last_work_day', { ascending: false, nullsFirst: false }),
     supabase.from('medical_records')
       .select('*')
       .eq('employee_id', employeeId)
