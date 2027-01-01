@@ -402,7 +402,7 @@ BEGIN
   DELETE FROM public.employees;
   DELETE FROM public.import_batches WHERE id = v_batch_id;
 END
-$;
+$$;
 
 
 SELECT
