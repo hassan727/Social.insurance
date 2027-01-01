@@ -228,7 +228,7 @@ function employmentStatusLabel(resignations: Array<Record<string, unknown>>): st
   if (resignations.length === 0) return 'لا يوجد سجل استقالة';
   const dated = resignations
     .map((item) => String(item.last_work_day ?? '').trim())
-    .filter((value) => /^\\d{4}-\\d{2}-\\d{2}$/.test(value))
+    .filter((value) => /^\d{4}-\d{2}-\d{2}$/.test(value))
     .sort((a, b) => b.localeCompare(a))[0];
   if (!dated) return 'استقالة مسجلة — آخر يوم عمل غير محدد';
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
