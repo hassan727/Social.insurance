@@ -10,6 +10,7 @@ Status: **passed in an isolated GitHub Actions environment** on `rebuild-from-sc
 - Local Supabase project ID: `social-insurance-rebuild`.
 - No `supabase link`, remote project reference, access token, `--remote` command, production database connection, or production write was used.
 - The disposable local stack was stopped after verification.
+- The migration commit gate checks out the latest `rebuild-from-scratch` branch head before pushing, preserving intervening documentation commits.
 
 ## Generated migration order
 
