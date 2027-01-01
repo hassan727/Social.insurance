@@ -179,7 +179,7 @@ export default function RebuildSearchWorkspace({ readOnly }: { readOnly: boolean
           <>
             <section className="rounded-2xl border border-white/10 bg-slate-900/70 p-5">
               <div className="text-xs font-bold text-indigo-300">ملف الموظف الموحد</div>
-              <h2 className="mt-2 text-2xl font-black text-white">{profile.employee.display_name || 'اسم غير مسجل'}</h2>
+              <h2 className="mt-2 text-2xl font-black text-white">{profile.employee.display_name || (profile.resignations.length ? 'سجل استقالة — الاسم غير متاح' : 'اسم غير مسجل')}</h2>
               <div className="mt-3 flex flex-wrap gap-4 text-sm text-slate-300">
                 <span>الرقم القومي: <b className="font-mono text-white">{profile.employee.national_id || 'غير مسجل'}</b></span>
                 <span>حالة التحقق: <b className="text-white">{profile.employee.identity_status}</b></span>
