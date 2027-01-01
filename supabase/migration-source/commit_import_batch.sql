@@ -243,7 +243,11 @@ begin
          or v_field_value = '"-"'::jsonb
          or v_field_value = '"—"'::jsonb
          or v_field_value = '"–"'::jsonb
-         or v_field.key in ('resolved_account_code', 'company_name') then
+         or v_field.key in (
+           'resolved_account_code', 'company_name',
+           'resignation_type', 'resignation_date', 'last_work_day',
+           'insurance_supply_type', 'insurance_supply_date', 'insurance_status_raw'
+         ) then
         continue;
       end if;
 
