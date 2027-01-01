@@ -77,15 +77,8 @@ function writeCoreBaseline(target) {
   return { tables: actualTables, sha256: hash(core), bytes: Buffer.byteLength(core) };
 }
 
-function resequenceCrmMigrations() {
+function resequenceCrmMigrations(originals) {
   const files = readdirSync(migrationDir).filter((file) => file.endsWith('.sql'));
-  const originals = expectedOldVersions.map((version) => {
-    const matches = files.filter((file) => file.startsWith(version + '_'));
-    if (matches.length !== 1) {
-      throw new Error(`Expected exactly one existing CRM migration for version ${version}; found: ${matches.join(', ')}`);
-    }
-    return matches[0];
-  });
   if (files.length !== originals.length + 1) {
     throw new Error(`Expected exactly seven existing CRM migrations plus the new core baseline; found ${files.length} SQL files`);
   }
@@ -119,15 +112,33 @@ function resequenceCrmMigrations() {
 }
 
 if (!existsSync(migrationDir)) throw new Error('supabase/migrations directory is missing');
-const existingBefore = readdirSync(migrationDir).filter((file) => file.endsWith('.sql'));
-if (existingBefore.length !== expectedOldVersions.length) {
-  throw new Error(`Expected seven existing CRM migration files before baseline generation; found ${existingBefore.length}`);
+const existingBefore = readdirSync(migrationDir).filter((file) => file.endsWith('.sql')).sort();
+let originalCrmFiles;
+if (existingBefore.length === expectedOldVersions.length) {
+  originalCrmFiles = expectedOldVersions.map((version) => {
+    const matches = existingBefore.filter((file) => file.startsWith(version + '_'));
+    if (matches.length !== 1) throw new Error(`Expected exactly one original CRM migration for ${version}; found ${matches.length}`);
+    return matches[0];
+  });
+} else if (existingBefore.length === 9) {
+  const baseline = existingBefore.filter((file) => file.endsWith('_core_baseline.sql'));
+  const fieldSchema = existingBefore.filter((file) => file.endsWith('_source_field_schema.sql'));
+  originalCrmFiles = existingBefore.filter((file) => /_crm_\\d{2}_.*\\.sql$/.test(file));
+  if (baseline.length !== 1 || fieldSchema.length !== 1 || originalCrmFiles.length !== 7) {
+    throw new Error(`Existing prepared migration chain is not the expected 1 baseline + 7 CRM + 1 source schema; found ${existingBefore.length} files`);
+  }
+  // Rebuild generated wrappers from their preserved SQL bodies so reruns are deterministic.
+  unlinkSync(join(migrationDir, baseline[0]));
+  unlinkSync(join(migrationDir, fieldSchema[0]));
+  originalCrmFiles.sort();
+} else {
+  throw new Error(`Expected seven original CRM migrations or a prepared nine-file chain; found ${existingBefore.length}`);
 }
 
 const corePath = newCliMigration('core_baseline');
 const core = writeCoreBaseline(corePath);
 sleepOneSecond();
-const crm = resequenceCrmMigrations();
+const crm = resequenceCrmMigrations(originalCrmFiles);
 
 sleepOneSecond();
 const fieldSchemaPath = newCliMigration('source_field_schema');
