@@ -34,8 +34,10 @@ const mgByHeader = new Map(mgMapped.matches.map((item) => [item.rawHeader, item.
 assert.equal(mgByHeader.get('رقم اداء'), 'employee_code');
 assert.equal(mgByHeader.get('موقع العمل'), 'actual_site');
 assert.equal(mgByHeader.get('صافى التحويل'), 'net_transfer');
-assert.equal(mgByHeader.get('CIB-P'), 'cib');
-assert.equal(mgByHeader.get('Note-P'), 'notes');
+assert.equal(mgByHeader.get('CIB-P'), 'cib_p');
+assert.equal(mgByHeader.get('Note-P'), 'notes_p');
+assert.equal(mgByHeader.get('ADIB-P'), 'adib_p');
+assert.equal(mgByHeader.get('Saib-P'), 'saib_p');
 
 const mgInsurance = getSourceDefinition('mg.social-insurance');
 assert.ok(mgInsurance);
