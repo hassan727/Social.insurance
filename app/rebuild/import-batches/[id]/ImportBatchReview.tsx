@@ -139,7 +139,7 @@ export default function ImportBatchReview({ batchId, readOnly }: { batchId: stri
               <button type="button" onClick={resolveIdentities} disabled={readOnly || resolving} className="mt-5 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-extrabold text-white disabled:opacity-50">
                 {readOnly ? 'فحص الهوية متوقف في نسخة التجربة' : resolving ? 'جاري فحص الهوية...' : 'فحص وربط الهويات'}
               </button>
-              {details.batch.status !== 'completed' && (
+              {details.source && ['employee_master', 'new_hires', 'resignations'].includes(details.source.source_kind) && details.batch.status !== 'completed' && (
                 <button
                   type="button"
                   onClick={commitBatch}
