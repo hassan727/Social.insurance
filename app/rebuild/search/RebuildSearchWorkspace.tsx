@@ -183,6 +183,7 @@ export default function RebuildSearchWorkspace({ readOnly }: { readOnly: boolean
               <div className="mt-3 flex flex-wrap gap-4 text-sm text-slate-300">
                 <span>الرقم القومي: <b className="font-mono text-white">{profile.employee.national_id || 'غير مسجل'}</b></span>
                 <span>حالة التحقق: <b className="text-white">{profile.employee.identity_status}</b></span>
+                <span>حالة العمل: <b className="text-white">{employmentStatusLabel(profile.resignations)}</b></span>
                 <span>عدد حسابات الشركات: <b className="text-white">{profile.accounts.length}</b></span>
               </div>
             </section>
@@ -221,6 +222,17 @@ export default function RebuildSearchWorkspace({ readOnly }: { readOnly: boolean
       </div>
     </div>
   );
+}
+
+function employmentStatusLabel(resignations: Array<Record<string, unknown>>): string {
+  if (resignations.length === 0) return 'لا يوجد سجل استقالة';
+  const dated = resignations
+    .map((item) => String(item.last_work_day ?? '').trim())
+    .filter((value) => /^\\d{4}-\\d{2}-\\d{2}$/.test(value))
+    .sort((a, b) => b.localeCompare(a))[0];
+  if (!dated) return 'استقالة مسجلة — آخر يوم عمل غير محدد';
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
+  return dated <= today ? 'مستقيل اعتبارًا من ' + dated : 'استقالة مسجلة — آخر يوم عمل ' + dated;
 }
 
 function activityLabel(status: 'active' | 'inactive' | 'unknown'): string {
