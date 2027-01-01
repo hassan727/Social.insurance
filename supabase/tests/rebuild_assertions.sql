@@ -79,7 +79,7 @@ BEGIN
     FROM pg_proc p
     JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public'
-     AND p.proname IN ('crm_create_work_item','crm_transition_work_item','crm_publish_workflow_version','save_import_batch_preview','apply_import_identity_resolution')
+     AND p.proname IN ('crm_create_work_item','crm_transition_work_item','crm_publish_workflow_version','save_import_batch_preview','apply_import_identity_resolution','commit_import_batch')
      AND (
        has_function_privilege('anon', p.oid, 'EXECUTE')
        OR has_function_privilege('authenticated', p.oid, 'EXECUTE')
@@ -303,7 +303,7 @@ BEGIN
   SELECT count(*) INTO v_count
     FROM public.import_rows
    WHERE batch_id = v_batch_id AND row_status = 'review'
-     AND identity_status = 'review';
+     AND identity_status = 'new_person';
   IF v_count <> 100 THEN
     RAISE EXCEPTION 'REBUILD_IDENTITY_RPC_VALID_WRITE_FAILED: %', v_count;
   END IF;
