@@ -1282,7 +1282,7 @@ select * from public.crm_publish_workflow_version(
   if exists (
     select 1
       from jsonb_array_elements(p_rows) as item(value)
-     group by (item.value ->> 'sourceRowNumber')::integer
+     group by (item.value ->> 'sourceRowNumber')::numeric
     having count(*) > 1
   ) then
     raise exception 'DUPLICATE_SOURCE_ROW_NUMBER';
