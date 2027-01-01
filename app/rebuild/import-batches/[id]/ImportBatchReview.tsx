@@ -44,7 +44,7 @@ export default function ImportBatchReview({ batchId, readOnly }: { batchId: stri
   const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [resolving, setResolving] = useState(false);
+  const [resolving, setResolving] = useState(false);\n  const [committing, setCommitting] = useState(false);
   const [message, setMessage] = useState('');
 
   useEffect(() => {
@@ -87,6 +87,28 @@ export default function ImportBatchReview({ batchId, readOnly }: { batchId: stri
     }
   }
 
+  async function commitBatch() {
+    setCommitting(true);
+    setMessage('');
+    try {
+      const response = await fetch('/api/rebuild/import-batches/' + encodeURIComponent(batchId) + '/commit', { method: 'POST' });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || 'تعذر اعتماد الدفعة وحفظها.');
+      const counts = result.data;
+      setMessage(
+        'تم حفظ ' + counts.processed + ' صف؛ موظفون جدد: ' + counts.createdEmployees +
+        '؛ سجلات استقالة: ' + counts.resignationRecords +
+        '؛ صفوف ما زالت للمراجعة: ' + counts.remainingRows
+      );
+      setLoading(true);
+      setRefreshKey((value) => value + 1);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'تعذر اعتماد الدفعة وحفظها.');
+    } finally {
+      setCommitting(false);
+    }
+  }
+
   const totalPages = Math.max(1, Math.ceil((details?.totalRows ?? 0) / (details?.pageSize ?? 100)));
 
   return (
@@ -95,7 +117,7 @@ export default function ImportBatchReview({ batchId, readOnly }: { batchId: stri
         <header>
           <a href="/rebuild/import-preview" className="text-xs font-bold text-indigo-300">العودة لمعاينة المصادر</a>
           <h1 className="mt-3 text-2xl font-black">مراجعة دفعة الاستيراد</h1>
-          <p className="mt-2 text-sm text-slate-400">فحص الهوية يربط الرقم القومي المطابق فقط. أي تعارض أو رقم قومي مفقود يظل للمراجعة، ولا يتم إنشاء أو دمج موظف تلقائيًا.</p>
+          <p className="mt-2 text-sm text-slate-400">فحص الهوية لا ينشئ موظفين. الاعتماد اليدوي يحفظ الصفوف المطابقة والموظفين الجدد ذوي الرقم القومي الصحيح فقط؛ أما التعارضات والبيانات الناقصة فتبقى للمراجعة.</p>
         </header>
 
         {loading && <div className="rounded-xl border border-white/10 bg-slate-900/70 p-4 text-sm">جاري تحميل الدفعة...</div>}
@@ -116,6 +138,16 @@ export default function ImportBatchReview({ batchId, readOnly }: { batchId: stri
               <button type="button" onClick={resolveIdentities} disabled={readOnly || resolving} className="mt-5 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-extrabold text-white disabled:opacity-50">
                 {readOnly ? 'فحص الهوية متوقف في نسخة التجربة' : resolving ? 'جاري فحص الهوية...' : 'فحص وربط الهويات'}
               </button>
+              {details.batch.status !== 'completed' && (
+                <button
+                  type="button"
+                  onClick={commitBatch}
+                  disabled={readOnly || committing || resolving}
+                  className="mt-3 mr-2 rounded-xl border border-emerald-400/30 bg-emerald-500/15 px-5 py-3 text-sm font-extrabold text-emerald-100 disabled:opacity-50"
+                >
+                  {readOnly ? 'الاعتماد متوقف في نسخة التجربة' : committing ? 'جاري الاعتماد والحفظ...' : 'اعتماد وحفظ الصفوف الآمنة'}
+                </button>
+              )}
               {readOnly && <p className="mt-3 text-xs text-amber-200">نسخة التجربة للقراءة فقط؛ لا يتم تشغيل عمليات فحص أو كتابة على قاعدة البيانات الحية.</p>}
             </section>
 
@@ -190,7 +222,7 @@ function rowStatusLabel(status: string) {
     review: 'مراجعة',
     blank: 'صف فارغ',
     totals: 'صف إجمالي',
-    imported: 'مستورد',
+    imported: 'تم الحفظ',
     approved: 'معتمد',
     rejected: 'مرفوض',
     pending: 'معلق',
