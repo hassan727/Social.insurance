@@ -1621,6 +1621,13 @@ export type Database = {
         }
         Returns: Json
       }
+      apply_import_identity_resolution: {
+        Args: {
+          p_batch_id: string
+          p_updates: Json
+        }
+        Returns: Json
+      }
       crm_create_work_item: {
         Args: {
           p_assigned_to_label?: string
