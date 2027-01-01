@@ -44,7 +44,7 @@ const f = (key: string, label: string, aliases: string[] = [], required = false)
   ({ key, label, aliases: [label, ...aliases], required });
 
 const commonEmployee = [
-  f('employee_code', 'الكود', ['كود', 'كود الموظف', 'كود الأداء', 'رقم العامل']),
+  f('employee_code', 'الكود', ['كود', 'كود الموظف', 'كود الأداء', 'رقم الأداء', 'رقم اداء', 'رقم العامل']),
   f('employee_name', 'الاسم', ['اسم الموظف', 'اسم العامل', 'اسم']),
   f('national_id', 'الرقم القومي', ['القومي', 'رقم قومي', 'بطاقة الرقم القومي', 'id', 'national id']),
 ];
@@ -134,16 +134,51 @@ const deductionFields = [
   f('beneficiary', 'المستفيد'),
 ];
 
+const payrollFields = [
+  ...commonEmployee,
+  f('actual_job', 'الوظيفة', ['الوظيفة نهائي', 'المهنة']),
+  f('actual_site', 'موقع العمل', ['الموقع']),
+  f('department', 'الادارة نهائي', ['الإدارة نهائي', 'الإدارة', 'الادارة']),
+  f('region', 'المنطقة نهائي', ['المنطقة']),
+  f('attendance_days', 'عدد ايام الحضور', ['عدد أيام الحضور']),
+  f('gross_pay', 'اجمالي المستحق', ['الاجمالي', 'الإجمالي', 'اجمالي الراتب', 'الراتب', 'صافي الراتب']),
+  f('net_transfer', 'صافى التحويل', ['صافي التحويل'], true),
+  f('sap_code', 'كود الساب'),
+  f('expense', 'النفقه', ['النفقة', 'نفقه']),
+  f('medical_deduction', 'الميديكال', ['مديكال', 'الميدكال']),
+  f('review', 'مراجعة'),
+  f('notes', 'NOTE', ['note', 'ملاحظات', "NOTE'", 'Note', 'Note-P']),
+  f('advances', 'سلف'),
+  f('cib', 'CIB', ['cib', 'CIB-P']),
+  f('saib', 'SAIB', ['saib', 'Saib-P']),
+  f('adib', 'ADIB', ['adib', 'ADIB-P']),
+  f('dopay', 'DOPAY', ['dopay', 'Dopay']),
+  f('bank_transfer', 'Bank Transfer'),
+];
+
+const insuranceInvoiceFields = [
+  ...commonEmployee,
+  f('actual_job', 'الوظيفة نهائي', ['الوظيفة']),
+  f('department', 'الادارة نهائي', ['الإدارة', 'الادارة']),
+  f('region', 'المنطقة نهائي', ['المنطقة']),
+  f('gross_pay', 'اجمالي المستحق', ['الاجمالي', 'الإجمالي', 'اجمالي الاجر', 'إجمالي الأجر']),
+  f('employee_contribution', 'حصة العامل', ['اشتراك العامل', 'حصة المؤمن عليه']),
+  f('employer_contribution', 'حصة صاحب العمل', ['اشتراك الشركة', 'حصة الشركة']),
+  f('insured_wage', 'الأجر التأميني', ['الاجر التاميني']),
+  f('insurance_number', 'الرقم التأميني', ['رقم التأمين']),
+  f('sap_code', 'كود الساب'),
+  f('salary_month', 'شهر المرتب', ['شهر الراتب']),
+  f('attendance_days', 'عدد ايام الحضور', ['عدد أيام الحضور']),
+];
+
 const hrLetterFields = [
   ...commonEmployee,
+  f('actual_job', 'الوظيفة', ['المهنة']),
   f('insured_job', 'الوظيفة في التأمينات', ['الوظيفة التأمينية']),
   f('insurance_start_date', 'تاريخ بداية الاشتراك', ['بداية الاشتراك']),
   f('insured_wage', 'الأجر التأميني', ['اجر تأميني']),
   f('last_month_wage', 'أجر آخر شهر', ['اجر اخر شهر']),
-  f('q1_average', 'Q1', ['متوسط Q1']),
-  f('q2_average', 'Q2', ['متوسط Q2']),
-  f('q3_average', 'Q3', ['متوسط Q3']),
-  f('q4_average', 'Q4', ['متوسط Q4']),
+  f('q1_q4_average', 'متوسط Q1-Q4', ['متوسط Q1 - Q4', 'Q1-Q4']),
 ];
 
 const bankFields = [
@@ -181,18 +216,34 @@ export const SOURCE_REGISTRY: readonly SourceDefinition[] = [
 
   source('mg.database', 'MG', 'modern_gas', 'Database', 'employee_master', 'primary', 'السجل الأساسي لموظفي مودرن جاس؛ يتضمن الموقع وتاريخ الانقطاع.', [...commonEmployee, f('actual_job', 'الوظيفة'), f('region', 'المنطقة'), f('actual_site', 'الموقع الفعلي'), f('work_start_date', 'تاريخ استلام العمل'), f('interruption_date', 'تاريخ انقطاع'), f('phone', 'الهاتف'), f('work_status_raw', 'الحالة'), f('notes', 'NOTE', ['ملاحظات'])]),
   source('mg.new', 'MG', 'modern_gas', 'New', 'new_hires', 'supporting', 'بيانات الموظفين الجدد في ملف مودرن جاس؛ الحساب يحدد من اختيار المستخدم قبل الاستيراد.', [...commonEmployee, f('insurance_number', 'التأميني', ['رقم التأمين']), f('phone', 'الهاتف'), f('actual_job', 'الوظيفة'), f('signature_date', 'تاريخ الإمضاء'), f('address', 'العنوان')]),
-  source('mg.archives', 'MG', 'modern_gas', 'Archives', 'documents', 'supporting', 'جرد مستندات مودرن جاس، ويشمل بيانات النقابة والرخصة.', [...archiveFields, f('union_card', 'النقابة', ['كارنيه النقابة']), f('license', 'الرخصة'), f('form_111', '111', ['نموذج 111']), f('box_number', 'رقم البوكس')]),
+  source('mg.archives', 'MG', 'modern_gas', 'Archives', 'documents', 'supporting', 'جرد مستندات مودرن جاس، ويشمل بيانات النقابة والرخصة والحالة ونموذج 111.', [...archiveFields, f('union_card', 'كارنيه النقابة', ['النقابة']), f('license', 'الرخصة'), f('archive_status', 'الحالة'), f('form_111_notes', 'نموذج 111 / ملاحظات'), f('box_number', 'رقم البوكس'), f('form_111', 'نموذح 111', ['نموذج 111'])]),
   source('mg.res', 'MG', 'modern_gas', 'RES.', 'resignations', 'supporting', 'سجلات الخروج والاستقالة؛ الوفاة تعامل كخروج في منطق س6.', resignationFields),
-  source('mg.social-insurance', 'MG', 'modern_gas', 'Social.insurance', 'insurance_current', 'incomplete', 'تاب غير مكتمل (صف بيانات واحد)؛ لا يعتمد كمصدر تأميني فعلي مكتمل.', socialInsuranceFields, false),
+  source('mg.social-insurance', 'MG', 'modern_gas', 'Social.insurance', 'insurance_current', 'incomplete', 'تاب غير مكتمل (صف بيانات واحد)؛ لا يعتمد كمصدر تأميني فعلي مكتمل.', [...socialInsuranceFields, f('form_job_title', 'الوظيفة في الاستمارة')], false),
   source('mg.requests', 'MG', 'modern_gas', 'Requests', 'requests', 'supporting', 'طلبات الموظفين وحالتها.', requestFields),
-  source('mg.medical', 'MG', 'modern_gas', 'Medical', 'medical', 'supporting', 'بيانات طبية إضافية تشمل موقع الموظف وكارنيه الزوجة.', [...medicalFields, f('actual_site', 'الموقع الفعلي'), f('wife_card', 'كارنيه الزوجة'), f('notes', 'ملاحظات')]),
+  source('mg.medical', 'MG', 'modern_gas', 'Medical', 'medical', 'supporting', 'بيانات طبية إضافية تشمل التسليم وميعاد الكشف والموقع وكارنيه الزوجة؛ تواريخ الإصدار المتكررة تحتاج تعيينًا يدويًا.', [
+    f('employee_name', 'اسم الموظف', ['الاسم']),
+    f('actual_job', 'الوظيفة', ['المهنة']),
+    f('national_id', 'الرقم القومي', ['القومي']),
+    f('form_111', 'نموذج 111', ['111']),
+    f('delivery_date', 'تاريخ التسليم'),
+    f('appointment_date', 'ميعاد الكشف'),
+    f('received_date', 'تاريخ الاستلام'),
+    f('notes', 'ملاحظات'),
+    f('actual_site', 'الموقع', ['الموقع الفعلي']),
+    f('medical_card', 'بطاقة علاجية'),
+    f('medical_issue_date', 'الريخ الاصدار'),
+    f('private_medical', 'برايفيت ميديكال', ['برايفت ميديكال']),
+    f('private_medical_issue_date', 'تاريخ الاصدار'),
+    f('wife_card', 'كارنية الزوجة'),
+    f('wife_card_issue_date', 'تاريخ الاصدار'),
+  ]),
   source('mg.deductions', 'MG', 'modern_gas', 'Deductions', 'deductions', 'supporting', 'الاستقطاعات والمستفيدون.', deductionFields),
   source('mg.hr-letter', 'MG', 'modern_gas', 'HR Letter', 'hr_letter', 'supporting', 'خطاب الموارد البشرية ومؤشرات الأجر.', hrLetterFields),
   source('mg.received', 'MG', 'modern_gas', 'Received', 'documents', 'incomplete', 'هيدر فقط بلا بيانات؛ محفوظ في الكتالوج دون اعتباره مصدرًا محملًا.', [], false),
 
-  source('eg.monthly-payroll', 'EG', 'uploaded_files', 'Payroll files', 'payroll', 'primary', 'ملفات المرتبات الشهرية؛ صافي التحويل هو مصدر صافي المرتب، ورؤوس الأعمدة تختلف بين الشهور.', [...commonEmployee, f('net_transfer', 'صافى التحويل', ['صافي التحويل'], true), f('salary_classification', 'تصنيف المرتب', ['Salary 8', 'Salary 9']), f('cib', 'CIB'), f('saib', 'SAIB'), f('adib', 'ADIB'), f('dopay', 'DOPAY'), f('bank_transfer', 'Bank Transfer')]),
-  source('mg.monthly-payroll', 'MG', 'uploaded_files', 'Payroll files', 'payroll', 'primary', 'ملفات مرتبات مودرن جاس الشهرية؛ قد تختلف أسماء الأعمدة وترتيبها عن غاز مصر.', [...commonEmployee, f('net_transfer', 'صافى التحويل', ['صافي التحويل']), f('salary_classification', 'تصنيف المرتب', ['Salary 9']), f('cib', 'CIB-P', ['CIB']), f('saib', 'Saib-P', ['SAIB']), f('adib', 'ADIB-P', ['ADIB']), f('notes', 'Note-P', ['ملاحظات'])]),
-  source('eg.monthly-insurance-invoices', 'EG', 'uploaded_files', 'Insurance invoices', 'insurance_invoice', 'supporting', 'فواتير التأمينات الشهرية التاريخية؛ لا تستخدم كمصدر للحالة التأمينية الحالية.', [...commonEmployee, f('total', 'الإجمالي', ['اجمالي']), f('employee_contribution', 'حصة العامل'), f('employer_contribution', 'حصة صاحب العمل'), f('insured_wage', 'الأجر التأميني'), f('insurance_number', 'الرقم التأميني')]),
+  source('eg.monthly-payroll', 'EG', 'uploaded_files', 'Payroll files', 'payroll', 'primary', 'ملفات المرتبات الشهرية؛ صافي التحويل هو مصدر صافي المرتب، ورؤوس الأعمدة تختلف بين الشهور.', payrollFields),
+  source('mg.monthly-payroll', 'MG', 'uploaded_files', 'Payroll files', 'payroll', 'primary', 'ملفات مرتبات مودرن جاس الشهرية؛ قد تختلف أسماء الأعمدة وترتيبها عن غاز مصر.', payrollFields),
+  source('eg.monthly-insurance-invoices', 'EG', 'uploaded_files', 'Insurance invoices', 'insurance_invoice', 'supporting', 'فواتير التأمينات الشهرية التاريخية؛ لا تستخدم كمصدر للحالة التأمينية الحالية قبل اعتماد دورها النهائي.', insuranceInvoiceFields),
   source('bank.adib', 'BANK', 'bank', 'adib', 'bank_master', 'supporting', 'بيانات الحساب البنكي؛ الرقم القومي مفتاح الربط عند توفره.', bankFields),
 ] as const;
 
