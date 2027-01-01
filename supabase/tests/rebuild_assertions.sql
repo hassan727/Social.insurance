@@ -221,7 +221,7 @@ BEGIN
     FROM public.import_rows
    WHERE batch_id = v_batch_id
      AND mapped_values ->> 'employee_name' = '-'
-     AND mapped_values ->> 'national_id' ~ '^[0-9]{14}
+     AND mapped_values ->> 'national_id' ~ '^[0-9]{14}$'
   IF v_resignation_count <> 15 THEN RAISE EXCEPTION 'REBUILD_SYNTHETIC_RESIGNATION_ROWS_LOST: %', v_resignation_count; END IF;
 
   SELECT count(*) INTO v_count
