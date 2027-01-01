@@ -47,7 +47,8 @@ export async function POST(request: NextRequest) {
       'DUPLICATE_SOURCE_ROW_NUMBER','INVALID_RAW_ROW','INVALID_MAPPED_ROW',
       'INVALID_ROW_STATUS','INVALID_ROW_REASONS','INVALID_PERIOD_MONTH',
       'PERIOD_MONTH_REQUIRED','INVALID_PERIOD_RANGE','INVALID_IMPORT_ROWS',
-      'INVALID_IMPORT_ROW','DUPLICATE_SOURCE_ROW_NUMBER','SOURCE_NOT_IMPORTABLE','SOURCE_ACCOUNT_MISMATCH',
+      'INVALID_IMPORT_ROW','DUPLICATE_SOURCE_ROW_NUMBER','SOURCE_NOT_IMPORTABLE',
+      'INVALID_IMPORT_BATCH_RPC_RESPONSE','SOURCE_ACCOUNT_MISMATCH',
       'SOURCE_TAB_MISMATCH','INVALID_SOURCE_SHEET',
     ]);
     if (code === 'SOURCE_REGISTRY_DATABASE_DRIFT') {
@@ -63,6 +64,7 @@ export async function POST(request: NextRequest) {
         INVALID_IMPORT_ROWS: 'بيانات الصفوف غير صحيحة.',
         INVALID_IMPORT_ROW: 'أحد صفوف الملف غير صالح.',
         DUPLICATE_SOURCE_ROW_NUMBER: 'رقم صف المصدر مكرر داخل الملف.',
+        INVALID_IMPORT_BATCH_RPC_RESPONSE: 'تعذر تأكيد نتيجة حفظ الدفعة.',
         PERIOD_MONTH_REQUIRED: 'حدد شهر الملف قبل حفظ المعاينة.',
         SOURCE_NOT_IMPORTABLE: 'هذا المصدر مستبعد أو غير مفعّل للاستيراد.',
         SOURCE_ACCOUNT_MISMATCH: 'الحساب المختار لا يطابق الحساب المسجل لهذا المصدر.',
