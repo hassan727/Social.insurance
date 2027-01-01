@@ -870,8 +870,8 @@ select * from public.crm_publish_workflow_version(
   if not found or not v_source.is_enabled or v_source.authority in ('excluded','incomplete') then
     raise exception 'SOURCE_NOT_IMPORTABLE';
   end if;
-  if v_source.company_code <> p_company_code then raise exception 'SOURCE_ACCOUNT_MISMATCH'; end if;
-  if v_source.tab_name <> p_sheet_name then raise exception 'SOURCE_TAB_MISMATCH'; end if;
+  if p_company_code is null or v_source.company_code <> p_company_code then raise exception 'SOURCE_ACCOUNT_MISMATCH'; end if;
+  if p_sheet_name is null or v_source.tab_name <> p_sheet_name then raise exception 'SOURCE_TAB_MISMATCH'; end if;
 
   if exists (
     select 1 from jsonb_array_elements(p_rows) as item(value)
@@ -1264,14 +1264,14 @@ select * from public.crm_publish_workflow_version(
 );
 
       or jsonb_typeof(item.value -> 'rawValues') is distinct from 'array'
-      or jsonb_array_length(item.value -> 'rawValues') > 200
+      or case when jsonb_typeof(item.value -> 'rawValues') = 'array' then jsonb_array_length(item.value -> 'rawValues') > 200 else false end
       or jsonb_typeof(item.value -> 'values') is distinct from 'object'
       or jsonb_typeof(item.value -> 'status') is distinct from 'string'
       or item.value ->> 'status' not in ('ready','review','blank','totals')
       or jsonb_typeof(item.value -> 'reasons') is distinct from 'array'
-      or jsonb_array_length(item.value -> 'reasons') > 20
+      or case when jsonb_typeof(item.value -> 'reasons') = 'array' then jsonb_array_length(item.value -> 'reasons') > 20 else false end
       or exists (
-        select 1 from jsonb_array_elements(item.value -> 'reasons') as reason(value)
+        select 1 from jsonb_array_elements(case when jsonb_typeof(item.value -> 'reasons') = 'array' then item.value -> 'reasons' else '[]'::jsonb end) as reason(value)
         where jsonb_typeof(reason.value) is distinct from 'string'
           or length(reason.value #>> '{}') > 120
       )
