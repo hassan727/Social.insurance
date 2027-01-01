@@ -123,7 +123,7 @@ if (existingBefore.length === expectedOldVersions.length) {
 } else if (existingBefore.length === 9) {
   const baseline = existingBefore.filter((file) => file.endsWith('_core_baseline.sql'));
   const fieldSchema = existingBefore.filter((file) => file.endsWith('_source_field_schema.sql'));
-  originalCrmFiles = existingBefore.filter((file) => /_crm_\\d{2}_.*\\.sql$/.test(file));
+  originalCrmFiles = existingBefore.filter((file) => /_crm_\d{2}_.*\.sql$/.test(file));
   if (baseline.length !== 1 || fieldSchema.length !== 1 || originalCrmFiles.length !== 7) {
     throw new Error(`Existing prepared migration chain is not the expected 1 baseline + 7 CRM + 1 source schema; found ${existingBefore.length} files`);
   }
