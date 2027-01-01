@@ -73,7 +73,7 @@ export function parseWorkbook(
     // CSV is UTF-8 text; passing its bytes as an XLSX array makes Arabic headers
     // decode as mojibake. Decode explicitly and strip an optional UTF-8 BOM.
     const csvText = extension === 'csv'
-      ? new TextDecoder('utf-8', { fatal: true }).decode(byteView).replace(/^\\uFEFF/, '')
+      ? new TextDecoder('utf-8', { fatal: true }).decode(byteView).replace(/^\uFEFF/, '')
       : null;
     workbook = XLSX.read(csvText ?? input, {
       type: extension === 'csv' ? 'string' : 'array',
