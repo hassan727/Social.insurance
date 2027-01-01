@@ -71,22 +71,177 @@ BEGIN
     FROM pg_proc p
     JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public'
-     AND p.proname IN ('crm_create_work_item','crm_transition_work_item','crm_publish_workflow_version');
-  IF actual_count <> 3 THEN RAISE EXCEPTION 'REBUILD_CRM_RPC_SET_MISMATCH: %', actual_count; END IF;
+     AND p.proname IN ('crm_create_work_item','crm_transition_work_item','crm_publish_workflow_version','save_import_batch_preview');
+  IF actual_count <> 4 THEN RAISE EXCEPTION 'REBUILD_RPC_SET_MISMATCH: %', actual_count; END IF;
 
   SELECT count(*)
     INTO actual_count
     FROM pg_proc p
     JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public'
-     AND p.proname IN ('crm_create_work_item','crm_transition_work_item','crm_publish_workflow_version')
+     AND p.proname IN ('crm_create_work_item','crm_transition_work_item','crm_publish_workflow_version','save_import_batch_preview')
      AND (
        has_function_privilege('anon', p.oid, 'EXECUTE')
        OR has_function_privilege('authenticated', p.oid, 'EXECUTE')
      );
   IF actual_count <> 0 THEN RAISE EXCEPTION 'REBUILD_CRM_BROWSER_EXECUTE_GRANTS_PRESENT: %', actual_count; END IF;
+
+  IF NOT has_function_privilege(
+    'service_role',
+    'public.save_import_batch_preview(text,text,text,text,text,date,date,jsonb)',
+    'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'REBUILD_IMPORT_RPC_SERVICE_ROLE_GRANT_MISSING';
+  END IF;
 END
 $$;
+
+
+create or replace function public._test_fail_import_row()
+returns trigger language plpgsql
+set search_path = ''
+as $
+begin
+  if new.source_row_number = 50 then
+    raise exception 'TEST_FORCED_IMPORT_ROW_FAILURE';
+  end if;
+  return new;
+end;
+$;
+create trigger _test_fail_import_row
+before insert on public.import_rows
+for each row execute function public._test_fail_import_row();
+
+
+-- Exercise the import-preview RPC against 100 synthetic rows in this disposable database.
+-- The test batch is deleted at the end; no employee records are ever created.
+DO $
+DECLARE
+  v_rows jsonb;
+  v_result jsonb;
+  v_duplicate jsonb;
+  v_batch_id uuid;
+  v_count integer;
+  v_resignation_count integer;
+BEGIN
+  SELECT jsonb_agg(
+    jsonb_build_object(
+      'sourceRowNumber', i + 1,
+      'rawValues', jsonb_build_array(
+        CASE WHEN i BETWEEN 31 AND 45 THEN '' ELSE (1000 + i)::text END,
+        CASE WHEN i BETWEEN 31 AND 45 THEN '-' ELSE 'Synthetic ' || i::text END,
+        '9999999999' || lpad(i::text, 4, '0'),
+        'اختبار',
+        CASE WHEN i BETWEEN 31 AND 45 THEN '2026-11-30' ELSE null END,
+        CASE WHEN i BETWEEN 31 AND 45 THEN '2026-11-29' ELSE null END
+      ),
+      'values', jsonb_build_object(
+        'employee_code', CASE WHEN i BETWEEN 31 AND 45 THEN null ELSE (1000 + i)::text END,
+        'employee_name', CASE WHEN i BETWEEN 31 AND 45 THEN '-' ELSE 'Synthetic ' || i::text END,
+        'national_id', '9999999999' || lpad(i::text, 4, '0'),
+        'last_work_day', CASE WHEN i BETWEEN 31 AND 45 THEN '2026-11-29' ELSE null END
+      ),
+      'status', 'ready',
+      'reasons', '[]'::jsonb
+    ) ORDER BY i
+  )
+  INTO v_rows
+  FROM generate_series(1, 100) AS series(i);
+
+  -- Force an error after the batch row is inserted. The function must roll back both tables.
+  v_result := public.save_import_batch_preview(
+    'eg.database','EG','Database','synthetic-rollback.csv',repeat('b',64),
+    null,null,v_rows
+  );
+  RAISE EXCEPTION 'TEST_EXPECTED_TRIGGER_FAILURE_NOT_RAISED';
+EXCEPTION
+  WHEN OTHERS THEN
+    IF SQLERRM = 'TEST_EXPECTED_TRIGGER_FAILURE_NOT_RAISED' THEN RAISE; END IF;
+    IF SQLERRM <> 'TEST_FORCED_IMPORT_ROW_FAILURE' THEN RAISE; END IF;
+END
+$;
+
+DO $
+DECLARE
+  v_rows jsonb;
+  v_result jsonb;
+  v_duplicate jsonb;
+  v_batch_id uuid;
+  v_count integer;
+  v_resignation_count integer;
+BEGIN
+  SELECT jsonb_agg(
+    jsonb_build_object(
+      'sourceRowNumber', i + 1,
+      'rawValues', jsonb_build_array(
+        CASE WHEN i BETWEEN 31 AND 45 THEN '' ELSE (1000 + i)::text END,
+        CASE WHEN i BETWEEN 31 AND 45 THEN '-' ELSE 'Synthetic ' || i::text END,
+        '9999999999' || lpad(i::text, 4, '0'),
+        'اختبار',
+        CASE WHEN i BETWEEN 31 AND 45 THEN '2026-11-30' ELSE null END,
+        CASE WHEN i BETWEEN 31 AND 45 THEN '2026-11-29' ELSE null END
+      ),
+      'values', jsonb_build_object(
+        'employee_code', CASE WHEN i BETWEEN 31 AND 45 THEN null ELSE (1000 + i)::text END,
+        'employee_name', CASE WHEN i BETWEEN 31 AND 45 THEN '-' ELSE 'Synthetic ' || i::text END,
+        'national_id', '9999999999' || lpad(i::text, 4, '0'),
+        'last_work_day', CASE WHEN i BETWEEN 31 AND 45 THEN '2026-11-29' ELSE null END
+      ),
+      'status', 'ready',
+      'reasons', '[]'::jsonb
+    ) ORDER BY i
+  )
+  INTO v_rows
+  FROM generate_series(1, 100) AS series(i);
+
+  v_result := public.save_import_batch_preview(
+    'eg.database','EG','Database','synthetic-employees-100.csv',repeat('a',64),
+    null,null,v_rows
+  );
+  v_batch_id := (v_result ->> 'batchId')::uuid;
+  IF (v_result ->> 'insertedRows')::integer <> 100 OR (v_result ->> 'duplicate')::boolean THEN
+    RAISE EXCEPTION 'REBUILD_SYNTHETIC_BATCH_RESULT_INVALID: %', v_result;
+  END IF;
+
+  SELECT count(*) INTO v_count FROM public.import_rows WHERE batch_id = v_batch_id;
+  IF v_count <> 100 THEN RAISE EXCEPTION 'REBUILD_SYNTHETIC_IMPORT_ROW_COUNT: %', v_count; END IF;
+
+  SELECT count(*) INTO v_resignation_count
+    FROM public.import_rows
+   WHERE batch_id = v_batch_id
+     AND mapped_values ->> 'employee_name' = '-'
+     AND mapped_values ->> 'last_work_day' = '2026-11-29';
+  IF v_resignation_count <> 15 THEN RAISE EXCEPTION 'REBUILD_SYNTHETIC_RESIGNATION_ROWS_LOST: %', v_resignation_count; END IF;
+
+  SELECT count(*) INTO v_count
+    FROM public.import_rows
+   WHERE batch_id = v_batch_id
+     AND source_row_number BETWEEN 2 AND 101;
+  IF v_count <> 100 THEN RAISE EXCEPTION 'REBUILD_SYNTHETIC_SOURCE_ROW_NUMBERS_LOST: %', v_count; END IF;
+
+  v_duplicate := public.save_import_batch_preview(
+    'eg.database','EG','Database','synthetic-employees-100-copy.csv',repeat('a',64),
+    null,null,v_rows
+  );
+  IF (v_duplicate ->> 'duplicate')::boolean IS NOT TRUE
+     OR (v_duplicate ->> 'batchId')::uuid <> v_batch_id
+     OR (v_duplicate ->> 'insertedRows')::integer <> 0 THEN
+    RAISE EXCEPTION 'REBUILD_SYNTHETIC_DUPLICATE_GUARD_FAILED: %', v_duplicate;
+  END IF;
+
+  SELECT count(*) INTO v_count FROM public.import_rows WHERE batch_id = v_batch_id;
+  IF v_count <> 100 THEN RAISE EXCEPTION 'REBUILD_SYNTHETIC_DUPLICATE_ROWS_CREATED: %', v_count; END IF;
+
+  IF EXISTS (SELECT 1 FROM public.employees) THEN
+    RAISE EXCEPTION 'REBUILD_SYNTHETIC_IMPORT_CREATED_EMPLOYEES';
+  END IF;
+
+  DELETE FROM public.import_batches WHERE id = v_batch_id;
+END
+$;
+
+drop trigger _test_fail_import_row on public.import_rows;
+drop function public._test_fail_import_row();
 
 SELECT
   'PASS local rebuild assertions' AS result,
