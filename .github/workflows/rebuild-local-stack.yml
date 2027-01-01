@@ -69,6 +69,30 @@ jobs:
             echo "Generated migration using Supabase CLI: ${generated[0]}"
           fi
 
+      - name: Generate atomic employee import commit migration with Supabase CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_file="supabase/migration-source/commit_import_batch.sql"
+          test -s "$source_file"
+          mapfile -t committed < <(find supabase/migrations -maxdepth 1 -type f -name '*_commit_import_batch.sql' -print)
+          if [ "${#committed[@]}" -gt 1 ]; then
+            echo "Expected at most one committed import-commit migration; found ${#committed[@]}"
+            exit 1
+          elif [ "${#committed[@]}" -eq 1 ]; then
+            echo "Using committed CLI-generated import-commit migration: ${committed[0]}"
+            diff -u "${committed[0]}" "$source_file"
+          else
+            supabase migration new commit_import_batch
+            mapfile -t generated < <(find supabase/migrations -maxdepth 1 -type f -name '*_commit_import_batch.sql' -print)
+            if [ "${#generated[@]}" -ne 1 ]; then
+              echo "Expected exactly one CLI-generated import-commit migration; found ${#generated[@]}"
+              exit 1
+            fi
+            cp "$source_file" "${generated[0]}"
+            echo "Generated import-commit migration using Supabase CLI: ${generated[0]}"
+          fi
+
       - name: Verify local-only toolchain
         run: |
           supabase --version
