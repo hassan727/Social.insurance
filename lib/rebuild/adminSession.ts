@@ -56,11 +56,16 @@ export async function isAdminSessionTokenValid(
       false,
       ['verify'],
     );
+    // Web Crypto's TypeScript declarations require an ArrayBuffer-backed
+    // BufferSource; the decoded signature is a fresh, standalone byte array.
+    const signatureBuffer = signature.buffer as ArrayBuffer;
+    const signingInput = new TextEncoder().encode(encodedHeader + '.' + encodedPayload);
+    const signingInputBuffer = signingInput.buffer as ArrayBuffer;
     return await crypto.subtle.verify(
       'HMAC',
       key,
-      signature,
-      new TextEncoder().encode(encodedHeader + '.' + encodedPayload),
+      signatureBuffer,
+      signingInputBuffer,
     );
   } catch {
     return false;
