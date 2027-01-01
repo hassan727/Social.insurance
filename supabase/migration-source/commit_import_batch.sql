@@ -140,6 +140,10 @@ begin
 
     update public.employees
        set display_name = coalesce(display_name, v_employee_name),
+           identity_status = case
+             when v_source.source_kind <> 'resignations' and identity_status = 'pending' then 'verified'
+             else identity_status
+           end,
            updated_at = now()
      where id = v_employee_id;
 
