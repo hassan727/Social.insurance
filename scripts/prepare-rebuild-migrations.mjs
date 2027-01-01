@@ -62,15 +62,15 @@ function writeCoreBaseline(target) {
   const splitAt = schema.indexOf(marker);
   if (splitAt < 0) throw new Error('CRM boundary marker was not found in supabase/schema.sql');
   const core = schema.slice(0, splitAt).trimEnd() + '\n';
-  const actualTables = [...core.matchAll(/create\\s+table\\s+public\\.([a-z0-9_]+)/gi)].map((match) => match[1]);
+  const actualTables = [...core.matchAll(/create\s+table\s+public\.([a-z0-9_]+)/gi)].map((match) => match[1]);
   if (actualTables.length !== expectedCoreTables.length) {
     throw new Error(`Core table count mismatch: expected ${expectedCoreTables.length}, found ${actualTables.length}`);
   }
   for (const table of expectedCoreTables) {
     if (!actualTables.includes(table)) throw new Error(`Core baseline is missing table: ${table}`);
   }
-  if (/\\bcrm_[a-z0-9_]+\\b/i.test(core)) throw new Error('Core baseline unexpectedly contains CRM objects');
-  if (/\\bdrop\\s+table\\b|\\bdelete\\s+from\\b/i.test(core)) {
+  if (/\bcrm_[a-z0-9_]+\b/i.test(core)) throw new Error('Core baseline unexpectedly contains CRM objects');
+  if (/\bdrop\s+table\b|\bdelete\s+from\b/i.test(core)) {
     throw new Error('Core baseline must not contain destructive DROP TABLE or DELETE FROM statements');
   }
   writeFileSync(target, core, 'utf8');
@@ -96,7 +96,7 @@ function resequenceCrmMigrations() {
     const originalPath = join(migrationDir, originalName);
     const originalSql = readFileSync(originalPath, 'utf8');
     const originalHash = hash(originalSql);
-    const suffix = originalName.replace(/^\\d{14}_/, '').replace(/\\.sql$/, '');
+    const suffix = originalName.replace(/^\d{14}_/, '').replace(/\.sql$/, '');
     const safeSuffix = suffix.replace(/[^a-zA-Z0-9_]+/g, '_').replace(/^_+|_+$/g, '');
     const cliName = `crm_${String(index + 1).padStart(2, '0')}_${safeSuffix}`;
 
