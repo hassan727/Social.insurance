@@ -6,27 +6,22 @@ on:
       - rebuild-from-scratch
     paths:
       - 'supabase/**'
-      - 'scripts/prepare-rebuild-migrations.mjs'
-      - 'scripts/generate-source-field-schema-sync.mjs'
-      - 'lib/rebuild/sourceRegistry.ts'
-      - 'docs/MIGRATION_REBUILD_REPORT.md'
+      - '.github/workflows/rebuild-local-stack.yml'
 
 concurrency:
   group: rebuild-local-supabase-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   clean-rebuild:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - name: Checkout latest rebuild branch head
+      - name: Checkout triggering commit
         uses: actions/checkout@v4
-        with:
-          ref: refs/heads/rebuild-from-scratch
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -41,13 +36,32 @@ jobs:
       - name: Verify local-only toolchain
         run: |
           supabase --version
-          supabase migration new --help
           supabase db reset --help
-          supabase db query --help
           docker info
 
-      - name: Generate timestamped migrations with Supabase CLI
-        run: node scripts/prepare-rebuild-migrations.mjs
+      - name: Verify committed migration chain is stable
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t migrations < <(find supabase/migrations -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sort)
+          if [ "${#migrations[@]}" -eq 0 ]; then
+            echo "No committed SQL migrations found."
+            exit 1
+          fi
+          previous=""
+          for file in "${migrations[@]}"; do
+            if [[ ! "$file" =~ ^[0-9]{14}_[a-zA-Z0-9_]+\.sql$ ]]; then
+              echo "Invalid migration filename: $file"
+              exit 1
+            fi
+            version="${file:0:14}"
+            if [[ -n "$previous" && "$version" == "$previous" ]]; then
+              echo "Duplicate migration timestamp: $version"
+              exit 1
+            fi
+            previous="$version"
+          done
+          echo "Verified ${#migrations[@]} committed migrations; no generation or rewriting performed."
 
       - name: Assign isolated ports for this runner
         shell: bash
@@ -77,6 +91,7 @@ jobs:
       - name: Verify schema, security boundaries, seeds, and migration ledger
         shell: bash
         run: |
+          set -euo pipefail
           mapfile -t DB_CONTAINERS < <(docker ps --format '{{.Names}}' | grep '^supabase_db_')
           if [ "${#DB_CONTAINERS[@]}" -ne 1 ]; then
             printf 'Expected exactly one disposable Supabase DB container; found %s\n' "${#DB_CONTAINERS[@]}"
@@ -88,34 +103,14 @@ jobs:
       - name: Show applied local migrations
         run: supabase migration list
 
-      - name: Upload CLI-generated migration review artifact
+      - name: Upload committed migration review artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rebuild-migrations-review
-          path: |
-            supabase/migrations/*.sql
-            migration-artifacts/manifest.json
-          if-no-files-found: warn
+          name: committed-rebuild-migrations
+          path: supabase/migrations/*.sql
+          if-no-files-found: error
           retention-days: 7
-
-      - name: Commit reviewed migrations to rebuild branch
-        if: github.event.head_commit.message == 'commit reviewed migrations' && github.ref == 'refs/heads/rebuild-from-scratch'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git stash push --include-untracked -m "generated migration candidates"
-          git fetch origin rebuild-from-scratch
-          git rebase origin/rebuild-from-scratch
-          git stash pop
-          git add -A supabase/migrations
-          if git diff --cached --quiet; then
-            echo "No migration changes to commit."
-            exit 0
-          fi
-          git diff --cached --stat
-          git commit -m "db: add reproducible core baseline and CRM migration chain"
-          git push origin HEAD:rebuild-from-scratch
 
       - name: Stop disposable local stack
         if: always()
