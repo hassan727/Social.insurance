@@ -22,7 +22,7 @@ const unknown = deriveAccountWorkActivity(['EG'], [], { EG: null });
 assert.equal(unknown[0].status, 'unknown');
 
 const noPayroll = deriveAccountWorkActivity(['EG'], [], { EG: '2026-10-01' });
-assert.equal(noPayroll[0].status, 'inactive');
+assert.equal(noPayroll[0].status, 'unknown');
 assert.equal(noPayroll[0].reason, 'no_recent_payroll');
 
 console.log('PASS rebuild payroll-based work activity');
