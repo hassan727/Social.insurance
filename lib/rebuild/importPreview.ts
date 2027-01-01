@@ -39,9 +39,10 @@ export function createImportPreview(
   }
 
   const staged = stageSourceRows(matrix, header.headerRowIndex, source);
-  // Only an account Database or New sheet may introduce a person. Supporting
-  // sources (including BANK/adib) may enrich an already identified person, but
-  // must never create a new employee as a side effect of their first appearance.
+  // Database/New may introduce regular identities. RES may introduce a
+  // minimal pending identity only when a valid national ID is present, so
+  // resignation-only people remain searchable after explicit review. Other
+  // supporting sources (including BANK/adib) cannot create people.
   const canCreatePerson = canCreateEmployeeFromSource(source);
   const rows: ImportPreviewRow[] = staged.rows.map((row) => {
     if (row.status === 'blank' || row.status === 'totals') {
