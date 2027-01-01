@@ -254,21 +254,23 @@ export async function resolveImportBatchIdentities(batchId: string): Promise<Res
     });
   }
 
-  const chunkSize = 500;
-  for (let offset = 0; offset < updates.length; offset += chunkSize) {
-    const result = await supabase.from('import_rows')
-      .upsert(updates.slice(offset, offset + chunkSize), { onConflict: 'id' });
-    if (result.error) throw result.error;
-  }
+  const rpcUpdates = updates.map((row) => ({
+    id: row.id,
+    row_status: row.row_status,
+    identity_status: row.identity_status,
+    identity_reason: row.identity_reason ?? null,
+    resolution_method: row.resolution_method ?? null,
+    resolved_employee_id: row.resolved_employee_id ?? null,
+    mapped_values: row.mapped_values,
+    candidate_employee_ids: row.candidate_employee_ids ?? [],
+    reasons: row.reasons ?? [],
+  }));
 
-  const batchUpdate = await supabase.from('import_batches')
-    .update({
-      status: 'awaiting_review',
-      ready_rows: matched,
-      review_rows: review + newPeople,
-    })
-    .eq('id', batchId);
-  if (batchUpdate.error) throw batchUpdate.error;
+  const persisted = await supabase.rpc('apply_import_identity_resolution', {
+    p_batch_id: batchId,
+    p_updates: rpcUpdates,
+  });
+  if (persisted.error) throw persisted.error;
 
   return { batchId, matched, newPeople, review, skipped };
 }
