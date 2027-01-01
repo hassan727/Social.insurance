@@ -122,7 +122,7 @@ for each row execute function public._test_fail_import_row();
 
 
 -- Exercise the import-preview RPC against 100 synthetic rows in this disposable database.
--- The test batch is deleted at the end; no employee records are ever created.
+-- Synthetic employees are created only inside this disposable database and removed at the end.
 DO $$
 DECLARE
   v_rows jsonb;
@@ -374,6 +374,13 @@ BEGIN
   SELECT count(*) INTO v_count FROM public.employee_resignations
    WHERE last_work_day = '2026-11-29';
   IF v_count <> 15 THEN RAISE EXCEPTION 'REBUILD_LAST_WORK_DAY_NOT_PRESERVED: %', v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.source_records
+   WHERE source_tab_name = 'RES.' AND source_row_number BETWEEN 32 AND 46;
+  IF v_count <> 15 THEN RAISE EXCEPTION 'REBUILD_RESIGNATION_SOURCE_PROVENANCE_MISSING: %', v_count; END IF;
+  SELECT count(*) INTO v_count FROM public.employee_field_observations
+   WHERE field_key = 'last_work_day';
+  IF v_count <> 0 THEN RAISE EXCEPTION 'REBUILD_RESIGNATION_EVENT_MAPPED_AS_CURRENT_EMPLOYEE_FIELD: %', v_count; END IF;
   SELECT count(*) INTO v_count FROM public.import_rows
    WHERE batch_id = v_batch_id AND row_status = 'imported';
   IF v_count <> 100 THEN RAISE EXCEPTION 'REBUILD_COMMIT_ROWS_NOT_MARKED_IMPORTED: %', v_count; END IF;
