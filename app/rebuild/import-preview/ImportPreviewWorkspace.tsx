@@ -399,7 +399,7 @@ export default function ImportPreviewWorkspace({ readOnly }: { readOnly: boolean
 
                 <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-slate-900/70 p-4">
                   <div className="max-w-3xl text-xs leading-6 text-slate-400">
-                    {readOnly ? 'نسخة التجربة للقراءة فقط لأنها متصلة بقاعدة البيانات الحية. فحص الملف محلي، وحفظ أي صفوف أو تعديلها متوقف هنا.' : 'الحفظ ينقل الصفوف الخام إلى جدول المعاينة فقط. لا ينشئ موظفين، ولا يعتمد الهوية، ولا يحدّث أي ملف موظف.'}
+                    {readOnly ? 'نسخة المعاينة معزولة عن قاعدة الإنتاج. فحص الملف محلي، والحفظ متوقف لحين استكمال اختبار Staging.' : 'الحفظ ينقل الصفوف الخام إلى جدول المعاينة فقط. لا ينشئ موظفين، ولا يعتمد الهوية، ولا يحدّث أي ملف موظف.'}
                   </div>
                   <button
                     type="button"
