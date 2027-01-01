@@ -44,7 +44,8 @@ export default function ImportBatchReview({ batchId, readOnly }: { batchId: stri
   const [page, setPage] = useState(1);
   const [refreshKey, setRefreshKey] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [resolving, setResolving] = useState(false);\n  const [committing, setCommitting] = useState(false);
+  const [resolving, setResolving] = useState(false);
+  const [committing, setCommitting] = useState(false);
   const [message, setMessage] = useState('');
 
   useEffect(() => {
