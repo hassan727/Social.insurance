@@ -11,6 +11,10 @@ on:
       - 'lib/rebuild/sourceRegistry.ts'
       - 'docs/MIGRATION_REBUILD_REPORT.md'
 
+concurrency:
+  group: rebuild-local-supabase-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
