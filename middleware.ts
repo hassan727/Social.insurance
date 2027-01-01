@@ -19,11 +19,12 @@ export async function middleware(request: NextRequest) {
     if (pathname === '/' || pathname === '/login') {
       return NextResponse.redirect(new URL('/rebuild/search', request.url));
     }
-    if (pathname.startsWith('/api/')) {
+    const method = request.method.toUpperCase();
+    if (pathname.startsWith('/api/') || !['GET', 'HEAD', 'OPTIONS'].includes(method)) {
       return NextResponse.json(
         {
           ok: false,
-          error: 'قاعدة التجربة لم تُربط بعد. تم إيقاف واجهات API لمنع الوصول إلى قاعدة الإنتاج.',
+          error: 'قاعدة التجربة لم تُربط بعد. تم إيقاف واجهات API والطلبات المعدّلة لمنع الوصول إلى قاعدة الإنتاج.',
           code: 'STAGING_DATABASE_NOT_CONFIGURED',
         },
         { status: 503 },
