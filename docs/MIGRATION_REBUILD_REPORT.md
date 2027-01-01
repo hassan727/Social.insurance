@@ -56,3 +56,8 @@ The generated migration review artifact contains the exact CLI-created filenames
 - No employee/source data was imported into the fresh local database.
 
 This report records a reproducible local schema rebuild only. It is not authorization to apply migrations to the live Supabase project or merge the branch into `master`.
+
+
+## Follow-up verification
+
+The isolated rebuild workflow is also run against the current `rebuild-from-scratch` branch head after subsequent application and synthetic-import test changes. It must again generate the migration filenames with Supabase CLI, reset the disposable local database twice, and pass the schema/security assertions before the branch is considered migration-verified. This follow-up does not connect to or write to any hosted Supabase project.
