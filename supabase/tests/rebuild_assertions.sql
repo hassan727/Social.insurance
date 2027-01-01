@@ -159,12 +159,12 @@ EXCEPTION
     IF SQLERRM = 'TEST_EXPECTED_TRIGGER_FAILURE_NOT_RAISED' THEN RAISE; END IF;
     IF SQLERRM <> 'TEST_FORCED_IMPORT_ROW_FAILURE' THEN RAISE; END IF;
 END
-$;
+$$;
 
 drop trigger _test_fail_import_row on public.import_rows;
 drop function public._test_fail_import_row();
 
-DO $
+DO $$
 DECLARE
   v_rows jsonb;
   v_result jsonb;
