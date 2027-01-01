@@ -37,7 +37,7 @@ assert.equal(offsetParsed.sheets[0].rows[1][1], 'عنوان');
 assert.equal(offsetParsed.sheets[0].rows[2][1], 'الكود');
 assert.equal(offsetParsed.sheets[0].rows[3][1], '100');
 
-const csvText = String.fromCharCode(0xfeff) + 'الكود,الاسم,الرقم القومي\\n100,أحمد,29901011234567\\n';
+const csvText = String.fromCharCode(0xfeff) + 'الكود,الاسم,الرقم القومي\n100,أحمد,29901011234567\n';
 const csvParsed = parseWorkbook('employees.csv', new TextEncoder().encode(csvText));
 assert.equal(csvParsed.fileType, 'csv');
 assert.equal(csvParsed.sheets[0].rows[0][0], 'الكود');
