@@ -226,7 +226,7 @@ export default function RebuildSearchWorkspace({ readOnly }: { readOnly: boolean
 function activityLabel(status: 'active' | 'inactive' | 'unknown'): string {
   if (status === 'active') return 'يعمل حسب سجل المرتبات';
   if (status === 'inactive') return 'لا يظهر في آخر شهرين محملين';
-  return 'غير محدد — لا توجد فترة مرتبات';
+  return 'غير محسوم — لا يظهر في آخر شهرين من المرتبات المحملة';
 }
 
 function amount(value: number | null): string {
