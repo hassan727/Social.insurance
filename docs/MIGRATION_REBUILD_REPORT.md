@@ -61,3 +61,10 @@ This report records a reproducible local schema rebuild only. It is not authoriz
 ## Follow-up verification
 
 The isolated rebuild workflow is also run against the current `rebuild-from-scratch` branch head after subsequent application and synthetic-import test changes. The disposable local stack excludes Inbucket because email delivery is not part of the schema rebuild and its default host port can collide with runner services. It must again generate the migration filenames with Supabase CLI, reset the disposable local database twice, and pass the schema/security assertions before the branch is considered migration-verified. This follow-up does not connect to or write to any hosted Supabase project.
+
+
+## Atomic import-preview persistence
+
+The rebuild schema now exposes `save_import_batch_preview`, a server-only RPC that inserts the preview batch and all raw rows in one PostgreSQL transaction. It validates the source/account/tab assignment, row structure and numbering, file hash, and monthly period. A unique source+file-hash constraint makes repeated uploads idempotent. The RPC never creates employees or approves rows.
+
+The disposable local-stack assertion suite exercises 100 synthetic rows, including 15 resignation records with a dash-only name and a national ID, verifies source-row preservation, checks duplicate-file idempotency, and forces a mid-insert database error to prove the batch and its rows roll back together. It confirms the employee table remains empty after preview persistence.
