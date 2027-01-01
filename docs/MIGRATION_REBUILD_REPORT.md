@@ -70,3 +70,5 @@ The rebuild schema now exposes `save_import_batch_preview`, a server-only RPC th
 The disposable local-stack assertion suite exercises 100 synthetic rows, including 15 resignation records with a dash-only name and a national ID, verifies source-row preservation, checks duplicate-file idempotency, and forces a mid-insert database error to prove the batch and its rows roll back together. It confirms the employee table remains empty after preview persistence.
 
 The disposable Supabase runner uses a dedicated local port range to avoid collisions with other GitHub-hosted services. Local rebuild jobs are serialized so two stacks cannot compete for the same runner ports.
+
+The migration promotion step rebases its generated candidate commit onto the latest branch head before pushing, so parallel documentation or CI workflow updates do not cause a stale-ref rejection.
