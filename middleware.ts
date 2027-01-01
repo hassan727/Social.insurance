@@ -1,21 +1,24 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { isAdminSessionTokenValid } from '@/lib/rebuild/adminSession';
 
-/**
- * Preview isolation is intentionally fail-closed.
- * Until the rebuild branch has its own verified staging credentials, preview
- * requests must not reach ANY API route or legacy page that could read/write
- * the production Supabase project.
- */
 function isPreviewEnvironment(): boolean {
   return process.env.VERCEL_ENV === 'preview' || process.env.PREVIEW_READ_ONLY === '1';
+}
+
+function isRebuildApiPath(pathname: string): boolean {
+  return pathname === '/api/rebuild' || pathname.startsWith('/api/rebuild/');
+}
+
+function isRebuildPagePath(pathname: string): boolean {
+  return pathname === '/rebuild' || pathname.startsWith('/rebuild/');
 }
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (isPreviewEnvironment()) {
-    // The rebuild UI is the only page surface allowed in preview.
+    // Preview exposes only the rebuild UI. All APIs and non-read methods stay closed.
     if (pathname === '/' || pathname === '/login') {
       return NextResponse.redirect(new URL('/rebuild/search', request.url));
     }
@@ -34,6 +37,22 @@ export async function middleware(request: NextRequest) {
       return NextResponse.redirect(new URL('/rebuild/search', request.url));
     }
     return NextResponse.next();
+  }
+
+  // Rebuild pages and APIs use the server-only service-role client. Require the
+  // signed admin session at the edge before any of those handlers can run.
+  if (isRebuildApiPath(pathname) || isRebuildPagePath(pathname)) {
+    const token = request.cookies.get('emp_auth_session')?.value;
+    const authorized = await isAdminSessionTokenValid(token, process.env.APP_JWT_SECRET);
+    if (!authorized) {
+      if (isRebuildApiPath(pathname)) {
+        return NextResponse.json(
+          { ok: false, error: 'يلزم تسجيل دخول المدير للوصول إلى مساحة إعادة البناء.', code: 'ADMIN_AUTH_REQUIRED' },
+          { status: 401, headers: { 'Cache-Control': 'no-store' } },
+        );
+      }
+      return NextResponse.redirect(new URL('/login', request.url));
+    }
   }
 
   if (pathname === '/' || pathname === '/login') {

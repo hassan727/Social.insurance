@@ -5,6 +5,7 @@ on:
     branches:
       - rebuild-from-scratch
     paths:
+      - 'middleware.ts'
       - 'lib/rebuild/**'
       - 'app/api/rebuild/**'
       - 'app/api/smart-import/**'
@@ -41,6 +42,6 @@ jobs:
       - name: Type-check the application
         run: npx tsc --noEmit --pretty false
       - name: Lint rebuild modules and routes
-        run: npx eslint app/api/rebuild app/rebuild lib/rebuild tests/rebuild*.check.mjs
+        run: npx eslint middleware.ts app/api/rebuild app/rebuild lib/rebuild tests/rebuild*.check.mjs
       - name: Build Next.js application
         run: npx next build --webpack
