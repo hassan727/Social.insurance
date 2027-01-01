@@ -64,15 +64,15 @@ BEGIN
   IF actual_count <> 0 THEN RAISE EXCEPTION 'REBUILD_IMPORT_ROWS_NOT_EMPTY: %', actual_count; END IF;
 
   SELECT count(*) INTO actual_count FROM supabase_migrations.schema_migrations;
-  IF actual_count <> 10 THEN RAISE EXCEPTION 'REBUILD_MIGRATION_HISTORY_MISMATCH: %', actual_count; END IF;
+  IF actual_count <> 11 THEN RAISE EXCEPTION 'REBUILD_MIGRATION_HISTORY_MISMATCH: %', actual_count; END IF;
 
   SELECT count(DISTINCT p.proname)
     INTO actual_count
     FROM pg_proc p
     JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public'
-     AND p.proname IN ('crm_create_work_item','crm_transition_work_item','crm_publish_workflow_version','save_import_batch_preview','apply_import_identity_resolution');
-  IF actual_count <> 5 THEN RAISE EXCEPTION 'REBUILD_RPC_SET_MISMATCH: %', actual_count; END IF;
+     AND p.proname IN ('crm_create_work_item','crm_transition_work_item','crm_publish_workflow_version','save_import_batch_preview','apply_import_identity_resolution','commit_import_batch');
+  IF actual_count <> 6 THEN RAISE EXCEPTION 'REBUILD_RPC_SET_MISMATCH: %', actual_count; END IF;
 
   SELECT count(*)
     INTO actual_count
@@ -206,7 +206,7 @@ BEGIN
   FROM generate_series(1, 100) AS series(i);
 
   v_result := public.save_import_batch_preview(
-    'eg.database','EG','Database','synthetic-employees-100.csv',repeat('a',64),
+    'eg.res','EG','RES.','synthetic-employees-100.csv',repeat('a',64),
     null,null,v_rows
   );
   v_batch_id := (v_result ->> 'batchId')::uuid;
@@ -231,7 +231,7 @@ BEGIN
   IF v_count <> 100 THEN RAISE EXCEPTION 'REBUILD_SYNTHETIC_SOURCE_ROW_NUMBERS_LOST: %', v_count; END IF;
 
   v_duplicate := public.save_import_batch_preview(
-    'eg.database','EG','Database','synthetic-employees-100-copy.csv',repeat('a',64),
+    'eg.res','EG','RES.','synthetic-employees-100-copy.csv',repeat('a',64),
     null,null,v_rows
   );
   IF (v_duplicate ->> 'duplicate')::boolean IS NOT TRUE
@@ -281,8 +281,8 @@ BEGIN
   SELECT jsonb_agg(jsonb_build_object(
     'id', r.id,
     'row_status', 'review',
-    'identity_status', 'review',
-    'identity_reason', 'synthetic_review',
+    'identity_status', 'new_person',
+    'identity_reason', null,
     'resolution_method', null,
     'resolved_employee_id', null,
     'mapped_values', r.mapped_values,
@@ -308,14 +308,99 @@ BEGIN
     RAISE EXCEPTION 'REBUILD_IDENTITY_RPC_VALID_WRITE_FAILED: %', v_count;
   END IF;
 
+  -- A forced failure on source row 51 must roll back every employee, account,
+  -- source record, observation, resignation, and import-row status in this commit.
+  CREATE OR REPLACE FUNCTION public._test_fail_resignation_commit()
+  RETURNS trigger LANGUAGE plpgsql SET search_path = ''
+  AS $trigger$
+  BEGIN
+    IF EXISTS (
+      SELECT 1 FROM public.source_records sr
+       WHERE sr.id = NEW.source_record_id AND sr.source_row_number = 51
+    ) THEN
+      RAISE EXCEPTION 'TEST_FORCED_RESIGNATION_COMMIT_FAILURE';
+    END IF;
+    RETURN NEW;
+  END;
+  $trigger$;
+  CREATE TRIGGER _test_fail_resignation_commit
+  BEFORE INSERT ON public.employee_resignations
+  FOR EACH ROW EXECUTE FUNCTION public._test_fail_resignation_commit();
+
+  BEGIN
+    PERFORM public.commit_import_batch(v_batch_id, 'synthetic-test');
+    RAISE EXCEPTION 'REBUILD_COMMIT_EXPECTED_FAILURE_NOT_RAISED';
+  EXCEPTION
+    WHEN OTHERS THEN
+      IF SQLERRM = 'REBUILD_COMMIT_EXPECTED_FAILURE_NOT_RAISED' THEN RAISE; END IF;
+      IF SQLERRM <> 'TEST_FORCED_RESIGNATION_COMMIT_FAILURE' THEN RAISE; END IF;
+  END;
+
+  SELECT count(*) INTO v_count FROM public.employees;
+  IF v_count <> 0 THEN RAISE EXCEPTION 'REBUILD_COMMIT_PARTIAL_EMPLOYEE_WRITE: %', v_count; END IF;
+  SELECT count(*) INTO v_count FROM public.source_records;
+  IF v_count <> 0 THEN RAISE EXCEPTION 'REBUILD_COMMIT_PARTIAL_SOURCE_WRITE: %', v_count; END IF;
+  SELECT count(*) INTO v_count FROM public.employee_resignations;
+  IF v_count <> 0 THEN RAISE EXCEPTION 'REBUILD_COMMIT_PARTIAL_RESIGNATION_WRITE: %', v_count; END IF;
+  SELECT count(*) INTO v_count FROM public.import_rows
+   WHERE batch_id = v_batch_id AND row_status = 'imported';
+  IF v_count <> 0 THEN RAISE EXCEPTION 'REBUILD_COMMIT_PARTIAL_ROW_STATUS: %', v_count; END IF;
+
+  DROP TRIGGER _test_fail_resignation_commit ON public.employee_resignations;
+  DROP FUNCTION public._test_fail_resignation_commit();
+
+  v_result := public.commit_import_batch(v_batch_id, 'synthetic-test');
+  IF (v_result->>'processed')::integer <> 100
+     OR (v_result->>'createdEmployees')::integer <> 100
+     OR (v_result->>'resignationRecords')::integer <> 100
+     OR (v_result->>'remainingRows')::integer <> 0
+     OR v_result->>'status' <> 'completed' THEN
+    RAISE EXCEPTION 'REBUILD_COMMIT_RESULT_INVALID: %', v_result;
+  END IF;
+
+  SELECT count(*) INTO v_count FROM public.employees;
+  IF v_count <> 100 THEN RAISE EXCEPTION 'REBUILD_COMMIT_EMPLOYEE_COUNT: %', v_count; END IF;
+  SELECT count(*) INTO v_count FROM public.employee_accounts;
+  IF v_count <> 100 THEN RAISE EXCEPTION 'REBUILD_COMMIT_ACCOUNT_COUNT: %', v_count; END IF;
+  SELECT count(*) INTO v_count FROM public.source_records;
+  IF v_count <> 100 THEN RAISE EXCEPTION 'REBUILD_COMMIT_SOURCE_COUNT: %', v_count; END IF;
+  SELECT count(*) INTO v_count FROM public.employee_resignations;
+  IF v_count <> 100 THEN RAISE EXCEPTION 'REBUILD_COMMIT_RESIGNATION_COUNT: %', v_count; END IF;
+  SELECT count(*) INTO v_count FROM public.employee_field_observations;
+  IF v_count < 200 THEN RAISE EXCEPTION 'REBUILD_COMMIT_PROVENANCE_COUNT: %', v_count; END IF;
+  SELECT count(*) INTO v_count FROM public.employees
+   WHERE display_name IS NULL AND identity_status = 'pending';
+  IF v_count <> 15 THEN RAISE EXCEPTION 'REBUILD_RESIGNATION_ONLY_IDENTITIES_NOT_PRESERVED: %', v_count; END IF;
+  SELECT count(*) INTO v_count FROM public.employee_resignations
+   WHERE last_work_day = '2026-11-29';
+  IF v_count <> 15 THEN RAISE EXCEPTION 'REBUILD_LAST_WORK_DAY_NOT_PRESERVED: %', v_count; END IF;
+  SELECT count(*) INTO v_count FROM public.import_rows
+   WHERE batch_id = v_batch_id AND row_status = 'imported';
+  IF v_count <> 100 THEN RAISE EXCEPTION 'REBUILD_COMMIT_ROWS_NOT_MARKED_IMPORTED: %', v_count; END IF;
+
+  BEGIN
+    PERFORM public.commit_import_batch(v_batch_id, 'synthetic-test');
+    RAISE EXCEPTION 'REBUILD_COMMIT_DUPLICATE_EXPECTED_FAILURE_NOT_RAISED';
+  EXCEPTION
+    WHEN OTHERS THEN
+      IF SQLERRM = 'REBUILD_COMMIT_DUPLICATE_EXPECTED_FAILURE_NOT_RAISED' THEN RAISE; END IF;
+      IF SQLERRM <> 'IMPORT_BATCH_NOT_REVIEWABLE' THEN RAISE; END IF;
+  END;
+
+  DELETE FROM public.employee_contradictions;
+  DELETE FROM public.employee_field_observations;
+  DELETE FROM public.employee_resignations;
+  DELETE FROM public.source_records;
+  DELETE FROM public.employee_accounts;
+  DELETE FROM public.employees;
   DELETE FROM public.import_batches WHERE id = v_batch_id;
 END
-$$;
+$;
 
 
 SELECT
   'PASS local rebuild assertions' AS result,
   25 AS application_tables,
-  9 AS applied_migrations,
+  11 AS applied_migrations,
   7 AS account_seeds,
   27 AS source_definitions;
