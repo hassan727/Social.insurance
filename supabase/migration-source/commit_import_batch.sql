@@ -138,6 +138,11 @@ begin
       end if;
     end if;
 
+    update public.employees
+       set display_name = coalesce(display_name, v_employee_name),
+           updated_at = now()
+     where id = v_employee_id;
+
     v_employee_account_id := null;
     if v_account_code is not null then
       if v_employee_code is not null then
