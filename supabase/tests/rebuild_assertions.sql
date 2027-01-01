@@ -107,7 +107,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 create trigger _test_fail_import_row
 before insert on public.import_rows
 for each row execute function public._test_fail_import_row();
@@ -115,7 +115,7 @@ for each row execute function public._test_fail_import_row();
 
 -- Exercise the import-preview RPC against 100 synthetic rows in this disposable database.
 -- The test batch is deleted at the end; no employee records are ever created.
-DO $
+DO $$
 DECLARE
   v_rows jsonb;
   v_result jsonb;
@@ -160,6 +160,9 @@ EXCEPTION
     IF SQLERRM <> 'TEST_FORCED_IMPORT_ROW_FAILURE' THEN RAISE; END IF;
 END
 $;
+
+drop trigger _test_fail_import_row on public.import_rows;
+drop function public._test_fail_import_row();
 
 DO $
 DECLARE
@@ -238,10 +241,8 @@ BEGIN
 
   DELETE FROM public.import_batches WHERE id = v_batch_id;
 END
-$;
+$$;
 
-drop trigger _test_fail_import_row on public.import_rows;
-drop function public._test_fail_import_row();
 
 SELECT
   'PASS local rebuild assertions' AS result,
