@@ -124,7 +124,11 @@ export async function resolveImportBatchIdentities(batchId: string): Promise<Res
   const updates: Array<Database['public']['Tables']['import_rows']['Insert']> = [];
 
   for (const row of rows) {
-    const mapped = row.mapped_values as Record<string, unknown>;
+    const rawMapped = row.mapped_values as Record<string, unknown>;
+    const normalizedNationalId = normalizeNationalId(rawMapped.national_id);
+    const mapped = normalizedNationalId
+      ? { ...rawMapped, national_id: normalizedNationalId }
+      : rawMapped;
     if (row.row_status === 'blank' || row.row_status === 'totals') {
       skipped += 1;
       updates.push({
