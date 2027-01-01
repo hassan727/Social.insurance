@@ -8,6 +8,7 @@ on:
       - 'supabase/**'
       - 'scripts/prepare-rebuild-migrations.mjs'
       - 'scripts/generate-source-field-schema-sync.mjs'
+      - 'lib/rebuild/sourceRegistry.ts'
       - '.github/workflows/rebuild-local-stack.yml'
 
 permissions:
