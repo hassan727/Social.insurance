@@ -8,6 +8,8 @@ const sign = (payload, options = {}) => {
   let jwt = new SignJWT(payload).setProtectedHeader({ alg: 'HS256' }).setIssuedAt();
   if (options.expired) {
     jwt = jwt.setExpirationTime(Math.floor(Date.now() / 1000) - 60);
+  } else if (options.noExpiry) {
+    // Deliberately omit exp to verify the edge guard fails closed.
   } else {
     jwt = jwt.setExpirationTime('5m');
   }
@@ -17,10 +19,12 @@ const sign = (payload, options = {}) => {
 const adminToken = await sign({ role: 'admin' });
 const nonAdminToken = await sign({ role: 'user' });
 const expiredAdminToken = await sign({ role: 'admin' }, { expired: true });
+const noExpiryToken = await sign({ role: 'admin' }, { noExpiry: true });
 
 assert.equal(await isAdminSessionTokenValid(adminToken, secret), true, 'valid admin session is accepted');
 assert.equal(await isAdminSessionTokenValid(nonAdminToken, secret), false, 'non-admin session is rejected');
 assert.equal(await isAdminSessionTokenValid(expiredAdminToken, secret), false, 'expired session is rejected');
+assert.equal(await isAdminSessionTokenValid(noExpiryToken, secret), false, 'session without expiry is rejected');
 assert.equal(await isAdminSessionTokenValid(adminToken, 'wrong-secret-that-is-long-enough-to-fail'), false, 'wrong signing key is rejected');
 assert.equal(await isAdminSessionTokenValid(adminToken, 'short'), false, 'short signing key is rejected');
 assert.equal(await isAdminSessionTokenValid(undefined, secret), false, 'missing cookie is rejected');
