@@ -51,14 +51,23 @@ jobs:
           set -euo pipefail
           source_file="supabase/migration-source/atomic_import_identity_resolution.sql"
           test -s "$source_file"
-          supabase migration new atomic_import_identity_resolution
-          mapfile -t generated < <(find supabase/migrations -maxdepth 1 -type f -name '*_atomic_import_identity_resolution.sql' -print)
-          if [ "${#generated[@]}" -ne 1 ]; then
-            echo "Expected exactly one CLI-generated atomic identity migration; found ${#generated[@]}"
+          mapfile -t committed < <(find supabase/migrations -maxdepth 1 -type f -name '*_atomic_import_identity_resolution.sql' -print)
+          if [ "${#committed[@]}" -gt 1 ]; then
+            echo "Expected at most one committed atomic identity migration; found ${#committed[@]}"
             exit 1
+          elif [ "${#committed[@]}" -eq 1 ]; then
+            echo "Using committed CLI-generated migration: ${committed[0]}"
+            diff -u "${committed[0]}" "$source_file"
+          else
+            supabase migration new atomic_import_identity_resolution
+            mapfile -t generated < <(find supabase/migrations -maxdepth 1 -type f -name '*_atomic_import_identity_resolution.sql' -print)
+            if [ "${#generated[@]}" -ne 1 ]; then
+              echo "Expected exactly one CLI-generated atomic identity migration; found ${#generated[@]}"
+              exit 1
+            fi
+            cp "$source_file" "${generated[0]}"
+            echo "Generated migration using Supabase CLI: ${generated[0]}"
           fi
-          cp "$source_file" "${generated[0]}"
-          echo "Generated migration using Supabase CLI: ${generated[0]}"
 
       - name: Verify local-only toolchain
         run: |
