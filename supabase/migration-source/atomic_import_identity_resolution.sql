@@ -81,6 +81,7 @@ begin
       item->>'identity_status' as identity_status,
       item->>'identity_reason' as identity_reason,
       item->>'resolution_method' as resolution_method,
+      nullif(item->>'resolved_employee_id', '')::uuid as resolved_employee_id,
       item->'mapped_values' as mapped_values,
       array(
         select jsonb_array_elements_text(item->'candidate_employee_ids')::uuid
@@ -95,6 +96,7 @@ begin
          identity_status = p.identity_status,
          identity_reason = p.identity_reason,
          resolution_method = p.resolution_method,
+         resolved_employee_id = p.resolved_employee_id,
          mapped_values = p.mapped_values,
          candidate_employee_ids = p.candidate_employee_ids,
          reasons = p.reasons
