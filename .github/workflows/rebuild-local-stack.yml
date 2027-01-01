@@ -49,6 +49,22 @@ jobs:
       - name: Generate timestamped migrations with Supabase CLI
         run: node scripts/prepare-rebuild-migrations.mjs
 
+      - name: Assign isolated ports for this runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          base_port=$((20000 + (GITHUB_RUN_ID % 1000) * 10))
+          sed -i \
+            -e "s/^port = 55421$/port = $((base_port + 1))/" \
+            -e "s/^port = 55422$/port = $((base_port + 2))/" \
+            -e "s/^shadow_port = 55420$/shadow_port = $base_port/" \
+            -e "s/^port = 55423$/port = $((base_port + 3))/" \
+            -e "s/^port = 55424$/port = $((base_port + 4))/" \
+            -e "s/^port = 55427$/port = $((base_port + 7))/" \
+            -e "s/^port = 55429$/port = $((base_port + 9))/" \
+            supabase/config.toml
+          grep -E '^(port|shadow_port) = ' supabase/config.toml
+
       - name: Start disposable local Supabase stack without unused email test service
         run: supabase start --exclude inbucket
 
