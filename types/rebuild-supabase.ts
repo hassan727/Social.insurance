@@ -1628,6 +1628,13 @@ export type Database = {
         }
         Returns: Json
       }
+      commit_import_batch: {
+        Args: {
+          p_batch_id: string
+          p_actor_label?: string
+        }
+        Returns: Json
+      }
       crm_create_work_item: {
         Args: {
           p_assigned_to_label?: string
