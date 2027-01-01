@@ -104,6 +104,8 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin rebuild-from-scratch
+          git rebase origin/rebuild-from-scratch
           git add -A supabase/migrations
           if git diff --cached --quiet; then
             echo "No migration changes to commit."
