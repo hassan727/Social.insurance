@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createImportPreview } from '../lib/rebuild/importPreview.ts';
-import { resolveIdentity, type IdentityRecord } from '../lib/rebuild/identity.ts';
+import { resolveIdentity } from '../lib/rebuild/identity.ts';
 import { getSourceDefinition } from '../lib/rebuild/sourceRegistry.ts';
 
 const fixture = new URL('./fixtures/synthetic-employees-100.csv', import.meta.url);
@@ -12,8 +12,8 @@ assert.equal(matrix.length, 101, 'fixture has one header and exactly 100 synthet
 assert.equal(matrix[0][0], 'الكود');
 assert.equal(matrix[0][2], 'الرقم القومي');
 
-const nationalId = (n: number) => '9999999999' + String(n).padStart(4, '0');
-const existing: IdentityRecord[] = [];
+const nationalId = (n) => '9999999999' + String(n).padStart(4, '0');
+const existing = [];
 
 // 30 ordinary employees already in EG.
 for (let i = 1; i <= 30; i++) {
