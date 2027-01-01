@@ -296,5 +296,5 @@ export async function commitImportBatch(batchId: string): Promise<CommitImportBa
     p_actor_label: 'rebuild-import-review',
   });
   if (result.error) throw result.error;
-  return result.data as CommitImportBatchResult;
+  return result.data as unknown as CommitImportBatchResult;
 }
