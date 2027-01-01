@@ -1608,6 +1608,19 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      save_import_batch_preview: {
+        Args: {
+          p_company_code: string
+          p_file_name: string
+          p_file_sha256: string
+          p_period_end: string | null
+          p_period_start: string | null
+          p_rows: Json
+          p_sheet_name: string
+          p_source_definition_id: string
+        }
+        Returns: Json
+      }
       crm_create_work_item: {
         Args: {
           p_assigned_to_label?: string
