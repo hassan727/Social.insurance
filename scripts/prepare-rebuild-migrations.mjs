@@ -89,7 +89,7 @@ function resequenceCrmMigrations(originals) {
     const originalPath = join(migrationDir, originalName);
     const originalSql = readFileSync(originalPath, 'utf8');
     const originalHash = hash(originalSql);
-    const suffix = originalName.replace(/^\d{14}_/, '').replace(/\.sql$/, '');
+    const suffix = originalName.replace(/^\d{14}_/, '').replace(/\.sql$/, '').replace(/^crm_\d{2}_/, '');
     const safeSuffix = suffix.replace(/[^a-zA-Z0-9_]+/g, '_').replace(/^_+|_+$/g, '');
     const cliName = `crm_${String(index + 1).padStart(2, '0')}_${safeSuffix}`;
 
