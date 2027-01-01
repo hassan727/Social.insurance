@@ -1,12 +1,6 @@
-name: Supabase local rebuild verification
+name: Supabase local rebuild verification (manual)
 
 on:
-  push:
-    branches:
-      - rebuild-from-scratch
-    paths:
-      - 'supabase/**'
-      - '.github/workflows/supabase-local-rebuild.yml'
   workflow_dispatch:
 
 permissions:
@@ -19,224 +13,48 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout rebuild branch
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@v4
         with:
+          ref: refs/heads/rebuild-from-scratch
           persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
 
       - name: Install Supabase CLI
         uses: supabase/setup-cli@v3
         with:
-          version: ^3
+          version: 3.4.0
 
-      - name: Verify isolated runner tools
-        run: |
-          set -euo pipefail
-          uname -a
-          node --version
-          npm --version
-          git --version
-          docker --version
-          docker info
-          supabase --version
+      - name: Generate timestamped migrations with Supabase CLI
+        run: node scripts/prepare-rebuild-migrations.mjs
 
-      - name: Generate candidate migration chain with the CLI
-        id: generate
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          mkdir -p "$RUNNER_TEMP/original-crm-migrations" "$RUNNER_TEMP/candidate-migrations"
-          expected=(
-            20261231134635_crm_work_engine_v1.sql
-            20261231134726_crm_work_engine_rpc_v1.sql
-            20261231134740_fix_crm_transition_output_column_ambiguity.sql
-            20261231134939_crm_publish_versioned_workflows.sql
-            20261231134943_fix_crm_workflow_definition_null_validation.sql
-            20261231135003_fix_crm_workflow_publish_output_ambiguity.sql
-            20261231135102_seed_general_crm_workflows.sql
-          )
-
-          mapfile -t actual < <(find supabase/migrations -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sort)
-          printf 'Found %s active SQL migrations.\n' "${#actual[@]}"
-          if [[ "${#actual[@]}" -ne "${#expected[@]}" ]]; then
-            printf 'Unexpected active migration count. Refusing to guess or omit files.\n' >&2
-            printf 'Actual: %s\n' "${actual[*]}" >&2
-            exit 1
-          fi
-          for i in "${!expected[@]}"; do
-            if [[ "${actual[$i]}" != "${expected[$i]}" ]]; then
-              printf 'Migration inventory mismatch at index %s: expected %s, found %s\n' "$i" "${expected[$i]}" "${actual[$i]}" >&2
-              exit 1
-            fi
-            cp "supabase/migrations/${actual[$i]}" "$RUNNER_TEMP/original-crm-migrations/${actual[$i]}"
-          done
-
-          marker='-- CRM operational engine: versioned workflows, work items, immutable activity, and explainable rules.'
-          marker_count="$(grep -Fxc -- "$marker" supabase/schema.sql || true)"
-          if [[ "$marker_count" != "1" ]]; then
-            echo "Expected exactly one CRM boundary marker in supabase/schema.sql; found $marker_count." >&2
-            exit 1
-          fi
-          awk -v marker="$marker" 'index($0, marker) { exit } { print }' supabase/schema.sql > "$RUNNER_TEMP/core_baseline.sql"
-          test -s "$RUNNER_TEMP/core_baseline.sql"
-          if grep -Eiq 'crm_' "$RUNNER_TEMP/core_baseline.sql"; then
-            echo "CRM references found in proposed core baseline; refusing to generate." >&2
-            exit 1
-          fi
-
-          # This is a disposable runner workspace. The repository's original files remain untouched.
-          rm supabase/migrations/*.sql
-
-          supabase migration new core_baseline
-          baseline="$(find supabase/migrations -maxdepth 1 -type f -name '*_core_baseline.sql' -print -quit)"
-          [[ -n "$baseline" && "$(basename "$baseline")" =~ ^[0-9]{14}_core_baseline\.sql$ ]]
-          cp "$RUNNER_TEMP/core_baseline.sql" "$baseline"
-          cp "$baseline" "$RUNNER_TEMP/candidate-migrations/"
-
-          while IFS='|' read -r old_file new_name; do
-            sleep 1
-            supabase migration new "$new_name" </dev/null
-            generated="$(find supabase/migrations -maxdepth 1 -type f -name "*_${new_name}.sql" -print -quit)"
-            [[ -n "$generated" && "$(basename "$generated")" =~ ^[0-9]{14}_.*\.sql$ ]]
-            cp "$RUNNER_TEMP/original-crm-migrations/$old_file" "$generated"
-            cp "$generated" "$RUNNER_TEMP/candidate-migrations/"
-            printf '%s -> %s\n' "$old_file" "$(basename "$generated")" | tee -a "$RUNNER_TEMP/candidate-migrations/MIGRATION-MAP.txt"
-          done <<'MIGRATIONS'
-          20261231134635_crm_work_engine_v1.sql|crm_work_engine_v1
-          20261231134726_crm_work_engine_rpc_v1.sql|crm_work_engine_rpc_v1
-          20261231134740_fix_crm_transition_output_column_ambiguity.sql|fix_crm_transition_output_column_ambiguity
-          20261231134939_crm_publish_versioned_workflows.sql|crm_publish_versioned_workflows
-          20261231134943_fix_crm_workflow_definition_null_validation.sql|fix_crm_workflow_definition_null_validation
-          20261231135003_fix_crm_workflow_publish_output_ambiguity.sql|fix_crm_workflow_publish_output_ambiguity
-          20261231135102_seed_general_crm_workflows.sql|seed_general_crm_workflows
-          MIGRATIONS
-
-          generated_count="$(find supabase/migrations -maxdepth 1 -type f -name '*.sql' | wc -l)"
-          [[ "$generated_count" -eq 8 ]]
-          {
-            echo "CLI version: $(supabase --version)"
-            echo "Generated migration files:"
-            find supabase/migrations -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sort
-            echo
-            echo "Original CRM migration content hashes:"
-            sha256sum "$RUNNER_TEMP/original-crm-migrations/"*.sql
-            echo
-            echo "Generated CRM migration content hashes:"
-            for f in supabase/migrations/*_crm_*.sql supabase/migrations/*_fix_crm_*.sql supabase/migrations/*_seed_general_crm_workflows.sql; do
-              [[ -f "$f" ]] && sha256sum "$f"
-            done
-          } | tee "$RUNNER_TEMP/candidate-migrations/GENERATION-REPORT.txt"
-
-      - name: Start Supabase Local Stack
-        run: supabase start
+      - name: Start disposable local Supabase stack
+        run: supabase start --exclude inbucket
 
       - name: First clean rebuild
-        run: |
-          set -euo pipefail
-          supabase db reset
-          supabase migration list
+        run: supabase db reset --local --no-seed
 
       - name: Second clean rebuild
-        run: |
-          set -euo pipefail
-          supabase db reset
-          supabase migration list
+        run: supabase db reset --local --no-seed
 
-      - name: Verify schema and empty employee data
+      - name: Verify schema and import-preview invariants
         shell: bash
         run: |
           set -euo pipefail
-          db_container="$(docker ps --format '{{.Names}}' | grep -E '(^|_)db(_|$)' | head -n 1)"
-          if [[ -z "$db_container" ]]; then
-            echo "Could not identify the local Supabase database container." >&2
+          mapfile -t DB_CONTAINERS < <(docker ps --format '{{.Names}}' | grep '^supabase_db_')
+          if [ "${#DB_CONTAINERS[@]}" -ne 1 ]; then
+            printf 'Expected exactly one disposable Supabase DB container; found %s\\n' "${#DB_CONTAINERS[@]}"
             docker ps --format '{{.Names}}'
             exit 1
           fi
-          sql="
-          WITH expected_tables(name) AS (
-            VALUES
-              ('company_accounts'),('source_definitions'),('employees'),('employee_accounts'),
-              ('import_batches'),('import_rows'),('source_records'),('employee_field_observations'),
-              ('employee_contradictions'),('employee_documents'),('employee_resignations'),
-              ('payroll_entries'),('insurance_invoice_entries'),('employee_insurance_records'),
-              ('employee_bank_accounts'),('insurance_form_movements'),('medical_records'),
-              ('employee_requests'),('employee_deductions'),('employee_notes'),
-              ('crm_workflows'),('crm_work_items'),('crm_work_item_events'),
-              ('crm_operational_rules'),('crm_rule_findings')
-          ),
-          empty_data_tables(name) AS (
-            VALUES
-              ('employees'),('employee_accounts'),('import_batches'),('import_rows'),
-              ('source_records'),('employee_field_observations'),('employee_contradictions'),
-              ('employee_documents'),('employee_resignations'),('payroll_entries'),
-              ('insurance_invoice_entries'),('employee_insurance_records'),
-              ('employee_bank_accounts'),('insurance_form_movements'),('medical_records'),
-              ('employee_requests'),('employee_deductions'),('employee_notes')
-          )
-          SELECT
-            (SELECT count(*) FROM pg_tables WHERE schemaname = 'public') = 25
-            AND NOT EXISTS (
-              SELECT name FROM expected_tables
-              EXCEPT SELECT tablename FROM pg_tables WHERE schemaname = 'public'
-            )
-            AND NOT EXISTS (
-              SELECT tablename FROM pg_tables WHERE schemaname = 'public'
-              EXCEPT SELECT name FROM expected_tables
-            )
-            AND (SELECT count(*) FROM pg_tables t
-                 JOIN pg_class c ON c.relname = t.tablename
-                 JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
-                 WHERE t.schemaname = 'public' AND c.relrowsecurity) = 25
-            AND (SELECT count(*) FROM public.company_accounts) = 7
-            AND (SELECT count(*) FROM public.source_definitions) = 27
-            AND (SELECT count(*) FROM empty_data_tables e
-                 CROSS JOIN LATERAL (SELECT count(*) AS row_count
-                   FROM information_schema.tables it
-                   WHERE it.table_schema = 'public' AND it.table_name = e.name) t
-                 WHERE t.row_count <> 1) = 0
-            AND (SELECT sum(row_count) FROM (
-                 SELECT count(*) AS row_count FROM public.employees
-                 UNION ALL SELECT count(*) FROM public.employee_accounts
-                 UNION ALL SELECT count(*) FROM public.import_batches
-                 UNION ALL SELECT count(*) FROM public.import_rows
-                 UNION ALL SELECT count(*) FROM public.source_records
-                 UNION ALL SELECT count(*) FROM public.employee_field_observations
-                 UNION ALL SELECT count(*) FROM public.employee_contradictions
-                 UNION ALL SELECT count(*) FROM public.employee_documents
-                 UNION ALL SELECT count(*) FROM public.employee_resignations
-                 UNION ALL SELECT count(*) FROM public.payroll_entries
-                 UNION ALL SELECT count(*) FROM public.insurance_invoice_entries
-                 UNION ALL SELECT count(*) FROM public.employee_insurance_records
-                 UNION ALL SELECT count(*) FROM public.employee_bank_accounts
-                 UNION ALL SELECT count(*) FROM public.insurance_form_movements
-                 UNION ALL SELECT count(*) FROM public.medical_records
-                 UNION ALL SELECT count(*) FROM public.employee_requests
-                 UNION ALL SELECT count(*) FROM public.employee_deductions
-                 UNION ALL SELECT count(*) FROM public.employee_notes
-            ) empty_rows) = 0
-            AND (SELECT count(*) FROM public.crm_workflows) = 2
-            AND (SELECT count(DISTINCT p.proname) FROM pg_proc p
-                 JOIN pg_namespace n ON n.oid = p.pronamespace
-                 WHERE n.nspname = 'public'
-                 AND p.proname IN ('crm_create_work_item','crm_transition_work_item','crm_publish_workflow_version')) = 3
-            AND EXISTS (SELECT 1 FROM pg_trigger
-                        WHERE tgname = 'crm_work_item_events_immutable' AND NOT tgisinternal);
-          "
-          result="$(docker exec "$db_container" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -Atc "$sql")"
-          echo "Schema invariant result: $result"
-          [[ "$result" == "t" ]]
-          supabase status
+          docker exec -i "${DB_CONTAINERS[0]}" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/rebuild_assertions.sql
+
+      - name: Show applied local migrations
+        run: supabase migration list
 
       - name: Stop local stack
         if: always()
         run: supabase stop --no-backup || true
-
-      - name: Upload candidate migrations and evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: supabase-local-rebuild-candidates
-          path: |
-            ${{ runner.temp }}/candidate-migrations/
-          if-no-files-found: warn
-          retention-days: 14
