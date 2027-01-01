@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createImportPreview } from '../lib/rebuild/importPreview.ts';
+import { parseWorkbook } from '../lib/rebuild/workbookParser.ts';
 import { resolveIdentity } from '../lib/rebuild/identity.ts';
 import { getSourceDefinition } from '../lib/rebuild/sourceRegistry.ts';
 
 const fixture = new URL('./fixtures/synthetic-employees-100.csv', import.meta.url);
 const csv = readFileSync(fixture, 'utf8').trimEnd();
-const matrix = csv.split(/\r?\n/).map((line) => line.split(','));
+const parsedWorkbook = parseWorkbook('synthetic-employees-100.csv', new TextEncoder().encode(csv));
+assert.equal(parsedWorkbook.fileType, 'csv');
+assert.equal(parsedWorkbook.sheets.length, 1);
+const matrix = parsedWorkbook.sheets[0].rows;
 
 assert.equal(matrix.length, 101, 'fixture has one header and exactly 100 synthetic rows');
 assert.equal(matrix[0][0], 'الكود');
