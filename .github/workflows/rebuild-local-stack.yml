@@ -45,8 +45,8 @@ jobs:
       - name: Generate timestamped migrations with Supabase CLI
         run: node scripts/prepare-rebuild-migrations.mjs
 
-      - name: Start disposable local Supabase stack
-        run: supabase start
+      - name: Start disposable local Supabase stack without unused email test service
+        run: supabase start --exclude inbucket
 
       - name: First clean rebuild
         run: supabase db reset --local --no-seed
