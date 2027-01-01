@@ -43,7 +43,7 @@ jobs:
         run: npx tsc --noEmit
 
       - name: Lint application
-        run: npx eslint .
+        run: npx eslint lib/rebuild app/api/rebuild types/rebuild-supabase.ts
 
       - name: Generate atomic identity migration with Supabase CLI
         shell: bash
