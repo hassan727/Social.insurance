@@ -60,4 +60,4 @@ This report records a reproducible local schema rebuild only. It is not authoriz
 
 ## Follow-up verification
 
-The isolated rebuild workflow is also run against the current `rebuild-from-scratch` branch head after subsequent application and synthetic-import test changes. It must again generate the migration filenames with Supabase CLI, reset the disposable local database twice, and pass the schema/security assertions before the branch is considered migration-verified. This follow-up does not connect to or write to any hosted Supabase project.
+The isolated rebuild workflow is also run against the current `rebuild-from-scratch` branch head after subsequent application and synthetic-import test changes. The disposable local stack excludes Inbucket because email delivery is not part of the schema rebuild and its default host port can collide with runner services. It must again generate the migration filenames with Supabase CLI, reset the disposable local database twice, and pass the schema/security assertions before the branch is considered migration-verified. This follow-up does not connect to or write to any hosted Supabase project.
