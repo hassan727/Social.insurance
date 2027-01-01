@@ -19,8 +19,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - name: Checkout rebuild branch
+      - name: Checkout latest rebuild branch head
         uses: actions/checkout@v4
+        with:
+          ref: refs/heads/rebuild-from-scratch
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
