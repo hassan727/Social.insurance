@@ -274,3 +274,23 @@ export async function resolveImportBatchIdentities(batchId: string): Promise<Res
 
   return { batchId, matched, newPeople, review, skipped };
 }
+
+
+export interface CommitImportBatchResult {
+  batchId: string;
+  processed: number;
+  createdEmployees: number;
+  resignationRecords: number;
+  remainingRows: number;
+  status: 'completed' | 'awaiting_review';
+}
+
+export async function commitImportBatch(batchId: string): Promise<CommitImportBatchResult> {
+  const supabase = getRebuildSupabaseClient();
+  const result = await supabase.rpc('commit_import_batch', {
+    p_batch_id: batchId,
+    p_actor_label: 'rebuild-import-review',
+  });
+  if (result.error) throw result.error;
+  return result.data as CommitImportBatchResult;
+}
