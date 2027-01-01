@@ -54,6 +54,23 @@ assert.equal(newIdFromArchive.counts.review, 1);
 assert.equal(newIdFromArchive.rows[0].finalStatus, 'review');
 assert.ok(newIdFromArchive.rows[0].reasons.includes('identity:new_person_not_allowed_from_source'));
 
+const resignationSource = getSourceDefinition('eg.res');
+assert.ok(resignationSource);
+const resignationOnlyPerson = createImportPreview([
+  ['الكود', 'الاسم', 'الرقم القومي', 'تاريخ الاستقالة', 'اخر يوم عمل'],
+  ['', '-', '30401011234567', '2026-10-01', '2026-09-30'],
+], resignationSource, existing);
+assert.equal(resignationOnlyPerson.counts.readyNewPerson, 1);
+assert.equal(resignationOnlyPerson.rows[0].finalStatus, 'ready_new_person');
+assert.equal(resignationOnlyPerson.rows[0].identity?.kind, 'new_person');
+
+const resignationWithoutNationalId = createImportPreview([
+  ['الكود', 'الاسم', 'الرقم القومي', 'تاريخ الاستقالة', 'اخر يوم عمل'],
+  ['', '-', '', '2026-10-01', '2026-09-30'],
+], resignationSource, existing);
+assert.equal(resignationWithoutNationalId.counts.review, 1);
+assert.equal(resignationWithoutNationalId.rows[0].finalStatus, 'review');
+
 const bankSource = getSourceDefinition('bank.adib');
 assert.ok(bankSource);
 const newIdFromBank = createImportPreview([
