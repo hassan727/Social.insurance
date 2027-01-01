@@ -39,6 +39,23 @@ assert.equal(mgByHeader.get('Note-P'), 'notes_p');
 assert.equal(mgByHeader.get('ADIB-P'), 'adib_p');
 assert.equal(mgByHeader.get('Saib-P'), 'saib_p');
 
+const invoices = getSourceDefinition('eg.monthly-insurance-invoices');
+assert.ok(invoices);
+const octoberInvoiceHeaders = [
+  'الرقم القومي', 'القومي', 'الكود', 'الاسم',
+  'الوظيفة', 'الوظيفة نهائي',
+  'الإدارة', 'الادارة نهائي',
+  'المنطقة', 'المنطقة نهائي',
+  'الأجر التأميني', 'الاجر التاميني',
+];
+const invoiceMapped = mapHeaders(octoberInvoiceHeaders, invoices);
+assert.equal(invoiceMapped.ambiguities.length, 0);
+const duplicateKeys = new Set(invoiceMapped.duplicateFields.map((item) => item.fieldKey));
+for (const key of ['national_id', 'actual_job', 'department', 'region', 'insured_wage']) {
+  assert.ok(duplicateKeys.has(key), `October duplicate semantic columns must be reviewed: ${key}`);
+}
+assert.equal(invoiceMapped.ready, false);
+
 const mgInsurance = getSourceDefinition('mg.social-insurance');
 assert.ok(mgInsurance);
 const insuranceMapped = mapHeaders(['الوظيفة في الاستمارة'], mgInsurance);
