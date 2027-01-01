@@ -110,85 +110,25 @@ export async function saveImportBatch(input: SaveImportBatchInput): Promise<Save
   if (isMonthly && !period) throw new Error('PERIOD_MONTH_REQUIRED');
 
   const hash = input.fileSha256.toLowerCase();
-  const existing = await supabase.from('import_batches')
-    .select('id')
-    .eq('source_definition_id', input.sourceDefinitionId)
-    .eq('file_sha256', hash)
-    .maybeSingle();
+  const saved = await supabase.rpc('save_import_batch_preview', {
+    p_source_definition_id: input.sourceDefinitionId,
+    p_company_code: input.companyCode,
+    p_sheet_name: input.sheetName,
+    p_file_name: input.fileName,
+    p_file_sha256: input.fileSha256.toLowerCase(),
+    p_period_start: period?.start ?? null,
+    p_period_end: period?.end ?? null,
+    p_rows: input.rows as unknown as Json,
+  });
 
-  if (existing.error) throw existing.error;
-  if (existing.data) {
-    return {
-      batchId: existing.data.id,
-      insertedRows: 0,
-      duplicate: true,
-      periodStart: period?.start ?? null,
-      periodEnd: period?.end ?? null,
-    };
+  if (saved.error) throw saved.error;
+  if (!saved.data || typeof saved.data !== 'object' || Array.isArray(saved.data)) {
+    throw new Error('INVALID_IMPORT_BATCH_RPC_RESPONSE');
   }
 
-  const readyRows = input.rows.filter((row) => row.status === 'ready').length;
-  const reviewRows = input.rows.filter((row) => row.status === 'review').length;
-  const batchInsert = await supabase.from('import_batches')
-    .insert({
-      source_definition_id: input.sourceDefinitionId,
-      file_name: input.fileName,
-      file_sha256: hash,
-      period_start: period?.start ?? null,
-      period_end: period?.end ?? null,
-      status: 'preview',
-      total_rows: input.rows.length,
-      ready_rows: readyRows,
-      review_rows: reviewRows,
-      rejected_rows: 0,
-    })
-    .select('id')
-    .single();
-
-  if (batchInsert.error) {
-    if (batchInsert.error.code === '23505') {
-      const duplicate = await supabase.from('import_batches')
-        .select('id')
-        .eq('source_definition_id', input.sourceDefinitionId)
-        .eq('file_sha256', hash)
-        .maybeSingle();
-      if (!duplicate.error && duplicate.data) {
-        return {
-          batchId: duplicate.data.id,
-          insertedRows: 0,
-          duplicate: true,
-          periodStart: period?.start ?? null,
-          periodEnd: period?.end ?? null,
-        };
-      }
-    }
-    throw batchInsert.error;
+  const result = saved.data as unknown as SaveImportBatchResult;
+  if (!result.batchId || !Number.isInteger(result.insertedRows) || typeof result.duplicate !== 'boolean') {
+    throw new Error('INVALID_IMPORT_BATCH_RPC_RESPONSE');
   }
-
-  const batchId = batchInsert.data.id;
-  const chunkSize = 500;
-  for (let offset = 0; offset < input.rows.length; offset += chunkSize) {
-    const chunk = input.rows.slice(offset, offset + chunkSize).map((row) => ({
-      batch_id: batchId,
-      source_row_number: row.sourceRowNumber,
-      raw_values: row.rawValues,
-      mapped_values: row.values,
-      row_status: row.status,
-      reasons: row.reasons,
-    }));
-    const inserted = await supabase.from('import_rows').insert(chunk);
-    if (inserted.error) {
-      const cleanup = await supabase.from('import_batches').delete().eq('id', batchId);
-      if (cleanup.error) console.error('[rebuild.import-batch] cleanup failed', cleanup.error);
-      throw inserted.error;
-    }
-  }
-
-  return {
-    batchId,
-    insertedRows: input.rows.length,
-    duplicate: false,
-    periodStart: period?.start ?? null,
-    periodEnd: period?.end ?? null,
-  };
+  return result;
 }
