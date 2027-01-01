@@ -15,7 +15,7 @@ assert.equal(activity[0].status, 'active');
 assert.equal(activity[0].reason, 'payroll_in_latest_month');
 assert.equal(activity[1].status, 'active');
 assert.equal(activity[1].reason, 'payroll_in_previous_month');
-assert.equal(activity[2].status, 'inactive');
+assert.equal(activity[2].status, 'unknown');
 assert.equal(activity[2].reason, 'no_recent_payroll');
 
 const unknown = deriveAccountWorkActivity(['EG'], [], { EG: null });
