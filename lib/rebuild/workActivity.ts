@@ -59,7 +59,7 @@ export function deriveAccountWorkActivity(
     if (!recent) {
       return {
         accountCode,
-        status: 'inactive',
+        status: 'unknown',
         latestAvailableMonth,
         employeePayrollMonth: employeeMonths[0]?.month ?? null,
         reason: 'no_recent_payroll',
