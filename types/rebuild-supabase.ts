@@ -1166,6 +1166,8 @@ export type Database = {
           candidate_employee_ids?: string[]
           created_at?: string
           id?: string
+          identity_approved_at?: string | null
+          identity_approved_by?: string | null
           identity_reason?: string | null
           identity_status?: string
           mapped_values?: NonNullable<Json>
@@ -1635,6 +1637,14 @@ export type Database = {
       commit_import_batch: {
         Args: {
           p_batch_id: string
+          p_actor_label?: string
+        }
+        Returns: Json
+      }
+      approve_import_new_person: {
+        Args: {
+          p_batch_id: string
+          p_import_row_id: string
           p_actor_label?: string
         }
         Returns: Json
