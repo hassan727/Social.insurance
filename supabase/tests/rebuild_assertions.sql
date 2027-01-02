@@ -421,6 +421,17 @@ BEGIN
       v_ready_count, v_review_count;
   END IF;
 
+  SELECT id INTO v_import_row_id
+    FROM public.import_rows
+   WHERE batch_id = v_batch_id
+     AND identity_approved_at IS NOT NULL
+   ORDER BY source_row_number
+   LIMIT 1;
+  v_result := public.approve_import_new_person(v_batch_id, v_import_row_id, 'synthetic-test');
+  IF (v_result->>'duplicate')::boolean IS NOT TRUE THEN
+    RAISE EXCEPTION 'REBUILD_APPROVAL_IDEMPOTENCY_FAILED: %', v_result;
+  END IF;
+
   -- A forced failure on source row 51 must roll back every employee, account,
   -- source record, observation, resignation, and import-row status in this commit.
   CREATE OR REPLACE FUNCTION public._test_fail_resignation_commit()
