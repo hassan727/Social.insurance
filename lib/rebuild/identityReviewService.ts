@@ -56,6 +56,15 @@ export async function resolveImportBatchIdentities(batchId: string): Promise<Res
     throw new Error('IMPORT_BATCH_NOT_REVIEWABLE');
   }
 
+  const priorApprovals = await supabase.from('import_rows')
+    .select('id', { count: 'exact', head: true })
+    .eq('batch_id', batchId)
+    .not('identity_approved_at', 'is', null);
+  if (priorApprovals.error) throw priorApprovals.error;
+  if ((priorApprovals.count ?? 0) > 0) {
+    throw new Error('IMPORT_BATCH_HAS_APPROVED_NEW_PEOPLE');
+  }
+
   const sourceResult = await supabase.from('source_definitions')
     .select('company_code,source_kind,is_enabled,authority')
     .eq('id', batchResult.data.source_definition_id)
@@ -297,4 +306,35 @@ export async function commitImportBatch(batchId: string): Promise<CommitImportBa
   });
   if (result.error) throw result.error;
   return result.data as unknown as CommitImportBatchResult;
+}
+
+
+export interface ApproveImportNewPersonResult {
+  batchId: string;
+  rowId: string;
+  approved: boolean;
+  duplicate: boolean;
+  approvedBy: string;
+  approvedAt: string;
+}
+
+export async function approveImportNewPerson(
+  batchId: string,
+  rowId: string,
+): Promise<ApproveImportNewPersonResult> {
+  const supabase = getRebuildSupabaseClient();
+  const result = await supabase.rpc('approve_import_new_person', {
+    p_batch_id: batchId,
+    p_import_row_id: rowId,
+    p_actor_label: 'admin-session',
+  });
+  if (result.error) throw result.error;
+  if (!result.data || typeof result.data !== 'object' || Array.isArray(result.data)) {
+    throw new Error('INVALID_IMPORT_APPROVAL_RPC_RESPONSE');
+  }
+  const data = result.data as unknown as ApproveImportNewPersonResult;
+  if (!data.approved || data.batchId !== batchId || data.rowId !== rowId || !data.approvedAt) {
+    throw new Error('INVALID_IMPORT_APPROVAL_RPC_RESPONSE');
+  }
+  return data;
 }
