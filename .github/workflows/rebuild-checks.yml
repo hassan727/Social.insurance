@@ -6,6 +6,8 @@ on:
       - rebuild-from-scratch
     paths:
       - 'middleware.ts'
+      - 'app/login/**'
+      - 'app/api/auth/login/**'
       - 'lib/rebuild/**'
       - 'app/api/rebuild/**'
       - 'app/api/smart-import/**'
