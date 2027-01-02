@@ -29,7 +29,7 @@ export default function LoginPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'بيانات الدخول غير صحيحة');
       toast.success('تم تسجيل الدخول بنجاح!');
-      router.push('/lookup');
+      router.push('/rebuild/search');
       router.refresh();
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'حدث خطأ غير متوقع');
