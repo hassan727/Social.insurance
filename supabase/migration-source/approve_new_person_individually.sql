@@ -183,7 +183,9 @@ begin
          or
          (r.row_status = 'approved' and r.identity_status = 'new_person'
           and r.identity_approved_at is not null
-          and coalesce(r.mapped_values->>'national_id', '') ~ '^[0-9]{14}
+          and coalesce(r.mapped_values->>'national_id', '') ~ '^[0-9]{14}$')
+       )
+     order by r.source_row_number
      for update
   loop
     v_national_id := nullif(btrim(v_row.mapped_values->>'national_id'), '');
