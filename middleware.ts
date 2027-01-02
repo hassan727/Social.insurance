@@ -55,8 +55,12 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  if (pathname === '/' || pathname === '/login') {
-    return NextResponse.redirect(new URL('/lookup', request.url));
+  // The login page must remain reachable so an administrator can obtain
+  // the session required by the rebuild workspace.
+  if (pathname === '/login') return NextResponse.next();
+
+  if (pathname === '/') {
+    return NextResponse.redirect(new URL('/login', request.url));
   }
   return NextResponse.next();
 }
