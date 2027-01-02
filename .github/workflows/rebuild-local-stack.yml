@@ -93,6 +93,30 @@ jobs:
             echo "Generated import-commit migration using Supabase CLI: ${generated[0]}"
           fi
 
+      - name: Generate period-aware import deduplication migration with Supabase CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_file="supabase/migration-source/period_aware_import_deduplication.sql"
+          test -s "$source_file"
+          mapfile -t committed < <(find supabase/migrations -maxdepth 1 -type f -name '*_period_aware_import_deduplication.sql' -print)
+          if [ "${#committed[@]}" -gt 1 ]; then
+            echo "Expected at most one committed period-aware import migration; found ${#committed[@]}"
+            exit 1
+          elif [ "${#committed[@]}" -eq 1 ]; then
+            echo "Using committed CLI-generated period-aware migration: ${committed[0]}"
+            diff -u "${committed[0]}" "$source_file"
+          else
+            supabase migration new period_aware_import_deduplication
+            mapfile -t generated < <(find supabase/migrations -maxdepth 1 -type f -name '*_period_aware_import_deduplication.sql' -print)
+            if [ "${#generated[@]}" -ne 1 ]; then
+              echo "Expected exactly one CLI-generated period-aware import migration; found ${#generated[@]}"
+              exit 1
+            fi
+            cp "$source_file" "${generated[0]}"
+            echo "Generated period-aware import migration using Supabase CLI: ${generated[0]}"
+          fi
+
       - name: Verify local-only toolchain
         run: |
           supabase --version
