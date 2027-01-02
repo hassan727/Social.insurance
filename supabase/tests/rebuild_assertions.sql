@@ -197,7 +197,10 @@ DECLARE
   v_batch_id uuid;
   v_count integer;
   v_resignation_count integer;
+  v_import_row_id uuid;
   v_approval_row record;
+  v_ready_count integer;
+  v_review_count integer;
 BEGIN
   SELECT jsonb_agg(
     jsonb_build_object(
