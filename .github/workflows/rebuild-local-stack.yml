@@ -59,6 +59,7 @@ jobs:
             echo "Using committed CLI-generated migration: ${committed[0]}"
             diff -u "${committed[0]}" "$source_file"
           else
+            sleep 2
             supabase migration new atomic_import_identity_resolution
             mapfile -t generated < <(find supabase/migrations -maxdepth 1 -type f -name '*_atomic_import_identity_resolution.sql' -print)
             if [ "${#generated[@]}" -ne 1 ]; then
@@ -83,6 +84,7 @@ jobs:
             echo "Using committed CLI-generated import-commit migration: ${committed[0]}"
             diff -u "${committed[0]}" "$source_file"
           else
+            sleep 2
             supabase migration new commit_import_batch
             mapfile -t generated < <(find supabase/migrations -maxdepth 1 -type f -name '*_commit_import_batch.sql' -print)
             if [ "${#generated[@]}" -ne 1 ]; then
@@ -107,6 +109,7 @@ jobs:
             echo "Using committed CLI-generated period-aware migration: ${committed[0]}"
             diff -u "${committed[0]}" "$source_file"
           else
+            sleep 2
             supabase migration new period_aware_import_deduplication
             mapfile -t generated < <(find supabase/migrations -maxdepth 1 -type f -name '*_period_aware_import_deduplication.sql' -print)
             if [ "${#generated[@]}" -ne 1 ]; then
@@ -131,6 +134,7 @@ jobs:
             echo "Using committed CLI-generated individual-approval migration: ${committed[0]}"
             diff -u "${committed[0]}" "$source_file"
           else
+            sleep 2
             supabase migration new approve_new_person_individually
             mapfile -t generated < <(find supabase/migrations -maxdepth 1 -type f -name '*_approve_new_person_individually.sql' -print)
             if [ "${#generated[@]}" -ne 1 ]; then
