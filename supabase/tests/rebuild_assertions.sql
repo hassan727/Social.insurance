@@ -198,6 +198,8 @@ DECLARE
   v_count integer;
   v_resignation_count integer;
   v_import_row_id uuid;
+  v_ready_count integer;
+  v_review_count integer;
 BEGIN
   SELECT jsonb_agg(
     jsonb_build_object(
@@ -408,6 +410,15 @@ BEGIN
      AND identity_approved_at IS NOT NULL;
   IF v_count <> 100 THEN
     RAISE EXCEPTION 'REBUILD_INDIVIDUAL_APPROVAL_AUDIT_MISSING: %', v_count;
+  END IF;
+
+  SELECT ready_rows, review_rows
+    INTO v_ready_count, v_review_count
+    FROM public.import_batches
+   WHERE id = v_batch_id;
+  IF v_ready_count <> 100 OR v_review_count <> 0 THEN
+    RAISE EXCEPTION 'REBUILD_APPROVAL_BATCH_COUNTERS_INVALID: ready %, review %',
+      v_ready_count, v_review_count;
   END IF;
 
   -- A forced failure on source row 51 must roll back every employee, account,
