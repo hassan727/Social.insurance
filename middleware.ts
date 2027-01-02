@@ -11,6 +11,35 @@ function isRebuildPagePath(pathname: string): boolean {
   return pathname === '/rebuild' || pathname.startsWith('/rebuild/');
 }
 
+function isLegacyApiPath(pathname: string): boolean {
+  return pathname.startsWith('/api/')
+    && !isRebuildApiPath(pathname)
+    && pathname !== '/api/auth/login'
+    && pathname !== '/api/auth/logout';
+}
+
+function isLegacyPagePath(pathname: string): boolean {
+  return pathname === '/assistant'
+    || pathname === '/conflict-review'
+    || pathname === '/data-check'
+    || pathname === '/data-quality'
+    || pathname === '/employee'
+    || pathname.startsWith('/employee/')
+    || pathname === '/employees'
+    || pathname === '/history'
+    || pathname === '/hr-letter'
+    || pathname === '/import'
+    || pathname === '/insurance-letter'
+    || pathname === '/lookup'
+    || pathname === '/matching-review'
+    || pathname === '/person-search'
+    || pathname === '/report-builder'
+    || pathname === '/reports'
+    || pathname.startsWith('/reports/')
+    || pathname === '/smart-import'
+    || pathname === '/test-preview';
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -34,6 +63,21 @@ export async function middleware(request: NextRequest) {
       return NextResponse.redirect(new URL('/rebuild/search', request.url));
     }
     return NextResponse.next();
+  }
+
+  // The rebuild branch is a single new application. Keep legacy API handlers
+  // unreachable so their service-role clients and old data paths cannot run.
+  if (isLegacyApiPath(pathname)) {
+    return NextResponse.json(
+      { ok: false, error: 'تم إيقاف واجهة النظام القديم. استخدم مساحة النظام الجديد.', code: 'LEGACY_API_DISABLED' },
+      { status: 410, headers: { 'Cache-Control': 'no-store' } },
+    );
+  }
+
+  // Retire legacy pages from the rebuild application without deleting their
+  // source files; all navigation is directed to the new workspace.
+  if (isLegacyPagePath(pathname)) {
+    return NextResponse.redirect(new URL('/rebuild/search', request.url));
   }
 
   // Rebuild pages and APIs use the server-only service-role client. Require the
