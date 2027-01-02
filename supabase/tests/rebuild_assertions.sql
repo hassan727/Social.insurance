@@ -64,7 +64,7 @@ BEGIN
   IF actual_count <> 0 THEN RAISE EXCEPTION 'REBUILD_IMPORT_ROWS_NOT_EMPTY: %', actual_count; END IF;
 
   SELECT count(*) INTO actual_count FROM supabase_migrations.schema_migrations;
-  IF actual_count <> 11 THEN RAISE EXCEPTION 'REBUILD_MIGRATION_HISTORY_MISMATCH: %', actual_count; END IF;
+  IF actual_count <> 12 THEN RAISE EXCEPTION 'REBUILD_MIGRATION_HISTORY_MISMATCH: %', actual_count; END IF;
 
   SELECT count(DISTINCT p.proname)
     INTO actual_count
@@ -120,6 +120,64 @@ create trigger _test_fail_import_row
 before insert on public.import_rows
 for each row execute function public._test_fail_import_row();
 
+
+-- Verify duplicate protection is scoped to company sheet + reporting period.
+DO $
+DECLARE
+  v_rows jsonb := jsonb_build_array(jsonb_build_object(
+    'sourceRowNumber', 1,
+    'rawValues', '[]'::jsonb,
+    'values', '{}'::jsonb,
+    'status', 'ready',
+    'reasons', '[]'::jsonb
+  ));
+  v_first jsonb;
+  v_same_period jsonb;
+  v_next_period jsonb;
+  v_other_sheet jsonb;
+  v_count integer;
+BEGIN
+  v_first := public.save_import_batch_preview(
+    'eg.res','EG','RES.','dedupe-november.csv',repeat('c',64),
+    '2026-11-01','2026-11-30',v_rows
+  );
+  v_same_period := public.save_import_batch_preview(
+    'eg.res','EG','RES.','dedupe-november-copy.csv',repeat('c',64),
+    '2026-11-01','2026-11-30',v_rows
+  );
+  v_next_period := public.save_import_batch_preview(
+    'eg.res','EG','RES.','dedupe-december.csv',repeat('c',64),
+    '2026-12-01','2026-12-31',v_rows
+  );
+  v_other_sheet := public.save_import_batch_preview(
+    'eg.database','EG','Database','dedupe-database.csv',repeat('c',64),
+    '2026-11-01','2026-11-30',v_rows
+  );
+
+  IF (v_first->>'duplicate')::boolean IS NOT FALSE THEN
+    RAISE EXCEPTION 'REBUILD_DEDUPE_FIRST_IMPORT_REJECTED: %', v_first;
+  END IF;
+  IF (v_same_period->>'duplicate')::boolean IS NOT TRUE
+     OR v_same_period->>'batchId' <> v_first->>'batchId' THEN
+    RAISE EXCEPTION 'REBUILD_DEDUPE_SAME_SHEET_PERIOD_NOT_BLOCKED: %', v_same_period;
+  END IF;
+  IF (v_next_period->>'duplicate')::boolean IS NOT FALSE THEN
+    RAISE EXCEPTION 'REBUILD_DEDUPE_DIFFERENT_PERIOD_BLOCKED: %', v_next_period;
+  END IF;
+  IF (v_other_sheet->>'duplicate')::boolean IS NOT FALSE THEN
+    RAISE EXCEPTION 'REBUILD_DEDUPE_DIFFERENT_SHEET_BLOCKED: %', v_other_sheet;
+  END IF;
+
+  SELECT count(*) INTO v_count
+    FROM public.import_batches
+   WHERE file_sha256 = repeat('c',64);
+  IF v_count <> 3 THEN
+    RAISE EXCEPTION 'REBUILD_DEDUPE_EXPECTED_THREE_DISTINCT_BATCHES: %', v_count;
+  END IF;
+
+  DELETE FROM public.import_batches WHERE file_sha256 = repeat('c',64);
+END
+$;
 
 -- Exercise the import-preview RPC against 100 synthetic rows in this disposable database.
 -- Synthetic employees are created only inside this disposable database and removed at the end.
