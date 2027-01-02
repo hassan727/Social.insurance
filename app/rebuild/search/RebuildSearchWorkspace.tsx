@@ -127,7 +127,7 @@ export default function RebuildSearchWorkspace({ readOnly }: { readOnly: boolean
           </p>
         </header>
 
-        {readOnly && <div role="status" className="rounded-xl border border-amber-400/20 bg-amber-500/10 p-4 text-sm text-amber-100">البحث ببيانات الموظفين متوقف في نسخة المعاينة لحماية بيانات قاعدة الإنتاج. شاشة البحث هتشتغل في بيئة الإنتاج بعد اعتماد النشر وإعداد الحماية.</div>}
+        {readOnly && <div role="status" className="rounded-xl border border-amber-400/20 bg-amber-500/10 p-4 text-sm text-amber-100">البحث متوقف مؤقتًا حتى اكتمال ربط مفتاح خادم قاعدة الاختبار المنفصلة. لا يتم توجيه نسخة المعاينة إلى قاعدة الإنتاج.</div>}
 
         <form onSubmit={search} className="rounded-2xl border border-white/10 bg-slate-900/70 p-4 md:p-6">
           <div className="mb-4 flex flex-wrap gap-2">
