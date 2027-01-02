@@ -399,8 +399,11 @@ BEGIN
   DELETE FROM public.employee_resignations;
   DELETE FROM public.source_records;
   DELETE FROM public.employee_accounts;
-  DELETE FROM public.employees;
+  -- Import rows retain resolved_employee_id references; remove the synthetic
+  -- batch rows before deleting their synthetic employee identities.
+  DELETE FROM public.import_rows WHERE batch_id = v_batch_id;
   DELETE FROM public.import_batches WHERE id = v_batch_id;
+  DELETE FROM public.employees;
 END
 $$;
 
