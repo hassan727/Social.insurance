@@ -64,22 +64,22 @@ BEGIN
   IF actual_count <> 0 THEN RAISE EXCEPTION 'REBUILD_IMPORT_ROWS_NOT_EMPTY: %', actual_count; END IF;
 
   SELECT count(*) INTO actual_count FROM supabase_migrations.schema_migrations;
-  IF actual_count <> 12 THEN RAISE EXCEPTION 'REBUILD_MIGRATION_HISTORY_MISMATCH: %', actual_count; END IF;
+  IF actual_count <> 13 THEN RAISE EXCEPTION 'REBUILD_MIGRATION_HISTORY_MISMATCH: %', actual_count; END IF;
 
   SELECT count(DISTINCT p.proname)
     INTO actual_count
     FROM pg_proc p
     JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public'
-     AND p.proname IN ('crm_create_work_item','crm_transition_work_item','crm_publish_workflow_version','save_import_batch_preview','apply_import_identity_resolution','commit_import_batch');
-  IF actual_count <> 6 THEN RAISE EXCEPTION 'REBUILD_RPC_SET_MISMATCH: %', actual_count; END IF;
+     AND p.proname IN ('crm_create_work_item','crm_transition_work_item','crm_publish_workflow_version','save_import_batch_preview','apply_import_identity_resolution','commit_import_batch','approve_import_new_person');
+  IF actual_count <> 7 THEN RAISE EXCEPTION 'REBUILD_RPC_SET_MISMATCH: %', actual_count; END IF;
 
   SELECT count(*)
     INTO actual_count
     FROM pg_proc p
     JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public'
-     AND p.proname IN ('crm_create_work_item','crm_transition_work_item','crm_publish_workflow_version','save_import_batch_preview','apply_import_identity_resolution','commit_import_batch')
+     AND p.proname IN ('crm_create_work_item','crm_transition_work_item','crm_publish_workflow_version','save_import_batch_preview','apply_import_identity_resolution','commit_import_batch','approve_import_new_person')
      AND (
        has_function_privilege('anon', p.oid, 'EXECUTE')
        OR has_function_privilege('authenticated', p.oid, 'EXECUTE')
@@ -100,6 +100,14 @@ BEGIN
     'EXECUTE'
   ) THEN
     RAISE EXCEPTION 'REBUILD_IDENTITY_RPC_SERVICE_ROLE_GRANT_MISSING';
+  END IF;
+
+  IF NOT has_function_privilege(
+    'service_role',
+    'public.approve_import_new_person(uuid,uuid,text)',
+    'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'REBUILD_APPROVAL_RPC_SERVICE_ROLE_GRANT_MISSING';
   END IF;
 END
 $$;
@@ -189,6 +197,7 @@ DECLARE
   v_batch_id uuid;
   v_count integer;
   v_resignation_count integer;
+  v_import_row_id uuid;
 BEGIN
   SELECT jsonb_agg(
     jsonb_build_object(
@@ -366,6 +375,41 @@ BEGIN
     RAISE EXCEPTION 'REBUILD_IDENTITY_RPC_VALID_WRITE_FAILED: %', v_count;
   END IF;
 
+  -- New identities must not be created by a batch-level commit without per-row approval.
+  v_result := public.commit_import_batch(v_batch_id, 'synthetic-test');
+  IF (v_result->>'processed')::integer <> 0
+     OR (v_result->>'createdEmployees')::integer <> 0
+     OR (v_result->>'remainingRows')::integer <> 100
+     OR v_result->>'status' <> 'awaiting_review' THEN
+    RAISE EXCEPTION 'REBUILD_UNAPPROVED_NEW_PERSONS_WERE_COMMITTED: %', v_result;
+  END IF;
+  SELECT count(*) INTO v_count FROM public.employees;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'REBUILD_UNAPPROVED_EMPLOYEES_CREATED: %', v_count;
+  END IF;
+
+  -- Approve each synthetic person explicitly, one row at a time.
+  FOR v_import_row_id IN
+    SELECT id FROM public.import_rows
+     WHERE batch_id = v_batch_id
+       AND row_status = 'review'
+       AND identity_status = 'new_person'
+     ORDER BY source_row_number
+  LOOP
+    PERFORM public.approve_import_new_person(v_batch_id, v_import_row_id, 'synthetic-test');
+  END LOOP;
+
+  SELECT count(*) INTO v_count
+    FROM public.import_rows
+   WHERE batch_id = v_batch_id
+     AND row_status = 'approved'
+     AND identity_status = 'new_person'
+     AND identity_approved_by = 'synthetic-test'
+     AND identity_approved_at IS NOT NULL;
+  IF v_count <> 100 THEN
+    RAISE EXCEPTION 'REBUILD_INDIVIDUAL_APPROVAL_AUDIT_MISSING: %', v_count;
+  END IF;
+
   -- A forced failure on source row 51 must roll back every employee, account,
   -- source record, observation, resignation, and import-row status in this commit.
   CREATE OR REPLACE FUNCTION public._test_fail_resignation_commit()
@@ -442,6 +486,12 @@ BEGIN
   SELECT count(*) INTO v_count FROM public.import_rows
    WHERE batch_id = v_batch_id AND row_status = 'imported';
   IF v_count <> 100 THEN RAISE EXCEPTION 'REBUILD_COMMIT_ROWS_NOT_MARKED_IMPORTED: %', v_count; END IF;
+  SELECT count(*) INTO v_count FROM public.import_rows
+   WHERE batch_id = v_batch_id AND row_status = 'imported'
+     AND identity_approved_by = 'synthetic-test'
+     AND identity_approved_at IS NOT NULL;
+  IF v_count <> 100 THEN RAISE EXCEPTION 'REBUILD_IMPORTED_APPROVAL_AUDIT_LOST: %', v_count; END IF;
+
 
   BEGIN
     PERFORM public.commit_import_batch(v_batch_id, 'synthetic-test');
@@ -469,6 +519,6 @@ $$;
 SELECT
   'PASS local rebuild assertions' AS result,
   25 AS application_tables,
-  11 AS applied_migrations,
+  13 AS applied_migrations,
   7 AS account_seeds,
   27 AS source_definitions;
