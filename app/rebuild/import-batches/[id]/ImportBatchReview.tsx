@@ -149,7 +149,7 @@ export default function ImportBatchReview({ batchId, readOnly }: { batchId: stri
                   {readOnly ? 'الاعتماد متوقف في نسخة التجربة' : committing ? 'جاري الاعتماد والحفظ...' : 'اعتماد وحفظ الصفوف الآمنة'}
                 </button>
               )}
-              {readOnly && <p className="mt-3 text-xs text-amber-200">نسخة التجربة للقراءة فقط؛ لا يتم تشغيل عمليات فحص أو كتابة على قاعدة البيانات الحية.</p>}
+              {readOnly && <p className="mt-3 text-xs text-amber-200">نسخة المعاينة للقراءة فقط حاليًا؛ عمليات الفحص والاعتماد متوقفة حتى اكتمال ربط مفتاح خادم قاعدة الاختبار المنفصلة.</p>}
             </section>
 
             <section className="rounded-2xl border border-white/10 bg-slate-900/70 p-4">
