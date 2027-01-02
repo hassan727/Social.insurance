@@ -21,6 +21,7 @@ export async function POST(
     const messages: Record<string, string> = {
       IMPORT_BATCH_NOT_FOUND: 'دفعة الاستيراد غير موجودة.',
       IMPORT_BATCH_NOT_REVIEWABLE: 'حالة الدفعة لا تسمح بمراجعة الهوية.',
+      IMPORT_BATCH_HAS_APPROVED_NEW_PEOPLE: 'تم اعتماد موظف جديد بالفعل؛ لا يمكن إعادة فحص هويات الدفعة حتى لا تضيع الموافقات الفردية.',
       IMPORT_BATCH_EMPTY: 'دفعة الاستيراد لا تحتوي على صفوف.',
       SOURCE_NOT_IMPORTABLE: 'المصدر غير مفعّل للمراجعة.',
     };
