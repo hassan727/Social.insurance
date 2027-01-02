@@ -130,7 +130,7 @@ for each row execute function public._test_fail_import_row();
 
 
 -- Verify duplicate protection is scoped to company sheet + reporting period.
-DO $
+DO $$
 DECLARE
   v_rows jsonb := jsonb_build_array(jsonb_build_object(
     'sourceRowNumber', 1,
@@ -185,7 +185,7 @@ BEGIN
 
   DELETE FROM public.import_batches WHERE file_sha256 = repeat('c',64);
 END
-$;
+$$;
 
 -- Exercise the import-preview RPC against 100 synthetic rows in this disposable database.
 -- Synthetic employees are created only inside this disposable database and removed at the end.
