@@ -10,6 +10,8 @@ type BatchRow = {
   row_status: string;
   identity_status: string;
   identity_reason: string | null;
+  identity_approved_by: string | null;
+  identity_approved_at: string | null;
   reasons: string[];
   candidates: Array<{ id: string; national_id: string | null; display_name: string | null }>;
 };
@@ -46,6 +48,7 @@ export default function ImportBatchReview({ batchId, readOnly }: { batchId: stri
   const [loading, setLoading] = useState(true);
   const [resolving, setResolving] = useState(false);
   const [committing, setCommitting] = useState(false);
+  const [approvingRowId, setApprovingRowId] = useState<string | null>(null);
   const [message, setMessage] = useState('');
 
   useEffect(() => {
@@ -88,6 +91,27 @@ export default function ImportBatchReview({ batchId, readOnly }: { batchId: stri
     }
   }
 
+  async function approveNewPerson(rowId: string) {
+    setApprovingRowId(rowId);
+    setMessage('');
+    try {
+      const response = await fetch('/api/rebuild/import-batches/' + encodeURIComponent(batchId) + '/approve-new-person', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rowId }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || 'تعذر اعتماد الموظف الجديد.');
+      setMessage('تم اعتماد هذا الموظف الجديد فرديًا. لم يتم إنشاء سجله بعد؛ سيتم إنشاؤه عند اعتماد وحفظ الدفعة.');
+      setLoading(true);
+      setRefreshKey((value) => value + 1);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'تعذر اعتماد الموظف الجديد.');
+    } finally {
+      setApprovingRowId(null);
+    }
+  }
+
   async function commitBatch() {
     setCommitting(true);
     setMessage('');
@@ -118,7 +142,7 @@ export default function ImportBatchReview({ batchId, readOnly }: { batchId: stri
         <header>
           <a href="/rebuild/import-preview" className="text-xs font-bold text-indigo-300">العودة لمعاينة المصادر</a>
           <h1 className="mt-3 text-2xl font-black">مراجعة دفعة الاستيراد</h1>
-          <p className="mt-2 text-sm text-slate-400">فحص الهوية لا ينشئ موظفين. الاعتماد اليدوي يحفظ الصفوف المطابقة والموظفين الجدد ذوي الرقم القومي الصحيح فقط؛ أما التعارضات والبيانات الناقصة فتبقى للمراجعة.</p>
+          <p className="mt-2 text-sm text-slate-400">فحص الهوية لا ينشئ موظفين. كل موظف جديد يحتاج اعتمادًا فرديًا مستقلًا قبل حفظ الدفعة؛ أما التعارضات والبيانات الناقصة فتبقى للمراجعة.</p>
         </header>
 
         {loading && <div className="rounded-xl border border-white/10 bg-slate-900/70 p-4 text-sm">جاري تحميل الدفعة...</div>}
@@ -146,7 +170,7 @@ export default function ImportBatchReview({ batchId, readOnly }: { batchId: stri
                   disabled={readOnly || committing || resolving}
                   className="mt-3 mr-2 rounded-xl border border-emerald-400/30 bg-emerald-500/15 px-5 py-3 text-sm font-extrabold text-emerald-100 disabled:opacity-50"
                 >
-                  {readOnly ? 'الاعتماد متوقف في نسخة التجربة' : committing ? 'جاري الاعتماد والحفظ...' : 'اعتماد وحفظ الصفوف الآمنة'}
+                  {readOnly ? 'الاعتماد متوقف في نسخة التجربة' : committing ? 'جاري الاعتماد والحفظ...' : 'اعتماد وحفظ المطابقات والموظفين الجدد المعتمدين فرديًا'}
                 </button>
               )}
               {readOnly && <p className="mt-3 text-xs text-amber-200">نسخة المعاينة للقراءة فقط حاليًا؛ عمليات الفحص والاعتماد متوقفة حتى اكتمال ربط مفتاح خادم قاعدة الاختبار المنفصلة.</p>}
@@ -192,6 +216,21 @@ export default function ImportBatchReview({ batchId, readOnly }: { batchId: stri
                               {candidate.display_name || 'اسم غير مسجل'} — {candidate.national_id || 'رقم قومي غير مسجل'}
                             </div>
                           ))}
+                          {row.identity_status === 'new_person' && row.row_status === 'review' && (
+                            <button
+                              type="button"
+                              onClick={() => approveNewPerson(row.id)}
+                              disabled={readOnly || approvingRowId !== null || committing || resolving}
+                              className="mt-2 rounded-lg border border-emerald-400/30 bg-emerald-500/15 px-3 py-2 font-bold text-emerald-100 disabled:opacity-40"
+                            >
+                              {approvingRowId === row.id ? 'جاري الاعتماد...' : 'اعتماد هذا الموظف فقط'}
+                            </button>
+                          )}
+                          {row.identity_status === 'new_person' && row.identity_approved_at && (
+                            <div className="mt-2 rounded-lg bg-emerald-500/10 p-2 text-emerald-100">
+                              تمت الموافقة الفردية — {row.identity_approved_by || 'مسؤول النظام'}
+                            </div>
+                          )}
                         </td>
                       </tr>
                     ))}
