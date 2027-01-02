@@ -226,7 +226,7 @@ export default function ImportBatchReview({ batchId, readOnly }: { batchId: stri
                               {approvingRowId === row.id ? 'جاري الاعتماد...' : 'اعتماد هذا الموظف فقط'}
                             </button>
                           )}
-                          {row.identity_status === 'new_person' && row.identity_approved_at && (
+                          {row.identity_approved_at && (
                             <div className="mt-2 rounded-lg bg-emerald-500/10 p-2 text-emerald-100">
                               تمت الموافقة الفردية — {row.identity_approved_by || 'مسؤول النظام'}
                             </div>
