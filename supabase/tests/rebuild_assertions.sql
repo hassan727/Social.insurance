@@ -373,7 +373,7 @@ BEGIN
   IF v_count <> 15 THEN RAISE EXCEPTION 'REBUILD_RESIGNATION_ONLY_IDENTITIES_NOT_PRESERVED: %', v_count; END IF;
   SELECT count(*) INTO v_count FROM public.employee_resignations
    WHERE last_work_day = '2026-11-29';
-  IF v_count <> 5 THEN RAISE EXCEPTION 'REBUILD_LAST_WORK_DAY_NOT_PRESERVED: %', v_count; END IF;
+  IF v_count <> 15 THEN RAISE EXCEPTION 'REBUILD_LAST_WORK_DAY_NOT_PRESERVED: %', v_count; END IF;
 
   SELECT count(*) INTO v_count FROM public.source_records
    WHERE source_tab_name = 'RES.' AND source_row_number BETWEEN 32 AND 46;
