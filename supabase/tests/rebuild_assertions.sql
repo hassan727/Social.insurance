@@ -198,7 +198,7 @@ DECLARE
   v_count integer;
   v_resignation_count integer;
   v_import_row_id uuid;
-  v_approval_row record;
+  v_approval_row public.import_rows%ROWTYPE;
   v_ready_count integer;
   v_review_count integer;
 BEGIN
@@ -393,7 +393,7 @@ BEGIN
 
   -- Approve each synthetic person explicitly, one row at a time.
   FOR v_approval_row IN
-    SELECT id FROM public.import_rows
+    SELECT * FROM public.import_rows
      WHERE batch_id = v_batch_id
        AND row_status = 'review'
        AND identity_status = 'new_person'
