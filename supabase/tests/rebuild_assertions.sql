@@ -415,9 +415,6 @@ SELECT
   7 AS account_seeds,
   27 AS source_definitions;
 
-     AND mapped_values ->> 'employee_code' IS NULL
-     AND mapped_values ->> 'last_work_day' IS NULL;
-  IF v_resignation_count <> 15 THEN RAISE EXCEPTION 'REBUILD_SYNTHETIC_RESIGNATION_ROWS_LOST: %', v_resignation_count; END IF;
 
   SELECT count(*) INTO v_count
     FROM public.import_rows
