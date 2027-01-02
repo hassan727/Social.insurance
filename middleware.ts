@@ -1,10 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { isAdminSessionTokenValid } from '@/lib/rebuild/adminSession';
-
-function isPreviewEnvironment(): boolean {
-  return process.env.VERCEL_ENV === 'preview' || process.env.PREVIEW_READ_ONLY === '1';
-}
+import { isReadOnlyRebuildEnvironment } from '@/lib/rebuild/runtimePolicy';
 
 function isRebuildApiPath(pathname: string): boolean {
   return pathname === '/api/rebuild' || pathname.startsWith('/api/rebuild/');
@@ -17,7 +14,7 @@ function isRebuildPagePath(pathname: string): boolean {
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  if (isPreviewEnvironment()) {
+  if (isReadOnlyRebuildEnvironment()) {
     // Preview exposes only the rebuild UI. All APIs and non-read methods stay closed.
     if (pathname === '/' || pathname === '/login') {
       return NextResponse.redirect(new URL('/rebuild/search', request.url));
