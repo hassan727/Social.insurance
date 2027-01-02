@@ -411,6 +411,10 @@ BEGIN
   IF v_count <> 100 THEN
     RAISE EXCEPTION 'REBUILD_INDIVIDUAL_APPROVAL_AUDIT_MISSING: %', v_count;
   END IF;
+  SELECT count(*) INTO v_count FROM public.employees;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'REBUILD_APPROVAL_CREATED_EMPLOYEE_BEFORE_COMMIT: %', v_count;
+  END IF;
 
   SELECT ready_rows, review_rows
     INTO v_ready_count, v_review_count
