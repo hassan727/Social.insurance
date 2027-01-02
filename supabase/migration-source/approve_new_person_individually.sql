@@ -78,6 +78,17 @@ begin
    where id = p_import_row_id
   returning identity_approved_at into v_approved_at;
 
+  update public.import_batches b
+     set ready_rows = (
+           select count(*) from public.import_rows r
+            where r.batch_id = p_batch_id and r.row_status in ('ready', 'approved')
+         ),
+         review_rows = (
+           select count(*) from public.import_rows r
+            where r.batch_id = p_batch_id and r.row_status = 'review'
+         )
+   where b.id = p_batch_id;
+
   return jsonb_build_object(
     'batchId', p_batch_id,
     'rowId', p_import_row_id,
